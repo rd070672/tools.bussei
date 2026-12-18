@@ -1,3 +1,4 @@
+import { analyticsScript } from './theme/analytics.mjs'
 import { existsSync } from 'node:fs'
 import { defineConfig } from 'vitepress'
 import { mathRendering } from './math-cache.mjs'
@@ -34,6 +35,7 @@ export default defineConfig({
   },
 
   head: [
+    ['script', {}, analyticsScript(siteOrigin)],
     ['style', {}, ':root{--cover:url("' + cover + '")}'],
     ['meta', { property: 'og:type', content: 'website' }],
     ["link", { rel: "icon", type: "image/svg+xml", href: "/bussei.svg" }],
