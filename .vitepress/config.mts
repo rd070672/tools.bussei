@@ -1,4 +1,3 @@
-import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vitepress'
 import { mathRendering } from './math-cache.mjs'
 import { groups as toolGroups } from './theme/tools/menu.mjs'
@@ -66,7 +65,8 @@ export default defineConfig({
 
     nav: [
       { text: 'ツール一覧', link: '/' },
-      ...toolGroups.map(({text, items}) => ({text, items: items.map(({text,link}) => ({text,link}))}))
+      { text: '用途別', items: toolGroups.map(({text, items}) => ({text, items: items.map(({text,link}) => ({text,link}))})) },
+      { text: 'その他', items: [{text:'運営情報',link:'/about'},{text:'プライバシーポリシー',link:'/privacy'}] }
     ],
     socialLinks: [
       { icon: 'x', link: 'https://x.com/antimeron' },
