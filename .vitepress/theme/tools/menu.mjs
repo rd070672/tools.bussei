@@ -1,39 +1,49 @@
 // ヘッダー、トップ、ツールページで同じ並びと説明を使う。
 export const groups = [
   {
-    text: '単位換算・物性計算',
+    text: '磁性・電磁気',
     items: [
-      { text: '磁化・磁場単位変換', link: '/tools/magnetic-units', summary: '磁化と磁場を SI 単位系と CGS 単位系の間で換算します。' },
-      { text: 'FMR・ダンピング定数解析', link: '/tools/fmr', summary: '共鳴条件を計算し、線幅の周波数依存性から α を求めます。' },
-      { text: '磁歪・磁気弾性定数変換', link: '/tools/magnetostriction', summary: '磁歪と磁気弾性定数を相互に換算し、エネルギー密度を求めます。' },
-      { text: '磁壁幅・交換長計算', link: '/tools/domain-wall', summary: '交換スティフネスや磁気異方性から磁壁幅と交換長を求めます。' },
-      { text: '表皮深さ計算', link: '/tools/skin-depth', summary: '周波数や抵抗率から、電磁場が導体に浸透する深さを求めます。' },
-      { text: 'at.%⇔wt.%変換', link: '/tools/composition', summary: '合金の組成を原子百分率と質量百分率の間で換算します。' }
+      { text: '磁化・磁場の単位換算', link: '/tools/magnetic-units', keywords: '磁化・磁場単位変換 単位変換 Oe emu', summary: '磁化、磁場、磁束密度の値を SI 単位系と CGS 単位系の間で換算します。' },
+      { text: '強磁性共鳴（FMR）の解析', link: '/tools/fmr', keywords: 'FMR・ダンピング定数解析 共鳴条件 線幅', summary: '共鳴磁場や共鳴周波数を計算し、線幅の周波数依存性からダンピング定数 α を求めます。' },
+      { text: '磁歪と磁気弾性定数の換算', link: '/tools/magnetostriction', keywords: '磁歪・磁気弾性定数変換 磁気ひずみ', summary: '弾性定数を使って磁歪定数と磁気弾性定数を相互に換算し、磁気弾性エネルギー密度を求めます。' },
+      { text: '磁壁幅と交換長の計算', link: '/tools/domain-wall', keywords: '磁壁幅・交換長計算', summary: '交換スティフネス、有効磁気異方性定数、飽和磁化から磁壁幅と交換長を求めます。' },
+      { text: '表皮深さの計算', link: '/tools/skin-depth', keywords: '表皮深さ計算 表皮効果 導電率', summary: '周波数、抵抗率、比透磁率から、導体内で電流密度の振幅が表面の 1/e になる深さを求めます。' }
     ]
   },
   {
-    text: '物性データ検索',
+    text: 'X線分光・光電子分光',
     items: [
-      { text: 'X線吸収端・蛍光X線', link: '/tools/xray', summary: '周期表から元素を選び、吸収端と蛍光X線のエネルギーを調べます。' },
-      { text: 'XPS結合エネルギー検索', link: '/tools/xps', summary: '元素やピーク位置から、軌道と化学状態の候補を調べます。' },
-      { text: '元素物性データベース', link: '/tools/elements', summary: '周期表で元素を選び、密度・融点・電気抵抗率などを比較します。' },
-      { text: 'エリンガム図', link: '/tools/ellingham', summary: '酸化物・窒化物など5分類の生成ギブズエネルギーを 300～1200 K で比較します。' }
+      { text: 'X線吸収端と蛍光X線', link: '/tools/xray', keywords: 'X線吸収端・蛍光X線', summary: '周期表から元素を選び、X線吸収端と蛍光X線のエネルギーを調べます。' },
+      { text: 'XAFS測定用の試料厚さ', link: '/tools/xafs', keywords: 'XAFS試料厚さ計算 X線吸収微細構造 吸収端', summary: '透過法・蛍光法の測定条件に合わせて、窒化ホウ素（BN）で希釈した試料の厚さや秤量値を求めます。' },
+      { text: 'XPS結合エネルギーの検索', link: '/tools/xps', keywords: 'XPS結合エネルギー検索', summary: 'X線光電子分光（XPS）の結合エネルギーを検索し、ピークに対応する軌道や化学状態を調べます。' },
+      { text: 'Clebsch–Gordan係数の計算', link: '/tools/clebsch-gordan', keywords: 'Clebsch–Gordan係数計算 角運動量 クレブシュ ゴルダン X線磁気円二色性', summary: '二つの角運動量を合成する係数を計算し、XMCD の例で円偏光の向きによる遷移の違いを調べます。' }
     ]
   },
   {
-    text: '材料解析・実験設計',
+    text: '結晶構造・回折',
     items: [
-      { text: '結晶構造ビューア', link: '/tools/crystal/', summary: 'CIF・POSCAR や手入力から結晶を立体表示し、空孔を配置します。' },
-      { text: '結晶方位・極点図計算', link: '/tools/pole-figure', summary: '結晶面や方向を極点図に重ね、面間隔と二つの面や方向がなす角を求めます。' },
-      { text: '粉末XRDシミュレーション', link: '/tools/xrd', summary: '粉末回折パターンを描き、各ピークの面指数と面間隔を調べます。' },
-      { text: 'TEM像・電子回折', link: '/tools/tem', summary: '欠損前後の像と回折図形を比較し、原子対分布関数を解析します。' },
-      { text: '結晶界面設計', link: '/tools/interface', summary: '基板と薄膜の格子ミスマッチを比較し、接合構造を作ります。' },
-      { text: '薄膜応力・反り計算', link: '/tools/film-stress', summary: '成膜前後の反りから面内応力を推定し、熱処理による変化を調べます。' },
-      { text: '混合エンタルピー計算', link: '/tools/mixing', summary: '混合エンタルピーが最小・最大となる合金組成を探します。' },
-      { text: '二元系状態図シミュレーション', link: '/tools/binary-phase', summary: 'Ag–Cu 系や正則溶体の状態図から、平衡相の組成と割合を求めます。' },
-      { text: 'XAFS試料厚さ計算', link: '/tools/xafs', summary: '透過法・蛍光法の試料厚さと、BN を含む秤量値を求めます。' },
-      { text: 'Clebsch–Gordan係数計算', link: '/tools/clebsch-gordan', summary: '角運動量の合成係数を求め、XMCD の偏光と吸収端による遷移の違いを調べます。' },
-      { text: '平均自由行程計算', link: '/tools/mean-free-path', summary: '電子・気体分子・スパッタや MBE の成膜粒子の衝突を見積もります。' }
+      { text: '結晶構造ビューア', link: '/tools/crystal/', summary: 'CIF や POSCAR を読み込み、結晶構造を立体表示します。原子空孔を含む構造も作成できます。' },
+      { text: '結晶方位と極点図', link: '/tools/pole-figure', keywords: '結晶方位・極点図計算', summary: '結晶面や結晶方位を極点図に示し、面間隔、面同士の角度、方位間の角度を求めます。' },
+      { text: '粉末X線回折（XRD）', link: '/tools/xrd', keywords: '粉末XRDシミュレーション 粉末回折 X線回折 シミュレーション', summary: '結晶構造とX線の波長から粉末回折パターンを計算し、各ピークの面指数と面間隔を調べます。' },
+      { text: 'TEM像と電子回折図形', link: '/tools/tem', keywords: 'TEM像・電子回折 電子線回折 ePDF', summary: '原子空孔の有無による透過電子顕微鏡（TEM）像と電子回折図形の違いを比較します。' }
+    ]
+  },
+  {
+    text: '薄膜・界面',
+    items: [
+      { text: '結晶界面のモデリング', link: '/tools/interface', keywords: '結晶界面設計 格子不整合', summary: '基板と薄膜の格子ミスマッチを調べ、選んだ結晶面を接合した界面モデルを作成します。' },
+      { text: '薄膜応力と基板の反り', link: '/tools/film-stress', keywords: '薄膜応力・反り計算', summary: '成膜前後の基板の反りから薄膜の面内応力を求め、熱処理による変化を見積もります。' },
+      { text: '平均自由行程の計算', link: '/tools/mean-free-path', keywords: '平均自由行程計算 スパッタ MBE', summary: '固体中の電子の非弾性平均自由行程と、気体分子や成膜粒子の平均自由行程を見積もります。' }
+    ]
+  },
+  {
+    text: '元素・組成・熱力学',
+    items: [
+      { text: '元素の物性データベース', link: '/tools/elements', keywords: '元素物性データベース', summary: '周期表で最大3元素を選び、密度、融点、電気抵抗率などを比較します。' },
+      { text: '組成の換算（at.%・wt.%）', link: '/tools/composition', keywords: 'at.%⇔wt.%変換 質量分率 原子分率', summary: '合金の組成を原子百分率（at.%）と質量百分率（wt.%）の間で換算します。' },
+      { text: '混合エンタルピーの計算', link: '/tools/mixing', keywords: '混合エンタルピー計算', summary: '合金の混合エンタルピーを計算し、指定した組成範囲で最小値と最大値を求めます。' },
+      { text: '二元系状態図の計算', link: '/tools/binary-phase', keywords: '二元系状態図シミュレーション', summary: 'Ag–Cu 系や正則溶体モデルの状態図を描き、平衡状態にある各相の組成と相分率を求めます。' },
+      { text: 'エリンガム図', link: '/tools/ellingham', summary: '酸化物や窒化物などの標準生成ギブズエネルギーを 300～1200 K の範囲で比較します。' }
     ]
   }
 ].map(({ text, items }) => ({

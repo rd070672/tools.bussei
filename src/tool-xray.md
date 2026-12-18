@@ -2,7 +2,7 @@
 layout: page
 sidebar: false
 aside: false
-title: X線吸収端・蛍光X線
+title: X線吸収端と蛍光X線
 description: 周期表で元素を選び、吸収端と蛍光線のエネルギーを電子の遷移とともに確認できます。
 tool: xray
 ---

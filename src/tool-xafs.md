@@ -2,7 +2,7 @@
 layout: page
 sidebar: false
 aside: false
-title: XAFS試料厚さ計算
+title: XAFS測定用の試料厚さ
 description: 透過法では吸収端ステップ、蛍光法では飽和強度に対する割合から、試料の厚さと秤量値を求めます。
 toolPath: /tools/xafs
 ---

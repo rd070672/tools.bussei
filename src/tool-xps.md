@@ -2,7 +2,7 @@
 layout: page
 sidebar: false
 aside: false
-title: XPS結合エネルギー検索
+title: XPS結合エネルギーの検索
 description: 周期表で元素を選び、X線光電子分光（XPS）の結合エネルギーを調べます。測定したピーク位置から軌道や化学状態の候補を逆引きできます。
 toolPath: /tools/xps
 ---

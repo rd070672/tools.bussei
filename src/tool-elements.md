@@ -2,7 +2,7 @@
 layout: page
 sidebar: false
 aside: false
-title: 元素物性データベース
+title: 元素の物性データベース
 description: 周期表の色で物性の傾向を調べ、最大3元素の密度や融点、電子配置などを並べて比較できます。
 toolPath: /tools/elements
 ---

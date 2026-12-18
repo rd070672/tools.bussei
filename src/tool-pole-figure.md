@@ -2,7 +2,7 @@
 layout: page
 sidebar: false
 aside: false
-title: 結晶方位・極点図計算
+title: 結晶方位と極点図
 description: 試料面と面内の基準方向を指定し、単結晶の極点図を描きます。二つの面や方向を重ねて、角度と面間隔を調べられます。
 toolPath: /tools/pole-figure
 ---

@@ -2,7 +2,7 @@
 layout: page
 sidebar: false
 aside: false
-title: 表皮深さ計算
+title: 表皮深さの計算
 description: 周波数、抵抗率または導電率、比透磁率から、交流電流が導体に浸透する深さを求めます。
 tool: skin-depth
 ---

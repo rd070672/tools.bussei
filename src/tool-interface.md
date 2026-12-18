@@ -2,7 +2,7 @@
 layout: page
 sidebar: false
 aside: false
-title: 結晶界面設計
+title: 結晶界面のモデリング
 description: 基板と薄膜の結晶面を選び、面内の格子ミスマッチを比較します。接合モデルと参照用のスラブを CIF・POSCAR で保存できます。
 toolPath: /tools/interface
 ---

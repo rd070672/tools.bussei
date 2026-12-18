@@ -2,7 +2,7 @@
 layout: page
 sidebar: false
 aside: false
-title: Clebsch–Gordan係数計算
+title: Clebsch–Gordan係数の計算
 description: 二つの角運動量の合成係数とその二乗を求めます。X線磁気円二色性（XMCD）の例では、L₃・L₂ 端の偏光とスピンごとの遷移を比較できます。
 toolPath: /tools/clebsch-gordan
 ---

@@ -17,11 +17,13 @@ const close=(x,y,tol=1e-8)=>assert.ok(Math.abs(x-y)<=tol,String(x)+' vs '+y)
 test('Tools の順序と分野',()=>{
   assert.equal(tools[1].link,'/tools/fmr')
   assert.deepEqual(groups.flatMap(g=>g.items),tools)
-  assert.deepEqual(groups.map(g=>g.text),['単位換算・物性計算','物性データ検索','材料解析・実験設計'])
+  assert.deepEqual(groups.map(g=>g.text),['磁性・電磁気','X線分光・光電子分光','結晶構造・回折','薄膜・界面','元素・組成・熱力学'])
   assert.deepEqual(groups.map(g=>g.items.map(t=>t.link.slice(7))),[
-    ['magnetic-units','fmr','magnetostriction','domain-wall','skin-depth','composition'],
-    ['xray','xps','elements','ellingham'],
-    ['crystal/','pole-figure','xrd','tem','interface','film-stress','mixing','binary-phase','xafs','clebsch-gordan','mean-free-path']
+    ['magnetic-units','fmr','magnetostriction','domain-wall','skin-depth'],
+    ['xray','xafs','xps','clebsch-gordan'],
+    ['crystal/','pole-figure','xrd','tem'],
+    ['interface','film-stress','mean-free-path'],
+    ['elements','composition','mixing','binary-phase','ellingham']
   ])
   assert.equal(new Set(tools.map(t=>t.link)).size,21)
 })

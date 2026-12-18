@@ -9,7 +9,7 @@ const visible = computed(() => {
   const words = search.value.normalize('NFKC').trim().toLowerCase().split(/\s+/)
   return groups.filter(g => !category.value || g.text === category.value)
     .map(g => ({ ...g, items: g.items.filter(t => {
-      const text = [t.text,t.summary,t.category,t.link].join(' ').normalize('NFKC').toLowerCase()
+      const text = [t.text,t.summary,t.category,t.keywords,t.link].join(' ').normalize('NFKC').toLowerCase()
       return words.every(word => text.includes(word))
     }) })).filter(g => g.items.length)
 })
@@ -23,8 +23,8 @@ const count = computed(() => visible.value.reduce((sum,group) => sum+group.items
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
         <input type="search" v-model="search" placeholder="ツールを検索　例　XRD、磁化、合金" aria-label="ツールを検索">
       </label>
-      <select v-model="category" aria-label="用途で絞り込み">
-        <option value="">すべての用途</option>
+      <select v-model="category" aria-label="分野で絞り込み">
+        <option value="">すべての分野</option>
         <option v-for="g in groups" :key="g.text">{{ g.text }}</option>
       </select>
       <span role="status">{{ count }} 件</span>

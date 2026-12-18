@@ -63,13 +63,13 @@ export default defineConfig({
       }
     },
     returnToTopLabel: 'ページ上部へ',
-    sidebarMenuLabel: '分野別記事',
-    outline: { label: 'この記事の目次' },
-    docFooter: { prev: '前の記事', next: '次の記事' },
+    sidebarMenuLabel: '分野別ツール',
+    outline: { label: 'このページの目次' },
+    docFooter: { prev: '前のツール', next: '次のツール' },
 
     nav: [
       { text: 'ツール一覧', link: '/' },
-      { text: '用途別', items: toolGroups.map(({text, items}) => ({text, items: items.map(({text,link}) => ({text,link}))})) },
+      { text: '分野別ツール', items: toolGroups.map(({text, items}) => ({text, items: items.map(({text,link}) => ({text,link}))})) },
       { text: 'その他', items: [{text:'運営情報',link:'/about'},{text:'プライバシーポリシー',link:'/privacy'}] }
     ],
     socialLinks: [
@@ -79,7 +79,7 @@ export default defineConfig({
 
     footer: {
       message: '<a href="/about">運営情報</a> <a href="/privacy">プライバシーポリシー</a> <a href="https://bussei.jp/contact">お問い合わせ</a>' ,
-      copyright: '<a href="/about#copyright">© 2026　著作権表示</a>',
+      copyright: '<a href="/about#copyright">© 2026– Bussei.jp. All rights reserved.</a>',
     },
   },
 

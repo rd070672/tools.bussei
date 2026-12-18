@@ -2,8 +2,8 @@
 layout: page
 sidebar: false
 aside: false
-title: 混合エンタルピー計算
-description: 合金の混合エンタルピーを見積もり、指定範囲で最小・最大となる組成を提案します。
+title: 混合エンタルピーの計算
+description: 合金の混合エンタルピーを計算し、指定した組成範囲で最小値と最大値を求めます。
 toolPath: /tools/mixing
 ---
 

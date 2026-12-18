@@ -2,7 +2,7 @@
 layout: page
 sidebar: false
 aside: false
-title: 二元系状態図シミュレーション
+title: 二元系状態図の計算
 description: Ag–Cu 系の状態図で平衡相の組成と割合を調べ、仮想合金の融点や相互作用を変えて相境界を比較します。
 toolPath: /tools/binary-phase
 ---

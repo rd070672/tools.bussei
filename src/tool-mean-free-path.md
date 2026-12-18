@@ -2,7 +2,7 @@
 layout: page
 sidebar: false
 aside: false
-title: 平均自由行程計算
+title: 平均自由行程の計算
 description: 固体中の電子、気体分子、スパッタや MBE で基板に向かう粒子の平均自由行程を見積もります。
 toolPath: /tools/mean-free-path
 ---

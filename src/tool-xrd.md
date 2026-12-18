@@ -2,7 +2,7 @@
 layout: page
 sidebar: false
 aside: false
-title: 粉末XRDシミュレーション
+title: 粉末X線回折（XRD）
 description: 結晶構造とX線の波長から粉末回折パターンを描き、ピークの面指数と面間隔を調べます。
 toolPath: /tools/xrd
 ---

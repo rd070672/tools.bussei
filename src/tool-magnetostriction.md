@@ -2,8 +2,8 @@
 layout: page
 sidebar: false
 aside: false
-title: 磁歪・磁気弾性定数変換
-description: 弾性定数と磁気弾性定数から、指定方向の磁歪と磁気弾性エネルギー密度を求めます。
+title: 磁歪と磁気弾性定数の換算
+description: 弾性定数を使って磁歪定数と磁気弾性定数を相互に換算し、磁気弾性エネルギー密度を求めます。
 toolPath: /tools/magnetostriction
 ---
 

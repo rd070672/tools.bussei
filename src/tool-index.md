@@ -4,11 +4,11 @@ pageClass: series-entrance
 markdownStyles: false
 hero:
   text: Tools | Bussei.jp
-  tagline: "物性値を調べ、材料を計算する。<br>単位換算から結晶構造の可視化まで。"
+  tagline: "物性値の検索と単位換算<br>結晶構造の可視化と回折計算"
 sidebar: false
 aside: false
 title: 物性計算ツール
-description: 単位換算や物性計算、物性データの検索、材料解析や実験設計をブラウザで行えます。
+description: 元素の物性値やX線吸収端の検索、磁化の単位換算、粉末X線回折パターンの計算、結晶構造の可視化ができるツール集です。
 ---
 
 <script setup>

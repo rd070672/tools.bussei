@@ -12,8 +12,8 @@ const visible = computed(() => groups.find(group => group.text === selected.valu
   <section class="home-tools" aria-labelledby="物性計算ツール">
     <div class="tools-heading">
       <h2 id="物性計算ツール"><a :href="withBase('/tools/')">物性計算ツール</a></h2>
-      <select v-model="selected" aria-label="物性計算ツールを用途で絞り込む">
-        <option value="">すべての用途</option>
+      <select v-model="selected" aria-label="物性計算ツールを分野で絞り込む">
+        <option value="">すべての分野</option>
         <option v-for="group in groups" :key="group.text" :value="group.text">{{ group.text }}</option>
       </select>
     </div>

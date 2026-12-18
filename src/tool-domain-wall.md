@@ -2,8 +2,8 @@
 layout: page
 sidebar: false
 aside: false
-title: 磁壁幅・交換長計算
-description: 交換スティフネス、異方性定数、飽和磁化から、磁化の向きが変化する長さを見積もります。
+title: 磁壁幅と交換長の計算
+description: 交換スティフネス、有効磁気異方性定数、飽和磁化から磁壁幅と交換長を求めます。
 tool: domain-wall
 ---
 

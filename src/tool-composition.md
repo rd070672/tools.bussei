@@ -2,7 +2,7 @@
 layout: page
 sidebar: false
 aside: false
-title: at.%⇔wt.%変換
+title: 組成の換算（at.%・wt.%）
 description: 元素と組成を入力し、原子百分率（at.%）と質量百分率（wt.%）を相互に変換します。
 tool: composition
 ---

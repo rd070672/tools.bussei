@@ -214,38 +214,42 @@
   }
 }
 
-/* 一覧リンクを持つツールメニューだけを、分類を分割せずに2列にする。 */
+/* 分野別ツールの5分野を分割せず、上から下へ2列に並べる。 */
 @media (min-width: 768px) {
-  .VPNavBarMenu .menu:has(.VPMenuLink > a[href="/tools/"]) {
-    right: 50%;
-    translate: 50% 0;
+  .VPNavBarMenu .VPMenu:has(> .items > .VPMenuGroup) {
+    width: min(558px, 67vw);
+    max-height: calc(100dvh - var(--vp-layout-top-height) - var(--vp-nav-height));
+    padding: 14px 12px;
   }
 
-  .VPNavBarMenu .VPMenu:has(a[href="/tools/"]) > .items {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: min(500px, 70vw);
+  .VPNavBarMenu .items:has(> .VPMenuGroup) {
+    columns: 2;
+    column-gap: 24px;
+    column-rule: 1px solid var(--vp-c-divider);
   }
 
-  .VPNavBarMenu .items:has(a[href="/tools/"]) > .VPMenuLink {
-    grid-column: 1 / -1;
-    padding-bottom: 6px;
-  }
-
-  .VPNavBarMenu .items:has(a[href="/tools/"]) > .VPMenuGroup {
+  .VPNavBarMenu .items > .VPMenuGroup {
+    break-inside: avoid;
     margin: 0;
-    padding: 6px 0 0;
+    padding: 0;
+    border: none;
   }
 
-  .VPNavBarMenu .items:has(a[href="/tools/"]) > .VPMenuGroup:last-child {
-    grid-column: 2;
-    grid-row: 2 / 4;
-    border-left: 1px solid var(--vp-c-divider);
+  .VPNavBarMenu .items > .VPMenuGroup + .VPMenuGroup {
+    margin-top: 14px;
   }
 
-  .VPNavBarMenu .items:has(a[href="/tools/"]) :is(.link, .title) {
-    line-height: clamp(24px, calc((100vh - 114px) / 13), 32px);
+  .VPNavBarMenu .VPMenuGroup :is(.link, .title) {
+    padding: 0 8px;
+    line-height: clamp(26px, calc((100dvh - 170px) / 15), 32px);
     white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .VPNavBarMenu .VPMenuGroup .title {
+    color: var(--vp-c-brand-1);
+    font-size: 13px;
+    font-weight: 650;
   }
 }
 

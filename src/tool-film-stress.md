@@ -2,8 +2,8 @@
 layout: page
 sidebar: false
 aside: false
-title: 薄膜応力・反り計算
-description: 成膜前後の反りから引張・圧縮と成膜時の応力を推定し、熱膨張差や熱処理による変化を調べます。
+title: 薄膜応力と基板の反り
+description: 成膜前後の基板の反りから薄膜の面内応力を求め、熱処理による変化を見積もります。
 toolPath: /tools/film-stress
 ---
 

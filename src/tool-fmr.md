@@ -2,8 +2,8 @@
 layout: page
 sidebar: false
 aside: false
-title: FMR・ダンピング定数解析
-description: 強磁性共鳴の磁場と周波数を換算し、磁場掃引の線幅からダンピング定数 α を求めます。
+title: 強磁性共鳴（FMR）の解析
+description: 共鳴磁場や共鳴周波数を計算し、線幅の周波数依存性からダンピング定数 α を求めます。
 toolPath: /tools/fmr
 ---
 

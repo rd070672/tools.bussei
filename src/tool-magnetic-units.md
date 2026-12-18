@@ -2,8 +2,8 @@
 layout: page
 sidebar: false
 aside: false
-title: 磁化・磁場単位変換
-description: 磁化 M、磁場 H、磁束密度 B を選び、SI 単位と CGS 単位の間で換算します。
+title: 磁化・磁場の単位換算
+description: 磁化、磁場、磁束密度の値を SI 単位系と CGS 単位系の間で換算します。
 tool: magnetic-units
 ---
 
