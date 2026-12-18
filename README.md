@@ -24,7 +24,7 @@
 
 画面と計算処理は `.vitepress/theme/tools/Fmr.vue` とその参照先、一覧の表示名と検索用の要約は `.vitepress/theme/tools/menu.mjs` で管理します。計算を変更する場合は対応するテストも更新します。ポータルには先頭3分野の各先頭ツールが表示されます。
 
-`npm.cmd run docs:dev` で実際の入力・表示を確認後に Ctrl+C で停止し、`.\up` を実行します。親フォルダでは `.\bussei\up-all --check` と `.\bussei\up-all` で4サイトをまとめて確認・送信できます。
+`npm.cmd run docs:dev` で実際の入力・表示を確認後に Ctrl+C で停止し、`.\up` を実行します。親フォルダでは `.\bussei\up-all --check` と `.\bussei\up-all` で5サイトをまとめて確認・送信できます。
 
 背景と共有画像は `src/public/images/top26.png` です。未配置の間は従来の背景が表示されます。
 

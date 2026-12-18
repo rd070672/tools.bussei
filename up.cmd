@@ -1,5 +1,6 @@
 @echo off
 setlocal
+set "GIT_PAGER=cat"
 cd /d "%~dp0" || exit /b 1
 set "DEPS=%USERPROFILE%\.cache\codex-runtimes\codex-primary-runtime\dependencies"
 where git >nul 2>&1 || set "PATH=%DEPS%\native\git\cmd;%PATH%"
