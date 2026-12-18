@@ -1,45 +1,65 @@
 <script setup>
-import { ref, computed } from 'vue'
-import { useData } from 'vitepress'
+import { computed, ref } from 'vue'
 import { groups } from './menu.mjs'
 import ToolCards from './ToolCards.vue'
 
 const search = ref('')
+const category = ref('')
 const visible = computed(() => {
-  const term = search.value.trim().normalize('NFKC').toLowerCase()
-  return groups.map(g => ({ ...g, items: g.items.filter(t =>
-    [t.text,t.summary,t.category,t.link].join(' ').normalize('NFKC').toLowerCase().includes(term)
-  ) })).filter(g => g.items.length)
+  const words = search.value.normalize('NFKC').trim().toLowerCase().split(/\s+/)
+  return groups.filter(g => !category.value || g.text === category.value)
+    .map(g => ({ ...g, items: g.items.filter(t => {
+      const text = [t.text,t.summary,t.category,t.link].join(' ').normalize('NFKC').toLowerCase()
+      return words.every(word => text.includes(word))
+    }) })).filter(g => g.items.length)
 })
-const { frontmatter } = useData()
+const count = computed(() => visible.value.reduce((sum,group) => sum+group.items.length,0))
 </script>
 
 <template>
-  <main class="physics-tool">
-    <header class="tool-hero">
-      <div class="tool-wrap">
-        <p class="tool-label">Tools</p>
-        <h1>{{ frontmatter.title }}</h1>
-        <p class="tool-desc">{{ frontmatter.description }}</p>
-      </div>
-        <div class="tool-wrap"><input v-model="search" type="search" aria-label="ツールを検索" placeholder="ツールを検索　例　XRD、磁化、合金"></div>
-    </header>
-    <div class="tool-wrap tool-body">
-      <section v-for="group in visible" :key="group.text">
-        <h2>{{ group.text }}</h2>
-        <ToolCards :items="group.items" />
-      </section>
-      <p v-if="!visible.length" role="status">該当するツールはありません。</p>
+  <main class="bussei-frame catalog">
+    <div class="filter">
+      <label>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
+        <input type="search" v-model="search" placeholder="ツールを検索　例　XRD、磁化、合金" aria-label="ツールを検索">
+      </label>
+      <select v-model="category" aria-label="用途で絞り込み">
+        <option value="">すべての用途</option>
+        <option v-for="g in groups" :key="g.text">{{ g.text }}</option>
+      </select>
+      <span role="status">{{ count }} 件</span>
     </div>
+    <section v-for="group in visible" :key="group.text">
+      <h2>{{ group.text }}</h2>
+      <ToolCards :items="group.items" />
+    </section>
+    <p v-if="!visible.length">
+      該当するツールがありません。
+      <button type="button" @click="search='';category=''">条件をクリア</button>
+    </p>
   </main>
 </template>
 
-<style scoped src="./tools.css"></style>
 <style scoped>
-input {margin-top:20px; width:min(100%,520px); padding:12px 18px; border-radius:12px; background:var(--vp-c-bg);color:var(--vp-c-text-1); border:1px solid var(--vp-c-divider)}
-input:focus {outline:3px solid #c4b5fd}
-p[role] {color:white}
-section + section {margin-top:34px}
-h2 {font-size:20px;line-height:30px;font-weight:650;margin-bottom:14px}
-section:first-child h2 {color:white}
+.catalog {position:relative;margin-top:-48px}
+.filter {display:flex;gap:16px;align-items:center;background:var(--vp-c-bg);border:1px solid var(--vp-c-divider);box-shadow:0 8px 26px #13284e10;padding:22px;border-radius:18px}
+label {position:relative;flex:1;min-width:0}
+svg {width:20px;position:absolute;top:14px;left:14px;stroke:currentColor;stroke-width:1.7;fill:none}
+input,select {background:var(--vp-c-bg-soft);color:var(--vp-c-text-1);height:48px;border:1px solid var(--vp-c-divider);border-radius:11px;font-size:16px;padding:0 14px}
+select {appearance:auto;cursor:pointer;min-width:230px}
+input {width:100%;padding-left:44px}
+input:focus,select:focus {outline:2px solid var(--accent);outline-offset:2px}
+span {min-width:60px;text-align:center;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+h2 {font-size:21px;line-height:1.45;font-weight:700;display:flex;align-items:center;gap:12px;margin:36px 0 16px}
+h2::before {content:"";display:block;width:4px;height:21px;background:var(--accent);border-radius:3px}
+p {margin-top:38px}
+button {color:var(--vp-c-brand-1);font-weight:600;text-decoration:underline}
+@media(max-width:767px){
+  .filter {flex-wrap:wrap;padding:14px;gap:12px}
+  label {flex:0 0 100%} select {min-width:0;flex:1;width:100%}
+  input {padding-left:34px;padding-right:6px}svg{width:17px;left:10px}
+  input::placeholder {font-size:13px}
+  h2{font-size:19px;margin-top:28px}
+  .catalog{margin-top:-40px}
+}
 </style>

@@ -5,12 +5,12 @@
   padding-bottom: 68px;
 }
 .tool-wrap {
-  width: min(100% - 64px, 1000px);
+  width: var(--series-width);
   margin: 0 auto;
 }
 .tool-hero {
   padding: 52px 0 82px;
-  background: linear-gradient(95deg, #0d1830ed, #0e203b85), url('../images/crystal.jpg') center 74% / cover;
+  background: linear-gradient(95deg, #0d1830ed, #0e203b85), var(--cover) center / cover;
   color: #fff;
 }
 .tool-label { font-size: 14px; font-weight: 600; color: #dae3ff; }
@@ -138,7 +138,7 @@ nav a span { color: var(--accent); }
   nav a { padding: 14px; font-size: 14px; }
 }
 @media (max-width: 767px) {
-  .tool-wrap { width: min(100% - 32px, 560px); }
+
   .tool-hero { padding: 28px 0 60px; }
   .tool-body { margin-top: -34px; }
   .tool-desc { font-size: 14px; }

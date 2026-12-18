@@ -12,6 +12,16 @@
 - 原理、単位、適用条件、出典を明記し、.vitepress/theme/connections.json に Notes の対応ページを登録します。公開データとライセンスは src/public/tools/ にあります。
 - tests/ に既知解、単位換算、境界条件を追加し、`node --test tests/*.test.mjs` で確認してください。`.\up` はテスト後に送信します。
 
+## 計算例・演習の修正
+
+例えば [FMR](src/tool-fmr.md) の場合、`<Fmr>` と `</Fmr>` の間で原理や演習の Markdown を編集します。入力条件と単位、読み取る値、比較用の基準値を併記してください。線幅の傾き 0.5 mT/GHz と磁気回転比 28 GHz/T なら、ダンピング定数の基準値は 0.007 です。
+
+画面と計算処理は `.vitepress/theme/tools/Fmr.vue` とその参照先、一覧の表示名と検索用の要約は `.vitepress/theme/tools/menu.mjs` で管理します。計算を変更する場合は対応するテストも更新します。ポータルには先頭3分野の各先頭ツールが表示されます。
+
+`npm.cmd run docs:dev` で実際の入力・表示を確認後に Ctrl+C で停止し、`.\up` を実行します。親フォルダでは `.\bussei\up-all --check` と `.\bussei\up-all` で4サイトをまとめて確認・送信できます。
+
+背景と共有画像は `src/public/images/top26.png` です。未配置の間は従来の背景が表示されます。
+
 ## ビルドと公開
 
 Node.js 24 と npm を使用します。PowerShell で以下を実行します。

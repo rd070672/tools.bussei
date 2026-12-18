@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { defineConfig } from 'vitepress'
 import { mathRendering } from './math-cache.mjs'
 import { groups as toolGroups } from './theme/tools/menu.mjs'
@@ -5,6 +6,8 @@ import { groups as toolGroups } from './theme/tools/menu.mjs'
 const siteName = 'Tools | Bussei.jp'
 const siteOrigin = 'https://tools.bussei.jp'
 const math = mathRendering()
+const cover = existsSync(new URL('../src/public/images/top26.png', import.meta.url))
+  ? '/images/top26.png' : '/images/crystal.jpg'
 export default defineConfig({
 
   base: '/',
@@ -31,10 +34,11 @@ export default defineConfig({
   },
 
   head: [
+    ['style', {}, ':root{--cover:url("' + cover + '")}'],
     ['meta', { property: 'og:type', content: 'website' }],
     ["link", { rel: "icon", type: "image/svg+xml", href: "/bussei.svg" }],
 
-    ["meta", { property: "og:image", content: siteOrigin + '/images/crystal.jpg' }],
+    ["meta", { property: "og:image", content: siteOrigin + cover }],
     ["meta", { property: "og:site_name", content: siteName }],
   ],
 

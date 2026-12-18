@@ -21,7 +21,7 @@ async function togglePreview(event) {
 
 <template>
   <div ref="cards" class="cards" :class="{ home }" :id="home ? 'home-tool-cards' : undefined">
-    <a v-for="(item, index) in items" :key="item.link" :href="withBase(item.link)"
+    <a v-for="(item, index) in items" :key="item.link" :href="withBase(item.link)" :title="item.text + ' — ' + item.summary"
       :class="{ 'past-preview': home && !expanded && index >= previewCount }">
       <span v-if="home" class="category">{{ item.category }}</span>
       <h3>{{ item.text }}</h3>
@@ -132,5 +132,20 @@ async function togglePreview(event) {
   .cards a::after { top: 15px; right: 16px; }
   .cards h3 { margin-bottom: 6px; }
   .category { margin-bottom: 4px; }
+}
+/* Keep all category grids on the same rhythm, including filtered results. */
+.cards:not(.home) {gap:clamp(16px,1.8vw,24px)}
+.cards:not(.home) a {background:var(--vp-c-bg);box-shadow:0 4px 14px #18153708;min-width:0}
+.cards:not(.home) a::after {content:'↗';font-weight:500}
+.cards:not(.home) :is(h3,p) {display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;text-overflow:ellipsis;overflow-wrap:anywhere}
+.cards:not(.home) h3 {height:2lh;-webkit-line-clamp:2;text-wrap:pretty}
+.cards:not(.home) p {height:3lh;-webkit-line-clamp:3;font-size:15px}
+@media(min-width:1200px) {
+  .cards:not(.home) h3 {height:1lh;-webkit-line-clamp:1}
+}
+@media(max-width:570px) {
+  .cards:not(.home) {gap:12px}
+  .cards:not(.home) h3 {font-size:16px;height:1lh;-webkit-line-clamp:1}
+  .cards:not(.home) p {height:2lh;-webkit-line-clamp:2;font-size:14px}
 }
 </style>
