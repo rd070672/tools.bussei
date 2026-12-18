@@ -22,7 +22,7 @@ function save(){
 }
 </script>
 <template>
-  <LabPanel label="測定条件" :result="r" @reset="v=defaults(); fitMode=true">
+  <LabPanel :confirm-reset="v.data !== defaults().data ? '入力した線幅データを消去し、最初の例に戻しますか？' : ''" label="測定条件" :result="r" @reset="v=defaults(); fitMode=true">
     <template #input>
       <div class="switch">
         <button :aria-pressed="fitMode" @click="fitMode=true">線幅から α</button>

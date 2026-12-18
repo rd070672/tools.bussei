@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useData } from 'vitepress'
+import ToolGuide from './ToolGuide.vue'
 import ToolFooter from './ToolFooter.vue'
 import PeriodicTable from './PeriodicTable.vue'
 import data from './xray-data.json'
@@ -52,6 +53,7 @@ function selectRay(item) {
       </div>
     </header>
     <main class="tool-wrap tool-body">
+      <ToolGuide @reset="number=26; unit='eV'; edgeId='K'; rayId='Ka1'" />
       <section class="periodic" aria-label="元素の選択">
         <div class="bar">
           <select aria-label="原子番号と元素名" v-model.number="selectedNumber">

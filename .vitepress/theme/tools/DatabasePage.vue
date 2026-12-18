@@ -1,6 +1,8 @@
 <script setup>
 import { useData } from 'vitepress'
+import ToolGuide from './ToolGuide.vue'
 import ToolFooter from './ToolFooter.vue'
+defineEmits(['reset'])
 const { frontmatter }=useData()
 </script>
 
@@ -14,6 +16,7 @@ const { frontmatter }=useData()
       </div>
     </header>
     <main class="tool-wrap tool-body">
+      <ToolGuide @reset="$emit('reset')" />
       <slot />
       <div class="vp-doc notes"><slot name="notes" /></div>
       <ToolFooter />

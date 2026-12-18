@@ -1,11 +1,19 @@
 <script setup>
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useData } from 'vitepress'
+import ToolGuide from './ToolGuide.vue'
 import ToolFooter from './ToolFooter.vue'
 
 defineProps({ source: String })
 const { frontmatter, isDark } = useData()
 const panel = ref()
+const generation = ref(0)
+const guide = ref()
+const warning = ref('')
+function restore() {
+  warning.value = ''
+  generation.value++
+}
 const height = ref(820)
 const loaded = ref(false)
 function setTheme() {
@@ -13,6 +21,8 @@ function setTheme() {
 }
 function fit(event) {
   if (event.source !== panel.value?.contentWindow) return
+  if (event.data?.hasFile) warning.value = '読み込んだ構造を画面から外します。元のファイルは変更されません。初期状態に戻しますか？'
+  if (event.data?.requestReset) guide.value?.restore()
   const h = event.data?.height
   if (Number.isInteger(h) && h > 0) height.value = h + 2
 }
@@ -34,7 +44,8 @@ onBeforeUnmount(() => window.removeEventListener('message', fit))
       </div>
     </header>
     <main class="tool-wrap tool-body">
-      <iframe v-if="loaded" ref="panel" :srcdoc="source" :height="height" :title="frontmatter.title"
+      <ToolGuide ref="guide" :confirm-reset="warning" @reset="restore" />
+      <iframe v-if="loaded" :key="generation" ref="panel" :srcdoc="source" :height="height" :title="frontmatter.title"
         sandbox="allow-scripts allow-downloads" @load="setTheme"></iframe>
       <div class="vp-doc notes"><slot /></div>
       <ToolFooter />

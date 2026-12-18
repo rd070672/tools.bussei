@@ -36,6 +36,15 @@ onMounted(()=>{
 })
 onBeforeUnmount(()=>observer?.disconnect())
 
+function restore() {
+  query.value=''
+  family.value=''
+  basis.value='atom'
+  temperature.value=800
+  reference.value=presets['鉄の C・O・N'][0]
+  change(presets['鉄の C・O・N'])
+  notice.value=''
+}
 function change(ids) {
   chosen.value=[...ids]
   if(!ids.includes(reference.value))reference.value=ids[0]
@@ -67,7 +76,7 @@ function download() {
 </script>
 
 <template>
-  <DatabasePage>
+  <DatabasePage @reset="restore">
     <section class="panel chart">
       <div class="bar">
         <h2>標準生成ギブズエネルギー</h2>

@@ -6,6 +6,7 @@ import { modes, meanPath } from './path.mjs'
 const mode=ref('imfp'), v=ref({})
 const examples={'スパッタ':{pressure:0.5,length:80},'MBE':{pressure:1e-7,length:250}}
 function reset(){
+  mode.value='imfp'
   for(const [id,s] of Object.entries(modes)) v.value[id]=Object.fromEntries(s.fields.map(([k,,x])=>[k,x]))
 }
 reset()

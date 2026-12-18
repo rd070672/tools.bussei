@@ -1,0 +1,53 @@
+<script setup>
+import { computed, ref } from 'vue'
+import { useData } from 'vitepress'
+import ResetButton from './ResetButton.vue'
+defineProps({ confirmReset: String })
+defineEmits(['reset'])
+const button = ref()
+defineExpose({ restore: () => button.value.restore() })
+const { frontmatter } = useData()
+const id = computed(() => frontmatter.value.tool || frontmatter.value.toolPath?.split('/').filter(Boolean).at(-1))
+const tips = {
+  'magnetic-units': 'まず磁化 M、磁場 H、磁束密度 B のどれを換算するか選びます。質量あたりの磁化と体積あたりの磁化の換算には密度が必要です。',
+  'domain-wall': '交換スティフネスと飽和磁化を固定し、有効異方性定数だけを変えると、磁壁幅の変化を比較できます。',
+  'skin-depth': '抵抗率と比透磁率を変えずに周波数を 1 MHz から 4 MHz にすると、表皮深さは半分になります。',
+  composition: '最初の例は Fe 75 at.%、Ni 25 at.% です。換算後の質量比を逆変換すると、元の原子比を確認できます。',
+  fmr: '「線幅から α」では、周波数（GHz）と線幅を 2 列で貼り付けます。線幅の定義と単位は測定条件に合わせてください。',
+  magnetostriction: '先に結晶系を選び、次に材料定数を入力します。結晶系を変えると入力値がその結晶系の計算例に戻ります。',
+  'mean-free-path': 'XPS の光電子には「非弾性散乱」、金属の電気伝導には「伝導電子」を選びます。成膜時の圧力の影響は「成膜粒子」で調べられます。',
+  'film-stress': '成膜前後の反りを同じ符号規約で入力します。基板の厚さは µm、膜厚は nm で指定してください。',
+  mixing: '初期組成の Fe–Ni–Cu 合金で各元素の割合を変え、混合エンタルピーの符号と大きさを比較できます。',
+  'binary-phase': 'Ag–Cu 系で Cu の濃度を固定し、温度を変えてみてください。二相域では各相の組成と相分率を確認できます。',
+  xafs: '最初の例は酸化鉄の Fe K 吸収端です。測定方法を選び、試料の組成と測定する吸収端を確認してください。',
+  xray: '周期表で元素を選ぶと、吸収端と蛍光 X 線のエネルギーを確認できます。表示単位は eV と keV で切り替えられます。',
+  xps: '結合エネルギーの逆引きには、例えば 710.8 eV を入力します。候補が複数あるときは、ほかのピークと照合してください。',
+  'clebsch-gordan': 'XMCD の例では、円偏光の向きを切り替えて遷移強度を比較できます。一般の角運動量の合成には量子数を指定します。',
+  elements: '周期表から元素を選び「比較用に固定」を押すと、別の元素に切り替えても物性値を並べて比較できます。',
+  ellingham: 'まず反応を選び、比較したい温度を指定します。値を読み比べるときは、何を 1 mol とするかを確認してください。',
+  'pole-figure': '表示例を選んでから面指数を変えると、極点の配置がどう変わるかを確認できます。',
+  crystal: 'CIF や POSCAR を読み込むか、格子と原子位置を入力します。構造を回転させて原子の並びを確認できます。',
+  xrd: '結晶構造を指定し、実験に使った X 線の波長を選びます。波長を変えると同じ面の回折角がどう変わるかを比較できます。',
+  tem: '結晶構造を指定し、電子線の入射方向を変えてみてください。実空間の原子配列と回折斑点の対応を確認できます。',
+  interface: '基板と薄膜の材料、接合する結晶面を順に選び、面内の格子不整合を比較します。'
+}
+</script>
+
+<template>
+  <div class="tool-guide">
+    <span>{{ tips[id] }}</span>
+    <ResetButton ref="button" :confirm-reset="confirmReset" @reset="$emit('reset')" />
+  </div>
+</template>
+
+<style scoped>
+.tool-guide {
+  display:flex; align-items:center; justify-content:space-between; gap:12px 24px;
+  margin-bottom:16px; padding:14px 20px; font-size:14px; line-height:1.75;
+  color:var(--vp-c-text-2); background:var(--vp-c-bg); border:1px solid var(--vp-c-divider);
+  border-radius:12px;
+}
+@media(max-width:680px) {
+  .tool-guide {flex-direction:column;align-items:flex-start;padding:14px}
+}
+</style>

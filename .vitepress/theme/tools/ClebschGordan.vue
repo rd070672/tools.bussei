@@ -41,7 +41,7 @@ function save() {
 </script>
 
 <template>
-  <DatabasePage>
+  <DatabasePage @reset="general=false; state={...examples[0]}; beam=initial()">
     <section class="panel cg">
       <div class="switch">
         <button :aria-pressed="!general" @click="general=false">XMCD と偏光</button>
@@ -51,7 +51,6 @@ function save() {
         <div>
           <div class="bar">
             <h2>{{ general?'量子数の設定':'2p → 3d の遷移' }}</h2>
-            <button class="action" @click="general?state={...examples[0]}:beam=initial()">RESET</button>
           </div>
           <template v-if="general">
             <div class="group">

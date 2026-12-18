@@ -22,6 +22,16 @@ export function structureFrame(name) {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <style>${css}</style></head><body>${html}
 <script>
+for (const type of ['change','drop']) {
+  document.addEventListener(type, event => {
+    if (event.target.files?.length || event.dataTransfer?.files.length) parent.postMessage({hasFile:true}, '*')
+  }, true)
+}
+document.addEventListener('click', event => {
+  if (!event.target.closest('#reset, #clear')) return
+  event.stopImmediatePropagation()
+  parent.postMessage({requestReset:true}, '*')
+}, true)
 new ResizeObserver(()=>parent.postMessage({height:document.body.offsetHeight}, '*')).observe(document.body)
 window.addEventListener('message', e=>{
   if(e.source!==parent || typeof e.data?.dark!=='boolean')return

@@ -18,7 +18,7 @@ function toggle(n) {
 }
 </script>
 <template>
-  <DatabasePage>
+  <DatabasePage @reset="z=26; metric='melt'; pins=[]">
     <PeriodicTable v-model="z" :elements="map.elements">
       <select v-model="metric" aria-label="周期表に表示する物性" class="metric">
         <option v-for="[key,label,unit] in properties" :key="key" :value="key">{{ label }}{{ unit ? `（${unit}）` : '' }}</option>

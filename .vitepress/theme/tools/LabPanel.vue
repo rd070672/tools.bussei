@@ -1,8 +1,9 @@
 <script setup>
 import { useData } from 'vitepress'
+import ToolGuide from './ToolGuide.vue'
 import ToolFooter from './ToolFooter.vue'
 const { frontmatter } = useData()
-defineProps({ result: Object, label: String })
+defineProps({ result: Object, label: String, confirmReset: String })
 defineEmits(['reset'])
 </script>
 
@@ -16,9 +17,10 @@ defineEmits(['reset'])
       </div>
     </header>
     <main class="tool-wrap tool-body">
+      <ToolGuide @reset="$emit('reset')" :confirm-reset="confirmReset" />
       <div class="workbench">
         <section class="editor">
-          <div class="bar"><h2>{{ label }}</h2><button class="action" @click="$emit('reset')">RESET</button></div>
+          <div class="bar"><h2>{{ label }}</h2></div>
           <slot name="input" />
         </section>
         <section class="answers">

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { groups } from './menu.mjs'
+import { groups, tools } from './menu.mjs'
 import ToolCards from './ToolCards.vue'
 
 const search = ref('')
@@ -21,21 +21,21 @@ const count = computed(() => visible.value.reduce((sum,group) => sum+group.items
     <div class="filter">
       <label>
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
-        <input type="search" v-model="search" placeholder="ツールを検索　例　XRD、磁化、合金" aria-label="ツールを検索">
+        <input ref="keyword" type="search" v-model="search" placeholder="ツールを検索　例　XRD、磁化、合金" aria-label="ツールを検索">
       </label>
       <select v-model="category" aria-label="分野で絞り込み">
         <option value="">すべての分野</option>
         <option v-for="g in groups" :key="g.text">{{ g.text }}</option>
       </select>
-      <span role="status">{{ count }} 件</span>
+      <span role="status">{{ count }}<template v-if="search || category"> / {{ tools.length }}</template> 件</span>
+      <button v-if="search || category" type="button" @click="search='';category=''; $refs.keyword.focus()">条件をクリア</button>
     </div>
     <section v-for="group in visible" :key="group.text">
       <h2>{{ group.text }}</h2>
       <ToolCards :items="group.items" />
     </section>
     <p v-if="!visible.length">
-      該当するツールがありません。
-      <button type="button" @click="search='';category=''">条件をクリア</button>
+      該当するツールがありません。検索語を短くするか、「すべての分野」で検索してください。
     </p>
   </main>
 </template>
@@ -53,8 +53,9 @@ span {min-width:60px;text-align:center;font-size:15px;font-weight:600;font-varia
 h2 {font-size:21px;line-height:1.45;font-weight:700;display:flex;align-items:center;gap:12px;margin:36px 0 16px}
 h2::before {content:"";display:block;width:4px;height:21px;background:var(--accent);border-radius:3px}
 p {margin-top:38px}
-button {color:var(--vp-c-brand-1);font-weight:600;text-decoration:underline}
+button {min-height:40px;padding:6px 10px;border-radius:8px;background:var(--vp-c-brand-soft);font-size:14px;color:var(--vp-c-brand-1);font-weight:600;text-decoration:underline}
 @media(max-width:767px){
+  button {width:100%}
   .filter {flex-wrap:wrap;padding:14px;gap:12px}
   label {flex:0 0 100%} select {min-width:0;flex:1;width:100%}
   input {padding-left:34px;padding-right:6px}svg{width:17px;left:10px}

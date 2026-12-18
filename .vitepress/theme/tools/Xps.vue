@@ -32,7 +32,7 @@ const left=v=>(1-v/axis.value)*100+'%'
 const gas=computed(()=>gasReference(atom.value.symbol))
 </script>
 <template>
-  <DatabasePage>
+  <DatabasePage @reset="z=26; photon=1486.6; peak=''; tolerance=1; focus=null">
     <PeriodicTable :model-value="z" @update:model-value="z=$event; focus=null" :elements="atoms">
       <select class="photon" v-model.number="photon" aria-label="励起X線">
         <option :value="1486.6">Al Kα　1486.6 eV</option>
@@ -42,7 +42,7 @@ const gas=computed(()=>gasReference(atom.value.symbol))
     <section class="panel">
       <div class="bar">
         <h2>ピークから逆引き</h2>
-        <button class="action" @click="peak=''; tolerance=1; focus=null">クリア</button>
+        <button class="action" @click="peak=''; tolerance=1; focus=null">逆引きだけクリア</button>
       </div>
       <p class="hint">許容差はピーク位置の前後に取る幅です。通常の内殻 XPS で識別しにくい H・He は逆引きから除きます。</p>
       <div class="inputs">

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useData } from 'vitepress'
+import ToolGuide from './ToolGuide.vue'
 import ToolFooter from './ToolFooter.vue'
 import { weights } from './weights.mjs'
 import { units, numberOf, magnetic, wall, skin, composition } from './physics.mjs'
@@ -106,11 +107,11 @@ async function copy() {
       </div>
     </header>
     <main class="tool-wrap tool-body">
+      <ToolGuide @reset="reset" />
       <div class="workbench">
         <section class="editor" aria-label="入力条件">
           <div class="bar">
             <h2>入力条件</h2>
-            <button type="button" class="action" @click="reset">入力例に戻す</button>
           </div>
           <div v-if="modes" class="switch" role="group" aria-label="計算の種類">
             <button v-for="(name, key) in modes" :key="key" type="button"

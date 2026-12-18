@@ -39,12 +39,11 @@ function exportPoles() {
 </script>
 
 <template>
-  <DatabasePage>
+  <DatabasePage @reset="form=example(); hover=null">
     <div class="workbench poles">
       <section class="editor">
         <div class="bar">
           <h2>結晶と試料の向き</h2>
-          <button class="action" @click="form=example()">RESET</button>
         </div>
         <div class="group">
           <button v-for="(item,i) in presets" :key="item.name" class="chip" @click="form=example(i)">{{ item.name }}</button>
