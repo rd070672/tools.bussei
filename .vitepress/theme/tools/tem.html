@@ -1,0 +1,100 @@
+<section id="tem">
+<div class="heading"><h2>電子線の入射条件</h2><button id="demoTEM">酸素空孔の例</button></div>
+<div class="toolbar" id="zones">
+<strong>晶帯軸</strong>
+<button data-zone="0 0 1">[001]</button><button data-zone="1 0 0">[100]</button>
+<button data-zone="0 1 0">[010]</button><button data-zone="1 1 0">[110]</button><button data-zone="1 1 1">[111]</button>
+</div>
+<div class="toolbar">
+<label for="uvw">任意の [uvw]</label><input id="uvw" value="0 0 1" autocomplete="off" spellcheck="false">
+<button id="applyZone">方位を適用</button>
+</div>
+<p class="hint">表示セルを基準に、整数3個を空白で区切ります。下の立体図もこの方位に合わせます。</p>
+<div class="settings">
+<label>加速電圧（kV）<input id="kv" type="number" min="20" max="1000" value="200"></label>
+<label>カメラ長（mm）<input id="length" type="number" min="1" max="10000" value="500"></label>
+<label>回折半径上限（Å⁻¹）<input id="radius" type="number" min="0.1" max="3" step="0.1" value="1.2"></label>
+</div>
+<p class="hint" id="beam"></p>
+<p class="warning" role="alert" id="temError" hidden></p>
+<div id="microscope">
+<h2>実空間像</h2>
+<div class="switch" id="method">
+<button data-mode="column" aria-pressed="true">原子列（HAADF近似）</button>
+<button data-mode="phase" aria-pressed="false">TEM位相像</button>
+</div>
+<div class="settings">
+<label>視野（Å）<input id="span" type="number" min="2" max="150" step="1" value="16"></label>
+<label id="blur">ぼけの半値幅（Å）<input id="width" type="number" min="0.3" max="3" step="0.1" value="0.8"></label>
+<label class="phase" hidden>焦点ずれ（nm）<input id="focus" type="number" min="-500" max="500" value="40" step="1"></label>
+<label class="phase" hidden>球面収差（mm）<input id="cs" type="number" min="-5" max="5" step="0.1" value="0.5"></label>
+</div>
+<div class="toolbar options">
+<label><input id="rings" type="checkbox" checked>空孔のある原子列を囲む</label>
+<button id="fitTEM">視野を自動調整</button>
+</div>
+<p class="hint" id="methodNote"></p>
+<div class="switch comparison" aria-label="実空間像の切り替え"></div>
+<div class="triptych" id="images"></div>
+<p class="hint changeKey"><i></i>低下 <i></i>増加　差分は欠損後 − 欠損前</p>
+<p id="columnInfo" class="detail" aria-live="polite"></p>
+<p class="hint">像の原子列を選ぶと、同じ列に重なる原子の欠損を確認できます。破線の円は周期的に繰り返されます。</p>
+<h2>電子回折図形</h2>
+<div class="switch comparison" aria-label="電子回折図形の切り替え"></div>
+<div class="triptych" id="patterns"></div>
+<p class="hint changeKey"><i></i>低下 <i></i>増加　同じ明るさの基準で比較。中央は透過波。</p>
+<p id="spotInfo" class="detail" aria-live="polite"></p>
+<p class="hint">スポットを選ぶと対応する面を表示します。強度は前後を通じて最も強い回折波を100とし、フリーデル対を一行にまとめます。</p>
+<div class="toolbar">
+<label>反射の並び順 <select id="sort"><option value="loss">低下が大きい順</option><option value="gain">増加が大きい順</option><option value="bright">強い順</option><option value="spacing">面間隔が広い順</option><option value="distance">実測半径に近い順</option></select></label>
+<label>実測半径（mm）<input id="observed" type="number" min="0" step="any" placeholder="任意"></label>
+</div>
+<div class="spotRow keys"><span>± (h k l)</span><span>d (Å)</span><span>前</span><span>後</span><span>差</span></div>
+<div id="spotRows"></div>
+<div class="toolbar"><button id="moreSpots">さらに表示</button><button id="csv">全反射 CSV</button><button id="imageSave">比較画像 PNG</button></div>
+<p class="hint">運動学的回折と薄い試料の近似による相対比較です。実測半径には中心からの距離を入力してください。半径だけでは指数を一意に決められません。</p>
+</div>
+<section id="epdf">
+  <h2>原子対分布関数（ePDF）</h2>
+  <p class="hint">原子間距離の分布を方位平均で調べます。上の単結晶回折図とは独立した計算です。</p>
+  <div class="switch" id="pdfMode">
+    <button data-pdf="model" aria-pressed="true">構造から計算</button>
+    <button data-pdf="data" aria-pressed="false">実測データ</button>
+  </div>
+  <div id="pdfSource" hidden>
+    <label>Q（Å⁻¹）と信号の2列（CSV・TXT）
+      <input id="pdfFile" type="file" accept=".csv,.txt,.dat,.xy,.gr,.sq,.fq">
+    </label>
+    <label>第2列の信号
+      <select id="pdfKind"><option value="S">構造因子 S(Q)</option><option value="F">還元構造関数 F(Q)</option><option value="intensity">背景補正済み I(Q)</option></select>
+    </label>
+    <p class="hint">Q の昇順に、空白・タブ・カンマ区切りで指定します。先頭の見出し1行と # 以降は読み飛ばします。</p>
+    <div id="pdfScaleGroup" hidden>
+      <label>強度の倍率<input id="pdfScale" type="number" step="any" placeholder="空欄で自動"></label>
+      <p class="hint">方位平均・背景補正を済ませた弾性散乱強度を使います。上の構造の組成を試料に合わせてください。自動では高 Q 側 20% で原子の自己散乱に合わせます。</p>
+    </div>
+  </div>
+  <div class="settings">
+    <label>Q 下限（Å⁻¹）<input id="pdfLo" type="number" step="0.1" min="0" value="0.5"></label>
+    <label>Q 上限（Å⁻¹）<input id="pdfHi" type="number" step="0.5" max="30" value="18"></label>
+    <label>窓関数<select id="pdfWindow"><option value="lorch">Lorch</option><option value="none">なし</option></select></label>
+  </div>
+  <p id="pdfMessage" class="hint" role="status"></p>
+  <div id="pdfOutput" hidden>
+    <div class="toolbar">
+      <select id="pdfPlot" aria-label="表示する関数"><option value="G">原子対分布 G(r)</option><option value="F">還元構造関数 F(Q)</option></select>
+      <label id="pdfDeltaLabel"><input id="pdfDelta" type="checkbox"> 差分のみ</label>
+    </div>
+    <canvas id="pdfGraph" aria-label="原子対分布関数または還元構造関数。下のスライダーで各点の値を確認できます。"></canvas>
+    <input type="range" min="0" step="1" id="pdfCursor" aria-label="読み取る点">
+    <label id="pdfPeakLabel">主な極大（r ≥ 1 Å）
+      <select id="pdfPeaks"></select>
+    </label>
+    <p class="detail" id="pdfValue"></p>
+    <p class="hint">グラフを押すかスライダーで値を読み取れます。有限の Q 範囲による振動を含み、すべての極大が原子対に対応するわけではありません。</p>
+    <div class="toolbar"><button id="pdfPNG">グラフ PNG</button><button id="pdfCSV">表示データ CSV</button></div>
+  </div>
+</section>
+</section>
+<h2 class="structureHeading">立体図と構造の保存</h2>
+<p class="hint">立体図のみを自由に回転できます。解析の方位は上の晶帯軸で変更します。</p>

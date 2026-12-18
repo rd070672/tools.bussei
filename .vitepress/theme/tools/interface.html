@@ -1,0 +1,117 @@
+<section class="panel form">
+<div class="materials">
+  <div class="material sub">
+    <h2>基板</h2>
+    <label>材料<select id="matS"></select></label>
+    <div class="row">
+      <label>結晶面<select id="faceS"></select></label>
+      <label>a（Å）<input id="aS" type="number" min="1" max="30" step="any"></label>
+      <label id="bBoxS" hidden>b（Å）<input id="bS" type="number" min="1" max="30" step="any"></label>
+      <label id="cBoxS">c（Å）<input id="cS" type="number" min="1" max="30" step="any"></label>
+      <label id="betaBoxS" hidden>β（°）<input id="betaS" type="number" min="60" max="120" step="any"></label>
+    </div>
+  </div>
+  <div class="material film">
+    <h2>薄膜</h2>
+    <label>材料<select id="matF"></select></label>
+    <div class="row">
+      <label>結晶面<select id="faceF"></select></label>
+      <label>a（Å）<input id="aF" type="number" min="1" max="30" step="any"></label>
+      <label id="bBoxF" hidden>b（Å）<input id="bF" type="number" min="1" max="30" step="any"></label>
+      <label id="cBoxF">c（Å）<input id="cF" type="number" min="1" max="30" step="any"></label>
+      <label id="betaBoxF" hidden>β（°）<input id="betaF" type="number" min="60" max="120" step="any"></label>
+    </div>
+  </div>
+</div>
+<div class="toolbar search">
+  <label>面積倍率の上限 <select id="limit"><option value="1">1（面内原始セル）</option><option value="4">4 倍</option><option value="8" selected>8 倍</option><option value="12">12 倍</option></select></label>
+  <button id="best">最小ひずみの面を選択</button>
+  <button id="reset">RESET</button>
+</div>
+</section>
+<p role="alert" id="issue" hidden></p>
+<div id="result">
+<section class="panel">
+<div class="heading"><h2 id="match"></h2><strong id="rank"></strong></div>
+<div class="numbers" aria-live="polite">
+<div>u 方向のずれ<b id="du"></b></div><div>v 方向のずれ<b id="dv"></b></div>
+<div>面内角の差<b id="angle"></b></div><div>主ひずみの最大絶対値<b id="strain"></b></div>
+</div>
+<div class="plots">
+  <div>
+    <div class="plotHead"><h3>整合前の面内格子</h3><label><input id="neighbors" type="checkbox" checked>周辺セル</label></div>
+    <div class="stage"><canvas id="grid" aria-label="基板の実線と薄膜の破線。面内の格子点と選択したセルを同じ尺度で比較"></canvas></div>
+    <p class="key"><b class="sub">● 基板（実線）</b>　<b class="film">◇ 薄膜（破線）</b></p>
+    <p class="hint">u を右向きにそろえた並進格子です。太線は比較セル、点は格子点を示します。</p>
+  </div>
+  <div>
+    <div class="plotHead"><h3>整合後の接合構造</h3><label><input id="box" type="checkbox">真空と格子枠</label></div>
+    <div class="stage">
+      <canvas id="view" aria-label="接合構造の三次元表示。下が基板、上が薄膜"></canvas>
+      <div class="zoom"><button id="oblique">斜め</button><button id="side">側面</button><button id="top">上面</button></div>
+    </div>
+    <div id="legend"></div>
+    <p class="hint" id="viewInfo"></p>
+  </div>
+</div>
+<div class="table">
+  <table><thead><tr><th>面内セル</th><th>u（Å）</th><th>v（Å）</th><th>角度</th><th>面積（Å²）</th></tr></thead><tbody id="vectors"></tbody></table>
+</div>
+<p id="align" class="hint"></p>
+<p id="warning" class="warning" hidden></p>
+</section>
+<section class="panel">
+<div class="heading"><h2>結晶面の比較</h2><button id="scope">基板面を固定</button></div>
+<p class="hint">薄膜に必要な面内主ひずみの絶対値の最大を小さい順に表示します。行を選ぶと接合構造と出力が変わります。</p>
+<div id="rankings"></div>
+<button id="more" class="text">全25組を表示</button>
+</section>
+<section class="panel">
+<h2>接合条件と構造ファイル</h2>
+<div class="layers">
+<label>基板の積層周期数<input id="ns" type="number" min="1" max="24" value="6"><small>基板を面法線方向に繰り返す回数です。</small></label>
+<label>薄膜の積層周期数<input id="nf" type="number" min="1" max="24" value="6"><small>薄膜の厚さを決める繰り返し回数です。</small></label>
+<label>基板の上端<select id="ts"></select><small>薄膜に接する基板側の原子面です。</small></label>
+<label>薄膜の下端<select id="tf"></select><small>基板に接する薄膜側の原子面です。</small></label>
+<label>界面の間隔（Å）<input id="gap" type="number" min="0.5" max="15" value="2.1" step="0.1"><small>向かい合う原子面の高さの差です。</small></label>
+<label>真空幅（Å）<input id="vacuum" type="number" min="5" max="100" value="15" step="1"><small>薄膜の上面と次のセルの基板下面との間隔です。</small></label>
+<label>薄膜の移動（u の倍数）<input id="sx" type="number" min="-1" max="1" value="0" step="0.05"><small>面内の u 方向にずらします。0.5 で半周期です。</small></label>
+<label>薄膜の移動（v の倍数）<input id="sy" type="number" min="-1" max="1" value="0" step="0.05"><small>面内の v 方向にずらします。負の値で逆向きです。</small></label>
+</div>
+<p id="modelError" class="warning" role="alert" hidden></p>
+<p id="summary"></p>
+<p class="hint">1周期に複数の原子層が含まれる場合があります。上端・下端の括弧内は、1周期内の原子面の番号です。</p>
+<div class="toolbar save">
+  <select id="which" aria-label="保存する構造"><option value="combined">接合構造</option><option value="substrate">基板のみ</option><option value="film">薄膜のみ</option></select>
+  <button id="cif">CIF 保存</button><button id="poscar">POSCAR 保存</button>
+</div>
+<p class="hint">「接合構造」は両側を含み、「基板のみ」「薄膜のみ」は相手側を取り除きます。3構造とも同じセルと面内ひずみで出力します。表面の再構成や原子位置の緩和を行う前の初期構造です。</p>
+</section>
+<section class="panel">
+<div class="heading"><h2>界面を引き離す仕事と界面エネルギー</h2>
+<button id="clearEnergy">入力をクリア</button></div>
+<p class="hint" id="area"></p>
+<p id="demo" class="hint" hidden>初期値は計算手順を示す仮の値です。どれか1項目を編集すると、残りの仮の値を消去します。</p>
+<fieldset class="step">
+<legend>1　全エネルギーを3項目入力</legend>
+<p class="hint">接合構造と、そこから片側ずつを除いた構造を保存します。3構造のセルと計算条件をそろえ、第一原理計算で得たセル全体のエネルギーを入力します。</p>
+<div class="energies">
+<label>基板のみ（eV）<input type="number" step="any" id="es"></label>
+<label>薄膜のみ（eV）<input type="number" step="any" id="ef"></label>
+<label>接合構造（eV）<input type="number" step="any" id="ej"></label>
+</div>
+<div class="energyResult"><strong>界面を引き離す仕事 W</strong><output for="es ef ej" id="work"></output></div>
+<p class="hint">接合した界面を二つの自由表面に分けるときの単位面積あたりの仕事です。</p>
+</fieldset>
+<fieldset class="step">
+<legend>2　表面エネルギーを2項目追加（合計5項目）</legend>
+<p class="hint">接合面と同じ方位・終端・面内ひずみで、各スラブと内部の基準となるバルクのエネルギー差から求めます。下の説明に計算式があります。</p>
+<div class="energies surfaces">
+<label>基板の表面エネルギー（J/m²）<input type="number" step="any" id="gs"></label>
+<label>薄膜の表面エネルギー（J/m²）<input type="number" step="any" id="gf"></label>
+</div>
+<div class="energyResult"><strong>界面エネルギー γ<sub>int</sub></strong><output for="es ef ej gs gf" id="energy"></output></div>
+<p class="hint">二つの表面エネルギーの和から、上で求めた W を引きます。接合条件を変えると5項目を消去します。RESET で初期の計算例に戻せます。</p>
+</fieldset>
+</section>
+</div>

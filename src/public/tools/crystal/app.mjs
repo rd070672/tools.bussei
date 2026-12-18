@@ -1,0 +1,489 @@
+import { groups, standard, systems, systemOf, groupName, element, numeric, parameters,
+  basis, cell, primitive, supercell, det, indicesOf, viewDirection } from './cell.mjs'
+import { suggest } from './positions.mjs'
+import { samples, metrics } from './samples.mjs'
+import { vacancyGroups, withVacancies } from './vacancy.mjs'
+import { parse } from './parse.mjs'
+import { exportCIF, exportPOSCAR } from './export.mjs'
+import { Viewer } from './render.mjs'
+
+const $=id=>document.getElementById(id)
+const viewer=new Viewer($('view'))
+window.addEventListener('palette',()=>viewer.redraw())
+function options(el,items,choice){
+  el.replaceChildren(...items.map(([value,label])=>new Option(label,value)))
+  if(items.some(([v])=>String(v)===String(choice)))el.value=choice
+}
+function showError(id,error){
+  $(id).textContent=error?.message??''
+  $(id).hidden=!error
+}
+function pressed(id,key,value){
+  for(const b of $(id).querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset[key]===value))
+}
+function input(label,value){
+  const el=document.createElement('input')
+  el.type='text'
+  el.autocomplete='off'
+  el.spellcheck=false
+  el.setAttribute('aria-label',label)
+  el.value=value
+  return el
+}
+
+const defaultValues={a:5,b:5.5,c:6,α:80,β:100,γ:110}
+function updateLengths(values=[]){
+  const metric=metrics[+$('system').value]
+  const names=[...new Set(metric.filter(v=>typeof v==='string'))]
+  $('lengths').replaceChildren(...names.map((key,i)=>{
+    const label=document.createElement('label')
+    const el=input('格子定数 '+key,values[i]??defaultValues[key])
+    el.id='metric-'+key
+    el.oninput=()=>{el.dataset.edited='true'}
+    label.append(key,el)
+    return label
+  }))
+  $('constraint').textContent=[
+    '長さと角度をすべて指定','α = γ = 90°、b 軸を主軸とする設定','α = β = γ = 90°',
+    'a = b、α = β = γ = 90°','六方軸で a = b、α = β = 90°、γ = 120°',
+    'a = b、α = β = 90°、γ = 120°','a = b = c、α = β = γ = 90°'
+  ][+$('system').value]
+}
+function updateGroups(n){
+  const sys=+$('system').value
+  const centers=[...new Set(standard.filter(g=>systemOf(g.n)===sys).map(g=>g.hm[0]))]
+  const centering={P:'単純',I:'体心',F:'面心',C:'底心',A:'底心',R:'菱面体'}
+  const selected=n?standard[n-1].hm[0]:$('center').value
+  options($('center'),[['','すべて'],...centers.map(c=>[c,c+' '+centering[c]])],selected)
+  const c=$('center').value
+  const list=groups.filter(g=>systemOf(g.n)===sys && (!c||g.hm[0]===c) &&
+    (g===standard[g.n-1] || (g.choice==='2'&&standard[g.n-1].choice==='1')))
+  options($('group'),list.map(g=>[groups.indexOf(g),groupName(g)]),n?groups.indexOf(standard[n-1]):$('group').value)
+}
+
+function refreshSelectors(){
+  const names=Array.from($('species').children,(v,i)=>[i,v.value||String(i+1)])
+  for(const s of $('sites').querySelectorAll('select'))options(s,names,s.value)
+}
+function addSite(idx=0,p=[0,0,0]){
+  const row=document.createElement('div'),select=document.createElement('select')
+  row.className='sites'
+  select.setAttribute('aria-label','位置の元素')
+  const remove=document.createElement('button')
+  remove.textContent='×'
+  remove.setAttribute('aria-label','この位置を削除')
+  remove.onclick=()=>row.remove()
+  row.append(select,...p.map((v,i)=>input('分率座標 '+'xyz'[i],v)),remove)
+  $('sites').append(row)
+  refreshSelectors()
+  select.value=String(idx)
+}
+function species(names){
+  $('species').replaceChildren(...names.map((name,i)=>{
+    const f=input('元素 '+(i+1),name)
+    f.placeholder='元素 '+(i+1)
+    f.maxLength=2
+    f.oninput=()=>{refreshSelectors();autoFill()}
+    return f
+  }))
+  refreshSelectors()
+}
+function changeCount(){
+  const n=+$('arity').value
+  const names=Array.from($('species').children,v=>v.value)
+  for(const r of [...$('sites').children])if(+r.firstChild.value>=n)r.remove()
+  const choices=['O','Ti','Ba','Si','Al','Mg','Cu','Zn','Ni','C','Na','Cl','Fe','K']
+  while(names.length<n)names.push(choices.find(s=>!names.includes(s)))
+  species(names.slice(0,n))
+  if(!$('auto').checked)for(let i=0;i<n;i++){
+    if(![...$('sites').children].some(r=>+r.firstChild.value===i))addSite(i)
+  }
+  autoFill()
+}
+function arrange(sites,names,note) {
+  $('sites').replaceChildren()
+  sites.forEach(([s,...p])=>addSite(names.indexOf(s),p.map(x=>x===1/3?'1/3':x===2/3?'2/3':x)))
+  $('autoNote').textContent=note
+  lockSites()
+}
+function lockSites(){
+  const active=$('auto').checked
+  for(const el of $('sites').querySelectorAll('button,select,input')) el.disabled=active
+  $('addSite').disabled=active
+  $('autoNote').hidden=!active
+}
+function autoFill(){
+  const g=groups[+$('group').value]
+  $('allGroups').value=g.n
+  if(!$('auto').checked)return
+  const names=Array.from($('species').children,input=>{
+    const value=input.value.trim().toLowerCase()
+    return value.charAt(0).toUpperCase()+value.slice(1)
+  })
+  const {sites,note,lengths}=suggest(g,names)
+  if(lengths){
+    for(const [i,v] of lengths.entries()){
+      const key=['a','c'][i]
+      const field=$('metric-'+key)
+      if(!field.dataset.edited)field.value=v
+    }
+  }
+  arrange(sites,names,note)
+}
+function readManual(){
+  const g=groups[+$('group').value]
+  const params=metrics[+$('system').value].map(v=>typeof v==='number'?v:numeric($('metric-'+v).value))
+  const names=Array.from($('species').children,el=>element(el.value))
+  if(new Set(names).size!==names.length)throw Error('同じ元素は1種類として、原子位置を追加してください。')
+  const sites=Array.from($('sites').children,row=>({
+    s:names[+row.firstChild.value],p:Array.from(row.querySelectorAll('input'),v=>numeric(v.value))
+  }))
+  if(!names.every(s=>sites.some(a=>a.s===s)))throw Error('各元素の原子位置を1つ以上入力してください。')
+  const note=$('auto').checked?$('autoNote').textContent:'空間群の設定は '+groupName(g)+' です。'
+  return cell(basis(params),sites,g.ops,groupName(g),note)
+}
+function source(mode){
+  pressed('source','mode',mode)
+  $('upload').hidden=mode!=='file'
+  $('manual').hidden=mode!=='manual'
+  showError('issue')
+}
+function sample(i){
+  const [name,n,params,sites,description]=samples[i]
+  $('system').value=systemOf(n)
+  updateLengths(params)
+  updateGroups(n)
+  const names=[...new Set(sites.map(([s])=>s))]
+  $('arity').value=names.length
+  $('allGroups').value=n
+  $('auto').checked=true
+  species(names)
+  arrange(sites,names,description??'選択した構造例の座標です。')
+  const model=readManual()
+  model.name=name
+  model.note=groupName(standard[n-1])+'・'+(description??'格子定数は説明用の近似値です。')
+  load(model)
+  setSampleLabel(i)
+}
+
+let original,pristine,current,listener,version=0,cellPending=false
+function suspendCell(error){
+  cellPending=true
+  for(const id of ['png','saveStructure','shuffle'])$(id).disabled=true
+  listener?.(null)
+  showError('cellError',error)
+}
+function vacancyInputs(reset=false){
+  const elements=vacancyGroups(pristine)
+  const groups=vacancyGroups(pristine,true)
+  const canSplit=groups.size>elements.size && groups.size<=100
+  $('siteOption').hidden=!canSplit
+  if(reset||!canSplit)$('bySite').checked=false
+  const bySite=$('bySite').checked
+  const keys=[...(bySite?groups:elements).keys()]
+  const rows=[...$('rates').querySelectorAll('input')]
+  if(!reset && rows.length===keys.length && rows.every((el,i)=>el.dataset.key===keys[i]))return
+  const previous=new Map(reset?[]:rows.map(el=>[el.dataset.key,el.value]))
+  $('siteGuide').hidden=!bySite
+  if(bySite){
+    const positions=[]
+    for(const [key,[atom]] of vacancyGroups(original,true)){
+      if(key!==atom.s)positions.push(key+' ('+atom.p.map(x=>Number(x.toFixed(5))).join(', ')+')')
+    }
+    $('siteGuide').textContent='入力セルの代表座標\n'+positions.join('\n')
+  }
+  $('rates').replaceChildren(...keys.map((key,i)=>{
+    const row=document.createElement('div')
+    row.className='vacancyRow'
+    const label=document.createElement('label')
+    const el=input(key+' の欠損率 (%)',previous.get(key)??0)
+    el.type='number';el.min=0;el.max=100;el.step='any'
+    el.id=label.htmlFor='rate-'+i
+    el.dataset.key=key
+    label.textContent=key
+    const result=document.createElement('output')
+    result.setAttribute('for',el.id)
+    row.append(label,el,result)
+    return row
+  }))
+}
+
+function updateVacancies(reshuffle=false){
+  if(cellPending)return
+  const rates=new Map(Array.from($('rates').querySelectorAll('input'),el=>[el.dataset.key,el.valueAsNumber]))
+  const active=[...rates.values()].some(v=>v!==0)
+  $('restore').hidden=!active
+  $('placement').hidden=!active
+  if(!active)$('seed').value=1
+  const outputs=$('rates').querySelectorAll('output')
+  const save=['png','saveStructure']
+  let result
+  try{
+    let seed=$('seed').valueAsNumber
+    if(reshuffle){
+      const previous=new Set(current.vacancies)
+      // Small groups (e.g. one vacancy among two sites) often repeat.
+      for(let attempt=0;attempt<32;attempt++){
+        seed=seed%999999+1
+        result=withVacancies(pristine,rates,seed,$('bySite').checked)
+        if(result.model.vacancies.some(a=>!previous.has(a)))break
+      }
+      $('seed').value=seed
+    }else result=withVacancies(pristine,rates,seed,$('bySite').checked)
+  }catch(e){
+    $('shuffle').disabled=true
+    for(const el of outputs)el.textContent='—'
+    for(const id of save)$(id).disabled=true
+    $('rounding').textContent='表示は直前の有効な構造です。保存するには入力を修正してください。'
+    listener?.(null)
+    showError('vacancyError',e)
+    return
+  }
+  for(const id of save)$(id).disabled=false
+  showError('vacancyError')
+  showError('saveError')
+  current=result.model
+  let rounded=false
+  result.stats.forEach(({total,count,rate},i)=>{
+    const percent=Number((100*count/total).toFixed(2))
+    outputs[i].textContent=count+' / '+total+' ('+percent+'%)'
+    outputs[i].classList.toggle('active',rate>0)
+    if(rate>0 && !count)rounded=true
+  })
+  $('rounding').textContent=rounded?'指定した欠損が 0 個に丸められた行があります。スーパーセルを大きくすると、より細かく指定できます。':
+    '表示セルごとに空孔数を四捨五入します。括弧内は実際の欠損率です。'
+  $('shuffle').disabled=!result.stats.some(({total,count})=>count>0&&count<total)
+  $('title').textContent=(current.vacancies.length?'母構造　':'')+current.name
+  $('stats').textContent=current.atoms.length.toLocaleString('ja-JP')+' 原子 · '+Number(Math.abs(det(current.base)).toPrecision(6))+' Å³'
+  const p=parameters(current.base).map(v=>Number(v.toFixed(4)))
+  $('measure').textContent='a, b, c = '+p.slice(0,3).join(', ')+' Å　 α, β, γ = '+p.slice(3).join('°, ')+'°'
+  render()
+  listener?.(pristine,current)
+}
+$('rates').oninput=$('seed').oninput=()=>updateVacancies()
+$('shuffle').onclick=()=>updateVacancies(true)
+$('bySite').onchange=()=>{vacancyInputs();updateVacancies()}
+$('restore').onclick=()=>{
+  for(const el of $('rates').querySelectorAll('input'))el.value=0
+  updateVacancies()
+}
+
+function load(model){
+  version++
+  showError('issue')
+  original=model
+  setSampleLabel(null)
+  $('cutoff').value=''
+  $('file').value=''
+  $('markers').checked=true
+  setCell('unit',true)
+  viewer.reset()
+}
+function setCell(which,reset=false){
+  try{
+    const next=which==='primitive'?primitive(original):which==='super'?
+      supercell(original,['nx','ny','nz'].map(id=>$(id).valueAsNumber)):original
+    pristine=next
+    cellPending=false
+    pressed('cells','kind',which)
+    $('repeat').hidden=which!=='super'
+    showError('cellError')
+    vacancyInputs(reset)
+    updateVacancies()
+  }catch(e){
+    if(which==='super')$('repeat').hidden=false
+    suspendCell(new Error(e.message+' 直前の構造を表示中です。設定を修正して適用するか、別のセルを選んでください。'))
+  }
+}
+function render(){
+  const scene=viewer.set(current,{
+    size:+$('size').value/100,edges:$('edges').checked,bonds:$('bonds').checked,
+    markers:$('markers').checked,labels:$('labels').checked,boundary:$('boundary').checked,cutoff:Math.max(0,Number($('cutoff').value))
+  })
+  $('legend').replaceChildren(...Array.from(scene.colors,([s,color])=>{
+    const entry=document.createElement('span'),dot=document.createElement('canvas')
+    dot.width=dot.height=28
+    const ctx=dot.getContext('2d')
+    ctx.fillStyle=color;ctx.beginPath();ctx.arc(14,14,13,0,Math.PI*2);ctx.fill()
+    entry.append(dot,s+' × '+current.atoms.filter(a=>a.s===s).length)
+    return entry
+  }))
+  if(current.vacancies.length){
+    const entry=document.createElement('span'),dot=document.createElement('i')
+    dot.className='empty'
+    if(scene.holes.length)entry.append(dot)
+    entry.append('空孔 × '+current.vacancies.length)
+    $('legend').append(entry)
+  }
+  const info=[current.note]
+  if(scene.holes.length)info.push('破線の円は空孔の投影位置です。')
+  if($('bonds').checked)info.push(scene.dense||scene.overflow?'表示が過密なため結合線を省略。':
+    '結合線は '+Number(scene.cutoff.toPrecision(5))+' Å 以下。')
+  if($('labels').checked&&scene.points.length>300)info.push('表示点が300を超えるため記号を省略。')
+  $('notice').textContent=info.join(' ')
+}
+async function openFile(file){
+  if(!file)return
+  const id=++version
+  $('file').value=''
+  try{
+    if(file.size>5*1024*1024)throw Error('ファイルサイズは 5 MB 以下にしてください。')
+    const text=await file.text()
+    if(id!==version)return
+    load(parse(text))
+  }catch(e){
+    if(id===version)showError('issue',new Error('読み込みを中止しました。'+e.message+' 表示は変更していません。'))
+  }
+}
+function look(indices,normal=false){
+  try{
+    if(cellPending)return
+    const base=current.base
+    const dir=viewDirection(base,indices,normal)
+    viewer.orient(dir,base[2])
+    showError('cellError')
+  }catch(e){showError('cellError',e)}
+}
+options($('system'),systems.map((name,i)=>[i,name]))
+options($('arity'),Array.from({length:12},(_,i)=>[i+1,(i+1)+' 元系']))
+function setSampleLabel(i) {
+  $('sample').textContent=(i===null?'構造例を選ぶ':samples[i][0])+'　▾'
+  Array.from($('library').children).forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.index)===i)))
+}
+$('sampleTotal').textContent=samples.length
+const featured=['Fe₃GeTe₂','HfO₂','ZrO₂','SnSe','LiFePO₄','CuFeS₂','LiCoO₂','LiNbO₃','MoS₂',
+  'BaTiO₃','Co₂MnSi','Mn₃GaN','NiMnSb','TiO₂','ZnO','NaCl','Fe','Cu','Si','ZnS','Mg','黒鉛 C','CaF₂','CsCl']
+const normalize=s=>s.normalize('NFKC').toLowerCase().replace(/\s+/g,'')
+const choices=samples.map(([name,n,,sites],index)=>{
+  const rank=featured.findIndex(x=>x===name||x===name.split(' ').at(-1))
+  return {name,index,n,rank:rank<0?Infinity:rank,three:new Set(sites.map(row=>row[0])).size===3}
+}).sort((a,b)=>a.rank-b.rank)
+for(const item of choices) {
+  const {name,index:i}=item
+  const b=document.createElement('button'),type=document.createElement('small')
+  const split=name.lastIndexOf(' ')
+  b.textContent=name.slice(split+1)
+  type.textContent=name.slice(0,split)
+  b.append(type)
+  b.dataset.index=i
+  item.button=b
+  b.onclick=()=>{
+    $('picker').close()
+    sample(i)
+  }
+  $('library').append(b)
+}
+function updatePicker(){
+  const q=normalize($('pickQuery').value), filter=$('pickGroup').value
+  let count=0
+  for(const {button,name,n,three,rank} of choices){
+    const visible=q?normalize(name).includes(q)||String(n)===q:
+      filter==='main'?isFinite(rank):filter==='low'?n>=3&&n<=74:filter==='three'?three:true
+    button.hidden=!visible
+    if(visible)count++
+  }
+  $('emptyList').hidden=count>0
+}
+$('pickGroup').onchange=()=>{$('pickQuery').value='';updatePicker()}
+$('pickQuery').oninput=()=>{$('pickGroup').value='all';updatePicker()}
+$('sample').onclick=()=>{
+  updatePicker()
+  const picker=$('picker')
+  // The frame can be taller than the viewport, especially in TEM and XRD.
+  picker.showModal()
+  const anchor=$('sample').getBoundingClientRect().top+window.scrollY-200
+  picker.style.top=Math.max(6,Math.min(anchor,document.body.offsetHeight-picker.offsetHeight-6))+'px'
+  picker.scrollTop=0
+  $('closePicker').focus({preventScroll:true})
+}
+$('closePicker').onclick=()=>$('picker').close()
+$('picker').onclick=e=>{
+  if(e.target!==$('picker'))return
+  const rect=e.target.getBoundingClientRect()
+  if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)e.target.close()
+}
+$('system').onchange=()=>{$('center').value='';updateGroups();updateLengths();autoFill()}
+options($('allGroups'),standard.map(g=>[g.n,groupName(g)+' ・ '+systems[systemOf(g.n)]]))
+$('center').onchange=()=>{updateGroups();autoFill()}
+$('group').onchange=autoFill
+$('auto').onchange=()=>{lockSites();autoFill()}
+$('allGroups').onchange=()=>{
+  const n=+$('allGroups').value
+  if(+$('system').value!==systemOf(n)){
+    $('system').value=systemOf(n)
+    updateLengths()
+  }
+  updateGroups(n)
+  autoFill()
+}
+$('arity').onchange=changeCount
+$('addSite').onclick=()=>addSite()
+$('apply').onclick=()=>{
+  try{load(readManual())}catch(e){showError('issue',new Error(e.message+' 表示・保存対象は直前の構造です。'))}
+}
+$('reset').onclick=$('clear').onclick=()=>{
+  source('file')
+  for(const id of ['nx','ny','nz'])$(id).value='2'
+  $('indices').value='1 1 1'
+  $('orientation').value='axis'
+  $('size').value='100'
+  $('outputFormat').value='cif'
+  for(const id of ['labels','edges','boundary','bonds'])$(id).checked=id!=='labels'
+  sample(0)
+}
+for(const b of $('source').children)b.onclick=()=>source(b.dataset.mode)
+for(const b of $('cells').children)b.onclick=()=>setCell(b.dataset.kind)
+for(const id of ['nx','ny','nz'])$(id).oninput=()=>suspendCell(new Error('倍率を変更しました。「適用」で表示と保存対象を更新します。'))
+$('expand').onclick=()=>setCell('super')
+$('file').onchange=e=>openFile(e.target.files[0])
+document.addEventListener('dragover',e=>e.preventDefault())
+document.addEventListener('drop',e=>{
+  e.preventDefault()
+  if(e.dataTransfer.files.length){source('file');openFile(e.dataTransfer.files[0])}
+})
+for(const b of $('orient').querySelectorAll('button'))b.onclick=()=>{
+  const indices=b.textContent.slice(1,-1).split('').map(Number)
+  $('orientation').value='axis';$('indices').value=indices.join(' ');look(indices)
+}
+$('align').onclick=()=>look(indicesOf($('indices').value),$('orientation').value==='normal')
+$('fit').onclick=()=>viewer.reset()
+$('plus').onclick=()=>viewer.magnify(1.2)
+$('minus').onclick=()=>viewer.magnify(1/1.2)
+for(const id of ['edges','bonds','labels','boundary','cutoff','markers'])$(id).onchange=render
+$('size').oninput=()=>{viewer.options.size=+$('size').value/100;viewer.redraw()}
+$('png').onclick=()=>{
+  viewer.draw()
+  const link=document.createElement('a')
+  link.href=$('view').toDataURL('image/png');link.download='crystal.png';link.click()
+}
+$('saveStructure').onclick=()=>{
+  const format=$('outputFormat').value
+  const name=format==='cif'?'crystal.cif':'POSCAR'
+  try {
+    const link=document.createElement('a')
+    link.download=name
+    // A text/plain download can gain an unwanted .txt extension on Windows.
+    link.href=URL.createObjectURL(new Blob([format==='cif'?exportCIF(current):exportPOSCAR(current,format)],{type:'application/octet-stream'}))
+    try { link.click() } finally { setTimeout(()=>URL.revokeObjectURL(link.href),1000) }
+    showError('saveError')
+  } catch(e) { showError('saveError',e) }
+}
+sample(0)
+
+// The optional microscopy panel runs inside the same network-isolated document.
+export function observeCell(callback){
+  listener=callback
+  callback(pristine,current)
+}
+export function zoneView(uvw){
+  viewer.orient(viewDirection(pristine.base,uvw,false),pristine.base[2])
+}
+export function microscopyExample(){
+  sample(8)
+  for(const id of ['nx','ny','nz'])$(id).value='3'
+  setCell('super')
+  $('bySite').checked=true
+  vacancyInputs()
+  $('rates').querySelector('[data-key="O2"]').value=6
+  updateVacancies()
+}

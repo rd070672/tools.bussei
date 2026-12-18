@@ -1,0 +1,82 @@
+import { fileURLToPath, URL } from 'node:url'
+import { defineConfig } from 'vitepress'
+import { mathRendering } from './math-cache.mjs'
+import { groups as toolGroups } from './theme/tools/menu.mjs'
+
+const siteName = 'Tools | Bussei.jp'
+const siteOrigin = 'https://tools.bussei.jp'
+const math = mathRendering()
+export default defineConfig({
+
+  base: '/',
+  lang: 'ja-JP',
+  sitemap: { hostname: siteOrigin },
+  srcDir: 'src',
+  // 小分類を移動しても記事 ID と公開 URL は「分野/ファイル名」のままにする。
+  rewrites: path => path === 'tool-crystal.md' ? 'tools/crystal/index.md' : path.replace(/^tool-/, 'tools/'),
+  buildConcurrency: 8,
+  title: siteName,
+  description: '物性計算、単位換算、データ検索と結晶構造の可視化をブラウザで行えます。',
+  cleanUrls: true,
+  ...math,
+  transformHead({ page, pageData }) {
+    if (page === '404.md') return []
+    const path = page === 'index.md' ? '/' : '/' + page.replace(/\/index\.md$/, '/').replace(/\.md$/, '')
+    const url = new URL(path, siteOrigin).href
+    return [
+      ['link', { rel: 'canonical', href: url }],
+      ['meta', { property: 'og:url', content: url }],
+      ['meta', { property: 'og:title', content: pageData.title || 'Tools | Bussei.jp' }],
+      ['meta', { property: 'og:description', content: pageData.description || pageData.title || '物性物理と材料科学' }]
+    ]
+  },
+
+  head: [
+    ['meta', { property: 'og:type', content: 'website' }],
+    ["link", { rel: "icon", type: "image/svg+xml", href: "/bussei.svg" }],
+
+    ["meta", { property: "og:image", content: siteOrigin + '/images/crystal.jpg' }],
+    ["meta", { property: "og:site_name", content: siteName }],
+  ],
+
+  // https://vitepress.dev/reference/default-theme-config
+  themeConfig: {
+    siteTitle: 'Tools',
+    search: {
+      provider: 'local',
+      options: {
+        locales: {
+          root: {
+            translations: {
+              button: { buttonText: 'ツールを検索', buttonAriaLabel: 'ツールを検索' },
+              modal: {
+                noResultsText: '該当するツールがありません',
+                resetButtonTitle: '検索語を消去',
+                footer: { selectText: '選択', navigateText: '移動', closeText: '閉じる' }
+              }
+            }
+          }
+        }
+      }
+    },
+    returnToTopLabel: 'ページ上部へ',
+    sidebarMenuLabel: '分野別記事',
+    outline: { label: 'この記事の目次' },
+    docFooter: { prev: '前の記事', next: '次の記事' },
+
+    nav: [
+      { text: 'ツール一覧', link: '/' },
+      ...toolGroups.map(({text, items}) => ({text, items: items.map(({text,link}) => ({text,link}))}))
+    ],
+    socialLinks: [
+      { icon: 'x', link: 'https://x.com/antimeron' },
+      { icon: 'github', link: 'https://github.com/rd070672/tools.bussei' }
+    ],
+
+    footer: {
+      message: '<a href="/about">運営情報</a> <a href="/privacy">プライバシーポリシー</a> <a href="https://bussei.jp/contact">お問い合わせ</a>' ,
+      copyright: '© 2026 - wiki | bussei.jp',
+    },
+  },
+
+})

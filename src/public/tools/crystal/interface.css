@@ -1,0 +1,94 @@
+:root {--subgrid:#365cc0;--film:#ac5017}
+:root[data-theme=dark] {--subgrid:#99baff;--film:#ffb776}
+.panel {padding:20px 24px;box-shadow:none}
+.panel+.panel,#result {margin-top:16px}
+h2 {font-size:18px}
+h3 {margin:0 0 10px;font-size:16px}
+label {display:block;font-weight:600;font-size:14px}
+label :is(input,select),.save select {margin-top:5px;display:block;width:100%;font-size:16px;font-weight:400;min-height:42px}
+.materials,.plots,.layers,.energies {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 24px}
+.material label {margin-top:8px;color:var(--ink)}
+.material h2::before {content:"";display:inline-block;background:currentColor;width:4px;height:16px;vertical-align:-1px;margin-right:9px;border-radius:2px}
+.row {display:flex;gap:10px}
+.row label {flex:1;min-width:0}
+.sub {color:var(--subgrid)}
+.film {color:var(--film)}
+.search {margin-top:20px;gap:12px}
+.search label {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.search select,.save select {width:auto;margin:0}
+#best,.save button {background:var(--blue);color:var(--on);min-height:40px}
+#rank,#energy {color:var(--blue)}
+#match {overflow-wrap:anywhere}
+.numbers {display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:15px 0 22px}
+.numbers div {background:var(--soft);padding:12px 14px;font-size:13px;color:var(--sub);border-radius:9px}
+.numbers b {display:block;color:var(--ink);font-size:23px;font-weight:650;font-variant-numeric:tabular-nums}
+.numbers div:last-child {background:var(--accent)}
+.numbers div:last-child b {color:var(--blue)}
+.plots {gap:20px}
+.plots canvas {display:block;width:100%;height:380px}
+.plots #view {height:380px}
+#grid {background:var(--soft)}
+.zoom button {padding:4px 10px!important;width:auto!important;font-size:13px!important}
+#legend,.key {font-size:14px;margin-top:10px}
+#legend i {width:13px;height:13px;border-radius:50%}
+.table {overflow:auto;margin-top:20px}
+table {width:100%;border-collapse:collapse;text-align:right;font-size:14px;font-variant-numeric:tabular-nums}
+td,th {border-bottom:1px solid var(--line);padding:7px 10px}
+th {color:var(--sub);font-size:13px}
+:is(th,td):first-child {text-align:left;white-space:nowrap}
+#rankings {margin-top:12px}
+#rankings button {display:grid;align-items:center;grid-template-columns:162px 1fr 90px;text-align:left;width:100%;background:none;border:none}
+#rankings i {height:6px;border-radius:2px;background:var(--subgrid)}
+#rankings strong {text-align:right}
+#rankings [aria-pressed=true],#scope[aria-pressed=true] {background:var(--accent);color:var(--blue)}
+#rankings [aria-pressed=true] i {background:var(--film)}
+#rankings button:hover {box-shadow:inset 0 0 0 1px var(--blue)}
+.layers,.energies {margin-top:14px;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.energies {grid-template-columns:repeat(3,minmax(0,1fr))}
+#summary {margin-top:18px;font-size:15px;font-weight:600}
+@media(max-width:805px) {
+ .panel {padding:14px}
+ .plots {grid-template-columns:1fr}
+ .layers,.numbers,.energies {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .energies label:nth-child(3) {grid-column:1/-1}
+}
+@media(max-width:630px) {
+ .materials {grid-template-columns:1fr}
+ .heading {gap:6px}
+ .numbers div {padding:9px;font-size:12px}
+ .numbers b {font-size:19px}
+ .numbers {margin-bottom:14px}
+ h2 {font-size:17px}
+ label {font-size:13px}
+ .row {gap:6px}
+ .row input,.row select {padding-inline:4px}
+ #rankings button {font-size:12px;grid-template-columns:115px 1fr 62px;padding:7px 4px}
+ .table :is(td,th) {font-size:11px;padding:7px 2px}
+ .save select {width:100%}
+ .search label {width:100%}
+ .search select {flex:1}
+ .search {gap:7px}
+ .plots #grid {height:290px}
+}
+.plotHead {display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+.plotHead h3 {margin:0}
+.plotHead label {font-size:13px;display:flex;align-items:center;gap:5px}
+.plotHead label input {min-height:0;margin:0}
+@media(max-width:440px) {
+ .plotHead h3 {font-size:14px}
+ .plotHead label {font-size:12px}
+ .numbers div {display:flex;flex-direction:column;justify-content:space-between}
+}
+
+.step {margin-top:22px}
+.step .hint {margin-top:2px}
+.step legend {font-size:15px}
+.energyResult {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:11px 14px;border-radius:10px;background:var(--accent);margin:14px 0 6px}
+.energyResult output {font-weight:650;font-size:17px;color:var(--blue);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#demo {border-left:3px solid var(--film);padding-left:10px;color:var(--ink)}
+.energies input[data-demo] {border-style:dashed;border-color:var(--film)}
+.surfaces {grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:540px){.step .energies{grid-template-columns:1fr}}
+
+.layers small {display:block;font-size:13px;color:var(--sub);font-weight:400;margin-top:5px;line-height:1.6}
+@media(max-width:440px){.layers label {display:flex;flex-direction:column}.layers :is(input,select){padding-inline:5px}.layers small {font-size:12px}.layers label:nth-child(n+7) {grid-column:1/-1}}

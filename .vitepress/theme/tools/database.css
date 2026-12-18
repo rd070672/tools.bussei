@@ -1,0 +1,33 @@
+.panel {
+  padding:22px 24px;
+  border:1px solid var(--line);
+  background:var(--vp-c-bg);
+  border-radius:14px;
+  box-shadow:var(--vp-shadow-2);
+  font-variant-numeric:tabular-nums;
+  scroll-margin-top:100px;
+}
+.panel + .panel,.periodic + .panel { margin-top:20px }
+.panel .bar { margin-bottom:12px }
+.panel h2 { font-size:20px; font-weight:650; line-height:1.5 }
+.panel h3 { font-size:16px; font-weight:600; margin:16px 0 8px }
+.panel p { font-size:14px; line-height:1.7; color:var(--muted) }
+.panel a { color:var(--accent); text-decoration:underline; text-underline-offset:3px }
+.panel table { width:100%; font-size:15px; line-height:1.55; border-collapse:collapse }
+.panel :is(th,td) { padding:10px 6px; border-bottom:1px solid var(--line); text-align:left }
+.panel :is(th,td):last-child { text-align:right }
+.panel th { font-weight:500; color:var(--muted); font-size:14px }
+.panel td { overflow-wrap:anywhere }
+.panel .hint { margin-top:10px; font-size:13px }
+.panel .problem {color:var(--vp-c-danger-1)}
+.group {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip { padding:7px 12px; background:var(--vp-c-bg-soft); border:1px solid var(--line); border-radius:8px; font-size:14px; font-weight:550 }
+.chip[aria-pressed=true] { color:var(--accent); background:var(--vp-c-brand-soft); border-color:var(--accent) }
+.chip:hover:enabled {border-color:var(--accent)}
+@media(max-width:767px) {
+  .panel { padding:16px 12px }
+  .panel h2 { font-size:18px }
+  .panel :is(th,td) { font-size:13px; padding:9px 3px }
+  .panel p {font-size:13px}
+  .chip {padding:7px 9px; min-height:40px; font-size:13px}
+}

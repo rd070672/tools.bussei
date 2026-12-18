@@ -1,0 +1,49 @@
+#tem {container-type:inline-size;min-width:0}
+#tem h2,.structureHeading {font-size:18px}
+#tem .heading {border-top:1px solid var(--line);padding-top:16px}
+#tem #microscope h2,.structureHeading {border-top:1px solid var(--line);padding-top:20px;margin:22px 0 12px}
+.structureHeading+.hint {margin:0 0 12px}
+#tem .toolbar {gap:7px;flex-wrap:wrap;margin-top:10px}
+#tem [aria-pressed=true] {background:var(--blue);color:var(--on);border-color:transparent}
+.settings {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 8px}
+.settings label {font-size:13px;font-weight:600;display:flex;flex-direction:column;justify-content:space-between;gap:5px}
+.settings input {width:100%;font-size:16px;font-weight:400}
+#uvw,#observed {width:95px;font-size:16px}
+#method {margin:8px 0}
+#method button {white-space:normal}
+#tem #demoTEM {color:var(--blue)}
+#epdf {border-top:1px solid var(--line);margin-top:24px;padding:18px 0 0}
+#pdfSource label {display:grid;gap:4px;margin:8px 0;font-weight:600}
+#pdfSource input,#pdfSource select,#epdf select {width:100%;min-width:0;font-weight:400}
+#epdf .toolbar select {width:auto}
+#pdfDeltaLabel {display:flex;align-items:center}
+#pdfGraph {display:block;width:100%;height:265px;margin-top:14px;cursor:crosshair}
+#pdfCursor {width:100%;margin:0}
+#pdfPeakLabel {display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+#pdfPeakLabel select {flex:1;min-width:135px;font-variant-numeric:tabular-nums}
+#pdfMessage.warning {color:var(--error)}
+.triptych {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 6px}
+.triptych figure {margin:0;min-width:0}
+.triptych canvas {width:100%;aspect-ratio:384/432;display:block;border-radius:8px;cursor:crosshair;touch-action:manipulation}
+.triptych figcaption {text-align:center;margin-bottom:5px;font-weight:600}
+.detail {padding:10px 12px;background:var(--soft);border-radius:9px;line-height:1.85;font-size:14px;font-variant-numeric:tabular-nums;margin-top:10px;overflow-wrap:anywhere;white-space:pre-line}
+.changeKey i {display:inline-block;width:10px;height:10px;border-radius:50%;background:#1e9cce;margin:0 5px 0 2px}
+.changeKey i+i {background:#e4773c;margin-left:12px}
+.spotRow {display:grid;grid-template-columns:1.45fr repeat(4,1fr);text-align:right;font-size:13px;font-weight:400;font-variant-numeric:tabular-nums;min-height:36px;align-items:center;gap:4px;padding:6px;width:100%;border-radius:5px}
+.spotRow span:first-child {text-align:left;font-weight:600;white-space:normal}
+.spotRow.keys {margin-top:10px;color:var(--sub)}
+#spotRows button {background:transparent;border-color:transparent;border-bottom:1px solid var(--line)}
+#spotRows button:hover {border-color:var(--blue)}
+#tem #spotRows button[aria-pressed=true] {background:var(--accent);color:var(--blue)}
+#tem .comparison {display:none}
+@container (max-width:510px) {
+ .settings {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .triptych {display:block}
+ #tem .comparison {display:flex;margin:10px 0}
+ .triptych figure:not(.selected),.triptych figcaption {display:none}
+ .spotRow {font-size:12px;padding:6px 2px;gap:2px;grid-template-columns:1.4fr repeat(4,minmax(0,1fr));white-space:normal;overflow-wrap:anywhere;min-height:42px}
+ #tem .toolbar button {padding:5px 7px}
+ #tem .toolbar strong {display:none}
+}
+@media (max-width:560px){#tem input[type=number],#tem select{font-size:16px}}
+#microscope.invalid > :is(.triptych,.comparison,.changeKey,.detail,.spotRow,#spotRows,#methodNote,.detail+.hint,.toolbar:has(#csv),.toolbar:has(#sort),.toolbar:has(#rings),.toolbar:has(#csv)+.hint) {display:none}

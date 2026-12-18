@@ -1,0 +1,112 @@
+<div class="desk">
+<section class="panel inputs">
+<h2>構造の入力</h2>
+<div class="switch" id="source"><button data-mode="file" aria-pressed="true">ファイル</button><button data-mode="manual" aria-pressed="false">手入力</button></div>
+<div id="upload">
+<label id="drop">CIF / POSCAR / CONTCAR
+<span>ここにドロップ、または</span><span class="pick">ファイルを選択</span>
+<input id="file" type="file" aria-label="構造ファイルを選択"></label>
+<p class="hint">テキスト形式・最大 5 MB。</p>
+</div>
+<div id="manual" hidden>
+<label>結晶系<select id="system"></select></label>
+<div class="pair"><label>格子の中心化<select id="center"></select></label><label>元素数<select id="arity"></select></label></div>
+<label>空間群<select id="group"></select></label>
+<label class="all">番号から選ぶ（全230空間群）<select id="allGroups"></select></label>
+<p class="hint" id="constraint"></p>
+<fieldset><legend>格子定数（Å・°）</legend><div id="lengths" class="triple"></div></fieldset>
+<fieldset><legend>元素記号</legend><div id="species" class="species"></div></fieldset>
+<fieldset><legend>独立な原子位置（分率座標）</legend>
+<label class="automatic"><input type="checkbox" id="auto" checked> 原子位置を自動入力</label>
+<p class="hint" id="autoNote"></p>
+<div class="sites heads"><span>元素</span><span>x</span><span>y</span><span>z</span></div>
+<div id="sites"></div>
+<button id="addSite" class="text">＋ 原子位置を追加</button>
+<p class="hint">分数（例 1/3）も入力できます。等価位置は自動で展開します。</p>
+</fieldset>
+<button class="primary" id="apply">構造を表示</button>
+</div>
+<p id="issue" role="alert" hidden></p>
+<div class="examples">
+<label for="sample">構造例（<span id="sampleTotal"></span> 種類）</label>
+<button id="sample" aria-haspopup="dialog" aria-controls="picker">構造例を選ぶ</button>
+<dialog id="picker" aria-labelledby="pickerTitle">
+<div class="heading"><h2 id="pickerTitle">構造例を選択</h2><button id="closePicker">閉じる</button></div>
+<div id="pickFilters">
+  <select id="pickGroup" aria-label="構造例の分類">
+    <option value="main">代表例</option><option value="three">三元系</option>
+    <option value="low">単斜晶・斜方晶</option><option value="all">すべて</option>
+  </select>
+  <input type="search" id="pickQuery" placeholder="全件から検索　例 GaAs" aria-label="化学式・構造型・空間群番号で全件検索">
+</div>
+<div id="library"></div>
+<p id="emptyList" hidden>該当する構造例がありません。</p>
+</dialog>
+</div>
+<button id="clear" class="text">入力を消去して初期表示に戻す</button>
+<fieldset id="defects">
+<legend>格子欠陥（原子空孔）</legend>
+<label class="automatic" id="siteOption" hidden><input id="bySite" type="checkbox"> サイト別に指定</label>
+<p id="siteGuide" class="hint" hidden></p>
+<div class="vacancyRow heads"><span>対象</span><span>欠損率 (%)</span><span>空孔数 / 元の数</span></div>
+<div id="rates"></div>
+<p class="warning" id="vacancyError" role="alert" hidden></p>
+<p class="hint" id="rounding" aria-live="polite"></p>
+<div id="placement" hidden>
+<div class="toolbar">
+<label for="seed">配置番号</label>
+<input id="seed" type="number" min="1" max="999999" value="1">
+<button id="shuffle">再配置</button>
+</div>
+<label class="automatic"><input id="markers" type="checkbox" checked> 空孔を破線の円で表示</label>
+</div>
+<button id="restore" class="text" hidden>欠損を解除</button>
+</fieldset>
+</section>
+<section class="panel viewer">
+<div class="heading"><h2 id="title">結晶構造</h2><span id="stats" aria-live="polite"></span></div>
+<div class="switch" id="cells">
+<button data-kind="unit" aria-pressed="true">ユニットセル</button>
+<button data-kind="primitive" aria-pressed="false">原始胞</button>
+<button data-kind="super" aria-pressed="false">スーパーセル</button>
+</div>
+<div id="repeat" hidden><label>a <input id="nx" type="number" min="1" max="20" value="2"></label>×
+<label>b <input id="ny" type="number" min="1" max="20" value="2"></label>×
+<label>c <input id="nz" type="number" min="1" max="20" value="2"></label><button id="expand">適用</button></div>
+<p class="warning" role="alert" id="cellError" hidden></p>
+<div class="stage">
+<canvas id="view" aria-label="結晶構造の3D表示。ドラッグで回転、ホイールまたはピンチで拡大縮小"></canvas>
+<div class="zoom"><button id="plus" aria-label="拡大">＋</button><button id="minus" aria-label="縮小">−</button><button id="fit">初期視点</button></div>
+</div>
+<div id="legend"></div>
+<p class="hint" id="measure"></p><p class="hint" id="notice"></p>
+<div class="toolbar" id="orient"><strong>視点</strong><button>[100]</button><button>[010]</button><button>[001]</button><button>[110]</button><button>[111]</button></div>
+<div class="toolbar custom">
+<select id="orientation" aria-label="視線の指定方法"><option value="axis">方位 [uvw]</option><option value="normal">面法線 (hkl)</option></select>
+<input id="indices" aria-label="方位または面の指数" value="1 1 1" autocomplete="off" spellcheck="false">
+<button id="align">この方向から</button></div>
+<div class="toolbar options">
+<label><input type="checkbox" id="edges" checked>格子枠</label>
+<label><input type="checkbox" id="boundary" checked>境界の原子</label>
+<label><input type="checkbox" id="bonds" checked>結合線</label>
+<label><input type="checkbox" id="labels">元素記号</label>
+</div>
+<div class="toolbar options">
+<label>原子の大きさ<input id="size" type="range" min="40" max="185" value="100"></label>
+<label>結合距離（Å）<input type="number" min="0.1" step="0.1" id="cutoff" placeholder="自動"></label>
+</div>
+<p class="hint">ドラッグで回転、ホイール・ピンチで拡大縮小。方位は整数3個を空白で区切って指定します。</p>
+<div class="toolbar">
+<select id="outputFormat" aria-label="構造ファイルの出力形式">
+<option value="cif">CIF（P1・分率座標）</option>
+<option value="Direct">POSCAR（Direct）</option>
+<option value="Cartesian">POSCAR（Cartesian）</option>
+</select>
+<button id="saveStructure">構造を保存</button>
+<button id="png">PNG 保存</button>
+<button id="reset">RESET</button>
+</div>
+<p class="hint">CIF と Direct は分率座標、Cartesian は直交座標（Å）です。表示中のセルに残った原子を保存します。境界の複製、空孔の印、入力時の固定条件や速度は含みません。PNG は現在の視点の画像です。</p>
+<p id="saveError" class="warning" role="alert" hidden></p>
+</section>
+</div>

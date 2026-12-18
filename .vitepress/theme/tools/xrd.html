@@ -1,0 +1,24 @@
+<div id="powder">
+  <div class="heading"><h2>粉末X線回折</h2><button id="xDefault">条件を戻す</button></div>
+  <div class="xControls">
+    <label>特性X線<select id="xLine">
+      <option value="1.54056">Cu Kα₁</option><option value="1.78897">Co Kα₁</option>
+      <option value="0.70930">Mo Kα₁</option><option value="2.28970">Cr Kα₁</option>
+      <option value="">任意波長</option>
+    </select></label>
+    <label>波長（Å）<input type="number" id="xWave" value="1.54056" step="any"></label>
+    <label>半値全幅（°）<input type="number" id="xWidth" value="0.15" step="0.01"></label>
+    <label>2θ 下限（°）<input type="number" id="xLo" value="10" step="1"></label>
+    <label>2θ 上限（°）<input type="number" id="xHi" value="90" step="1"></label>
+  </div>
+  <p id="xError" class="warning" role="alert" hidden></p>
+  <div id="xPattern">
+    <canvas id="xChart" aria-label="粉末XRDパターン。横軸は回折角、縦軸は相対強度。各ピークの数値は下の選択欄で確認できます。"></canvas>
+    <label>反射を選択（2θ 昇順）<select id="xPeak"></select></label>
+    <p id="xResult" aria-live="polite"></p>
+    <p class="hint">グラフを押すと近くの反射を選べます。ピークの積分強度とグラフの高さは、それぞれの最大値を 100 とします。</p>
+    <div class="toolbar">
+      <button id="xPNG">回折図 PNG</button><button id="xCSV">波形 CSV</button><button id="xList">ピーク CSV</button>
+    </div>
+  </div>
+</div>

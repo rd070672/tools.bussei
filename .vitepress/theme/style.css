@@ -1,0 +1,531 @@
+/**
+ * Customize default theme styling by overriding CSS variables:
+ * https://github.com/vuejs/vitepress/blob/main/src/client/theme-default/styles/vars.css
+ */
+
+/**
+ * Colors
+ *
+ * Each colors have exact same color scale system with 3 levels of solid
+ * colors with different brightness, and 1 soft color.
+ *
+ * - `XXX-1`: The most solid color used mainly for colored text. It must
+ *   satisfy the contrast ratio against when used on top of `XXX-soft`.
+ *
+ * - `XXX-2`: The color used mainly for hover state of the button.
+ *
+ * - `XXX-3`: The color for solid background, such as bg color of the button.
+ *   It must satisfy the contrast ratio with pure white (#ffffff) text on
+ *   top of it.
+ *
+ * - `XXX-soft`: The color used for subtle background such as custom container
+ *   or badges. It must satisfy the contrast ratio when putting `XXX-1` colors
+ *   on top of it.
+ *
+ * - `default`: The color used purely for subtle indication without any
+ *   special meanings attached to it such as bg color for menu hover state.
+ *
+ * - `brand`: Used for primary brand colors, such as link text, button with
+ *   brand theme, etc.
+ *
+ * - `tip`: Used to indicate useful information. The default theme uses the
+ *   brand color for this by default.
+ *
+ * - `warning`: Used to indicate warning to the users. Used in custom
+ *   container, badges, etc.
+ *
+ * - `danger`: Used to show error, or dangerous message to the users. Used
+ *   in custom container, badges, etc.
+ * -------------------------------------------------------------------------- */
+
+:root {
+  --vp-c-default-1: var(--vp-c-gray-1);
+  --vp-c-default-2: var(--vp-c-gray-2);
+  --vp-c-default-3: var(--vp-c-gray-3);
+  --vp-c-default-soft: var(--vp-c-gray-soft);
+
+  /* 画像の上とダークモードでは淡い藤色、白地では同系色の濃い紫。 */
+  --wiki-lavender: #bfafdf;
+  --wiki-lavender-hover: #d5c7ef;
+  --wiki-lavender-pressed: #ae99d1;
+  --wiki-ink: #211a32;
+  --vp-c-brand-1: #66508b;
+  --vp-c-brand-2: #513a78;
+  --vp-c-brand-3: #705695;
+  --vp-c-brand-soft: rgb(112 86 149 / 11%);
+  --vp-c-divider: #e4deec;
+  --vp-c-border: #c7bdd6;
+
+  --vp-c-tip-1: var(--vp-c-brand-1);
+  --vp-c-tip-2: var(--vp-c-brand-2);
+  --vp-c-tip-3: var(--vp-c-brand-3);
+  --vp-c-tip-soft: var(--vp-c-brand-soft);
+
+  --vp-c-warning-1: var(--vp-c-yellow-1);
+  --vp-c-warning-2: var(--vp-c-yellow-2);
+  --vp-c-warning-3: var(--vp-c-yellow-3);
+  --vp-c-warning-soft: var(--vp-c-yellow-soft);
+
+  --vp-c-danger-1: var(--vp-c-red-1);
+  --vp-c-danger-2: var(--vp-c-red-2);
+  --vp-c-danger-3: var(--vp-c-red-3);
+  --vp-c-danger-soft: var(--vp-c-red-soft);
+}
+
+/**
+ * Component: Button
+ * -------------------------------------------------------------------------- */
+
+:root {
+  --vp-button-brand-text: var(--vp-c-bg);
+  --vp-button-brand-bg: var(--vp-c-brand-1);
+  --vp-button-brand-hover-text: var(--vp-c-bg);
+  --vp-button-brand-hover-bg: var(--vp-c-brand-2);
+  --vp-button-brand-active-text: var(--vp-c-bg);
+  --vp-button-brand-active-bg: #443066;
+}
+
+.dark {
+  --vp-c-brand-1: var(--wiki-lavender);
+  --vp-c-brand-2: var(--wiki-lavender-hover);
+  --vp-c-brand-3: #74599b;
+  --vp-c-brand-soft: rgb(180 155 219 / 15%);
+  --vp-c-divider: #3b3546;
+  --vp-c-border: #554b65;
+  --vp-button-brand-active-bg: var(--wiki-lavender-pressed);
+}
+
+@media (min-width: 640px) {
+  :root {
+    --vp-home-hero-image-filter: blur(56px);
+  }
+}
+
+@media (min-width: 960px) {
+  :root {
+    --vp-home-hero-image-filter: blur(68px);
+  }
+}
+
+/**
+ * Component: Custom Block
+ * -------------------------------------------------------------------------- */
+
+:root {
+  --vp-custom-block-tip-border: transparent;
+  --vp-custom-block-tip-text: var(--vp-c-text-1);
+  --vp-custom-block-tip-bg: var(--vp-c-brand-soft);
+  --vp-custom-block-tip-code-bg: var(--vp-c-brand-soft);
+}
+
+/**
+ * Component: Algolia
+ * -------------------------------------------------------------------------- */
+
+.DocSearch {
+  --docsearch-primary-color: var(--vp-c-brand-1) !important;
+}
+
+/* 背景画像は両モードとも暗いので、3つのリンクを同じ配色にする。 */
+.VPHomeHero {
+  --vp-button-brand-bg: var(--wiki-lavender);
+  --vp-button-brand-hover-bg: var(--wiki-lavender-hover);
+  --vp-button-brand-active-bg: var(--wiki-lavender-pressed);
+  --vp-button-alt-bg: var(--vp-button-brand-bg);
+  --vp-button-alt-hover-bg: var(--vp-button-brand-hover-bg);
+  --vp-button-alt-active-bg: var(--vp-button-brand-active-bg);
+  --vp-button-brand-text: var(--wiki-ink);
+  --vp-button-brand-hover-text: var(--wiki-ink);
+  --vp-button-brand-active-text: var(--wiki-ink);
+  --vp-button-alt-text: var(--wiki-ink);
+  --vp-button-alt-hover-text: var(--wiki-ink);
+  --vp-button-alt-active-text: var(--wiki-ink);
+}
+
+.VPHomeHero .VPButton:focus-visible {
+  outline: 2px solid #f6f2ff;
+  outline-offset: 3px;
+}
+
+/* トップページの検索と目次 */
+.VPNavBar.home.top:not(.screen-open) .DocSearch-Button {
+  background-color: var(--vp-c-bg-soft);
+}
+
+.topic-grid {
+  display: grid;
+  align-items: start;
+  column-gap: 32px;
+}
+
+.topic-grid details {
+  min-width: 0;
+  border-bottom: 1px solid var(--vp-c-divider);
+}
+
+.topic-grid summary {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 4px;
+  line-height: 1.5;
+  font-weight: 600;
+  cursor: pointer;
+  scroll-margin-top: 84px;
+  list-style: none;
+}
+
+.topic-grid summary::-webkit-details-marker {
+  display: none;
+}
+
+.topic-grid summary::after {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 8px 4px;
+  border: solid var(--vp-c-text-2);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+
+.topic-grid details[open] summary::after {
+  transform: rotate(225deg);
+  margin: 4px 8px 0;
+}
+
+.topic-grid summary:hover,
+.topic-grid summary:focus-visible,
+.topic-grid details[open] summary {
+  color: var(--vp-c-brand-1);
+}
+
+.VPHome .vp-doc .topic-grid ul {
+  margin-top: 0;
+  padding-left: 1.5em;
+}
+
+@media (min-width: 860px) {
+  .topic-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 一覧リンクを持つツールメニューだけを、分類を分割せずに2列にする。 */
+@media (min-width: 768px) {
+  .VPNavBarMenu .menu:has(.VPMenuLink > a[href="/tools/"]) {
+    right: 50%;
+    translate: 50% 0;
+  }
+
+  .VPNavBarMenu .VPMenu:has(a[href="/tools/"]) > .items {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: min(500px, 70vw);
+  }
+
+  .VPNavBarMenu .items:has(a[href="/tools/"]) > .VPMenuLink {
+    grid-column: 1 / -1;
+    padding-bottom: 6px;
+  }
+
+  .VPNavBarMenu .items:has(a[href="/tools/"]) > .VPMenuGroup {
+    margin: 0;
+    padding: 6px 0 0;
+  }
+
+  .VPNavBarMenu .items:has(a[href="/tools/"]) > .VPMenuGroup:last-child {
+    grid-column: 2;
+    grid-row: 2 / 4;
+    border-left: 1px solid var(--vp-c-divider);
+  }
+
+  .VPNavBarMenu .items:has(a[href="/tools/"]) :is(.link, .title) {
+    line-height: clamp(24px, calc((100vh - 114px) / 13), 32px);
+    white-space: normal;
+  }
+}
+
+/* PCでは末尾の「その他」を三点で示し、読み上げとモバイルには項目名を残す。 */
+.VPNavBarMenu .VPNavBarMenuGroup:last-child .button .text {
+  font-size: 0;
+}
+
+.VPNavBarMenu .VPNavBarMenuGroup:last-child .button .text-icon {
+  display: none;
+}
+
+.VPNavBarMenu .VPNavBarMenuGroup:last-child .button .text::before {
+  content: '';
+  width: 4px;
+  height: 4px;
+  margin-inline: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: -7px 0, 7px 0;
+}
+
+/* タブレットでは標準の三点メニューと重複しないよう、表示切替とSNSを直接表示する。 */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .VPNavBar .VPNavBarExtra {
+    display: none;
+  }
+
+  .VPNavBar :is(.VPNavBarAppearance, .VPNavBarSocialLinks) {
+    display: flex;
+    align-items: center;
+  }
+}
+
+/* メニューが長くなる幅では検索をアイコンで表示する。 */
+@media (min-width: 768px) and (max-width: 1359px) {
+  .VPNavBar .DocSearch-Button .DocSearch-Button-Placeholder,
+  .VPNavBar .DocSearch-Button .DocSearch-Button-Keys {
+    display: none;
+  }
+
+  .VPNavBar .DocSearch-Button .DocSearch-Search-Icon {
+    margin-right: 0;
+  }
+
+  .VPNavBar .VPNavBarMenuLink {
+    padding-inline: 8px;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 959px),
+       (min-width: 960px) and (max-width: 1099px) {
+  .VPNavBar .content-body .appearance::before,
+  .VPNavBar .content-body .social-links::before { display: none; }
+  .VPNavBar .VPNavBarSocialLinks.social-links { margin-left: 6px; }
+  .VPNavBar .VPNavBarMenu .VPNavBarMenuLink { padding-inline: 4px; }
+}
+
+@media (min-width: 768px) and (max-width: 1199px) {
+  .VPNavBar .VPNavBarSearch {
+    padding-left: 12px;
+  }
+
+  .VPNavBar .VPNavBarMenuLink,
+  .VPNavBar .VPNavBarMenu .VPFlyout > .button {
+    padding-inline: 5px;
+    font-size: 13px;
+  }
+
+  .VPNavBar .VPNavBarMenu .VPFlyout:not(:last-child) > .button .text {
+    font-size: inherit;
+  }
+}
+
+/* サイドバーが現れる 960px 付近でもヘッダーの右端まで一列に収める。 */
+@media (min-width: 768px) and (max-width: 899px),
+       (min-width: 960px) and (max-width: 1019px) {
+  .VPNavBar .wrapper { padding-inline: 12px; }
+  .VPNavBar .VPNavBarSearch { padding-left: 8px; }
+  .VPNavBar .VPNavBarSocialLinks .VPSocialLink { width: 32px; }
+  .VPNavBar .VPNavBarMenu .VPNavBarMenuLink,
+  .VPNavBar .VPNavBarMenu .VPFlyout > .button {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+}
+
+/* サイト名と右端のSNSアイコンが同じ行に収まるようにする。 */
+@media (min-width: 768px) and (max-width: 839px) {
+  .VPNavBar .VPNavBarTitle .title { font-size: 14px; }
+  .VPNavBar .VPNavBarSearch .DocSearch-Button { padding-inline: 4px; }
+  .VPNavBar .VPNavBarMenu .VPNavBarMenuLink,
+  .VPNavBar .VPNavBarMenu .VPFlyout > .button { padding-inline: 2.5px; }
+}
+
+/**
+ * Hero Area
+ * -------------------------------------------------------------------------- */
+
+/* 見出しの文字サイズに合わせて上に1行分の余白をとる。 */
+.VPHero.VPHomeHero .heading .text {
+  padding-top: 1lh;
+}
+
+/* トップの3つのボタンを小さな画面でも横に並べる。 */
+@media (max-width: 459px) {
+  .VPHomeHero .actions .VPButton {
+    padding-inline: clamp(5px, calc((100vw - 332px) / 6), 20px);
+  }
+}
+
+@media (max-width: 359px) {
+  .VPHomeHero .actions {
+    margin-inline: -4px;
+  }
+
+  .VPHomeHero .actions .action {
+    padding-inline: 4px;
+  }
+
+  .VPHomeHero .actions .VPButton {
+    font-size: clamp(12px, calc(5vw - 4px), 14px);
+  }
+}
+
+/* 紹介文の長い行は全角19文字。狭い画面で末尾だけが折り返さないようにする。 */
+@media (max-width: 639px) {
+  .VPHero.VPHomeHero .tagline {
+    font-size: clamp(14px, calc((100vw - 48px) / 19.2), 18px);
+    line-height: 1.6;
+  }
+}
+
+.home-hero-background,
+.article-page .VPContent::before {
+  background-image: url("./images/crystal.jpg"); /* https://www.photo-ac.com/main/detail/27752540 */
+  background-size: cover;
+}
+
+/* 本文の背後に画像だけを固定し、印刷時には表示しない。 */
+@media screen {
+  .article-page .VPContent {
+    isolation: isolate;
+  }
+
+  .article-page .VPContent::before {
+    content: "";
+    position: fixed;
+    inset: var(--vp-nav-height) 0 0;
+    z-index: -1;
+    pointer-events: none;
+    background-position: center 80%;
+    opacity: 0.04;
+  }
+
+  .dark .article-page .VPContent::before {
+    opacity: 0.08;
+  }
+}
+
+@media screen and (max-width: 767px) {
+  .article-page .VPContent::before {
+    opacity: 0.02;
+  }
+
+  .dark .article-page .VPContent::before {
+    opacity: 0.04;
+  }
+}
+
+.home-hero-background {
+  background-position: left 80%;
+  padding-bottom: 48px;
+  margin-bottom: -48px;
+}
+
+.dark .home-hero-background::before{
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  content: ' ';
+}
+
+/* 写真に重なる文字とメニュー。メニューを開いたときは標準の文字色に戻る。 */
+.VPHero.VPHomeHero .heading,
+.VPHero.VPHomeHero .tagline,
+.VPNavBar.home.top:not(.screen-open) :is(.VPNavBarTitle .title, .VPNavBarMenuLink, .VPFlyout > .button, .VPSocialLink, .VPNavBarHamburger) {
+  color: #f6f4fb;
+}
+
+.VPNavBar.home.top:not(.screen-open) .VPFlyout > .button .text,
+.VPNavBar.home.top:not(.screen-open) .VPNavBarMenuLink.vp-external-link-icon::after {
+  color: inherit;
+}
+
+.VPNavBar.home.top:not(.screen-open) .VPNavBarHamburger .container > span {
+  background-color: currentColor;
+}
+
+.VPNavBar.home.top:not(.screen-open) :is(.VPNavBarMenuLink.active, .VPNavBarMenuLink:hover, .VPFlyout > .button:hover, .VPSocialLink:hover) {
+  color: var(--wiki-lavender-hover);
+}
+
+.VPNavBar.home.top:not(.screen-open) :is(.VPNavBarAppearance, .VPNavBarSocialLinks)::before {
+  background-color: var(--wiki-lavender);
+}
+
+.home-hero-background .VPFeature {
+  background-color: rgb(248 247 251 / 95%);
+}
+
+.dark .home-hero-background .VPFeature {
+  background-color: rgb(29 27 36 / 95%);
+}
+
+.home-hero-background .VPFeature:not(:hover, :focus-visible) {
+  border-color: color-mix(in srgb, var(--vp-c-brand-1) 24%, transparent);
+}
+
+/* 冒頭と本文中の関連記事は、枠全体から移動できるようにする。 */
+.vp-doc .article-reference {
+  position: relative;
+  margin: 24px 0;
+  padding: 16px 44px 16px 18px;
+  border: 1px solid var(--vp-c-divider);
+  border-left: 3px solid var(--vp-c-brand-1);
+  border-radius: 8px;
+  background: var(--vp-c-bg-soft);
+}
+
+.vp-doc .article-reference p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--vp-c-text-2);
+}
+
+.vp-doc .article-reference p:first-child {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.vp-doc .article-reference a {
+  display: inline-block;
+  margin: 3px 0 6px;
+  font-size: 16px;
+  font-weight: 600;
+  text-wrap: balance;
+  text-underline-offset: 3px;
+}
+
+.vp-doc .article-reference a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.vp-doc .article-reference::after {
+  content: "→";
+  position: absolute;
+  top: 50%;
+  right: 16px;
+  transform: translateY(-50%);
+  color: var(--vp-c-brand-1);
+  pointer-events: none;
+}
+
+.vp-doc .article-reference:is(:hover, :focus-within) {
+  border-color: var(--vp-c-brand-1);
+}
+
+/* サイドバーのある記事でも、共通フッターからプライバシーポリシーを開けるようにする。 */
+.Layout .VPFooter.has-sidebar {
+  display: block;
+}
+
+@media (min-width: 960px) {
+  .Layout .VPFooter.has-sidebar {
+    margin-left: var(--vp-sidebar-width);
+  }
+}

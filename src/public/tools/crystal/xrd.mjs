@@ -1,0 +1,127 @@
+import { observeCell } from './app.mjs'
+import { powder } from './powder.mjs'
+
+const $=id=>document.getElementById(id)
+const canvas=$('xChart')
+let current,pattern,timer,selected,axis
+function draw() {
+  if(!pattern || !canvas.clientWidth)return
+  const w=canvas.clientWidth,h=canvas.clientHeight,r=Math.max(devicePixelRatio,2)
+  canvas.width=Math.ceil(w*r)
+  canvas.height=Math.ceil(h*r)
+  const pen=canvas.getContext('2d')
+  pen.scale(r,r)
+  const colors=getComputedStyle(document.documentElement)
+  const color=name=>colors.getPropertyValue('--'+name).trim()
+  pen.fillStyle=color('panel')
+  pen.fillRect(0,0,w,h)
+  const {low,high,curve,wave,width}=pattern
+  const x=t=>41+(w-63)*(t-low)/(high-low)
+  axis=px=>low+(px-41)*(high-low)/(w-63)
+  const y=t=>h-48-(h-85)*t/100
+  const line=(a,b,c,d,ink)=>{
+    pen.strokeStyle=ink
+    pen.beginPath()
+    pen.moveTo(a,b)
+    pen.lineTo(c,d)
+    pen.stroke()
+  }
+  pen.font='12px system-ui'
+  pen.fillStyle=color('ink')
+  pen.fillText('相対強度',4,17)
+  pen.textAlign='right'
+  pen.fillText(wave+' Å   FWHM '+width+'°',w-6,17,w-90)
+  for(let i=0;i<=100;i+=25){
+    line(x(low),y(i),x(high),y(i),color('line'))
+    pen.fillText(String(i),33,y(i)+4)
+  }
+  pen.textAlign='center'
+  const step=[.2,.5,1,2,5,10,20,25,50,100].find(s=>(high-low)/s<=(w-63)/45)??100
+  for(let i=Math.ceil(low/step);i*step<=high+1e-9;i++){
+    const t=i*step
+    line(x(t),y(0),x(t),y(0)+4,color('sub'))
+    pen.fillText(Number(t.toFixed(1)),x(t),y(0)+19)
+  }
+  pen.fillText('2θ（°）',w/2,h-6)
+  pen.strokeStyle=color('blue')
+  pen.lineWidth=1.4
+  pen.beginPath()
+  curve.forEach((v,i)=>pen.lineTo(41+(w-63)*i/(curve.length-1),y(v)))
+  pen.stroke()
+  const peak=x(selected.angle)
+  pen.setLineDash([4,4])
+  line(peak,y(100)-7,peak,y(0),color('ink'))
+  pen.setLineDash([])
+  pen.fillText('▼',peak,y(100)-9)
+}
+function choose(p) {
+  selected=p
+  $('xPeak').value=String(pattern.lines.indexOf(p))
+  $('xResult').textContent='d = '+p.d.toFixed(4)+' Å　相対積分強度 '+Number(p.intensity.toPrecision(4))+'　重なる反射 '+p.count+' 本'
+  draw()
+}
+function calculate(){
+  try{
+    if(!current)throw Error('構造の入力条件を確認してください。')
+    const value=id=>$(id).valueAsNumber
+    pattern=powder(current,{wave:value('xWave'),width:value('xWidth'),low:value('xLo'),high:value('xHi')})
+    $('xPeak').replaceChildren(...pattern.lines.map((p,i)=>new Option(p.angle.toFixed(4)+'°　('+p.hkl.join(' ')+')',String(i))))
+    $('xError').hidden=true
+    $('xPattern').hidden=false
+    choose(pattern.lines.reduce((a,b)=>a.intensity>b.intensity?a:b))
+  } catch(e) {
+    pattern=null
+    $('xPattern').hidden=true
+    $('xError').textContent=e.message
+    $('xError').hidden=false
+  }
+}
+function schedule(){
+  clearTimeout(timer)
+  pattern=null
+  $('xPattern').hidden=true
+  $('xError').hidden=true
+  timer=setTimeout(calculate,120)
+}
+$('xPeak').onchange=()=>choose(pattern.lines[+$('xPeak').value])
+canvas.onclick=e=>{
+  const t=axis(e.offsetX)
+  choose(pattern.lines.reduce((a,b)=>Math.abs(a.angle-t)<Math.abs(b.angle-t)?a:b))
+}
+new ResizeObserver(draw).observe(canvas)
+window.addEventListener('palette',draw)
+$('xLine').onchange=()=>{
+  if($('xLine').value)$('xWave').value=$('xLine').value
+  else $('xWave').focus()
+  schedule()
+}
+for(const el of $('powder').querySelectorAll('input'))el.oninput=()=>{
+  if(el.id==='xWave')$('xLine').value=''
+  schedule()
+}
+function reset(){
+  for(const el of $('powder').querySelectorAll('input'))el.value=el.defaultValue
+  $('xLine').selectedIndex=0
+  schedule()
+}
+$('xDefault').onclick=reset
+for(const id of ['reset','clear'])$(id).addEventListener('click',reset)
+function download(name,blob) {
+  if(!blob)return
+  const link=document.createElement('a')
+  link.download='xrd-'+name
+  link.href=URL.createObjectURL(blob)
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+}
+$('xPNG').onclick=()=>canvas.toBlob(b=>download('pattern.png',b))
+$('xCSV').onclick=()=>{
+  const {curve,low,step}=pattern
+  download('pattern.csv',new Blob(['twoTheta_deg,relative_intensity\n',Array.from(curve,(v,i)=>(low+i*step).toFixed(7)+','+v).join('\n')],{type:'text/csv'}))
+}
+$('xList').onclick=()=>download('peaks.csv',new Blob(['twoTheta_deg,h,k,l,d_A,count,relative_area\n',
+  pattern.lines.map(p=>[p.angle,...p.hkl,p.d,p.count,p.intensity].join(',')).join('\n')],{type:'text/csv'}))
+observeCell((original,model)=>{
+  current=model
+  schedule()
+})

@@ -1,0 +1,194 @@
+{
+  "/tools/magnetic-units": [
+    [
+      "Notes",
+      "振動試料型磁力計（VSM）による磁化測定の基礎",
+      "https://notes.bussei.jp/exp/vsm"
+    ],
+    [
+      "Review",
+      "交替磁性における量子幾何からの巨大スピン磁化",
+      "https://review.bussei.jp/topic/2605/2026-05_altermagnet-quantum-geometry"
+    ]
+  ],
+  "/tools/fmr": [
+    [
+      "Notes",
+      "磁気ダンピング・磁歪・鉄損の関係性",
+      "https://notes.bussei.jp/calc/damping-maelas-loss"
+    ],
+    [
+      "Review",
+      "金属強磁性体における超低ギルバートダンピング：界面スピン軌道相互作用の制御と低損失磁気デバイスへの道",
+      "https://review.bussei.jp/topic/2604/2026-04_FeCo-ultralow-damping"
+    ]
+  ],
+  "/tools/magnetostriction": [
+    [
+      "Notes",
+      "二次摂動理論にもとづく磁歪定数の導出",
+      "https://notes.bussei.jp/calc/perturbation-maelas"
+    ],
+    [
+      "Review",
+      "磁歪と磁気ダンピングの第一原理的解明",
+      "https://review.bussei.jp/focus/miura/2026-05_magnetostriction-damping"
+    ]
+  ],
+  "/tools/domain-wall": [
+    [
+      "Notes",
+      "磁壁移動の粘弾性モデル",
+      "https://notes.bussei.jp/calc/domain-wall-movement"
+    ],
+    [
+      "Review",
+      "渦電流損失の起源に迫る：アモルファス／ナノ結晶リボンにおける磁壁緩和ダイナミクスの実時間計測",
+      "https://review.bussei.jp/focus/mbn/2026-05_MBN-DomainWall"
+    ]
+  ],
+  "/tools/skin-depth": [
+    [
+      "Notes",
+      "高周波計測の基礎と測定系の設計",
+      "https://notes.bussei.jp/exp/softmag-rf-phys"
+    ]
+  ],
+  "/tools/composition": [
+    [
+      "Notes",
+      "周期表を単独で開く",
+      "https://notes.bussei.jp/elem/table"
+    ]
+  ],
+  "/tools/xray": [
+    [
+      "Notes",
+      "X線吸収微細構造（XAFS）",
+      "https://notes.bussei.jp/exp/sr-xafs"
+    ]
+  ],
+  "/tools/xps": [
+    [
+      "Notes",
+      "X線光電子分光法（XPS）",
+      "https://notes.bussei.jp/exp/xps"
+    ]
+  ],
+  "/tools/elements": [
+    [
+      "Notes",
+      "周期表を単独で開く",
+      "https://notes.bussei.jp/elem/table"
+    ]
+  ],
+  "/tools/ellingham": [
+    [
+      "Notes",
+      "熱力学計算の基礎",
+      "https://notes.bussei.jp/calc/thermodynamics-calc"
+    ]
+  ],
+  "/tools/crystal": [
+    [
+      "Notes",
+      "X線回折（XRD）の基礎",
+      "https://notes.bussei.jp/exp/xrd"
+    ],
+    [
+      "Review",
+      "結晶生成AIの安定性問題：MLIPの物理知識を生成モデルへ転移するCrystalREPA",
+      "https://review.bussei.jp/topic/2605/2026-05-14_CrystalREPA"
+    ]
+  ],
+  "/tools/pole-figure": [
+    [
+      "Notes",
+      "電子後方散乱回折法（EBSD）",
+      "https://notes.bussei.jp/exp/ebsd"
+    ]
+  ],
+  "/tools/xrd": [
+    [
+      "Notes",
+      "X線回折（XRD）の基礎",
+      "https://notes.bussei.jp/exp/xrd"
+    ],
+    [
+      "Review",
+      "粉末X線回折による第一原理的結晶構造の決定",
+      "https://review.bussei.jp/topic/2605/2026-05-30_ab-initio-PXRD-crystal-structure"
+    ]
+  ],
+  "/tools/tem": [
+    [
+      "Notes",
+      "透過型電子顕微鏡（TEM）",
+      "https://notes.bussei.jp/exp/tem"
+    ],
+    [
+      "Review",
+      "ナノ結晶の「生きている」表面──液中ミリ秒電子顕微鏡と深層学習が明かす可逆的結晶化揺らぎ",
+      "https://review.bussei.jp/topic/2603/2026-03_liquid-cell-TEM-nanocrystal-dynamics"
+    ]
+  ],
+  "/tools/interface": [
+    [
+      "Notes",
+      "電子後方散乱回折法（EBSD）",
+      "https://notes.bussei.jp/exp/ebsd"
+    ],
+    [
+      "Review",
+      "3d/5d複合酸化物ヘテロ界面における電荷移動と電子状態制御——電気陰性度が拓く新しい界面物性工学",
+      "https://review.bussei.jp/topic/2603/2026-03_oxide-heterostructure-charge-transfer"
+    ]
+  ],
+  "/tools/film-stress": [
+    [
+      "Notes",
+      "磁歪を固有ひずみとして扱う有限要素解析",
+      "https://notes.bussei.jp/calc/fem-maelas"
+    ],
+    [
+      "Review",
+      "ハフニア薄膜の二つの強誘電相：菱面体晶 R 相と斜方晶 OIII 相の正体と安定化メカニズム",
+      "https://review.bussei.jp/topic/2604/2026-04_hafnia-ferroelectric-phases"
+    ]
+  ],
+  "/tools/mixing": [
+    [
+      "Notes",
+      "熱力学計算の基礎",
+      "https://notes.bussei.jp/calc/thermodynamics-calc"
+    ]
+  ],
+  "/tools/binary-phase": [
+    [
+      "Notes",
+      "平衡状態図の読み方",
+      "https://notes.bussei.jp/calc/phase-diagram"
+    ]
+  ],
+  "/tools/xafs": [
+    [
+      "Notes",
+      "X線吸収微細構造（XAFS）",
+      "https://notes.bussei.jp/exp/sr-xafs"
+    ]
+  ],
+  "/tools/clebsch-gordan": [
+    [
+      "Notes",
+      "クレプシュ・ゴルダン係数と選択則",
+      "https://notes.bussei.jp/exp/clebsch-gordan"
+    ]
+  ],
+  "/tools/mean-free-path": [
+    [
+      "Notes",
+      "透過型電子顕微鏡（TEM）",
+      "https://notes.bussei.jp/exp/tem"
+    ]
+  ]
+}
