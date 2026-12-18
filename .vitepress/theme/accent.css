@@ -4,7 +4,7 @@
 .series-entrance { --filter-overlap:48px }
 .series-entrance .VPHome .VPHero.VPHomeHero { padding-bottom:var(--filter-overlap) }
 .series-entrance .VPHome .VPHero.VPHomeHero .tagline {
-  margin-bottom:3lh;
+  margin-bottom:5lh;
   max-width:none;
 }
 @media(max-width:767px) {

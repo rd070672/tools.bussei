@@ -4,11 +4,11 @@ pageClass: series-entrance
 markdownStyles: false
 hero:
   text: Tools | Bussei.jp
-  tagline: "物性・材料研究に役立つ21のツール<br>データ検索、単位換算、計算と可視化"
+  tagline: "物性・材料研究に役立つツール<br>データ検索、単位換算、計算と可視化"
 sidebar: false
 aside: false
 title: 物性計算ツール
-description: 磁性・電磁気、X線分光・光電子分光、結晶構造・回折、薄膜・界面、元素・組成・熱力学の5分野で、データ検索、単位換算、計算と可視化ができる21のツールを公開しています。
+description: 磁性・電磁気、X線分光・光電子分光、結晶構造・回折、薄膜・界面、元素・組成・熱力学の5分野で、データ検索、単位換算、計算と可視化ができるツールを公開しています。
 ---
 
 <script setup>
