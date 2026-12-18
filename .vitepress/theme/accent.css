@@ -1,1 +1,20 @@
 :root { --accent:#7C3AED; }
+
+/* 説明と検索欄の間は説明文の行高で確保する。 */
+.series-entrance { --filter-overlap:48px }
+.series-entrance .VPHome .VPHero.VPHomeHero { padding-bottom:var(--filter-overlap) }
+.series-entrance .VPHome .VPHero.VPHomeHero .tagline {
+  margin-bottom:3lh;
+  max-width:none;
+}
+@media(max-width:767px) {
+  .series-entrance { --filter-overlap:40px }
+}
+@media(max-width:639px) {
+  .series-entrance .VPHome .VPHero.VPHomeHero {
+    background-image:linear-gradient(180deg,#030b20b8,transparent 35%),
+      linear-gradient(90deg,#061127d9 0%,#06112799 62%,#07112b33 95%),var(--cover);
+    background-position:center,center,40% center;
+  }
+  .series-entrance .VPHome .VPHero.VPHomeHero .tagline { font-size:clamp(14px,4.4vw,18px) }
+}

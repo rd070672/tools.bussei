@@ -57,6 +57,11 @@
       "Notes",
       "高周波計測の基礎と測定系の設計",
       "https://notes.bussei.jp/exp/softmag-rf-phys"
+    ],
+    [
+      "AI",
+      "軟磁性薄帯の周波数特性",
+      "https://ai.bussei.jp/ribbons"
     ]
   ],
   "/tools/composition": [
@@ -171,6 +176,11 @@
       "Notes",
       "熱力学計算の基礎",
       "https://notes.bussei.jp/calc/thermodynamics-calc"
+    ],
+    [
+      "AI",
+      "三元合金の非晶質形成",
+      "https://ai.bussei.jp/glass"
     ]
   ],
   "/tools/binary-phase": [
@@ -178,6 +188,11 @@
       "Notes",
       "平衡状態図の読み方",
       "https://notes.bussei.jp/calc/phase-diagram"
+    ],
+    [
+      "AI",
+      "1,233系の計算状態図",
+      "https://ai.bussei.jp/phase"
     ]
   ],
   "/tools/xafs": [

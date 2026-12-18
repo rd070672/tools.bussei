@@ -41,7 +41,7 @@ const count = computed(() => visible.value.reduce((sum,group) => sum+group.items
 </template>
 
 <style scoped>
-.catalog {position:relative;margin-top:-48px}
+.catalog {position:relative;margin-top:calc(-1 * var(--filter-overlap,48px))}
 .filter {display:flex;gap:16px;align-items:center;background:var(--vp-c-bg);border:1px solid var(--vp-c-divider);box-shadow:0 8px 26px #13284e10;padding:22px;border-radius:18px}
 label {position:relative;flex:1;min-width:0}
 svg {width:20px;position:absolute;top:14px;left:14px;stroke:currentColor;stroke-width:1.7;fill:none}
@@ -60,6 +60,5 @@ button {color:var(--vp-c-brand-1);font-weight:600;text-decoration:underline}
   input {padding-left:34px;padding-right:6px}svg{width:17px;left:10px}
   input::placeholder {font-size:13px}
   h2{font-size:19px;margin-top:28px}
-  .catalog{margin-top:-40px}
 }
 </style>
