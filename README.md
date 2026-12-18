@@ -10,11 +10,11 @@
 
 - src/tool-ID.md と .vitepress/theme/tools/ の Vue コンポーネントおよび計算モジュールを追加し、menu.mjs の該当分野に名前、要約と /tools/ID を登録します。旧パスを維持し、/ と /tools/ のどちらからも一覧を利用できます。
 - 原理、単位、適用条件、出典を明記し、.vitepress/theme/connections.json に Notes の対応ページを登録します。公開データとライセンスは src/public/tools/ にあります。
-- tests/ に既知解、単位換算、境界条件を追加し、`node --test tests/*.test.mjs` で確認してください。`.\up` はテスト後に送信します。
+- tests/ に既知解、単位換算、境界条件を追加し、`.\test` で確認してください。`.\up --check` は変更の一覧だけを表示します。`.\up` はローカルテストを行わず送信します。GitHub Actions では公開前にテストを実行します。
 
 ## AI との連携
 
-二元系状態図、表皮深さ、混合エンタルピーの各ページから、AI の計算状態図、軟磁性薄帯、非晶質合金のデータに移動できます。リンクは .vitepress/theme/connections.json で管理します。ツール数を変えたら src/index.md の件数も更新します。
+二元系状態図、表皮深さ、混合エンタルピーの各ページから、AI の計算状態図、軟磁性薄帯、非晶質合金のデータに移動できます。リンクは .vitepress/theme/connections.json で管理します。件数は一覧データから自動的に集計します。操作のヒントは ToolGuide.vue に追加してください。
 
 ## 分野と表示順の変更
 

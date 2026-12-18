@@ -4,7 +4,12 @@ set "GIT_PAGER=cat"
 cd /d "%~dp0" || exit /b 1
 set "DEPS=%USERPROFILE%\.cache\codex-runtimes\codex-primary-runtime\dependencies"
 where git >nul 2>&1 || set "PATH=%DEPS%\native\git\cmd;%PATH%"
-where node >nul 2>&1 || set "PATH=%DEPS%\node\bin;%PATH%"
+if /i "%~1"=="--check" (
+  git status --short --branch
+  if errorlevel 1 exit /b 1
+  exit /b 0
+)
+if not "%~1"=="" (echo Usage: .\up [--check] & exit /b 2)
 set "BRANCH="
 set "TARGET="
 for /f "delims=" %%B in ('git branch --show-current') do set "BRANCH=%%B"
@@ -14,8 +19,7 @@ if not "%TARGET%"=="https://rd070672@github.com/rd070672/tools.bussei.git" (echo
 git diff --cached --quiet || exit /b 1
 git fetch --no-tags origin main || exit /b 1
 git merge-base --is-ancestor origin/main HEAD || exit /b 1
-node --test tests/*.test.mjs || exit /b 1
-git add -- src .vitepress/theme .vitepress/config.mts .vitepress/digest.mjs .vitepress/math-cache.mjs tests package.json package-lock.json README.md up.cmd .github/workflows/deploy.yml || exit /b 1
+git add -- src .vitepress/theme .vitepress/config.mts .vitepress/digest.mjs .vitepress/math-cache.mjs tests package.json package-lock.json README.md up.cmd test.cmd .github/workflows/deploy.yml || exit /b 1
 git -c core.whitespace=cr-at-eol diff --cached --check || exit /b 1
 git diff --cached --quiet
 if errorlevel 1 git commit -m "Update tools.bussei"
