@@ -126,20 +126,14 @@
   --docsearch-primary-color: var(--vp-c-brand-1) !important;
 }
 
-/* 背景画像は両モードとも暗いので、3つのリンクを同じ配色にする。 */
+/* 背景画像は両モードとも暗いので、一覧ボタンは紫地に白文字で固定する。 */
 .VPHomeHero {
-  --vp-button-brand-bg: var(--wiki-lavender);
-  --vp-button-brand-hover-bg: var(--wiki-lavender-hover);
-  --vp-button-brand-active-bg: var(--wiki-lavender-pressed);
-  --vp-button-alt-bg: var(--vp-button-brand-bg);
-  --vp-button-alt-hover-bg: var(--vp-button-brand-hover-bg);
-  --vp-button-alt-active-bg: var(--vp-button-brand-active-bg);
-  --vp-button-brand-text: var(--wiki-ink);
-  --vp-button-brand-hover-text: var(--wiki-ink);
-  --vp-button-brand-active-text: var(--wiki-ink);
-  --vp-button-alt-text: var(--wiki-ink);
-  --vp-button-alt-hover-text: var(--wiki-ink);
-  --vp-button-alt-active-text: var(--wiki-ink);
+  --vp-button-brand-bg: var(--accent);
+  --vp-button-brand-hover-bg: #6d28d9;
+  --vp-button-brand-active-bg: #5b21b6;
+  --vp-button-brand-text: #fff;
+  --vp-button-brand-hover-text: #fff;
+  --vp-button-brand-active-text: #fff;
 }
 
 .VPHomeHero .VPButton:focus-visible {

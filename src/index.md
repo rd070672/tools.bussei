@@ -10,11 +10,11 @@ hero:
       text: ツール一覧
       link: "#catalog"
     - theme: alt
-      text: MD解析
-      link: /tools/trajectory
+      text: 使い方
+      link: /about#guide
     - theme: alt
-      text: 層状物質
-      link: /tools/layered
+      text: 活用例
+      link: /about#examples
 sidebar: false
 aside: false
 title: Bussei Tools
