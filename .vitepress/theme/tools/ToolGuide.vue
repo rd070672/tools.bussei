@@ -9,6 +9,8 @@ defineExpose({ restore: () => button.value.restore() })
 const { frontmatter } = useData()
 const id = computed(() => frontmatter.value.tool || frontmatter.value.toolPath?.split('/').filter(Boolean).at(-1))
 const tips = {
+  demag: 'まず球、薄膜、細線で係数を比較してください。寸法の単位は3方向でそろえます。',
+  micromagnetics: '「計算開始」で磁化を追跡します。計算後はスライダーで時刻を選べます。',
   kinetics: '連続昇温はKissinger、等温保持はJMAKを選びます。2列のデータを貼り付けると自動計算します。',
   'magnetic-units': 'まず磁化 M、磁場 H、磁束密度 B のどれを換算するか選びます。質量あたりの磁化と体積あたりの磁化の換算には密度が必要です。',
   'domain-wall': '交換スティフネスと飽和磁化を固定し、有効異方性定数だけを変えると、磁壁幅の変化を比較できます。',

@@ -4,6 +4,12 @@
 
 リポジトリ rd070672/tools.bussei
 
+## 磁性薄膜の計算
+
+- [反磁場係数](https://tools.bussei.jp/tools/demag) では直方体・楕円体の全長と飽和磁化を入力します。SIの体積平均です。
+- [マイクロ磁気シミュレーション](https://tools.bussei.jp/tools/micromagnetics) では形状と材料定数を決めて「計算開始」を押します。計算後に時刻を選んで磁化分布を保存できます。条件を変更する前に必要な結果を保存してください。
+- 計算は `.vitepress/theme/tools/magnetics.mjs`、ワーカーは `magnet.worker.mjs`、解説は `src/tool-demag.md` と `src/tool-micromagnetics.md` にあります。`node --test tests/magnetics.test.mjs` で既知解、体積平均、時間刻み依存を検証します。
+
 ## 結晶化速度の解析
 
 [結晶化速度の解析](https://tools.bussei.jp/tools/kinetics) で昇温測定（Kissinger）または等温測定（JMAK）を選び、2列の測定値を入力します。単位と除外点を確認してから、回帰結果と残差をCSVで保存します。

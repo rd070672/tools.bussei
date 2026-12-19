@@ -1,0 +1,43 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {factors,tensor,mesh,solver,standard,mu0} from '../.vitepress/theme/tools/magnetics.mjs'
+const close=(a,b,tol=1e-9)=>assert.ok(Math.abs(a-b)<tol,a+' vs '+b)
+test('SI sum, sphere, cube, prolate ellipsoid and slab',()=>{
+ for(const shape of ['box','ellipsoid']){
+  for(const x of factors(shape,[1,1,1]))close(x,1/3)
+  const a=factors(shape,[90,27,3])
+  close(a.reduce((s,x)=>s+x,0),1);assert.ok(a[0]<a[1]&&a[1]<a[2])
+  close(factors(shape,[1,1,10])[2],factors(shape,[100,10,10])[0])
+ }
+ const e=Math.sqrt(.99)
+ close(factors('ellipsoid',[10,1,1])[0],(1-e*e)*(Math.atanh(e)-e)/e**3)
+ assert.throws(()=>factors('box',[1,0,1]))
+})
+test('cell sums reproduce the full prism, including off-diagonal symmetry',()=>{
+ const sum=[0,0,0,0]
+ for(let x=-5;x<=5;x++)for(let y=-3;y<=3;y++){
+  const n=tensor(3,4,2,x,y)
+  n.forEach((v,i)=>sum[i]+=v*(6-Math.abs(x))*(4-Math.abs(y))/24)
+ }
+ tensor(18,16,2).forEach((v,i)=>close(v,sum[i]))
+ assert.ok(tensor(1,1,1,4,5)[3]<0)
+ const p={...standard,shape:'box',n:12}
+ close(solver(p).snapshot().E,mu0*(800000**2)*tensor(p.lx,p.ly,p.t)[0]/2,1e-5)
+})
+test('LLG magnetization length, energy decrease and time step convergence',()=>{
+ for(const shape of ['ellipse','box','ring']){
+  const p={...standard,shape,n:12,start:'vortex'}
+  const solve=(dt,n)=>{
+   const s=solver({...p,dt}),start=s.snapshot()
+   for(let i=0;i<n;i++)s.tick()
+   const {m,E,time}=s.snapshot()
+   assert.ok(E<start.E);close(time,2)
+   for(let i=0;i<m.length;i+=3)close(Math.hypot(m[i],m[i+1],m[i+2]),1)
+   return m
+  }
+  const a=solve(.04,50),b=solve(.02,100)
+  assert.ok(a.every((v,i)=>Math.abs(v-b[i])<1e-4))
+ }
+ assert.throws(()=>mesh({...standard,t:0}))
+ assert.throws(()=>solver({...standard,dt:1}))
+})

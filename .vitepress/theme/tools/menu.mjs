@@ -6,7 +6,9 @@ export const groups = [
       { text: '磁化・磁場の単位換算', link: '/tools/magnetic-units', keywords: '磁化・磁場単位変換 単位変換 Oe emu', summary: '磁化、磁場、磁束密度の値を SI 単位系と CGS 単位系の間で換算します。' },
       { text: '強磁性共鳴（FMR）の解析', link: '/tools/fmr', keywords: 'FMR・ダンピング定数解析 共鳴条件 線幅', summary: '共鳴磁場や共鳴周波数を計算し、線幅の周波数依存性からダンピング定数 α を求めます。' },
       { text: '磁歪と磁気弾性定数の換算', link: '/tools/magnetostriction', keywords: '磁歪・磁気弾性定数変換 磁気ひずみ', summary: '弾性定数を使って磁歪定数と磁気弾性定数を相互に換算し、磁気弾性エネルギー密度を求めます。' },
+      { text: '反磁場係数の計算', link: '/tools/demag', keywords: '反磁界 消磁率 形状異方性 楕円体 直方体', summary: '寸法比から主軸方向の反磁場係数と、一様磁化を仮定した反磁場エネルギーを求めます。' },
       { text: '磁壁幅と交換長の計算', link: '/tools/domain-wall', keywords: '磁壁幅・交換長計算', summary: '交換スティフネス、有効磁気異方性定数、飽和磁化から磁壁幅と交換長を求めます。' },
+      { text: 'マイクロ磁気シミュレーション', link: '/tools/micromagnetics', keywords: 'LLG 磁区 磁化過程 マイクロマグネティクス', summary: '薄膜の形状、寸法、材料定数、磁場を指定し、磁化分布の時間変化を計算します。' },
       { text: '表皮深さの計算', link: '/tools/skin-depth', keywords: '表皮深さ計算 表皮効果 導電率', summary: '周波数、抵抗率、比透磁率から、導体内で電流密度の振幅が表面の 1/e になる深さを求めます。' }
     ]
   },
