@@ -79,7 +79,7 @@ export default defineConfig({
       { text: '分野別ツール', items: toolGroups.map(({text, items}) => ({text, items: items.map(({text,link}) => ({text,link}))})) },
       { text: 'その他', items: [{text:'このサイトについて',link:'/about'},{text:'プライバシーポリシー',link:'/privacy'}] }
     ],
-    socialLinks: [
+    busseiLinks: [
       { icon: 'x', link: 'https://x.com/antimeron' },
       { icon: 'github', link: 'https://github.com/rd070672/tools.bussei' }
     ],
