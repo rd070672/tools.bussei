@@ -46,7 +46,7 @@ export function factors(shape,lengths){
  return out
 }
 
-export const standard={shape:'ellipse',lx:96,ly:64,t:4,n:20,ms:800,A:13,K:0,axis:'x',hx:0,hy:12,hz:0,alpha:0.25,start:'uniform',steps:600,dt:.04}
+export const standard={shape:'ellipse',lx:96,ly:64,t:4,n:32,ms:800,A:13,K:0,axis:'x',hx:0,hy:2000,hz:0,alpha:0.25,start:'random',seed:42,steps:600,dt:.025}
 export function mesh(p){
  const bounds={lx:[5,1000],ly:[5,1000],t:[.5,30],ms:[50,2500],A:[.1,60],K:[0,2000],hx:[-2000,2000],hy:[-2000,2000],hz:[-2000,2000],alpha:[.001,1],n:[8,64],steps:[1,3000],dt:[.00001,1]}
  for(const [k,[lo,hi]] of Object.entries(bounds)){
@@ -58,6 +58,9 @@ export function mesh(p){
  if(Math.min(nx,ny)<4)throw Error('短辺が4セル以上になるよう分割数を増やすか縦横比を変更してください。')
  const dx=p.lx/nx,dy=p.ly/ny
  if(Math.max(dx,dy,p.t)/Math.min(dx,dy,p.t)>40)throw Error('セルの縦横比が大きすぎます。寸法や分割数を見直してください。')
+ let state=p.seed??42
+ if(p.start==='random'&&(!Number.isInteger(state)||state<0||state>4294967295))throw Error('乱数種は0〜4294967295の整数で指定してください。')
+ const rand=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296}
  const cells=[],index=new Map(),initial=[]
  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
   const x=(i+.5-nx/2)*dx,y=(j+.5-ny/2)*dy
@@ -65,8 +68,8 @@ export function mesh(p){
   if(p.shape!=='box'&&(r>1||p.shape==='ring'&&r<.5))continue
   index.set(i+nx*j,cells.length)
   cells.push({i,j,x,y})
-  const angle=p.start==='vortex'?Math.atan2(y,x)+PI/2:p.start==='wall'?PI*(1+Math.tanh(x/(2*dx)))/2:0
-  const z=p.start==='vortex'?exp(-(x*x+y*y)/(2*dx*dy)):0
+  const angle=p.start==='random'?2*PI*rand():p.start==='vortex'?Math.atan2(y,x)+PI/2:p.start==='wall'?PI*(1+Math.tanh(x/(2*dx)))/2:0
+  const z=p.start==='random'?2*rand()-1:p.start==='vortex'?exp(-(x*x+y*y)/(2*dx*dy)):0
   initial.push(Math.cos(angle)*sqrt(1-z*z),Math.sin(angle)*sqrt(1-z*z),z)
  }
  const Ms=p.ms*1e3,ell=sqrt(2*p.A*1e-12/(mu0*Ms**2))*1e9

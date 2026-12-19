@@ -78,12 +78,16 @@ function png(){const a=document.createElement('a');a.download='magnetization.png
      <p class="hint">縦横比に応じて短辺を分割します。ボタン選択時に必要なら時間刻みを短くします。</p>
     </div>
     <label>平面形状<select v-model="p.shape"><option value="box">長方形</option><option value="ellipse">楕円・円</option><option value="ring">リング</option></select></label>
-    <label>初期磁化<select v-model="p.start"><option value="uniform">一様（+x）</option><option value="vortex">渦</option><option value="wall">180° 磁壁</option></select></label>
+    <label>初期磁化<select v-model="p.start"><option value="random">ランダム（3次元）</option><option value="uniform">一様（+x）</option><option value="vortex">渦</option><option value="wall">180° 磁壁</option></select></label>
+    <label v-if="p.start==='random'">乱数種<input type="number" min="0" max="4294967295" v-model.number="p.seed"><button class="sample" @click="p.seed=(p.seed+1)>>>0">別の初期配置</button></label>
     <label v-for="[key,title] in fields" :key="key">{{title}}<input v-model.number="p[key]" type="number" step="any"></label>
     <label>長辺分割数（8～64）<input type="number" v-model.number="p.n" min="8" max="64"></label>
     <label>容易軸<select v-model="p.axis"><option v-for="a in axes" :key="a">{{a}}</option></select></label>
    </div>
    <p class="hint">円は幅と高さを同じにします。リングの内径は外径の半分です。条件を変えると前の結果は消えます。</p>
+   <p class="hint">初期値はパーマロイ（Ni–Fe系）を想定した軟磁性薄膜です。α = 0.25 は緩和を速めるための設定です。</p>
+   <button class="sample" @click="p={...standard}">楕円のランダム磁化と y 方向 2 T</button><br>
+   <button class="sample" @click="p={...standard,start:'vortex'}">楕円の渦と y 方向 2 T</button><br>
    <button class="sample" @click="p={...standard,shape:'ellipse',lx:96,ly:96,start:'vortex',hy:0,hx:25}">円盤の渦と横磁場の例を使う</button>
   </template>
   <template #output>

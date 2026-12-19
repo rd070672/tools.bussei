@@ -35,7 +35,7 @@ export const groups = [
   {
     text: '薄膜・界面',
     items: [
-      { text: '層状物質の探索', link: '/tools/layered', keywords: 'JARVIS 2D 物性データ 安定性 バンドギャップ', summary: '組成や剥離エネルギーから二次元材料を絞り込み、電子状態や磁気特性を比較します。' },
+      { text: '層状物質の探索', link: '/tools/layered', keywords: 'JARVIS MC2D 2D 物性データ 安定性 バンドギャップ', summary: '組成や剥離エネルギーから二次元材料を絞り込み、電子状態や磁気特性を比較します。' },
       { text: '結晶界面のモデリング', link: '/tools/interface', keywords: '結晶界面設計 格子不整合', summary: '基板と薄膜の格子ミスマッチを調べ、選んだ結晶面を接合した界面モデルを作成します。' },
       { text: '薄膜応力と基板の反り', link: '/tools/film-stress', keywords: '薄膜応力・反り計算', summary: '成膜前後の基板の反りから薄膜の面内応力を求め、熱処理による変化を見積もります。' },
       { text: '平均自由行程の計算', link: '/tools/mean-free-path', keywords: '平均自由行程計算 スパッタ MBE', summary: '固体中の電子の非弾性平均自由行程と、気体分子や成膜粒子の平均自由行程を見積もります。' }
@@ -47,6 +47,7 @@ export const groups = [
       { text: '各元素の物性データ', link: '/tools/elements', keywords: '元素物性値', summary: '周期表で最大3元素を選び、密度、融点、電気抵抗率などを比較します。' },
       { text: '組成の換算（at.%・wt.%）', link: '/tools/composition', keywords: 'at.%⇔wt.%変換 質量分率 原子分率', summary: '合金の組成を原子百分率（at.%）と質量百分率（wt.%）の間で換算します。' },
       { text: '混合エンタルピーの計算', link: '/tools/mixing', keywords: '混合エンタルピー計算', summary: '合金の混合エンタルピーを計算し、指定した組成範囲で最小値と最大値を求めます。' },
+      { text: '二元合金のデンドライト成長', link: '/tools/phase-field', keywords: 'フェーズフィールド 凝固 樹枝状晶 Allen-Cahn Cahn-Hilliard Ni-Cu Si-As 熱拡散', summary: '凝固に伴う樹枝状晶の成長と、溶質の偏析・潜熱による温度変化を追います。' },
       { text: '結晶化速度の解析', link: '/tools/kinetics', keywords: 'Kissinger Avrami JMAK DSC 非晶質 アモルファス', summary: '昇温測定と等温測定から見かけの活性化エネルギーやAvrami指数を求めます。' },
       { text: 'エリンガム図', link: '/tools/ellingham', summary: '酸化物や窒化物などの標準生成ギブズエネルギーを 300～1200 K の範囲で比較します。' }
     ]

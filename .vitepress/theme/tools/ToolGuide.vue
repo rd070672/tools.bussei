@@ -10,6 +10,7 @@ const { frontmatter } = useData()
 const id = computed(() => frontmatter.value.tool || frontmatter.value.toolPath?.split('/').filter(Boolean).at(-1))
 const tips = {
   trajectory: 'まずCuとFeを切り替え、配位数とボロノイ多面体を比較しましょう。原子を選ぶと、その位置の局所構造が表示されます。',
+  'phase-field': 'Ni–Cu の初期条件で計算を開始し、枝の先端と枝の間で Cu 濃度と温度を比べてください。各図の同じ位置を調べられます。',
   layered: '「含む元素」に Mo S と入力し、同じ組成でも結晶構造によってバンドギャップが変わるか調べてみましょう。',
   brillouin: '経路の区間を選び、図をドラッグして高対称点が面・辺・頂点のどこにあるかを確認してください。',
   demag: 'まず球、薄膜、細線で係数を比較してください。寸法の単位は3方向でそろえます。',

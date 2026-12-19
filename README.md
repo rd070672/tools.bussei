@@ -64,5 +64,11 @@ Node.js 24 と npm を使用します。PowerShell で以下を実行します�
 
 - /tools/trajectory では、3例のほか固定直方体セルのXYZまたはLAMMPS dumpを読み込めます。座標はブラウザ内で処理します。解析と入出力は .vitepress/theme/tools/trajectory.mjs にまとめています。
 - /tools/brillouin の代表経路は brillouin.mjs の lattices に定義しています。多面体の計算は polytope.mjs を共用します。
-- /tools/layered は JARVIS-DFT の二次元材料を収録しています。リポジトリ直下で `python scripts/layered.py` を実行すると、出典・ハッシュを固定した公開版から抽出し直します。版を変えるときはライセンス、出典、欠測件数と tests/structure.test.mjs も確認してください。
+- /tools/layered は JARVIS-DFT と MC2D の二次元材料を出典別に切り替えます。MC2D の構造最適化済み単層は `python scripts/mc2d.py` で更新できます。異なる出典間で ID や化学式を統合しないでください。JARVIS-DFT は次の手順で更新します。リポジトリ直下で `python scripts/layered.py` を実行すると、出典・ハッシュを固定した公開版から抽出し直します。版を変えるときはライセンス、出典、欠測件数と tests/structure.test.mjs も確認してください。
 - /tools/micromagnetics は1層で長辺32・64セルのプリセットを備え、細かいメッシュではゼロ埋めFFTで反磁場を計算します。回帰試験は `node --test tests/structure.test.mjs tests/magnetics.test.mjs` で実行できます。
+
+## 凝固と磁化の計算例
+
+- `/tools/phase-field` では合金を選んで計算開始を押し、表示ステップを変えると3枚の図が連動します。各図のPNGと、表示中の数値分布および時系列のCSVを保存できます。PNGの保存時には数値の対応範囲も記録してください。
+- 定数と時間積分は `.vitepress/theme/tools/solidification.mjs`、バックグラウンド計算は `solidification.worker.mjs`、表示は `PhaseField.vue` にあります。プリセットの追加時は引用表の濃度基準、物性値と教材用の設定値を明記し、保存則を `node --test tests/solidification.test.mjs` で確認してください。
+- `/tools/micromagnetics` の初期値はパーマロイ相当の楕円、初期磁化は3次元のランダム配向です。同じ乱数種で初期磁化を再現できます。形状・外場を固定した渦との比較や従来の円盤例も選べます。
