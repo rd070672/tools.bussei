@@ -55,7 +55,7 @@ export const groups = [
       { text: 'マイクロ磁気シミュレーション', link: '/tools/micromagnetics', keywords: 'LLG 磁区 磁化過程 マイクロマグネティクス', summary: '薄膜の形状、寸法、材料定数、磁場を指定し、磁化分布の時間変化を計算します。' },
       { text: 'フェーズフィールド法による凝固', link: '/tools/phase-field', keywords: 'フェーズフィールド 二元合金 デンドライト 凝固 樹枝状晶 Allen-Cahn Cahn-Hilliard Ni-Cu Si-As 熱拡散', summary: '二元合金の凝固に伴うデンドライトの成長と、溶質の偏析・潜熱による温度変化を追います。' },
       { text: '分子動力学の軌跡解析', link: '/tools/trajectory', keywords: 'MD トラジェクトリ LAMMPS XYZ CNA RDF MSD ボロノイ', summary: '原子の動きを再生し、動径分布関数や局所結晶構造、ボロノイ多面体、平均二乗変位を調べます。' },
-      { text: '不規則合金の原子配置とSQS探索', link: '/tools/sqs', keywords: 'ランダム合金 固溶体 ATAT mcsqs 高エントロピー合金 モンテカルロ法 短範囲規則度 Warren Cowley POSCAR', summary: '置換型合金の原子配置を生成し、元素ペアの出現頻度がランダム合金に近い周期構造を探します。' },
+      { text: '二元合金の原子配置と短範囲規則度', link: '/tools/sqs', keywords: '不規則合金 ランダム合金 固溶体 SQS SRO α モンテカルロ法 Warren Cowley POSCAR CIF Fe Al', summary: 'ランダムな5配置の短範囲規則度 α を比較し、目標の α に近い原子配置を生成します。' },
     ]
   }
 ].map(({ text, items }) => ({

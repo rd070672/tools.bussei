@@ -49,7 +49,7 @@ async function save(){
  <section class="save-cell">
   <h3>スーパーセルの作成と保存</h3>
   <label>繰り返す構造<select v-model="other" :disabled="busy" @change="error=''">
-   <option :value="false">表示中の{{optimized?'最良配置':'初期配置'}}（{{g.n}}原子）</option>
+   <option :value="false">表示中の{{optimized?'探索結果':'ランダム配置'}}（{{g.n}}原子）</option>
    <option :value="true">別の単位胞を読み込む（CIF・POSCAR）</option>
   </select></label>
   <template v-if="other">

@@ -65,3 +65,35 @@ test('short range order interpretation and 1 to 100 seed selection',()=>{
  assert.match(q.pairMeaning({alpha:.2,i:0,j:1}),/異種が離/)
  assert.match(q.pairMeaning({alpha:.001,i:0,j:1}),/理想/)
 })
+import {binaryModel,example,sampleFive,targetOne} from '../.vitepress/theme/tools/binary-sqs.mjs'
+test('Fe-20 at.% Al, 54 sites, reproduce all three nearest-neighbor pair counts',()=>{
+ for(let seed=1;seed<=100;seed++){
+  const input=example(0,seed),{g,links}=binaryModel(input)
+  assert.deepEqual(g.counts,[43,11])
+  for(const [t,count] of [[0,70],[-.1131,78],[.1152,62]]){
+   const r=targetOne(input,t)
+   assert.equal(r.ab,count)
+   assert.equal(r.nearest,true)
+   const pairs=q.countsByShell(g,links,r.atoms)
+   assert.equal(pairs[0][1],count)
+   assert.equal(r.atoms.filter(x=>x===1).length,11)
+   assert.ok(Math.abs(r.alpha-q.evaluate(g,links,pairs).shells[0].pairs[1].alpha)<1e-12)
+  }
+ }
+})
+test('Binary random samples and target generation preserve composition and cell',()=>{
+ for(let i=0;i<5;i++){
+  const input=example(i,99),model=binaryModel(input),{g,links}=model
+  const batch=sampleFive(model,99)
+  assert.deepEqual(batch.map(x=>x.seed),[99,100,1,2,3])
+  assert.deepEqual(batch,sampleFive(model,99))
+  for(const r of [...batch,targetOne(input,-.1),targetOne(input,.1)]){
+   assert.equal(r.atoms.filter(x=>x===0).length,g.counts[0])
+   assert.ok(Math.abs(r.alpha-q.evaluate(g,links,q.countsByShell(g,links,r.atoms)).shells[0].pairs[1].alpha)<1e-12)
+   assert.deepEqual(q.parsePoscar(g,q.poscar(g,r.atoms)),r.atoms)
+  }
+ }
+ for(const patch of [{percent:0},{percent:100},{B:'Fe'},{A:'Fe Cu'}])assert.throws(()=>binaryModel({...example(),...patch}))
+ for(const alpha of [NaN,2,-2,''])assert.throws(()=>targetOne(example(),alpha))
+ assert.ok(targetOne(example(),-.9).alpha>=-11/43-1e-12)
+})
