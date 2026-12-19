@@ -1,6 +1,5 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {analyze,demo,parse,displacement,examples,cellAt} from '../.vitepress/theme/tools/trajectory.mjs'
 import {sample,zone} from '../.vitepress/theme/tools/brillouin.mjs'
 import {dot,det} from '../.vitepress/theme/tools/polytope.mjs'
@@ -45,10 +44,4 @@ test('LAMMPS sorted IDs, minimum-image MSD and partial RDF normalization',()=>{
  assert.throws(()=>parse('3\ncomment\nC 0 0 0'))
  assert.throws(()=>analyze(atoms,L,5))
  assert.equal(cellAt(atoms,null,0),null)
-})
-test('JARVIS snapshot preserves missing values and identifiers',()=>{
- const rows=JSON.parse(readFileSync(new URL('../.vitepress/theme/tools/layered.json',import.meta.url)))
- assert.equal(new Set(rows.map(r=>r[0])).size,1103)
- assert.equal(rows.filter(r=>r[5]===null).length,355)
- assert.ok(rows.every(r=>[4,6,7].every(k=>Number.isFinite(r[k]))))
 })

@@ -213,7 +213,16 @@ function updateVacancies(reshuffle=false){
   const rates=new Map(Array.from($('rates').querySelectorAll('input'),el=>[el.dataset.key,el.valueAsNumber]))
   const active=[...rates.values()].some(v=>v!==0)
   $('restore').hidden=!active
-  $('placement').hidden=!active
+  const mode=$('vacancyMode').value, average=mode==='average'
+  $('planeOption').hidden=mode!=='ordered'
+  $('randomOptions').hidden=mode!=='random'
+  $('placement').hidden=!active||average
+  $('vacancyHeading').textContent=average?'残存率 / サイト数':'空孔数 / 元の数'
+  $('modeHelp').textContent={
+    random:'指定数の空孔を無作為に選びます。配置番号で同じ結果を再現できます。',
+    ordered:'分率座標の小さい層から、層番号の間隔が均等になるように選びます。端数は面内の座標順に分散させます。',
+    average:'入力時の占有率に残存率を掛けます。欠損率 20 % なら各サイトの散乱振幅は元の 80 % です。'
+  }[mode]
   if(!active)$('seed').value=1
   const outputs=$('rates').querySelectorAll('output')
   const save=['png','saveStructure']
@@ -225,11 +234,11 @@ function updateVacancies(reshuffle=false){
       // Small groups (e.g. one vacancy among two sites) often repeat.
       for(let attempt=0;attempt<32;attempt++){
         seed=seed%999999+1
-        result=withVacancies(pristine,rates,seed,$('bySite').checked)
+        result=withVacancies(pristine,rates,seed,$('bySite').checked,mode,+$('planeAxis').value)
         if(result.model.vacancies.some(a=>!previous.has(a)))break
       }
       $('seed').value=seed
-    }else result=withVacancies(pristine,rates,seed,$('bySite').checked)
+    }else result=withVacancies(pristine,rates,seed,$('bySite').checked,mode,+$('planeAxis').value)
   }catch(e){
     $('shuffle').disabled=true
     for(const el of outputs)el.textContent='—'
@@ -246,20 +255,27 @@ function updateVacancies(reshuffle=false){
   let rounded=false
   result.stats.forEach(({total,count,rate},i)=>{
     const percent=Number((100*count/total).toFixed(2))
-    outputs[i].textContent=count+' / '+total+' ('+percent+'%)'
+    outputs[i].textContent=average?Number((100-rate).toFixed(6))+'% / '+total:count+' / '+total+' ('+percent+'%)'
     outputs[i].classList.toggle('active',rate>0)
     if(rate>0 && !count)rounded=true
   })
-  $('rounding').textContent=rounded?'指定した欠損が 0 個に丸められた行があります。スーパーセルを大きくすると、より細かく指定できます。':
+  $('rounding').textContent=average?'空孔数を丸めずに平均構造を計算します。':rounded?'指定した欠損が 0 個に丸められた行があります。スーパーセルを大きくすると、より細かく指定できます。':
     '表示セルごとに空孔数を四捨五入します。括弧内は実際の欠損率です。'
   $('shuffle').disabled=!result.stats.some(({total,count})=>count>0&&count<total)
-  $('title').textContent=(current.vacancies.length?'母構造　':'')+current.name
-  $('stats').textContent=current.atoms.length.toLocaleString('ja-JP')+' 原子 · '+Number(Math.abs(det(current.base)).toPrecision(6))+' Å³'
+  const partial=current.atoms.some(a=>a.occ!=null)
+  for(const option of $('outputFormat').options)option.disabled=partial&&option.value!=='cif'
+  if(partial)$('outputFormat').value='cif'
+  $('title').textContent=(current.vacancies.length||current.occupancies.size?'母構造　':'')+current.name
+  $('stats').textContent=population(current.atoms)+(partial?' 原子（平均） · ':' 原子 · ')+Number(Math.abs(det(current.base)).toPrecision(6))+' Å³'
   const p=parameters(current.base).map(v=>Number(v.toFixed(4)))
   $('measure').textContent='a, b, c = '+p.slice(0,3).join(', ')+' Å　 α, β, γ = '+p.slice(3).join('°, ')+'°'
   render()
   listener?.(pristine,current)
 }
+function population(atoms){
+  return atoms.reduce((n,a)=>n+(a.occ??1),0).toLocaleString('ja-JP',{maximumFractionDigits:6})
+}
+$('vacancyMode').onchange=$('planeAxis').onchange=()=>updateVacancies()
 $('rates').oninput=$('seed').oninput=()=>updateVacancies()
 $('shuffle').onclick=()=>updateVacancies(true)
 $('bySite').onchange=()=>{vacancyInputs();updateVacancies()}
@@ -276,6 +292,8 @@ function load(model){
   $('cutoff').value=''
   $('file').value=''
   $('markers').checked=true
+  $('vacancyMode').value='random'
+  $('planeAxis').value='2'
   setCell('unit',true)
   viewer.reset()
 }
@@ -305,7 +323,7 @@ function render(){
     dot.width=dot.height=28
     const ctx=dot.getContext('2d')
     ctx.fillStyle=color;ctx.beginPath();ctx.arc(14,14,13,0,Math.PI*2);ctx.fill()
-    entry.append(dot,s+' × '+current.atoms.filter(a=>a.s===s).length)
+    entry.append(dot,s+' × '+population(current.atoms.filter(a=>a.s===s)))
     return entry
   }))
   if(current.vacancies.length){
@@ -316,6 +334,7 @@ function render(){
     $('legend').append(entry)
   }
   const info=[current.note]
+  if(current.atoms.some(a=>a.occ!=null))info.push('球の色の濃さは占有率、原子数は平均値です。部分占有の保存は CIF のみです。')
   if(scene.holes.length)info.push('破線の円は空孔の投影位置です。')
   if($('bonds').checked)info.push(scene.dense||scene.overflow?'表示が過密なため結合線を省略。':
     '結合線は '+Number(scene.cutoff.toPrecision(5))+' Å 以下。')

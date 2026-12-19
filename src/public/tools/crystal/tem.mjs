@@ -173,7 +173,7 @@ function drawImages(){
   }
   const lost=z.columns.filter(c=>c.lost.length).length
   const col=column?.c
-  const detail=col?'緑の円　'+col.total+' 個中 '+col.lost.length+' 個欠損'+(col.lost.length?'（'+[...new Set(col.lost)].join('、')+'）':'')+
+  const detail=col?'緑の円　'+col.total+' サイト中 '+Number(col.deficit.toFixed(5))+' 個相当の欠損'+(col.lost.length?'（'+[...new Set(col.lost)].join('、')+'）':'')+
     '　原子列の寄与低下 '+fixed(100*col.loss)+' %':'視野内に原子列がありません。'
   $('columnInfo').textContent='1周期の '+z.columns.length+' 列中 '+lost+' 列に空孔\n'+detail+(phase?'（HAADF近似）':'')
 }
@@ -278,7 +278,7 @@ $('imageSave').onclick=()=>{
   c.fillStyle='#192130';c.fillRect(0,0,page.width,page.height)
   c.font='600 22px system-ui';c.fillStyle='white'
   c.fillText((mode==='column'?'HAADF 近似　半値幅 '+params.width+' Å':'TEM 位相像　Δf = '+params.focus+' nm　Cs = '+params.cs+' mm')+
-    '　['+z.uvw.join(' ')+']　'+params.kv+' kV　空孔 '+current.vacancies.length+' 個',16,34)
+    '　['+z.uvw.join(' ')+']　'+params.kv+' kV　'+(current.mode==='average'?'平均占有率':(current.mode==='ordered'?'規則配置':'ランダム配置')+'　空孔 '+current.vacancies.length+' 個'),16,34)
   for(let i=0;i<3;i++){
     const x=16+i*(size+16)
     c.fillStyle='white';c.fillText(names[i],x,78)

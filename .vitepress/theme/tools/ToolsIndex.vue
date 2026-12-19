@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { groups, tools } from './menu.mjs'
+import { groups, tools, simulations } from './menu.mjs'
 import ToolCards from './ToolCards.vue'
 
 const search = ref('')
@@ -13,6 +13,7 @@ const visible = computed(() => {
       return words.every(word => text.includes(word))
     }) })).filter(g => g.items.length)
 })
+const simulation = computed(() => visible.value.find(g => g.text === simulations.text))
 const count = computed(() => visible.value.reduce((sum,group) => sum+group.items.length,0))
 </script>
 
@@ -30,7 +31,11 @@ const count = computed(() => visible.value.reduce((sum,group) => sum+group.items
       <span role="status">{{ count }}<template v-if="search || category"> / {{ tools.length }}</template> 件</span>
       <button v-if="search || category" type="button" @click="search='';category=''; $refs.keyword.focus()">条件をクリア</button>
     </div>
-    <section v-for="group in visible" :key="group.text">
+    <section v-if="simulation" id="simulations">
+      <h2>シミュレーション</h2>
+      <ToolCards :items="simulation.items" />
+    </section>
+    <section v-for="group in visible.filter(g => g !== simulation)" :key="group.text">
       <h2>{{ group.text }}</h2>
       <ToolCards :items="group.items" />
     </section>
@@ -52,6 +57,8 @@ input:focus,select:focus {outline:2px solid var(--accent);outline-offset:2px}
 span {min-width:60px;text-align:center;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
 h2 {font-size:21px;line-height:1.45;font-weight:700;display:flex;align-items:center;gap:12px;margin:36px 0 16px}
 h2::before {content:"";display:block;width:4px;height:21px;background:var(--accent);border-radius:3px}
+#simulations {scroll-margin-top:150px;margin:32px 0 40px;padding:20px;border-radius:16px;background:var(--vp-c-brand-soft)}
+#simulations h2 {margin-top:0}
 p {margin-top:38px}
 button {min-height:40px;padding:6px 10px;border-radius:8px;background:var(--vp-c-brand-soft);font-size:14px;color:var(--vp-c-brand-1);font-weight:600;text-decoration:underline}
 @media(max-width:767px){

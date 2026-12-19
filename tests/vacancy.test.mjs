@@ -103,3 +103,26 @@ test('不正な欠損率、配置番号、全原子の消去を拒否する',()=
     assert.throws(()=>withVacancies(mother,rates({}),seed),/配置番号/)
   assert.throws(()=>withVacancies(mother,rates({O:99,Ti:99,Ba:99})),/すべて/)
 })
+
+test('層ごとの規則配置は方向を選べて原子順と乱数に依存しない',()=>{
+  const input=supercell(mother,[4,4,4])
+  for(const axis of [0,1,2]){
+    const pick=(atoms,seed)=>withVacancies({...input,atoms},rates({Ba:50}),seed,true,'ordered',axis).model.vacancies
+    const holes=pick(input.atoms,1)
+    assert.equal(holes.length,32)
+    assert.deepEqual([...new Set(holes.map(a=>a.p[axis]))],[0,.5])
+    assert.deepEqual(positions(holes),positions(pick([...input.atoms].reverse(),55)))
+  }
+  assert.equal(withVacancies(input,rates({O2:12}),1,true,'ordered').model.vacancies.length,15)
+})
+test('部分占有の CIF は再読込とセル変換で占有率を保持する',()=>{
+  const {model,stats}=withVacancies(mother,rates({O1:20,O2:100}),1,true,'average')
+  assert.equal(stats.find(r=>r.key==='O1').count,.2)
+  assert.equal(model.vacancies.length,2)
+  assert.equal(model.atoms.find(a=>a.s==='O').occ,.8)
+  assert.throws(()=>exportPOSCAR(model),/部分占有/)
+  const copy=primitive(supercell(parse(exportCIF(model)),[2,1,1]))
+  assert.equal(copy.atoms.find(a=>a.s==='O').occ,.8)
+  assert.equal(withVacancies(copy,rates({O:50}),1,false,'average').model.atoms.find(a=>a.s==='O').occ,.4)
+  assert.throws(()=>withVacancies(mother,rates({Ba:100,Ti:100,O:100}),1,false,'average'),/すべて/)
+})

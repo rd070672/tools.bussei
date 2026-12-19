@@ -106,7 +106,7 @@ export function pdfPanel(save) {
         if(!original||!actual)throw Error('構造と欠損の設定を確認してください。')
         const run=m=>pointsFor(modelProfile(pairs(m),grid),lorch)
         first=run(original)
-        if(actual.vacancies?.length)second=run(actual)
+        if(actual.vacancies?.length||actual.occupancies?.size)second=run(actual)
       }else{
         if(!profile){message('解析するデータを選んでください。');return}
         const {points,multiplier}=experimental(profile,$('pdfKind').value,actual,lo,hi,$('pdfScale').value)

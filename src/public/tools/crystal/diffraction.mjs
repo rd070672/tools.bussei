@@ -62,15 +62,17 @@ export function projection(parent,current,uvw){
       species.set(s,{s,atoms:[]})
     }
     const u=wrap(dot(z.a,p)),v=wrap(dot(z.b,p))
-    const gone=missing.has(atom)
+    const before=atom.occ??1
+    const occupancy=missing.has(atom)?0:(current.occupancies?.get(atom)??before)
     const key=[u,v].map(x=>Math.round(x*1e6)%1e6).join(',')
-    if(!columns.has(key))columns.set(key,{u,v,full:0,after:0,lost:[],total:0})
+    if(!columns.has(key))columns.set(key,{u,v,full:0,after:0,lost:[],deficit:0,total:0})
     const c=columns.get(key),weight=(symbols.indexOf(s)+1)**1.7
-    c.full+=weight
+    c.full+=weight*before
     c.total++
-    if(gone)c.lost.push(s)
-    else c.after+=weight
-    species.get(s).atoms.push({u,v,gone})
+    if(occupancy<before)c.lost.push(s)
+    c.deficit+=before-occupancy
+    c.after+=weight*occupancy
+    species.get(s).atoms.push({u,v,before,occupancy})
   }
   const list=[...columns.values()]
   for(const c of list)c.loss=1-c.after/c.full
@@ -92,10 +94,10 @@ export function reflections(z,cutoff){
     let re=0,im=0,r=0,l=0
     for(const {s,atoms} of z.species){
       const f=factor(s,g2)
-      for(const {u,v,gone} of atoms){
+      for(const {u,v,before,occupancy} of atoms){
         const phase=-tau*(i*u+j*v),a=f*Math.cos(phase),b=f*Math.sin(phase)
-        re+=a; im+=b
-        if(!gone){r+=a;l+=b}
+        re+=before*a; im+=before*b
+        r+=occupancy*a; l+=occupancy*b
       }
     }
     const clean=v=>Math.abs(v)<1e-10*z.n?0:v

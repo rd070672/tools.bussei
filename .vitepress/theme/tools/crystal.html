@@ -46,14 +46,25 @@
 <button id="clear" class="text">入力を消去して初期表示に戻す</button>
 <fieldset id="defects">
 <legend>格子欠陥（原子空孔）</legend>
+<label>欠陥の扱い<select id="vacancyMode">
+<option value="random">ランダム配置</option>
+<option value="ordered">規則配置（層を選択）</option>
+<option value="average">平均占有率（VCA 型）</option>
+</select></label>
+<label id="planeOption" hidden>層を選ぶ方向<select id="planeAxis">
+<option value="0">a 軸に沿って（100）</option>
+<option value="1">b 軸に沿って（010）</option>
+<option value="2" selected>c 軸に沿って（001）</option>
+</select></label>
+<p id="modeHelp" class="hint"></p>
 <label class="automatic" id="siteOption" hidden><input id="bySite" type="checkbox"> サイト別に指定</label>
 <p id="siteGuide" class="hint" hidden></p>
-<div class="vacancyRow heads"><span>対象</span><span>欠損率 (%)</span><span>空孔数 / 元の数</span></div>
+<div class="vacancyRow heads"><span>対象</span><span>欠損率 (%)</span><span id="vacancyHeading">空孔数 / 元の数</span></div>
 <div id="rates"></div>
 <p class="warning" id="vacancyError" role="alert" hidden></p>
 <p class="hint" id="rounding" aria-live="polite"></p>
 <div id="placement" hidden>
-<div class="toolbar">
+<div class="toolbar" id="randomOptions">
 <label for="seed">配置番号</label>
 <input id="seed" type="number" min="1" max="999999" value="1">
 <button id="shuffle">再配置</button>
@@ -106,7 +117,7 @@
 <button id="png">PNG 保存</button>
 <button id="reset">初期状態に戻す</button>
 </div>
-<p class="hint">CIF と Direct は分率座標、Cartesian は直交座標（Å）です。表示中のセルに残った原子を保存します。境界の複製、空孔の印、入力時の固定条件や速度は含みません。PNG は現在の視点の画像です。</p>
+<p class="hint">CIF と Direct は分率座標、Cartesian は直交座標（Å）です。部分占有は CIF で保存できます。境界の複製、空孔の印、入力時の固定条件や速度は含みません。PNG は現在の視点の画像です。</p>
 <p id="saveError" class="warning" role="alert" hidden></p>
 </section>
 </div>

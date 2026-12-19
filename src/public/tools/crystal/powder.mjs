@@ -15,7 +15,7 @@ export function powder({base,atoms},{wave,low,high,width}) {
   for(const a of atoms) {
     if (!coefficients[a.s])throw Error(a.s+' の散乱因子がありません。対応範囲は H〜Cf です。')
     if(!groups.has(a.s))groups.set(a.s,[])
-    groups.get(a.s).push(a.p)
+    groups.get(a.s).push(a)
   }
   const reciprocalBase=reciprocal(base)
   const q=t=>2*Math.sin(t*rad/2)/wave
@@ -34,10 +34,10 @@ export function powder({base,atoms},{wave,low,high,width}) {
     let real=0,imag=0
     for(const [s,positions] of groups){
       const f=formFactor(s,g*g/4)
-      for(const p of positions){
+      for(const {p,occ=1} of positions){
         const phase=2*Math.PI*dot(p,hkl)
-        real+=f*Math.cos(phase)
-        imag+=f*Math.sin(phase)
+        real+=occ*f*Math.cos(phase)
+        imag+=occ*f*Math.sin(phase)
       }
     }
     const sq=real**2+imag**2

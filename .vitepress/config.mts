@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { defineConfig } from 'vitepress'
 import { mathRendering } from './math-cache.mjs'
 import { toolCitations } from './tool-citations.mjs'
-import { groups as toolGroups } from './theme/tools/menu.mjs'
+import { fields as toolGroups, simulations } from './theme/tools/menu.mjs'
 
 const siteName = 'Tools | Bussei.jp'
 const siteOrigin = 'https://tools.bussei.jp'
@@ -75,8 +75,9 @@ export default defineConfig({
     docFooter: { prev: '前のツール', next: '次のツール' },
 
     nav: [
-      { text: 'ツール一覧', link: '/' },
+      { text: 'ホーム', link: '/' },
       { text: '分野別ツール', items: toolGroups.map(({text, items}) => ({text, items: items.map(({text,link}) => ({text,link}))})) },
+      { text: 'シミュレーション', items: simulations.items.map(({text,link}) => ({text,link})) },
       { text: 'その他', items: [{text:'このサイトについて',link:'/about'},{text:'プライバシーポリシー',link:'/privacy'},{text:'お問い合わせ',link:'https://bussei.jp/contact'}] }
     ],
     busseiLinks: [

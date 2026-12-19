@@ -75,11 +75,13 @@ export function cell(base, sites, ops, name, note='') {
   if (base.some(v=>norm(v)>1e5 || norm(v)<0.01)) throw Error('格子ベクトルの長さを確認してください。')
   if (!sites.length || sites.length>limit || sites.length*(ops?.length||1)>200000) throw Error('原子数がゼロ、または表示上限を超えています。')
   const atoms=[], index=indexSites()
-  function insert(s,p,site) {
+  function insert(s,p,site,occ=1) {
     if(p.length!==3 || p.some(x=>!Number.isFinite(x)||Math.abs(x)>1e6))throw Error('原子座標を確認してください。')
     const a={s,p:p.map(wrap)}
     if(site)a.site=site
+    if(occ!==1)a.occ=occ
     const old=index.find(a.p)
+    if(old && (old.occ??1)!==occ)throw Error('同じ位置に異なる占有率が指定されています。')
     if(old && old.s!==s)throw Error('異なる元素の位置が重なっています。原点・座標・占有率を確認してください。')
     if(!old) {
       index.set(a)
@@ -90,12 +92,12 @@ export function cell(base, sites, ops, name, note='') {
   // Carry each independent input position through symmetry expansion and replication.
   // A flat coordinate list (POSCAR, P1) supplies no equivalence classes.
   const sequence=new Map()
-  for(const {s,p,site} of sites){
-    if(!ops)insert(s,p,site)
+  for(const {s,p,site,occ} of sites){
+    if(!ops)insert(s,p,site,occ)
     else {
       const id=(sequence.get(s)??0)+1
       sequence.set(s,id)
-      for(const op of ops)insert(s,[0,1,2].map(i=>dot(op.slice(3*i,3*i+3),p)+op[9+i]/12),ops.length>1?id:null)
+      for(const op of ops)insert(s,[0,1,2].map(i=>dot(op.slice(3*i,3*i+3),p)+op[9+i]/12),ops.length>1?id:null,occ)
     }
   }
   return {base,atoms,name,note}
@@ -117,7 +119,8 @@ export function primitive(input) {
     const t=sub(a.p,rare[0].p).map(wrap)
     if(atoms.every(b=>{
       if(++work>1500000) throw Error('並進の探索範囲が広すぎます。小さい入力セルを使用してください。')
-      return index.find(add(b.p,t))?.s===b.s
+      const match=index.find(add(b.p,t))
+      return match?.s===b.s && match.occ===b.occ
     }))translations.push(t)
   }
   const n=translations.length

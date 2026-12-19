@@ -90,9 +90,10 @@ export function cif(text) {
   if(!names?.length||coords.some(c=>c?.length!==names.length))throw Error('CIF の元素と分率座標 x, y, z が必要です。')
   const occ=data.get('_atom_site_occupancy')
   const sites=names.map((name,i)=>{
-    if(occ && numeric(occ[i])!==1)throw Error('部分占有・混合サイトの CIF には対応していません。')
+    const occupancy=occ?numeric(occ[i]):1
+    if(!(occupancy>0&&occupancy<=1))throw Error('CIF の占有率は 0 より大きく 1 以下で指定してください。')
     const raw=name.match(/^[A-Za-z]{1,2}/)?.[0]??''
-    return {s:element(raw),p:coords.map(c=>numeric(c[i]))}
+    return {s:element(raw),occ:occupancy,p:coords.map(c=>numeric(c[i]))}
   })
   const explicit=data.get('_space_group_symop_operation_xyz')??data.get('_symmetry_equiv_pos_as_xyz')
   const group=identify(get)

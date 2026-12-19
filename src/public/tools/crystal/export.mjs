@@ -4,7 +4,7 @@ import { cart, det, parameters, symbols } from './cell.mjs'
 function rightHanded({ base, atoms }) {
   if (det(base) > 0) return { base, atoms }
   const swap = ([a,b,c]) => [b,a,c]
-  return { base: swap(base), atoms: atoms.map(({s,p}) => ({ s, p: swap(p) })) }
+  return { base: swap(base), atoms: atoms.map(a => ({ ...a, p: swap(a.p) })) }
 }
 const number = x => x.toFixed(14).replace(/\.?0+$/, '') || '0'
 const triple = p => p.map(number).join(' ')
@@ -22,13 +22,14 @@ export function exportCIF(model) {
     'loop_', '_atom_site_label', '_atom_site_type_symbol',
     '_atom_site_fract_x', '_atom_site_fract_y', '_atom_site_fract_z',
     '_atom_site_occupancy',
-    ...atoms.map(({s,p},i) => s + (i+1) + ' ' + s + ' ' + triple(p) + ' 1'), ''
+    ...atoms.map(({s,p,occ=1},i) => s + (i+1) + ' ' + s + ' ' + triple(p) + ' ' + number(occ)), ''
   ].join('\n')
 }
 
 export function exportPOSCAR(model, mode='Direct') {
   if (!['Direct','Cartesian'].includes(mode)) throw Error('POSCAR の座標形式を確認してください。')
   const { base, atoms } = rightHanded(model)
+  if(atoms.some(a => (a.occ??1)!==1))throw Error('部分占有は POSCAR に保存できません。CIF または空孔の実配置を選んでください。')
   const groups = new Map()
   for (const atom of atoms) {
     if (!groups.has(atom.s)) groups.set(atom.s, [])

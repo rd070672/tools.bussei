@@ -43,8 +43,9 @@ export function qGrid(low,high) {
 }
 function species(model) {
   const counts=new Map()
-  for(const {s} of model.atoms) counts.set(s,(counts.get(s)??0)+1)
-  return [...counts].map(([s,n])=>[s,n/model.atoms.length])
+  for(const {s,occ=1} of model.atoms) counts.set(s,(counts.get(s)??0)+occ)
+  const total=[...counts.values()].reduce((a,b)=>a+b,0)
+  return [...counts].map(([s,n])=>[s,n/total])
 }
 function weights(composition,q){
   let mean=0,self=0
@@ -93,7 +94,7 @@ export function experimental(profile,kind,model,low,high,scale) {
 // for every element pair so the electron form factors can vary with Q.
 export function pairs({base,atoms}) {
   const limits=reciprocal(base).map(v=>norm(v)*cutoff)
-  const n=atoms.length
+  const n=atoms.length, population=atoms.reduce((sum,a)=>sum+(a.occ??1),0)
   if(!n || n*n*limits.reduce((m,r)=>m*(1+Math.floor(2*r)),1)>16000000)
     throw Error('ePDF の計算量が大きすぎます。原始胞か小さなセルを使ってください。')
   const hist=new Map(), [a,b,c]=base
@@ -111,7 +112,7 @@ export function pairs({base,atoms}) {
       const r=Math.hypot(x*a[0]+y*b[0]+z*c[0],x*a[1]+y*b[1]+z*c[1],x*a[2]+y*b[2]+z*c[2])
       if(r>=cutoff)continue
       if(r<dr)throw Error('原子間距離が短すぎます。重複や単位を確認してください。')
-      const k=Math.floor(r/dr), f=r/dr-k, count=(i===j?1:2)/n
+      const k=Math.floor(r/dr), f=r/dr-k, count=(i===j?1:2)*(atoms[i].occ??1)*(atoms[j].occ??1)/population
       bins[k]+=count*(1-f)
       bins[k+1]+=count*f
     }
@@ -120,7 +121,7 @@ export function pairs({base,atoms}) {
   for(const {s,t,bins} of hist.values())bins.forEach((count,k)=>{
     if(count>0) shells.push({s,t,r:k*dr,count})
   })
-  return {shells,composition:species({atoms}),rho:n/Math.abs(det(base))}
+  return {shells,composition:species({atoms}),rho:population/Math.abs(det(base))}
 }
 
 // Fourier transform of the excess pair density. Smoothly terminate both the

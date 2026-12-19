@@ -22,11 +22,11 @@ test('Tools の順序と分野',()=>{
     ['magnetic-units','fmr','magnetostriction','demag','domain-wall','skin-depth'],
     ['xray','xafs','xps','clebsch-gordan'],
     ['crystal/','brillouin','pole-figure','xrd','tem'],
-    ['layered','interface','film-stress','mean-free-path'],
+    ['interface','film-stress','mean-free-path'],
     ['elements','composition','mixing','kinetics','ellingham'],
     ['micromagnetics','phase-field','trajectory','sqs']
   ])
-  assert.equal(new Set(tools.map(t=>t.link)).size,28)
+  assert.equal(new Set(tools.map(t=>t.link)).size,27)
 })
 
 test('磁場掃引の FWHM、微分幅、半幅、Oe で同じ α',()=>{

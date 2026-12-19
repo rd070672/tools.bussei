@@ -33,8 +33,7 @@ export const groups = [
   {
     text: '薄膜・界面',
     items: [
-      { text: '層状物質の探索', link: '/tools/layered', keywords: 'JARVIS MC2D 2D 物性データ 安定性 バンドギャップ', summary: '組成や剥離エネルギーから二次元材料を絞り込み、電子状態や磁気特性を比較します。' },
-      { text: '結晶界面のモデリング', link: '/tools/interface', keywords: '結晶界面設計 格子不整合', summary: '基板と薄膜の格子ミスマッチを調べ、選んだ結晶面を接合した界面モデルを作成します。' },
+      { text: '基板と薄膜の格子不整合の計算', link: '/tools/interface', keywords: '結晶界面設計 格子不整合', summary: '基板と薄膜の格子ミスマッチを調べ、選んだ結晶面を接合した界面モデルを作成します。' },
       { text: '薄膜応力と基板の反り', link: '/tools/film-stress', keywords: '薄膜応力・反り計算', summary: '成膜前後の基板の反りから薄膜の面内応力を求め、熱処理による変化を見積もります。' },
       { text: '平均自由行程の計算', link: '/tools/mean-free-path', keywords: '平均自由行程計算 スパッタ MBE', summary: '固体中の電子の非弾性平均自由行程と、気体分子や成膜粒子の平均自由行程を見積もります。' }
     ]
@@ -63,3 +62,5 @@ export const groups = [
 }))
 
 export const tools = groups.flatMap(group => group.items)
+export const simulations = groups.find(group => group.text === '材料シミュレーション')
+export const fields = groups.filter(group => group !== simulations)

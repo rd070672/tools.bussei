@@ -86,3 +86,24 @@ test('位相像のフーリエ合成を単一の共役反射対の解析解と�
     close(img[i],4*Math.sin(chi)*(Math.cos(u)-2*Math.sin(u)),1e-5)
   }
 })
+
+import {pairs} from '../src/public/tools/crystal/epdf.mjs'
+import {powder} from '../src/public/tools/crystal/powder.mjs'
+test('平均占有率 80% で HAADF・位相像は 0.8 倍、回折強度は 0.64 倍',()=>{
+  const model=withVacancies(fe,new Map([['Fe',20]]),1,false,'average').model
+  const z=projection(fe,model,[0,0,1]),spots=reflections(z,1)
+  for(const col of z.columns)close(col.after/col.full,.8)
+  for(const s of spots)close(s.after/s.full,.64)
+  const [a,b]=phaseImage(z,spots,{kv:200,focus:10,cs:1,span:8,size:32})
+  assert.ok(Math.max(...a)>0)
+  a.forEach((v,i)=>close(.8*v,b[i],1e-4))
+  const full=pairs(fe),after=pairs(model)
+  close(after.rho/full.rho,.8)
+  close(after.shells[0].count/full.shells[0].count,.8)
+  const opt={wave:1.54,low:10,high:110,width:.2}
+  const parent=powder(fe,opt),average=powder(model,opt)
+  parent.lines.forEach((p,i)=>close(p.intensity,average.lines[i].intensity))
+  const split={...fe,atoms:fe.atoms.map((a,i)=>({...a,site:i+1}))}
+  const partial=withVacancies(split,new Map([['Fe1',20]]),1,true,'average').model
+  assert.ok(powder(partial,opt).lines.length>parent.lines.length)
+})

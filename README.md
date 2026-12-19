@@ -60,11 +60,10 @@ Node.js 24 と npm を使用します。PowerShell で以下を実行します�
 .vitepress/theme の Bussei.vue と brand.css が共通部分、accent.css がサイト固有色、connections.json が関連リンクです。公開時に .vitepress/digest.mjs がポータル用の新着・主要項目を生成します。
 計測・広告を追加する前に既存のタグと GTM の配信設定を確認してください。認証情報や個人用の記録はコミットしないでください。
 
-## 原子配置・逆格子・層状物質
+## 原子配置・逆格子
 
 - /tools/trajectory では、3例のほか固定直方体セルのXYZまたはLAMMPS dumpを読み込めます。座標はブラウザ内で処理します。解析と入出力は .vitepress/theme/tools/trajectory.mjs にまとめています。
 - /tools/brillouin の代表経路は brillouin.mjs の lattices に定義しています。多面体の計算は polytope.mjs を共用します。
-- /tools/layered は JARVIS-DFT と MC2D の二次元材料を出典別に切り替えます。MC2D の構造最適化済み単層は `python scripts/mc2d.py` で更新できます。異なる出典間で ID や化学式を統合しないでください。JARVIS-DFT は次の手順で更新します。リポジトリ直下で `python scripts/layered.py` を実行すると、出典・ハッシュを固定した公開版から抽出し直します。版を変えるときはライセンス、出典、欠測件数と tests/structure.test.mjs も確認してください。
 - /tools/micromagnetics は1層で長辺32・64セルのプリセットを備え、細かいメッシュではゼロ埋めFFTで反磁場を計算します。回帰試験は `node --test tests/structure.test.mjs tests/magnetics.test.mjs` で実行できます。
 
 ## 凝固と磁化の計算例

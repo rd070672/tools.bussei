@@ -23,14 +23,14 @@ function geometry(model,options) {
   const blueCo=atoms.some(a=>a.s==='Co')||model.vacancies?.some(a=>a.s==='Co')
   const box=corners.map(point)
   const holes=options.markers?model.vacancies.map(a=>point(a.p)):[]
-  for(const {s,p} of atoms){
+  for(const {s,p,occ=1} of atoms){
     if(!colors.has(s))colors.set(s,s==='Si'&&blueCo?'#e9b862':palette[s]??fallback[colors.size%fallback.length])
     const c=rgb(colors.get(s))
     const copies=[p]
     if(options.boundary) for(let d=0;d<3;d++){
       if(p[d]===0)for(const v of copies.slice()){ const next=v.slice();next[d]=1;copies.push(next) }
     }
-    for(const f of copies)points.push({s,c,q:point(f)})
+    for(const f of copies)points.push({s,c,occ,q:point(f)})
   }
   const volume=Math.abs(dot(base[0],cross(base[1],base[2])))
   let near=Math.min(...base.map(norm),Math.cbrt(volume/atoms.length)*1.4)
@@ -71,13 +71,13 @@ function raster(ctx,W,H,dark) {
   for(let k=0;k<px.length;k+=4){
     px[k]=bg[0];px[k+1]=bg[1];px[k+2]=bg[2];px[k+3]=255
   }
-  function paint(i,z,c,light,spec){
+  function paint(i,z,c,light,spec,occ=1){
     if(z<=depth[i])return
     depth[i]=z
     const j=4*i
-    px[j]=c[0]*light+spec;px[j+1]=c[1]*light+spec;px[j+2]=c[2]*light+spec
+    for(let k=0;k<3;k++)px[j+k]=occ*(c[k]*light+spec)+(1-occ)*bg[k]
   }
-  function sphere([x,y,z],r,c){
+  function sphere([x,y,z],r,c,occ){
     const left=Math.max(0,Math.floor(x-r)),right=Math.min(W-1,Math.ceil(x+r))
     const top=Math.max(0,Math.floor(y-r)),bottom=Math.min(H-1,Math.ceil(y+r))
     for(let j=top;j<=bottom;j++){
@@ -89,7 +89,7 @@ function raster(ctx,W,H,dark) {
         const diffuse=Math.max(0,-.45*u-.63*v+.632*w)
         const shine=Math.max(0,-.25*u-.35*v+.903*w)
         const rim=(1-w)**3
-        paint(j*W+i,z+r*w,c,.37+.67*diffuse+.08*w+.09*v,145*shine**46+24*shine**8+37*rim)
+        paint(j*W+i,z+r*w,c,.37+.67*diffuse+.08*w+.09*v,145*shine**46+24*shine**8+37*rim,occ)
       }
     }
   }
@@ -195,7 +195,7 @@ export class Viewer {
       rasterizer.rod(vertices[i],vertices[i+shift],.76*ratio,dark?[166,184,215]:[90,110,145],true)
     }
     for(const [i,j] of bonds)rasterizer.rod(centers[i],centers[j],Math.max(.72*ratio,.044*k*near),gray)
-    for(const [i,a] of points.entries())rasterizer.sphere(centers[i],Math.max(.95*ratio,radius*k*(radii[a.s]||1)),a.c)
+    for(const [i,a] of points.entries())rasterizer.sphere(centers[i],Math.max(.95*ratio,radius*k*(radii[a.s]||1)),a.c,a.occ)
     rasterizer.show()
     ctx.save()
     ctx.scale(ratio,ratio)
