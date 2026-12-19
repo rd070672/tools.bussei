@@ -16,6 +16,7 @@ const init=()=>({q:'',elements:'',formation:'',exfoliation:'',min:'',max:'',sort
 const f=ref(init())
 const fields=computed(()=>mc.value?['MC2D UUID','化学式','空間群番号','空間群','結合 rVV10 (meV/Å²)','結合 DF2-C09 (meV/Å²)','ギャップ (eV)','元素数','原子数']:['JARVIS ID','化学式','空間群番号','空間群','形成 (eV/atom)','剥離 (meV/atom)','ギャップ (eV)','磁気モーメント (μB/cell)','原子数'])
 const axes=[4,5,6,7]
+const display=(v,empty='—')=>v==null?empty:typeof v==='number'?Number(v.toPrecision(6)):v
 const ok=(v,k,s)=>s===''||v!=null&&(v-s)*k>=0
 const rows=computed(()=>{
  const {q,elements,formation,exfoliation,min,max,asc,sort}=f.value
@@ -66,7 +67,7 @@ function save(){
      <div class="bar"><strong>{{rows.length}} 件</strong><button class="action" :disabled="!rows.length" @click="save">該当する材料をCSVで保存</button></div>
      <p v-if="!current" role="alert">条件に一致する材料がありません。上限を緩めるか、元素記号の大文字・小文字を確認してください。</p>
      <div v-else><h2>{{current[1]}}</h2><p class="identifier">{{current[0]}}</p>
-      <p v-for="i in [3,4,5,6,7]" :key="i">{{fields[i]}}　<b>{{current[i]??'未収録'}}</b></p>
+      <p v-for="i in [3,4,5,6,7]" :key="i">{{fields[i]}}　<b>{{display(current[i],'未収録')}}</b></p>
      </div>
     </section>
     <section class="answers">
@@ -80,7 +81,7 @@ function save(){
     </section>
    </div>
    <div class="tablebox"><table><thead><tr><th v-for="(title,i) in fields" :key="title"><button @click="order(i)">{{title}}{{f.sort===i?(f.asc?' ↑':' ↓'):''}}</button></th></tr></thead>
-    <tbody><tr v-for="r in rows.slice(0,f.limit)" :key="r[0]" :class="{chosen:r===current}"><td v-for="(v,j) in r" :key="j"><button v-if="j===1" @click="f.select=r[0]">{{v}}</button><template v-else>{{v??'—'}}</template></td></tr></tbody>
+    <tbody><tr v-for="r in rows.slice(0,f.limit)" :key="r[0]" :class="{chosen:r===current}"><td v-for="(v,j) in r" :key="j"><button v-if="j===1" @click="f.select=r[0]">{{v}}</button><template v-else>{{display(v)}}</template></td></tr></tbody>
    </table></div>
    <button v-if="rows.length>f.limit" class="action" @click="f.limit+=100">さらに表示</button>
    <div class="vp-doc notes"><slot/></div><ToolFooter/>

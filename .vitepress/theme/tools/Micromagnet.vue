@@ -78,11 +78,14 @@ function png(){const a=document.createElement('a');a.download='magnetization.png
      <p class="hint">縦横比に応じて短辺を分割します。ボタン選択時に必要なら時間刻みを短くします。</p>
     </div>
     <label>平面形状<select v-model="p.shape"><option value="box">長方形</option><option value="ellipse">楕円・円</option><option value="ring">リング</option></select></label>
-    <label>初期磁化<select v-model="p.start"><option value="random">ランダム（3次元）</option><option value="uniform">一様（+x）</option><option value="vortex">渦</option><option value="wall">180° 磁壁</option></select></label>
-    <label v-if="p.start==='random'">乱数種<input type="number" min="0" max="4294967295" v-model.number="p.seed"><button class="sample" @click="p.seed=(p.seed+1)>>>0">別の初期配置</button></label>
+    <label>初期磁化<select v-model="p.start"><option value="random">ランダム</option><option value="uniform">一様（+x）</option><option value="vortex">渦</option><option value="wall">180° 磁壁</option></select></label>
     <label v-for="[key,title] in fields" :key="key">{{title}}<input v-model.number="p[key]" type="number" step="any"></label>
     <label>長辺分割数（8～64）<input type="number" v-model.number="p.n" min="8" max="64"></label>
     <label>容易軸<select v-model="p.axis"><option v-for="a in axes" :key="a">{{a}}</option></select></label>
+    <div v-if="p.start==='random'" class="wide seed">
+     <label>乱数種（3次元のランダム配向）<input type="number" min="0" max="4294967295" v-model.number="p.seed"></label>
+     <button class="sample" @click="p.seed=(p.seed+1)>>>0">別の初期配置</button>
+    </div>
    </div>
    <p class="hint">円は幅と高さを同じにします。リングの内径は外径の半分です。条件を変えると前の結果は消えます。</p>
    <p class="hint">初期値はパーマロイ（Ni–Fe系）を想定した軟磁性薄膜です。α = 0.25 は緩和を速めるための設定です。</p>
@@ -121,7 +124,7 @@ function png(){const a=document.createElement('a');a.download='magnetization.png
 </template>
 <style scoped src="./tools.css"></style>
 <style scoped>
-.fields label{min-width:0}.fields input,.fields select{width:100%}
+.seed{display:flex;align-items:end;flex-wrap:wrap;gap:8px}.seed label{flex:1 1 160px}.seed button{min-height:42px;margin:0}.fields label{min-width:0}.fields input,.fields select{width:100%}
 canvas{display:block;max-width:100%;margin:20px auto 10px;max-height:420px;object-fit:contain}
 .legend,.run{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;font-size:14px}
 .legend i{width:90px;height:10px;background:linear-gradient(90deg,#145cb8,#f7f7f7,#ba3814)}
