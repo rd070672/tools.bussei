@@ -105,7 +105,9 @@ function png(){const a=document.createElement('a');a.download='magnetization.png
   <slot/>
  </LabPanel>
 </template>
+<style scoped src="./tools.css"></style>
 <style scoped>
+.fields label{min-width:0}.fields input,.fields select{width:100%}
 canvas{display:block;max-width:100%;margin:20px auto 10px;max-height:420px;object-fit:contain}
 .legend,.run{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;font-size:14px}
 .legend i{width:90px;height:10px;background:linear-gradient(90deg,#145cb8,#f7f7f7,#ba3814)}

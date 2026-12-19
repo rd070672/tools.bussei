@@ -37,7 +37,9 @@ function download(){
  <slot/>
 </LabPanel>
 </template>
+<style scoped src="./tools.css"></style>
 <style scoped>
+.fields label{min-width:0}.fields input,select{width:100%}
 .barN{display:grid;grid-template-columns:14px 1fr 72px;align-items:center;gap:12px;margin:12px 0;font-variant-numeric:tabular-nums}
 .barN span{background:var(--vp-c-default-soft)}i{display:block;background:var(--accent);height:12px}.fields{margin-top:15px}button{color:var(--accent)}
 </style>
