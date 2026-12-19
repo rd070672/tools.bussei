@@ -71,7 +71,7 @@ Node.js 24 と npm を使用します。PowerShell で以下を実行します�
 
 - `/tools/phase-field` では合金を選んで計算開始を押し、表示ステップを変えると3枚の図が連動します。各図のPNGと、表示中の数値分布および時系列のCSVを保存できます。PNGの保存時には数値の対応範囲も記録してください。
 - 定数と時間積分は `.vitepress/theme/tools/solidification.mjs`、バックグラウンド計算は `solidification.worker.mjs`、表示は `PhaseField.vue` にあります。プリセットの追加時は引用表の濃度基準、物性値と教材用の設定値を明記し、保存則を `node --test tests/solidification.test.mjs` で確認してください。
-- `/tools/micromagnetics` の初期値はパーマロイ相当の楕円、初期磁化は3次元のランダム配向です。同じ乱数種で初期磁化を再現できます。形状・外場を固定した渦との比較や従来の円盤例も選べます。
+- `/tools/micromagnetics` の初期値はパーマロイ相当の楕円、初期磁化は3次元のランダム配向です。同じシード値で初期磁化を再現できます。形状・外場を固定した渦との比較や従来の円盤例も選べます。
 
 ## 二元合金の原子配置と短範囲規則度
 

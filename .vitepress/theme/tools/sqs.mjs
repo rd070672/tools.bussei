@@ -39,7 +39,7 @@ export function configuration(p){
  const left=n-counts.reduce((a,b)=>a+b,0)
  for(let i=0;i<left;i++)counts[order[i]]++
  requireValue(counts.every(x=>x>0),'原子数が0になる元素があります。セルを大きくするか組成比を変えてください。')
- requireValue(Number.isInteger(p.seed)&&p.seed>=1&&p.seed<=100,'乱数種は1～100の整数です。')
+ requireValue(Number.isInteger(p.seed)&&p.seed>=1&&p.seed<=100,'シード値は1～100の整数です。')
  requireValue(Number.isInteger(p.steps)&&p.steps>=1&&p.steps<=50000,'試行数は1～50,000回の整数です。')
  requireValue(p.method!=='sample'||p.steps<=2000,'独立なランダム配置の比較は2,000回までです。')
  requireValue(Number.isInteger(p.shells)&&p.shells>=1&&p.shells<=6,'第1～6近接の範囲を指定してください。')

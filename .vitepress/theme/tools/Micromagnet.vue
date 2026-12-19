@@ -83,7 +83,7 @@ function png(){const a=document.createElement('a');a.download='magnetization.png
     <label>長辺分割数（8～64）<input type="number" v-model.number="p.n" min="8" max="64"></label>
     <label>容易軸<select v-model="p.axis"><option v-for="a in axes" :key="a">{{a}}</option></select></label>
     <div v-if="p.start==='random'" class="wide seed">
-     <label>乱数種（3次元のランダム配向）<input type="number" min="0" max="4294967295" v-model.number="p.seed"></label>
+     <label>シード値（3次元のランダム配向）<input type="number" min="0" max="4294967295" v-model.number="p.seed"></label>
      <button class="sample" @click="p.seed=(p.seed+1)>>>0">別の初期配置</button>
     </div>
    </div>

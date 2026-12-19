@@ -59,7 +59,7 @@ export function mesh(p){
  const dx=p.lx/nx,dy=p.ly/ny
  if(Math.max(dx,dy,p.t)/Math.min(dx,dy,p.t)>40)throw Error('セルの縦横比が大きすぎます。寸法や分割数を見直してください。')
  let state=p.seed??42
- if(p.start==='random'&&(!Number.isInteger(state)||state<0||state>4294967295))throw Error('乱数種は0〜4294967295の整数で指定してください。')
+ if(p.start==='random'&&(!Number.isInteger(state)||state<0||state>4294967295))throw Error('シード値は0〜4294967295の整数で指定してください。')
  const rand=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296}
  const cells=[],index=new Map(),initial=[]
  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){

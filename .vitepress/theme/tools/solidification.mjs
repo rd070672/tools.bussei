@@ -15,11 +15,11 @@ export function settings(p){
   ['融点','tm',1000,2200],['液相線の傾き','slope',-8,-.5],['分配係数','k',.25,.95],
   ['液相拡散係数','D',1,15],['過冷度','under',.1,80],['潜熱による温度上昇','heat',0,80],
   ['熱拡散係数','diff',.2,3],['異方性','anis',0,.85],['方位角','angle',-90,90],
-  ['揺らぎ','noise',0,.25],['乱数種','seed',0,4294967295]
+  ['揺らぎ','noise',0,.25],['シード値','seed',0,4294967295]
  ]){
   if(!Number.isFinite(p[field])||p[field]<min||p[field]>max)throw Error(name+' は '+min+' ～ '+max+' の範囲で入力してください。')
  }
- if(![p.n,p.steps,p.seed].every(Number.isInteger))throw Error('格子数・ステップ数・乱数種には整数を指定してください。')
+ if(![p.n,p.steps,p.seed].every(Number.isInteger))throw Error('格子数・ステップ数・シード値には整数を指定してください。')
  const liquidus=p.tm+p.slope*p.c0
  return {liquidus,T0:liquidus-p.under,dt:.065,D:p.D/10}
 }

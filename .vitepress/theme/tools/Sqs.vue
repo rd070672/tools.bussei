@@ -113,9 +113,9 @@ const scene=computed(()=>{
       <button class="run" :disabled="!g||busy" @click="run">{{busy?'探索中…':'目標に近い構造を1つ生成'}}</button>
      </template>
      <p v-if="error" role="alert" class="problem">{{error}}</p>
-     <details><summary>乱数種を指定（現在 {{p.seed}}）</summary>
-      <label>開始シード（1〜100）<input type="number" v-model.number="p.seed" min="1" max="100"></label>
-      <p class="hint">同じ条件とシードで再現できます。ランダム生成では連続する5つのシードを使い、100の次は1に戻ります。</p>
+     <details><summary>シード値を指定（現在 {{p.seed}}）</summary>
+      <label>最初のシード値（1〜100）<input type="number" v-model.number="p.seed" min="1" max="100"></label>
+      <p class="hint">同じ条件とシード値で再現できます。ランダム生成では連続する5つのシード値を使い、100の次は1に戻ります。</p>
      </details>
     </section>
     <section class="answers">
@@ -126,7 +126,7 @@ const scene=computed(()=>{
        <p v-if="mode==='target'">目標 {{alpha(target)}}　絶対誤差 {{Math.abs(selected.alpha-target).toFixed(5)}}</p>
        <p>{{meaning(selected.alpha)}}</p>
       </div>
-      <div class="legend"><span v-for="(name,i) in g.names" :key="name"><i :style="{background:colors[i]}"/>{{name}} {{g.counts[i]}} 個</span><span>シード {{selected.seed}}</span></div>
+      <div class="legend"><span v-for="(name,i) in g.names" :key="name"><i :style="{background:colors[i]}"/>{{name}} {{g.counts[i]}} 個</span><span>シード値 {{selected.seed}}</span></div>
      <svg class="cell" viewBox="0 0 400 320" role="img" aria-label="周期セルと原子配置" @pointerdown="start" @pointermove="move" @lostpointercapture="endDrag">
       <line v-for="([x,y,u,v],i) in scene.edges" :key="i" :x1="x" :x2="u" :y1="y" :y2="v" stroke="currentColor" opacity=".4"/>
       <circle v-for="[x,y,z,i] in scene.points" :key="'a'+i" :cx="x" :cy="y" :r="scene.r" :fill="colors[atoms[i]]" stroke="var(--vp-c-bg)" stroke-width=".85"><title>{{i+1}} · {{g.names[atoms[i]]}}</title></circle>
@@ -135,7 +135,7 @@ const scene=computed(()=>{
       <p class="hint center">ドラッグで回転</p>
       <p class="readout">{{p.A}}–{{p.B}} ペア {{selected.ab}} 本（理想ランダム {{+model.ideal.toFixed(3)}} 本）<br>
        {{p.A}} の第1近接に {{p.B}} がある確率 {{pct(selected.ab/(model.links[0].zc*g.counts[0]))}}%</p>
-      <p v-if="mode==='target'" class="hint">{{selected.nearest?'この組成・配位数で取り得るペア数のうち、目標に最も近い値です。':'探索中に見つかった最も近い配置です。シードを変えると改善する場合があります。'}}</p>
+      <p v-if="mode==='target'" class="hint">{{selected.nearest?'この組成・配位数で取り得るペア数のうち、目標に最も近い値です。':'探索中に見つかった最も近い配置です。シード値を変えると改善する場合があります。'}}</p>
       <p class="hint" v-if="model.links[0].repeated">小さなセルでは同じ隣接原子の周期像を別の結合として数えます。</p>
       <details><summary>表示中の構造を保存（CIF・POSCAR）</summary>
        <SqsExport :g="g" :atoms="atoms" :optimized="mode==='target'"/>
