@@ -9,6 +9,7 @@ defineExpose({ restore: () => button.value.restore() })
 const { frontmatter } = useData()
 const id = computed(() => frontmatter.value.tool || frontmatter.value.toolPath?.split('/').filter(Boolean).at(-1))
 const tips = {
+  sqs: 'まず Cu–Ni のまま「SQS候補を探索」を押し、ランダム配置と最良配置を切り替えて Cu–Ni ペアが理想値の50%にどれだけ近づくか確認しましょう。',
   trajectory: 'まずCuとFeを切り替え、配位数とボロノイ多面体を比較しましょう。原子を選ぶと、その位置の局所構造が表示されます。',
   'phase-field': 'Ni–Cu の初期条件で計算を開始し、枝の先端と枝の間で Cu 濃度と温度を比べてください。各図の同じ位置を調べられます。',
   layered: '「含む元素」に Mo S と入力し、同じ組成でも結晶構造によってバンドギャップが変わるか調べてみましょう。',

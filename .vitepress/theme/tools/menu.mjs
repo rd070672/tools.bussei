@@ -25,6 +25,7 @@ export const groups = [
     text: '結晶構造・回折',
     items: [
       { text: '結晶構造ビューア', link: '/tools/crystal/', summary: 'CIF や POSCAR を読み込み、結晶構造を立体表示します。原子空孔を含む構造も作成できます。' },
+      { text: '不規則合金の原子配置とSQS探索', link: '/tools/sqs', keywords: 'ランダム合金 固溶体 ATAT mcsqs 高エントロピー合金 モンテカルロ法 短範囲規則度 Warren Cowley POSCAR', summary: '置換型合金の原子配置を生成し、元素ペアの出現頻度がランダム合金に近い周期構造を探します。' },
       { text: '逆格子とブリルアンゾーン', link: '/tools/brillouin', keywords: 'バンド構造 kパス 第一BZ 高対称点', summary: '逆格子点と第一ブリルアンゾーンを立体表示し、バンド計算に使う高対称点を結ぶ経路をたどります。' },
       { text: '分子動力学トラジェクトリ', link: '/tools/trajectory', keywords: 'MD LAMMPS XYZ CNA RDF MSD ボロノイ', summary: '原子の動きを再生し、動径分布関数や局所結晶構造、ボロノイ多面体、平均二乗変位を調べます。' },
       { text: '結晶方位と極点図', link: '/tools/pole-figure', keywords: '結晶方位・極点図計算', summary: '結晶面や結晶方位を極点図に示し、面間隔、面同士の角度、方位間の角度を求めます。' },

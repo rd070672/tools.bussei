@@ -21,11 +21,11 @@ test('Tools の順序と分野',()=>{
   assert.deepEqual(groups.map(g=>g.items.map(t=>t.link.slice(7))),[
     ['magnetic-units','fmr','magnetostriction','demag','domain-wall','micromagnetics','skin-depth'],
     ['xray','xafs','xps','clebsch-gordan'],
-    ['crystal/','brillouin','trajectory','pole-figure','xrd','tem'],
+    ['crystal/','sqs','brillouin','trajectory','pole-figure','xrd','tem'],
     ['layered','interface','film-stress','mean-free-path'],
     ['elements','composition','mixing','phase-field','kinetics','ellingham']
   ])
-  assert.equal(new Set(tools.map(t=>t.link)).size,27)
+  assert.equal(new Set(tools.map(t=>t.link)).size,28)
 })
 
 test('磁場掃引の FWHM、微分幅、半幅、Oe で同じ α',()=>{

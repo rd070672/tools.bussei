@@ -72,3 +72,9 @@ Node.js 24 と npm を使用します。PowerShell で以下を実行します�
 - `/tools/phase-field` では合金を選んで計算開始を押し、表示ステップを変えると3枚の図が連動します。各図のPNGと、表示中の数値分布および時系列のCSVを保存できます。PNGの保存時には数値の対応範囲も記録してください。
 - 定数と時間積分は `.vitepress/theme/tools/solidification.mjs`、バックグラウンド計算は `solidification.worker.mjs`、表示は `PhaseField.vue` にあります。プリセットの追加時は引用表の濃度基準、物性値と教材用の設定値を明記し、保存則を `node --test tests/solidification.test.mjs` で確認してください。
 - `/tools/micromagnetics` の初期値はパーマロイ相当の楕円、初期磁化は3次元のランダム配向です。同じ乱数種で初期磁化を再現できます。形状・外場を固定した渦との比較や従来の円盤例も選べます。
+
+## 不規則合金の原子配置とSQS探索
+
+- `/tools/sqs` で結晶格子・繰り返し数・組成比を指定します。探索後に初期配置または最良配置を選び、POSCAR とペア統計 CSV を保存できます。ATAT 用の rndstr.in は母格子と実際の組成のみを含みます。
+- `.vitepress/theme/tools/sqs.mjs` の presets に例、lattices に分率座標、configuration に格子ベクトルを定義しています。新しい格子では各サイトの殻の距離と配位数が等しいことを確認してください。表示は Sqs.vue、探索は sqs.worker.mjs で行います。
+- `node --test tests/sqs.test.mjs` で既知の配位数、B2 の規則度、ペア数の差分更新、再現性、構造の再読込を確認します。
