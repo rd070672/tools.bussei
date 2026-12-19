@@ -23,9 +23,9 @@ test('Tools の順序と分野',()=>{
     ['xray','xafs','xps','clebsch-gordan'],
     ['crystal/','pole-figure','xrd','tem'],
     ['interface','film-stress','mean-free-path'],
-    ['elements','composition','mixing','binary-phase','ellingham']
+    ['elements','composition','mixing','binary-phase','kinetics','ellingham']
   ])
-  assert.equal(new Set(tools.map(t=>t.link)).size,21)
+  assert.equal(new Set(tools.map(t=>t.link)).size,22)
 })
 
 test('磁場掃引の FWHM、微分幅、半幅、Oe で同じ α',()=>{

@@ -4,6 +4,12 @@
 
 リポジトリ rd070672/tools.bussei
 
+## 結晶化速度の解析
+
+[結晶化速度の解析](https://tools.bussei.jp/tools/kinetics) で昇温測定（Kissinger）または等温測定（JMAK）を選び、2列の測定値を入力します。単位と除外点を確認してから、回帰結果と残差をCSVで保存します。
+
+解説は `src/tool-kinetics.md`、画面と計算は `.vitepress/theme/tools/Kinetics.vue` と `kinetics.mjs` にあります。変更後は `node --test tests/kinetics.test.mjs` で既知の活性化エネルギーとAvrami指数を再現できるか確認します。
+
 ローカルフォルダ tools-bussei
 
 ## ツールの追加

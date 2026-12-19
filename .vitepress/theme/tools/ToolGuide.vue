@@ -9,6 +9,7 @@ defineExpose({ restore: () => button.value.restore() })
 const { frontmatter } = useData()
 const id = computed(() => frontmatter.value.tool || frontmatter.value.toolPath?.split('/').filter(Boolean).at(-1))
 const tips = {
+  kinetics: '連続昇温はKissinger、等温保持はJMAKを選びます。2列のデータを貼り付けると自動計算します。',
   'magnetic-units': 'まず磁化 M、磁場 H、磁束密度 B のどれを換算するか選びます。質量あたりの磁化と体積あたりの磁化の換算には密度が必要です。',
   'domain-wall': '交換スティフネスと飽和磁化を固定し、有効異方性定数だけを変えると、磁壁幅の変化を比較できます。',
   'skin-depth': '抵抗率と比透磁率を変えずに周波数を 1 MHz から 4 MHz にすると、表皮深さは半分になります。',
