@@ -77,7 +77,7 @@ export default defineConfig({
     nav: [
       { text: 'ツール一覧', link: '/' },
       { text: '分野別ツール', items: toolGroups.map(({text, items}) => ({text, items: items.map(({text,link}) => ({text,link}))})) },
-      { text: 'その他', items: [{text:'このサイトについて',link:'/about'},{text:'プライバシーポリシー',link:'/privacy'}] }
+      { text: 'その他', items: [{text:'このサイトについて',link:'/about'},{text:'プライバシーポリシー',link:'/privacy'},{text:'お問い合わせ',link:'https://bussei.jp/contact'}] }
     ],
     busseiLinks: [
       { icon: 'x', link: 'https://x.com/antimeron' },
@@ -85,7 +85,6 @@ export default defineConfig({
     ],
 
     footer: {
-      message: '<a href="/about">このサイトについて</a> <a href="/privacy">プライバシーポリシー</a> <a href="https://bussei.jp/contact">お問い合わせ</a>' ,
       copyright: '© 2026– Bussei.jp. All rights reserved.',
     },
   },
