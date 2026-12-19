@@ -17,7 +17,7 @@ const count = computed(() => visible.value.reduce((sum,group) => sum+group.items
 </script>
 
 <template>
-  <main class="bussei-frame catalog">
+  <main id="catalog" class="bussei-frame catalog" style="scroll-margin-top:130px">
     <div class="filter">
       <label>
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>

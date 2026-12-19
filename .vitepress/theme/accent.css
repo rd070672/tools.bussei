@@ -4,17 +4,25 @@
 .series-entrance { --filter-overlap:48px }
 .series-entrance .VPHome .VPHero.VPHomeHero { padding-bottom:var(--filter-overlap) }
 .series-entrance .VPHome .VPHero.VPHomeHero .tagline {
-  margin-bottom:5lh;
+  margin-bottom:0;
   max-width:none;
 }
+.series-entrance .VPHome .VPHero.VPHomeHero .actions{justify-content:flex-start;padding:28px 0 clamp(70px,8vw,112px)}
+.series-entrance .VPHero .actions .alt{background:#0c1b32ca;border-color:#ffffff91;color:white}
+.series-entrance .VPHero .actions .alt:hover{background:#203452}
+@media(max-width:500px){
+  .series-entrance .VPHero .actions .action{padding:3px}
+  .series-entrance .VPHero .actions .VPButton{font-size:13px;padding:0 10px}
+}
 @media(max-width:767px) {
+  .series-entrance .VPHome .VPHero.VPHomeHero{background-position:center,center,right center}
   .series-entrance { --filter-overlap:40px }
 }
 @media(max-width:639px) {
   .series-entrance .VPHome .VPHero.VPHomeHero {
     background-image:linear-gradient(180deg,#030b20b8,transparent 35%),
       linear-gradient(90deg,#061127d9 0%,#06112799 62%,#07112b33 95%),var(--cover);
-    background-position:center,center,40% center;
+    background-position:center,center,right center;
   }
   .series-entrance .VPHome .VPHero.VPHomeHero .tagline { font-size:clamp(14px,4.4vw,18px) }
 }

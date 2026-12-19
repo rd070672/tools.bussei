@@ -1,3 +1,4 @@
+import {demagFFT} from './field-fft.mjs'
 // SI convention H_d = -N M. Newell primitives for equal, axis-aligned cells in a single layer.
 const {abs,sqrt,hypot,atan,asinh,PI,log,exp}=Math
 export const mu0=4*PI*1e-7
@@ -47,7 +48,7 @@ export function factors(shape,lengths){
 
 export const standard={shape:'ellipse',lx:96,ly:64,t:4,n:20,ms:800,A:13,K:0,axis:'x',hx:0,hy:12,hz:0,alpha:0.25,start:'uniform',steps:600,dt:.04}
 export function mesh(p){
- const bounds={lx:[5,1000],ly:[5,1000],t:[.5,30],ms:[50,2500],A:[.1,60],K:[0,2000],hx:[-2000,2000],hy:[-2000,2000],hz:[-2000,2000],alpha:[.001,1],n:[8,32],steps:[1,3000],dt:[.00001,1]}
+ const bounds={lx:[5,1000],ly:[5,1000],t:[.5,30],ms:[50,2500],A:[.1,60],K:[0,2000],hx:[-2000,2000],hy:[-2000,2000],hz:[-2000,2000],alpha:[.001,1],n:[8,64],steps:[1,3000],dt:[.00001,1]}
  for(const [k,[lo,hi]] of Object.entries(bounds)){
   if(!Number.isFinite(p[k])||p[k]<lo||p[k]>hi)throw Error(k+' は '+lo+' ～ '+hi+' の範囲で入力してください。')
  }
@@ -75,18 +76,20 @@ export function mesh(p){
  if(limit<.00001)throw Error('セルが小さすぎます。試料寸法または分割数を見直してください。')
  return {cells,index,nx,ny,dx,dy,Ms,ell,ex,anis,field,limit,initial:Float64Array.from(initial)}
 }
-export function solver(p){
+export function solver(p,forceFFT=false){
  const {cells,index,nx,ny,dx,dy,Ms,ex,anis,field,limit,initial}=mesh(p)
  if(p.dt>limit)throw Error('時間刻みを '+(Math.floor(limit*1e5)/1e5)+' ps 以下にしてください。')
  const n=cells.length,m=initial,axis='xyz'.indexOf(p.axis)
- const kernels=new Map(),D=new Float64Array(4*n*n)
+ const fast=p.n>32||forceFFT
+ const convolve=fast?demagFFT(nx,ny,cells,(x,y)=>tensor(dx,dy,p.t,x,y).map(v=>-mu0*Ms*v)):null
+ const kernels=new Map(),D=fast?null:new Float64Array(4*n*n)
  const adj=cells.map(({i,j},a)=>{
   const neighbors=[]
   for(const [x,y] of [[i-1,j],[i+1,j],[i,j-1],[i,j+1]]){
    const b=index.get(x+y*nx)
    if(x>=0&&x<nx&&b!=null)neighbors.push([3*b,ex/(x===i?dy:dx)**2])
   }
-  for(let b=0;b<=a;b++){
+  if(!fast)for(let b=0;b<=a;b++){
    const u=i-cells[b].i,v=j-cells[b].j,key=abs(u)+abs(v)*nx
    if(!kernels.has(key))kernels.set(key,tensor(dx,dy,p.t,abs(u),abs(v)).map(x=>-mu0*Ms*x))
    const k=kernels.get(key)
@@ -97,10 +100,12 @@ export function solver(p){
  const k1=m.slice(),k2=m.slice(),temp=m.slice()
  // Effective field in tesla. Exchange at free boundaries uses only interior bonds.
  function rhs(v,out){
+  const B=convolve?.(v)
   let E=0
   for(let a=0;a<n;a++){
    let X=0,Y=0,Z=0
-   for(let b=0,q=4*a*n;b<v.length;b+=3,q+=4){
+   if(B){X=B[3*a];Y=B[3*a+1];Z=B[3*a+2]}
+   else for(let b=0,q=4*a*n;b<v.length;b+=3,q+=4){
     X+=D[q]*v[b]+D[q+3]*v[b+1]
     Y+=D[q+3]*v[b]+D[q+1]*v[b+1]
     Z+=D[q+2]*v[b+2]

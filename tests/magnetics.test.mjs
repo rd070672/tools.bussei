@@ -41,3 +41,17 @@ test('LLG magnetization length, energy decrease and time step convergence',()=>{
  assert.throws(()=>mesh({...standard,t:0}))
  assert.throws(()=>solver({...standard,dt:1}))
 })
+test('FFT and direct fields agree for finite rectangular, ellipse and annular samples',()=>{
+ for(const shape of ['box','ellipse','ring']){
+  const p={...standard,shape,start:'vortex',n:17}
+  const a=solver(p),b=solver(p,true)
+  for(let i=0;i<10;i++){a.tick();b.tick()}
+  const x=a.snapshot(),y=b.snapshot()
+  close(x.E,y.E,1e-6);x.m.forEach((v,i)=>close(v,y.m[i],1e-10))
+ }
+ const p={...standard,n:64,lx:128,ly:128,shape:'box',dt:.002}
+ const big=solver(p)
+ close(big.snapshot().E,mu0*(p.ms*1000)**2*tensor(128,128,4)[0]/2,.002)
+ big.tick();assert.equal(big.snapshot().m.length,3*64*64)
+ assert.throws(()=>mesh({...p,n:65}))
+})

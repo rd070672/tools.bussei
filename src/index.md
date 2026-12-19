@@ -5,6 +5,16 @@ markdownStyles: false
 hero:
   text: Tools | Bussei.jp
   tagline: "物性・材料研究に役立つツール<br>データ検索、単位換算、計算と可視化"
+  actions:
+    - theme: brand
+      text: ツール一覧
+      link: "#catalog"
+    - theme: alt
+      text: MD解析
+      link: /tools/trajectory
+    - theme: alt
+      text: 層状物質
+      link: /tools/layered
 sidebar: false
 aside: false
 title: Tools | Bussei.jp

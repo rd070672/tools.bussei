@@ -4,9 +4,13 @@ import LabPanel from './LabPanel.vue'
 import {standard,mesh} from './magnetics.mjs'
 import {evaluate,csv} from './analysis.mjs'
 const p=ref({...standard}),frames=shallowRef([]),idx=ref(0),busy=ref(false),error=ref(''),canvas=ref()
+function resolution(n){
+ p.value.n=n
+ if(!grid.value.error&&p.value.dt>grid.value.limit)p.value.dt=Math.floor(grid.value.limit*1e5)/1e5
+}
 let worker
 const axes=['x','y','z'],fmt=v=>Number(v.toPrecision(5))
-const fields=[['lx','幅 x (nm)'],['ly','高さ y (nm)'],['t','膜厚 (nm)'],['n','長辺分割数 (8～32)'],['ms','飽和磁化 (kA/m)'],['A','交換定数 (pJ/m)'],['K','一軸異方性 (kJ/m³)'],['alpha','減衰定数 α'],['hx','μ₀Hₓ (mT)'],['hy','μ₀Hᵧ (mT)'],['hz','μ₀H𝓏 (mT)'],['dt','時間刻み (ps)'],['steps','ステップ数 (最大3000)']]
+const fields=[['lx','幅 x (nm)'],['ly','高さ y (nm)'],['t','膜厚 (nm)'],['ms','飽和磁化 (kA/m)'],['A','交換定数 (pJ/m)'],['K','一軸異方性 (kJ/m³)'],['alpha','減衰定数 α'],['hx','μ₀Hₓ (mT)'],['hy','μ₀Hᵧ (mT)'],['hz','μ₀H𝓏 (mT)'],['dt','時間刻み (ps)'],['steps','ステップ数 (最大3000)']]
 const grid=computed(()=>evaluate(()=>{
  const g=mesh(p.value)
  return {...g,rows:[['計算セル',g.nx+' × '+g.ny+' × 1',''],['セル寸法',fmt(g.dx)+' × '+fmt(g.dy)+' × '+p.value.t,'nm'],['交換長',g.ell,'nm']]}
@@ -68,9 +72,15 @@ function png(){const a=document.createElement('a');a.download='magnetization.png
  <LabPanel label="薄膜の計算条件" :result="grid" @reset="p={...standard}">
   <template #input>
    <div class="fields">
+    <div class="wide">
+     <label>計算格子（長辺の分割数）</label>
+     <div class="switch"><button v-for="n in [32,64]" :key="n" :aria-pressed="p.n===n" @click="resolution(n)">最大 {{n}} × {{n}}</button></div>
+     <p class="hint">縦横比に応じて短辺を分割します。ボタン選択時に必要なら時間刻みを短くします。</p>
+    </div>
     <label>平面形状<select v-model="p.shape"><option value="box">長方形</option><option value="ellipse">楕円・円</option><option value="ring">リング</option></select></label>
     <label>初期磁化<select v-model="p.start"><option value="uniform">一様（+x）</option><option value="vortex">渦</option><option value="wall">180° 磁壁</option></select></label>
     <label v-for="[key,title] in fields" :key="key">{{title}}<input v-model.number="p[key]" type="number" step="any"></label>
+    <label>長辺分割数（8～64）<input type="number" v-model.number="p.n" min="8" max="64"></label>
     <label>容易軸<select v-model="p.axis"><option v-for="a in axes" :key="a">{{a}}</option></select></label>
    </div>
    <p class="hint">円は幅と高さを同じにします。リングの内径は外径の半分です。条件を変えると前の結果は消えます。</p>

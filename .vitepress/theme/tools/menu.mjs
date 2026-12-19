@@ -25,6 +25,8 @@ export const groups = [
     text: '結晶構造・回折',
     items: [
       { text: '結晶構造ビューア', link: '/tools/crystal/', summary: 'CIF や POSCAR を読み込み、結晶構造を立体表示します。原子空孔を含む構造も作成できます。' },
+      { text: '逆格子とブリルアンゾーン', link: '/tools/brillouin', keywords: 'バンド構造 kパス 第一BZ 高対称点', summary: '逆格子点と第一ブリルアンゾーンを立体表示し、バンド計算に使う高対称点を結ぶ経路をたどります。' },
+      { text: '分子動力学トラジェクトリ', link: '/tools/trajectory', keywords: 'MD LAMMPS XYZ CNA RDF MSD ボロノイ', summary: '原子の動きを再生し、動径分布関数や局所結晶構造、ボロノイ多面体、平均二乗変位を調べます。' },
       { text: '結晶方位と極点図', link: '/tools/pole-figure', keywords: '結晶方位・極点図計算', summary: '結晶面や結晶方位を極点図に示し、面間隔、面同士の角度、方位間の角度を求めます。' },
       { text: '粉末X線回折（XRD）', link: '/tools/xrd', keywords: '粉末XRDシミュレーション 粉末回折 X線回折 シミュレーション', summary: '結晶構造とX線の波長から粉末回折パターンを計算し、各ピークの面指数と面間隔を調べます。' },
       { text: 'TEM像と電子回折図形', link: '/tools/tem', keywords: 'TEM像・電子回折 電子線回折 ePDF', summary: '原子空孔の有無による透過電子顕微鏡（TEM）像と電子回折図形の違いを比較します。' }
@@ -33,6 +35,7 @@ export const groups = [
   {
     text: '薄膜・界面',
     items: [
+      { text: '層状物質の探索', link: '/tools/layered', keywords: 'JARVIS 2D 物性データ 安定性 バンドギャップ', summary: '組成や剥離エネルギーから二次元材料を絞り込み、電子状態や磁気特性を比較します。' },
       { text: '結晶界面のモデリング', link: '/tools/interface', keywords: '結晶界面設計 格子不整合', summary: '基板と薄膜の格子ミスマッチを調べ、選んだ結晶面を接合した界面モデルを作成します。' },
       { text: '薄膜応力と基板の反り', link: '/tools/film-stress', keywords: '薄膜応力・反り計算', summary: '成膜前後の基板の反りから薄膜の面内応力を求め、熱処理による変化を見積もります。' },
       { text: '平均自由行程の計算', link: '/tools/mean-free-path', keywords: '平均自由行程計算 スパッタ MBE', summary: '固体中の電子の非弾性平均自由行程と、気体分子や成膜粒子の平均自由行程を見積もります。' }
@@ -41,10 +44,9 @@ export const groups = [
   {
     text: '元素・組成・熱力学',
     items: [
-      { text: '元素の物性データベース', link: '/tools/elements', keywords: '元素物性データベース', summary: '周期表で最大3元素を選び、密度、融点、電気抵抗率などを比較します。' },
+      { text: '各元素の物性データ', link: '/tools/elements', keywords: '元素物性値', summary: '周期表で最大3元素を選び、密度、融点、電気抵抗率などを比較します。' },
       { text: '組成の換算（at.%・wt.%）', link: '/tools/composition', keywords: 'at.%⇔wt.%変換 質量分率 原子分率', summary: '合金の組成を原子百分率（at.%）と質量百分率（wt.%）の間で換算します。' },
       { text: '混合エンタルピーの計算', link: '/tools/mixing', keywords: '混合エンタルピー計算', summary: '合金の混合エンタルピーを計算し、指定した組成範囲で最小値と最大値を求めます。' },
-      { text: '二元系状態図の計算', link: '/tools/binary-phase', keywords: '二元系状態図シミュレーション', summary: 'Ag–Cu 系や正則溶体モデルの状態図を描き、平衡状態にある各相の組成と相分率を求めます。' },
       { text: '結晶化速度の解析', link: '/tools/kinetics', keywords: 'Kissinger Avrami JMAK DSC 非晶質 アモルファス', summary: '昇温測定と等温測定から見かけの活性化エネルギーやAvrami指数を求めます。' },
       { text: 'エリンガム図', link: '/tools/ellingham', summary: '酸化物や窒化物などの標準生成ギブズエネルギーを 300～1200 K の範囲で比較します。' }
     ]
