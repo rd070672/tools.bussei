@@ -1,8 +1,10 @@
 <script setup>
 import { ref,computed } from 'vue'
+import BowModel from './BowModel.vue'
 import LabPanel from './LabPanel.vue'
 import { evaluate,csv } from './analysis.mjs'
 import { initialStress,film,substrate,metals,stress,direction } from './stress.mjs'
+const rev=ref(0)
 const v=ref(initialStress())
 const r=computed(()=>evaluate(()=>stress(v.value)))
 const bow=computed(()=>v.value.mode==='bow')
@@ -15,7 +17,7 @@ function save(){
 </script>
 
 <template>
-  <LabPanel label="基板と薄膜" :result="r" @reset="v=initialStress()">
+  <LabPanel label="基板と薄膜" :result="r" @reset="v=initialStress();rev++">
     <template #input>
       <div class="switch">
         <button :aria-pressed="bow" @click="v.mode='bow'">反りから応力</button>
@@ -54,6 +56,7 @@ function save(){
     </template>
     <template #actions><button class="action" @click="save">CSV 保存</button></template>
     <template #output>
+      <BowModel :key="rev" :sample="v" :stages="r.stages"/>
       <h3>温度履歴と反りの変化</h3>
       <table>
         <thead><tr><th>段階</th><th>温度<br>°C</th><th>応力<br>MPa</th><th>{{ plate?'長辺':'反り' }}<br>µm</th><th v-if="plate">短辺<br>µm</th></tr></thead>

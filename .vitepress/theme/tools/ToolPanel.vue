@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useData } from 'vitepress'
+import DepthProfile from './DepthProfile.vue'
 import ToolGuide from './ToolGuide.vue'
 import ToolFooter from './ToolFooter.vue'
 import { weights } from './weights.mjs'
@@ -29,7 +30,9 @@ const values = ref({})
 const selected = ref({})
 const rows = ref([])
 const elements = Object.keys(weights).sort()
+const rev=ref(0)
 function reset() {
+  rev.value++
   if (modes) mode.value = Object.keys(modes)[0]
   values.value = { M: '1000', density: '', H: '1000', B: '10000', A: '10', K: '100', Ms: '800',
     f: '1', rho: '1.724', sigma: '58', mur: '1' }
@@ -172,6 +175,7 @@ async function copy() {
               </div>
             </dl>
           </div>
+          <DepthProfile v-if="result.data?.[0]?.[1]>0 && (id==='skin-depth' || id==='domain-wall')" :key="rev" :width="result.data[0][1]" :wall="id==='domain-wall'"/>
         </section>
       </div>
       <p class="local">値を変更すると、このブラウザ内で自動計算します。</p>

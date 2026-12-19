@@ -2,6 +2,7 @@ import { analyticsScript } from './theme/analytics.mjs'
 import { existsSync } from 'node:fs'
 import { defineConfig } from 'vitepress'
 import { mathRendering } from './math-cache.mjs'
+import { toolCitations } from './tool-citations.mjs'
 import { groups as toolGroups } from './theme/tools/menu.mjs'
 
 const siteName = 'Tools | Bussei.jp'
@@ -22,6 +23,10 @@ export default defineConfig({
   description: '物性計算、単位換算、データ検索と結晶構造の可視化をブラウザで行えます。',
   cleanUrls: true,
   ...math,
+  markdown: { ...math.markdown, config(md) {
+    math.markdown.config?.(md)
+    toolCitations(md)
+  } },
   transformHead({ page, pageData }) {
     if (page === '404.md') return []
     const path = page === 'index.md' ? '/' : '/' + page.replace(/\/index\.md$/, '/').replace(/\.md$/, '')
@@ -72,7 +77,7 @@ export default defineConfig({
     nav: [
       { text: 'ツール一覧', link: '/' },
       { text: '分野別ツール', items: toolGroups.map(({text, items}) => ({text, items: items.map(({text,link}) => ({text,link}))})) },
-      { text: 'その他', items: [{text:'運営情報',link:'/about'},{text:'プライバシーポリシー',link:'/privacy'}] }
+      { text: 'その他', items: [{text:'このサイトについて',link:'/about'},{text:'プライバシーポリシー',link:'/privacy'}] }
     ],
     socialLinks: [
       { icon: 'x', link: 'https://x.com/antimeron' },
@@ -80,8 +85,8 @@ export default defineConfig({
     ],
 
     footer: {
-      message: '<a href="/about">運営情報</a> <a href="/privacy">プライバシーポリシー</a> <a href="https://bussei.jp/contact">お問い合わせ</a>' ,
-      copyright: '<a href="/about#copyright">© 2026– Bussei.jp. All rights reserved.</a>',
+      message: '<a href="/about">このサイトについて</a> <a href="/privacy">プライバシーポリシー</a> <a href="https://bussei.jp/contact">お問い合わせ</a>' ,
+      copyright: '© 2026– Bussei.jp. All rights reserved.',
     },
   },
 

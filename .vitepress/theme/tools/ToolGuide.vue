@@ -7,6 +7,7 @@ defineEmits(['reset'])
 const button = ref()
 defineExpose({ restore: () => button.value.restore() })
 const { frontmatter } = useData()
+const refs = computed(() => frontmatter.value.toolReferences || [])
 const id = computed(() => frontmatter.value.tool || frontmatter.value.toolPath?.split('/').filter(Boolean).at(-1))
 const tips = {
   sqs: 'まず Cu–Ni のまま「SQS候補を探索」を押し、ランダム配置と最良配置を切り替えて Cu–Ni ペアが理想値の50%にどれだけ近づくか確認しましょう。',
@@ -42,12 +43,20 @@ const tips = {
 
 <template>
   <div class="tool-guide">
-    <span>{{ tips[id] }}</span>
+    <div>
+      <span>{{ tips[id] }}</span>
+      <p v-if="refs.length" class="sources">
+        <a v-if="refs.length > 2" href="#tool-sources">参考文献・データ出典（{{refs.length}}件）</a>
+        <template v-else>出典　<template v-for="(ref,i) in refs" :key="ref.href"><span v-if="i"> ・ </span><a :href="ref.href">{{ref.label}}</a></template></template>
+      </p>
+    </div>
     <ResetButton ref="button" :confirm-reset="confirmReset" @reset="$emit('reset')" />
   </div>
 </template>
 
 <style scoped>
+.sources {margin-top:4px;overflow-wrap:anywhere}
+.sources a {color:var(--vp-c-brand-1);text-decoration:underline;text-underline-offset:3px}
 .tool-guide {
   display:flex; align-items:center; justify-content:space-between; gap:12px 24px;
   margin-bottom:16px; padding:14px 20px; font-size:14px; line-height:1.75;

@@ -214,7 +214,7 @@
   }
 }
 
-/* 分野別ツールの5分野を分割せず、上から下へ2列に並べる。 */
+/* 分野別ツールの各グループを分割せず、上から下へ2列に並べる。 */
 @media (min-width: 768px) {
   .VPNavBarMenu .VPMenu:has(> .items > .VPMenuGroup) {
     width: min(558px, 67vw);

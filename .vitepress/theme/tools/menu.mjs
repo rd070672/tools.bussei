@@ -8,7 +8,6 @@ export const groups = [
       { text: '磁歪と磁気弾性定数の換算', link: '/tools/magnetostriction', keywords: '磁歪・磁気弾性定数変換 磁気ひずみ', summary: '弾性定数を使って磁歪定数と磁気弾性定数を相互に換算し、磁気弾性エネルギー密度を求めます。' },
       { text: '反磁場係数の計算', link: '/tools/demag', keywords: '反磁界 消磁率 形状異方性 楕円体 直方体', summary: '寸法比から主軸方向の反磁場係数と、一様磁化を仮定した反磁場エネルギーを求めます。' },
       { text: '磁壁幅と交換長の計算', link: '/tools/domain-wall', keywords: '磁壁幅・交換長計算', summary: '交換スティフネス、有効磁気異方性定数、飽和磁化から磁壁幅と交換長を求めます。' },
-      { text: 'マイクロ磁気シミュレーション', link: '/tools/micromagnetics', keywords: 'LLG 磁区 磁化過程 マイクロマグネティクス', summary: '薄膜の形状、寸法、材料定数、磁場を指定し、磁化分布の時間変化を計算します。' },
       { text: '表皮深さの計算', link: '/tools/skin-depth', keywords: '表皮深さ計算 表皮効果 導電率', summary: '周波数、抵抗率、比透磁率から、導体内で電流密度の振幅が表面の 1/e になる深さを求めます。' }
     ]
   },
@@ -25,9 +24,7 @@ export const groups = [
     text: '結晶構造・回折',
     items: [
       { text: '結晶構造ビューア', link: '/tools/crystal/', summary: 'CIF や POSCAR を読み込み、結晶構造を立体表示します。原子空孔を含む構造も作成できます。' },
-      { text: '不規則合金の原子配置とSQS探索', link: '/tools/sqs', keywords: 'ランダム合金 固溶体 ATAT mcsqs 高エントロピー合金 モンテカルロ法 短範囲規則度 Warren Cowley POSCAR', summary: '置換型合金の原子配置を生成し、元素ペアの出現頻度がランダム合金に近い周期構造を探します。' },
       { text: '逆格子とブリルアンゾーン', link: '/tools/brillouin', keywords: 'バンド構造 kパス 第一BZ 高対称点', summary: '逆格子点と第一ブリルアンゾーンを立体表示し、バンド計算に使う高対称点を結ぶ経路をたどります。' },
-      { text: '分子動力学トラジェクトリ', link: '/tools/trajectory', keywords: 'MD LAMMPS XYZ CNA RDF MSD ボロノイ', summary: '原子の動きを再生し、動径分布関数や局所結晶構造、ボロノイ多面体、平均二乗変位を調べます。' },
       { text: '結晶方位と極点図', link: '/tools/pole-figure', keywords: '結晶方位・極点図計算', summary: '結晶面や結晶方位を極点図に示し、面間隔、面同士の角度、方位間の角度を求めます。' },
       { text: '粉末X線回折（XRD）', link: '/tools/xrd', keywords: '粉末XRDシミュレーション 粉末回折 X線回折 シミュレーション', summary: '結晶構造とX線の波長から粉末回折パターンを計算し、各ピークの面指数と面間隔を調べます。' },
       { text: 'TEM像と電子回折図形', link: '/tools/tem', keywords: 'TEM像・電子回折 電子線回折 ePDF', summary: '原子空孔の有無による透過電子顕微鏡（TEM）像と電子回折図形の違いを比較します。' }
@@ -48,9 +45,17 @@ export const groups = [
       { text: '各元素の物性データ', link: '/tools/elements', keywords: '元素物性値', summary: '周期表で最大3元素を選び、密度、融点、電気抵抗率などを比較します。' },
       { text: '組成の換算（at.%・wt.%）', link: '/tools/composition', keywords: 'at.%⇔wt.%変換 質量分率 原子分率', summary: '合金の組成を原子百分率（at.%）と質量百分率（wt.%）の間で換算します。' },
       { text: '混合エンタルピーの計算', link: '/tools/mixing', keywords: '混合エンタルピー計算', summary: '合金の混合エンタルピーを計算し、指定した組成範囲で最小値と最大値を求めます。' },
-      { text: '二元合金のデンドライト成長', link: '/tools/phase-field', keywords: 'フェーズフィールド 凝固 樹枝状晶 Allen-Cahn Cahn-Hilliard Ni-Cu Si-As 熱拡散', summary: '凝固に伴う樹枝状晶の成長と、溶質の偏析・潜熱による温度変化を追います。' },
       { text: '結晶化速度の解析', link: '/tools/kinetics', keywords: 'Kissinger Avrami JMAK DSC 非晶質 アモルファス', summary: '昇温測定と等温測定から見かけの活性化エネルギーやAvrami指数を求めます。' },
       { text: 'エリンガム図', link: '/tools/ellingham', summary: '酸化物や窒化物などの標準生成ギブズエネルギーを 300～1200 K の範囲で比較します。' }
+    ]
+  },
+  {
+    text: '材料シミュレーション',
+    items: [
+      { text: 'マイクロ磁気シミュレーション', link: '/tools/micromagnetics', keywords: 'LLG 磁区 磁化過程 マイクロマグネティクス', summary: '薄膜の形状、寸法、材料定数、磁場を指定し、磁化分布の時間変化を計算します。' },
+      { text: 'フェーズフィールド法による凝固', link: '/tools/phase-field', keywords: 'フェーズフィールド 二元合金 デンドライト 凝固 樹枝状晶 Allen-Cahn Cahn-Hilliard Ni-Cu Si-As 熱拡散', summary: '二元合金の凝固に伴うデンドライトの成長と、溶質の偏析・潜熱による温度変化を追います。' },
+      { text: '分子動力学の軌跡解析', link: '/tools/trajectory', keywords: 'MD トラジェクトリ LAMMPS XYZ CNA RDF MSD ボロノイ', summary: '原子の動きを再生し、動径分布関数や局所結晶構造、ボロノイ多面体、平均二乗変位を調べます。' },
+      { text: '不規則合金の原子配置とSQS探索', link: '/tools/sqs', keywords: 'ランダム合金 固溶体 ATAT mcsqs 高エントロピー合金 モンテカルロ法 短範囲規則度 Warren Cowley POSCAR', summary: '置換型合金の原子配置を生成し、元素ペアの出現頻度がランダム合金に近い周期構造を探します。' },
     ]
   }
 ].map(({ text, items }) => ({

@@ -115,7 +115,7 @@ function atomsCSV(){
 </script>
 <template>
  <div class="physics-tool">
-  <header class="tool-hero"><div class="tool-wrap"><p class="tool-label">Tools</p><h1>分子動力学トラジェクトリ</h1><p class="tool-desc">原子配置を再生し、結晶構造とその変化を調べます。読み込んだ座標はブラウザ内で処理します。</p></div></header>
+  <header class="tool-hero"><div class="tool-wrap"><p class="tool-label">Tools</p><h1>分子動力学の軌跡解析</h1><p class="tool-desc">原子配置を再生し、結晶構造とその変化を調べます。読み込んだ座標はブラウザ内で処理します。</p></div></header>
   <main class="tool-wrap tool-body">
    <ToolGuide @reset="load(0)"/>
    <div class="workbench">

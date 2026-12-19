@@ -1,8 +1,9 @@
 <script setup>
-import {computed,ref,shallowRef,watch,onBeforeUnmount} from 'vue'
+import {computed,ref,shallowRef,watch,onMounted,onBeforeUnmount} from 'vue'
+import SqsExport from './SqsExport.vue'
 import ToolGuide from './ToolGuide.vue'
 import ToolFooter from './ToolFooter.vue'
-import {lattices,init,presets,prepare,evaluate,countsByShell,poscar,rndstr} from './sqs.mjs'
+import {lattices,init,presets,prepare,evaluate,countsByShell,pairMeaning,nextSeed,rndstr} from './sqs.mjs'
 import {cart,rotate,norm} from './polytope.mjs'
 import {csv} from './analysis.mjs'
 const p=ref(init()),text=ref(''),error=ref(''),busy=ref(false),optimized=ref(false),result=shallowRef(null),history=ref([])
@@ -17,19 +18,23 @@ const best=computed(()=>result.value&&evaluate(g.value,model.value.links,countsB
 const bestShell=computed(()=>best.value?.shells[shell.value])
 const chosen=computed(()=>optimized.value&&result.value?best.value:model.value.initial)
 const current=computed(()=>chosen.value?.shells[shell.value])
-const fmt=n=>n.toFixed(5)
+const fmt=n=>Math.abs(n)<.000005?'0.00000':n.toFixed(5)
+const pairIndex=ref(1),exportId=ref(0)
+const pair=computed(()=>current.value?.pairs[pairIndex.value])
+const cellCount=computed(()=>lattices[p.value.kind][1].length*p.value.nx*p.value.ny*p.value.nz)
+onMounted(()=>{p.value.seed=1+Math.floor(Math.random()*100)})
 const pct=n=>Number((100*n).toFixed(3))+'%'
 let worker,drag
 function endDrag(){drag=null}
 function stop(){worker?.terminate();worker=null;busy.value=false}
 function clear(){
- stop();result.value=null;history.value=[];optimized.value=false;error.value='';shell.value=0
+ stop();result.value=null;history.value=[];optimized.value=false;error.value='';shell.value=0;pairIndex.value=1
 }
 watch([p,text],clear,{deep:true,flush:'sync'})
 onBeforeUnmount(stop)
-function reset(i=0){p.value=init(i);text.value='';az.value=28;el.value=23}
+function reset(i=0){exportId.value++;p.value=init(i);text.value='';az.value=28;el.value=23}
 function generate(){
- text.value='';p.value.seed=crypto.getRandomValues(new Uint32Array(1))[0]
+ text.value='';p.value.seed=nextSeed(p.value.seed||42)
 }
 function run(){
  clear()
@@ -103,6 +108,8 @@ function pairs(){
       <label>格子定数 a (Å)<input type="number" v-model.number="p.a" step=".01"></label>
       <label v-if="p.kind==='hcp'">軸比 c/a<input type="number" v-model.number="p.ratio" step=".001"></label>
      </div>
+     <h3>単位胞から探索用スーパーセルを作る</h3>
+     <p class="hint">単位胞 {{lattices[p.kind][1].length}} 原子 × {{p.nx}} × {{p.ny}} × {{p.nz}} ＝ {{cellCount}} 原子</p>
      <div class="fields triple">
       <label v-for="(k,i) in ['nx','ny','nz']" :key="k">{{'abc'[i]}} 軸の反復数<input type="number" v-model.number="p[k]" min="1" max="16"></label>
      </div>
@@ -125,7 +132,7 @@ function pairs(){
       <label>最大試行数<input type="number" min="1" :max="p.method==='sample'?2000:50000" v-model.number="p.steps"></label>
      </div>
      <div class="fields end">
-      <label>乱数種（シード）<input type="number" min="0" v-model.number="p.seed"></label>
+      <label>乱数種（1～100）<input type="number" min="1" max="100" v-model.number="p.seed"></label>
       <button class="action" @click="generate" :disabled="!!text.trim()">ランダム再生成</button>
      </div>
      <p v-if="error||model.failure" role="alert" class="problem">{{error||model.failure}}</p>
@@ -151,9 +158,9 @@ function pairs(){
       </template>
      </dl>
      <p class="hint">0 に近いほど指定した殻のペア分布が理想値に近くなります。三体以上の相関は含みません。</p>
-     <h3>表示中の配置を保存</h3>
+     <SqsExport :key="exportId" :g="g" :atoms="atoms" :optimized="optimized"/>
+     <h3>探索セルのデータ</h3>
      <div class="chips">
-      <button class="action" @click="save('POSCAR',poscar(g,atoms))">POSCAR</button>
       <button class="action" @click="coords">原子座標 CSV</button>
       <button class="action" @click="pairs">ペア統計 CSV</button>
      </div>
@@ -177,11 +184,24 @@ function pairs(){
     <div class="chips"><button class="action" v-for="t in chosen.shells" :key="t.s" :aria-pressed="shell===t.s" @click="shell=t.s">第{{t.s+1}}近接</button></div>
     <p>原子間距離 {{current.d.toFixed(4)}} Å　配位数 {{current.zc}}　この殻の誤差 V = {{fmt(current.rms)}}</p>
     <p class="problem" v-if="chosen.shells.some(t=>t.repeated)">同じ原子の周期像を複数回数える殻があります。独立な近接原子数を増やすには、セルを大きくしてください。</p>
-    <div class="table"><table><thead><tr><th>ペア</th><th>理想値</th><th>初期配置</th><th v-if="result">最良配置</th><th>α</th></tr></thead>
+    <div class="alpha-key">
+     <div><b>α &lt; 0　多い</b>選んだペアがランダム合金より多い</div>
+     <div><b>α ≈ 0　同程度</b>選んだペアが理想的な頻度に近い</div>
+     <div><b>α &gt; 0　少ない</b>選んだペアがランダム合金より少ない</div>
+    </div>
+    <div class="reading" v-if="pair">
+     <label>注目するペア<select v-model="pairIndex"><option v-for="(r,k) in current.pairs" :key="k" :value="k">{{g.names[r.i]}}–{{g.names[r.j]}}</option></select></label>
+     <div><b>α = {{fmt(pair.alpha)}}　{{pairMeaning(pair)}}</b>
+      <p>{{g.names[pair.i]}} 原子の第{{shell+1}}近接が {{g.names[pair.j]}} である確率は、理想値 {{pct(g.fractions[pair.j])}} に対し {{pct((1-pair.alpha)*g.fractions[pair.j])}} です。</p>
+     </div>
+    </div>
+    <p class="hint">上は中心元素を固定した条件付き確率、下は全ペア中の割合です。「理想頻度に近い」は |α| &lt; 0.01 を目安とした表示で、統計的な判定ではありません。</p>
+    <p class="small-screen hint">ペア名を押すと、上にその組み合わせの傾向を表示します。</p>
+    <div class="table"><table><thead><tr><th>ペア</th><th>理想値</th><th>初期配置</th><th v-if="result">最良配置</th><th>α</th><th>この殻での傾向</th></tr></thead>
      <tbody><tr v-for="(r,k) in current.pairs" :key="k">
-      <th>{{g.names[r.i]}}–{{g.names[r.j]}}</th><td>{{pct(r.target)}}</td><td>{{pct(model.initial.shells[shell].pairs[k].observed)}}</td>
+      <th><button @click="pairIndex=k" :aria-pressed="pairIndex===k">{{g.names[r.i]}}–{{g.names[r.j]}}</button></th><td>{{pct(r.target)}}</td><td>{{pct(model.initial.shells[shell].pairs[k].observed)}}</td>
       <td v-if="result">{{pct(bestShell.pairs[k].observed)}}</td>
-      <td :style="{background:'color-mix(in srgb,'+(r.alpha<0?'#0899c4':'#dc8b28')+' '+Math.min(42,Math.abs(r.alpha)*150)+'%, transparent)'}">{{fmt(r.alpha)}}</td>
+      <td :style="{background:'color-mix(in srgb,'+(r.alpha<0?'#0899c4':'#dc8b28')+' '+Math.min(42,Math.abs(r.alpha)*150)+'%, transparent)'}">{{fmt(r.alpha)}}</td><td>{{pairMeaning(r)}}</td>
      </tr></tbody>
     </table></div>
     <p class="hint">α は表示中の配置に対する Warren–Cowley パラメータです。負ならそのペアが理想値より多く、正なら少なくなります。</p>
@@ -219,10 +239,24 @@ h3{margin:20px 0 10px;font-weight:600}
 .plot svg{width:100%;min-width:0;border-bottom:1px solid var(--line)}
 polyline{fill:none;stroke-width:2;vector-effect:non-scaling-stroke}
 .axis{margin-left:48px}
+.alpha-key{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px;margin:18px 0}
+.alpha-key div{padding:12px 16px;background:var(--vp-c-bg-soft);border-top:3px solid var(--line)}
+.alpha-key div:first-child{border-color:#0899c4}
+.alpha-key div:last-child{border-color:#dc8b28}
+.alpha-key b{display:block;font-size:16px;margin-bottom:4px}
+.reading{display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap}
+.reading b,th button[aria-pressed=true]{color:var(--accent)}
+.reading label{min-width:150px}
+th button{text-decoration:underline;text-underline-offset:3px}
 .table{overflow-x:auto;margin-top:16px}
 table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap}
 td,th{padding:10px 12px;border-bottom:1px solid var(--line)}
 thead{background:var(--vp-c-bg-soft)}
 th:first-child{text-align:left}
-@media(max-width:540px){.fields:not(.triple){grid-template-columns:1fr;gap:3px}.triple{gap:5px}.triple input{padding:0 5px}th,td{padding:8px 5px;font-size:12px}}
+.small-screen{display:none}
+@media(max-width:540px){
+ .small-screen{display:block}
+ .stats tr>:last-child{display:none}
+ .table th,.table td{padding-inline:3px}
+ .fields:not(.triple){grid-template-columns:1fr;gap:3px}.triple{gap:5px}.triple input{padding:0 5px}th,td{padding:8px 5px;font-size:12px}}
 </style>

@@ -39,7 +39,7 @@ export function configuration(p){
  const left=n-counts.reduce((a,b)=>a+b,0)
  for(let i=0;i<left;i++)counts[order[i]]++
  requireValue(counts.every(x=>x>0),'原子数が0になる元素があります。セルを大きくするか組成比を変えてください。')
- requireValue(Number.isInteger(p.seed)&&p.seed>=0&&p.seed<=4294967295,'乱数種は0～4294967295の整数です。')
+ requireValue(Number.isInteger(p.seed)&&p.seed>=1&&p.seed<=100,'乱数種は1～100の整数です。')
  requireValue(Number.isInteger(p.steps)&&p.steps>=1&&p.steps<=50000,'試行数は1～50,000回の整数です。')
  requireValue(p.method!=='sample'||p.steps<=2000,'独立なランダム配置の比較は2,000回までです。')
  requireValue(Number.isInteger(p.shells)&&p.shells>=1&&p.shells<=6,'第1～6近接の範囲を指定してください。')
@@ -222,4 +222,15 @@ export function parsePoscar(g,text){
   }
  })
  return a
+}
+export function nextSeed(previous,rng=Math.random){
+ // Choose uniformly among the other 99 seeds.
+ const n=1+Math.floor(99*rng())
+ return n>=previous?n+1:n
+}
+export function pairMeaning({alpha,i,j}){
+ const same=i===j
+ if(Math.abs(alpha)<.01)return '理想頻度に近い'
+ if(alpha<0)return same?'同種が集まる傾向':'異種が隣り合う傾向'
+ return same?'同種が離れる傾向':'異種が離れる傾向'
 }

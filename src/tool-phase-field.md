@@ -2,7 +2,7 @@
 layout: page
 sidebar: false
 aside: false
-title: 二元合金のデンドライト成長
+title: フェーズフィールド法による凝固
 description: Ni–Cu と Si–As の凝固をフェーズフィールド法で計算し、固液界面、溶質濃度、温度の変化を表示します。
 toolPath: /tools/phase-field
 ---

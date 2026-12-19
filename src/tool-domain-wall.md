@@ -22,6 +22,8 @@ $$
 \delta=\pi\Delta
 $$
 
+図は一軸異方性をもつ [一次元の180°磁壁モデル（European School on Magnetism）](https://magnetism.eu/esm/2019/practical/ESM2019_Practical%20-%20Walls%20-%20answers.pdf) の磁化方向を示す。中心からの距離 $x$ に対して、容易軸方向の磁化成分を $\tanh(x/\Delta)$、横成分を $1/\cosh(x/\Delta)$ とした。色帯は定義上の幅 $\pi\Delta$ を示す。
+
 磁壁中心での回転角の勾配は $1/\Delta$ である。この勾配で全回転角 $\pi$ ラジアンを割った長さを磁壁幅とする。単位面積当たりの交換エネルギーと異方性エネルギーはともに $2\sqrt{A K_{\mathrm{eff}}}$ であり、和が $4\sqrt{A K_{\mathrm{eff}}}$ となる。
 
 静磁交換長 $\ell_{\mathrm{ex}}$ は交換エネルギーと静磁エネルギーの競合で決まる。真空の透磁率は $\mu_0\simeq4\pi\times10^{-7}\,\mathrm{H/m}$ とする。

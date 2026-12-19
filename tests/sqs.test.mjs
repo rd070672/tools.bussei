@@ -53,3 +53,15 @@ test('composition rounding, bounds, self-image rejection and zero error terminat
  assert.equal(a.error,0)
  assert.equal(q.search(p,q.poscar(g,a.best)).step,0)
 })
+test('short range order interpretation and 1 to 100 seed selection',()=>{
+ for(let i=1;i<=100;i++){
+  const seen=Array.from({length:99},(_,j)=>q.nextSeed(i,()=>j/99+.001))
+  assert.equal(new Set(seen).size,99)
+  assert.ok(seen.every(x=>x>=1&&x<=100&&x!==i))
+ }
+ for(const seed of [0,101])assert.throws(()=>q.prepare({...q.init(),seed}))
+ assert.match(q.pairMeaning({alpha:-.2,i:0,j:1}),/異種が隣/)
+ assert.match(q.pairMeaning({alpha:-.2,i:0,j:0}),/同種が集/)
+ assert.match(q.pairMeaning({alpha:.2,i:0,j:1}),/異種が離/)
+ assert.match(q.pairMeaning({alpha:.001,i:0,j:1}),/理想/)
+})

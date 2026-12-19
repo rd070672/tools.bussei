@@ -2,7 +2,7 @@
 layout: page
 sidebar: false
 aside: false
-title: 分子動力学トラジェクトリ
+title: 分子動力学の軌跡解析
 description: XYZとLAMMPS dumpから原子配置を再生し、動径分布関数、局所結晶構造、ボロノイ多面体、平均二乗変位を解析します。
 toolPath: /tools/trajectory
 ---

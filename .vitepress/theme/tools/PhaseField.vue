@@ -102,7 +102,7 @@ function history(){
 </script>
 <template>
  <div class="physics-tool">
-  <header class="tool-hero"><div class="tool-wrap"><p class="tool-label">Tools</p><h1>二元合金のデンドライト成長</h1>
+  <header class="tool-hero"><div class="tool-wrap"><p class="tool-label">Tools</p><h1>フェーズフィールド法による凝固</h1>
    <p class="tool-desc">過冷却した液体の中心から結晶が成長する過程を、固液界面・溶質濃度・温度の三つの図で追います。</p>
   </div></header>
   <main class="tool-wrap tool-body">
