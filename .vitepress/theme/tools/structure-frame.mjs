@@ -22,6 +22,12 @@ export function structureFrame(name) {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <style>${css}</style></head><body>${html}
 <script>
+for (const type of ['input','change','drop','click']) {
+  document.addEventListener(type, event => {
+    if (!event.isTrusted || (type==='click' && !event.target.closest('button:not(#clear):not(#reset)'))) return
+    parent.postMessage({parametersChanged:true}, '*')
+  }, true)
+}
 for (const type of ['change','drop']) {
   document.addEventListener(type, event => {
     if (event.target.files?.length || event.dataTransfer?.files.length) parent.postMessage({hasFile:true}, '*')

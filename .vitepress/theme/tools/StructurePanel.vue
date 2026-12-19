@@ -21,6 +21,7 @@ function setTheme() {
 }
 function fit(event) {
   if (event.source !== panel.value?.contentWindow) return
+  if (event.data?.parametersChanged) panel.value.dispatchEvent(new Event('parameter-change', {bubbles:true}))
   if (event.data?.hasFile) warning.value = '読み込んだ構造を画面から外します。元のファイルは変更されません。初期状態に戻しますか？'
   if (event.data?.requestReset) guide.value?.restore()
   const h = event.data?.height

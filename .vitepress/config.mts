@@ -8,8 +8,8 @@ import { fields as toolGroups, simulations } from './theme/tools/menu.mjs'
 const siteName = 'Tools | Bussei.jp'
 const siteOrigin = 'https://tools.bussei.jp'
 const math = mathRendering()
-const cover = existsSync(new URL('../src/public/images/top26.png', import.meta.url))
-  ? '/images/top26.png' : '/images/crystal.jpg'
+const cover = existsSync(new URL('../src/public/images/home-a.webp', import.meta.url))
+  ? '/images/home-a.webp' : '/images/crystal.jpg'
 export default defineConfig({
 
   base: '/',

@@ -15,14 +15,28 @@
   .series-entrance .VPHero .actions .VPButton{font-size:13px;padding:0 10px}
 }
 @media(max-width:767px) {
-  .series-entrance .VPHome .VPHero.VPHomeHero{background-position:center,center,right center}
+  .series-entrance .VPHome .VPHero.VPHomeHero{background-position:center,center,center}
   .series-entrance { --filter-overlap:40px }
 }
 @media(max-width:639px) {
   .series-entrance .VPHome .VPHero.VPHomeHero {
     background-image:linear-gradient(180deg,#030b20b8,transparent 35%),
       linear-gradient(90deg,#061127d9 0%,#06112799 62%,#07112b33 95%),var(--cover);
-    background-position:center,center,right center;
+    background-position:center,center,center;
   }
   .series-entrance .VPHome .VPHero.VPHomeHero .tagline { font-size:clamp(14px,4.4vw,18px) }
+}
+
+@media(max-width:767px){
+  .series-entrance .VPHome .VPHero.VPHomeHero {
+    --cover:url("/images/home-mobile.webp");
+    background-position:center,center,center;
+  }
+}
+
+@media(max-width:520px){
+  .series-entrance .VPHome .VPHero.VPHomeHero .actions {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:320px;
+  }
+  .series-entrance .VPHome .VPHero.VPHomeHero .actions .VPButton {width:100%;padding-inline:4px}
 }
