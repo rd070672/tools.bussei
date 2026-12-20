@@ -61,6 +61,7 @@ function activate(){
    const nodes=document.createTreeWalker(app,NodeFilter.SHOW_TEXT)
    while(nodes.nextNode()){
      const text=nodes.currentNode
+     if(text.parentElement.closest('.VPHero .actions')&&['About','Latest'].includes(text.data))continue
      if(Object.hasOwn(source,text.data)&&!text.parentElement.closest(exclude))text.data=source[text.data]
    }
    delete window.__BUSSEI_EN__.originals

@@ -70,6 +70,7 @@ html[lang=en] :is(.VPDoc,.VPHome) :is(select,input) {max-width:100%}
 
 html[lang=en] a[data-japanese]::after {content:" JP"; color:var(--vp-c-text-2); font-size:10px; white-space:nowrap}
 html[lang=en] :is(#recent,#新着記事) li:has(a[data-japanese]),
-html[lang=en] :is(#recent,#新着記事) h3:has(+ ul:not(:has(a:not([data-japanese])))),
-html[lang=en] :is(#recent,#新着記事) ul:not(:has(a:not([data-japanese]))) {display:none}
+html[lang=en] #新着記事 .day:not(:has(li a:not([data-japanese]))),
+html[lang=en] #recent ul:not(:has(a:not([data-japanese]))) {display:none !important}
+html[lang=en] #recent h3:has(+ ul li:first-child a[data-japanese]) {display:none}
 html[lang=en] .vp-doc a[data-japanese] {text-decoration-style:dotted}
