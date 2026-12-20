@@ -1,3 +1,4 @@
+import { withEnglish } from './theme/english/build.mjs'
 import { analyticsScript } from './theme/analytics.mjs'
 import { existsSync } from 'node:fs'
 import { defineConfig } from 'vitepress'
@@ -10,7 +11,7 @@ const siteOrigin = 'https://tools.bussei.jp'
 const math = mathRendering()
 const cover = existsSync(new URL('../src/public/images/home-diffraction.webp', import.meta.url))
   ? '/images/home-diffraction.webp' : '/images/crystal.jpg'
-export default defineConfig({
+export default defineConfig(withEnglish({
 
   base: '/',
   lang: 'ja-JP',
@@ -90,4 +91,4 @@ export default defineConfig({
     },
   },
 
-})
+}))
