@@ -18,7 +18,7 @@ import Ellingham from '../.vitepress/theme/tools/Ellingham.vue'
 金属 M と軽元素 X から $\mathrm{M}_{x}\mathrm{X}_{y}$ を 1 mol 生成するときの標準生成ギブズエネルギーを $\Delta_{\mathrm{f}}G^\circ$ とする。初期表示では取り込まれる C、O、N、B、S の原子 1 mol 当たりにそろえる。ホウ化物の基準は β 菱面体晶のホウ素、炭素の標準状態は黒鉛、酸素と窒素はそれぞれ気体の O₂ と N₂ である。
 
 $$
-\Delta G^\circ_{\mathrm{原子基準}}=\frac{\Delta_{\mathrm{f}}G^\circ}{y}
+\Delta G^\circ_{\mathrm{per\ atom}}=\frac{\Delta_{\mathrm{f}}G^\circ}{y}
 $$
 
 例えば Fe₄N を 1 mol 作る反応は $4\mathrm{Fe}+\tfrac{1}{2}\mathrm{N}_{2}\rightarrow\mathrm{Fe}_{4}\mathrm{N}$ である。N₂ を 1 mol 消費する基準では反応式全体を 2 倍する。O₂ についても同じ換算を行い、炭化物・ホウ化物・硫化物では軽元素の原子 1 mol 基準を保つ。硫黄は各温度の [JANAF 基準相](https://janaf.nist.gov/tables/S-001.html) を用い、S₂ ガスを固定の基準としない。CO と CO₂ は気体の生成物として、消費した酸素量で換算する。
