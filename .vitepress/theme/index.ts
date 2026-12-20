@@ -1,6 +1,7 @@
 import { h, onBeforeMount, onMounted } from 'vue'
 import DefaultTheme from 'vitepress/theme'
 import './style.css'
+import Conditions from './Conditions.vue'
 import PageScroll from './components/PageScroll.vue'
 import Bussei from './Bussei.vue'
 import './accent.css'
@@ -17,7 +18,7 @@ export default {
     onMounted(() => locale.finish())
   },
   Layout: () => h(DefaultTheme.Layout, null, {
-      'layout-bottom': () => [h(Bussei, {area:'footer'}), h(PageScroll)],
+      'layout-bottom': () => [h(Bussei, {area:'footer'}), h(PageScroll), h(Conditions)],
       'layout-top': () => h(Bussei, {area:'top'}),
       'not-found': () => h(Bussei, {area:'404'}),
       'doc-before': () => h(Bussei, {area:'trail'}),

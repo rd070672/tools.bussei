@@ -1,6 +1,7 @@
 import { withEnglish } from './theme/english/build.mjs'
 import { analyticsScript } from './theme/analytics.mjs'
-import { existsSync } from 'node:fs'
+import {execFileSync} from 'node:child_process'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { defineConfig } from 'vitepress'
 import { mathRendering } from './math-cache.mjs'
 import { toolCitations } from './tool-citations.mjs'
@@ -9,11 +10,21 @@ import { fields as toolGroups, simulations } from './theme/tools/menu.mjs'
 const siteName = 'Tools | Bussei.jp'
 const siteOrigin = 'https://tools.bussei.jp'
 const math = mathRendering()
+// Copy the actual displayed formulas from the versioned tool instructions.
+const equations = Object.fromEntries(readdirSync('src').filter(f=>/^tool-.*\.md$/.test(f)).map(file=>{
+  const md=readFileSync('src/'+file,'utf8')
+  const expressions=[...md.matchAll(/\$\$([\s\S]*?)\$\$/g)].map(m=>m[1].trim())
+  if(!expressions.length)for(const [,expression] of md.matchAll(/\$([^$\n]+=[^$\n]+)\$/g)){
+    if(expression.length>6&&expressions.length<4)expressions.push(expression)
+  }
+  return [file.slice(5,-3),expressions]
+}))
 const cover = existsSync(new URL('../src/public/images/home-diffraction.webp', import.meta.url))
   ? '/images/home-diffraction.webp' : '/images/crystal.jpg'
 export default defineConfig(withEnglish({
 
   base: '/',
+  vite:{define:{__TOOLS_EQUATIONS__:JSON.stringify(equations),__TOOLS_VERSION__:JSON.stringify(process.env.GITHUB_SHA?.slice(0,10)||execFileSync('git',['rev-parse','--short','HEAD'],{encoding:'utf8'}).trim())}},
   lang: 'ja-JP',
   lastUpdated: true,
   sitemap: { hostname: siteOrigin },
@@ -42,6 +53,8 @@ export default defineConfig(withEnglish({
   },
 
   head: [
+    ['link',{rel:'manifest',href:'/manifest.webmanifest'}],
+    ['meta',{name:'theme-color',content:'#7c3aed'}],
     ['script', {}, analyticsScript(siteOrigin)],
     ['style', {}, ':root{--cover:url("' + cover + '")}'],
     ['meta', { property: 'og:type', content: 'website' }],

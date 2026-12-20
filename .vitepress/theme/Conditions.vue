@@ -1,0 +1,116 @@
+<script setup>
+import {ref,onMounted,watch,nextTick} from 'vue'
+import {useRoute} from 'vitepress'
+const route=useRoute(),target=ref(null),note=ref(''),en=ref(false)
+const version=__TOOLS_VERSION__
+const t=(ja,english)=>en.value?english:ja
+const equations={
+ 'domain-wall':'δ = π√(A/K), γ = 4√(AK), ℓ = √(2A/(μ₀Ms²))',
+ 'skin-depth':'δ = √(ρ/(πfμ₀μr))',
+ 'magnetic-units':'μ₀H = μ₀ × H, μ₀M = μ₀ × M, 1 emu/cm³ = 1000 A/m',
+ 'composition':'xᵢ = (wᵢ/Mᵢ) / Σⱼ(wⱼ/Mⱼ)',
+ 'xrd':'2d sin θ = nλ'
+
+}
+const selector='input[type=number],input[type=range],input[id^="val-"][type=text],input[type=checkbox],input[type=radio],select'
+function fields(){
+ return [...document.querySelectorAll('.physics-tool '+selector.split(',').join(',.physics-tool '))].filter(el=>!el.disabled&&!el.multiple&&!el.closest('form.contact,.conditions')&&el.getClientRects().length)
+}
+function kind(el){return el.type==='select-one'?'s':el.type==='checkbox'?'c':el.type==='radio'?'r':'n'}
+function value(el){return kind(el)==='s'?el.selectedIndex:kind(el)==='n'?el.value:Number(el.checked)}
+function state(){
+ const cells=fields().map(el=>[kind(el),value(el)])
+ if(!cells.length||cells.length>120||cells.some(([type,v])=>type==='n'&&!numeric(v)))throw Error()
+ const url=new URL(location.href)
+ url.hash='settings='+encodeURIComponent(JSON.stringify([1,cells]))
+ if(url.href.length>7800)throw Error()
+ return url.href
+}
+function numeric(s){return typeof s==='string'&&s.length<=32&&(!s||/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(s)&&Number.isFinite(Number(s)))}
+async function restore(){
+ if(!location.hash.startsWith('#settings='))return
+ try{
+  if(location.hash.length>7900)throw Error()
+  const [schema,cells]=JSON.parse(decodeURIComponent(location.hash.slice(10)))
+  if(schema!==1||!Array.isArray(cells)||!cells.length||cells.length>120)throw Error()
+  for(const [i,[type,v]] of cells.entries()){
+   const el=fields()[i]
+   if(!el||kind(el)!==type)throw Error()
+   if(type==='n'){
+    if(!numeric(v)||v&&((el.min&&Number(v)<Number(el.min))||(el.max&&Number(v)>Number(el.max))))throw Error()
+    el.value=v
+   }else if(type==='s'){
+    if(!Number.isInteger(v)||!el.options[v]||el.options[v].disabled)throw Error()
+    el.selectedIndex=v
+   }else{
+    if(v!==0&&v!==1)throw Error()
+    el.checked=!!v
+   }
+   el.dispatchEvent(new Event(type==='n'?'input':'change',{bubbles:true}))
+   await nextTick()
+  }
+  if(JSON.stringify(fields().map(el=>[kind(el),value(el)]))!==JSON.stringify(cells))throw Error()
+  note.value=t('共有された入力欄を復元しました。','Input values restored.')
+ }catch{note.value=t('復元できない項目があります。計算前に各入力を確認してください。','Some inputs could not be restored. Check the values before calculating.')}
+}
+async function copy(link){
+ try{
+  let url
+  try{url=state()}catch{if(link){note.value=t('共有できる入力欄がないか、入力値が範囲外です。','No supported inputs or invalid values.');return}}
+  const id=location.pathname.split('/').filter(Boolean).at(-1)
+  const math=__TOOLS_EQUATIONS__[id]||[]
+  const formula=equations[id]||math.join('\n')||t('下記ページの計算方法を参照','See the method on the linked page')
+  const lines=fields().map((el,i)=>{
+   const label=el.getAttribute('aria-label')||el.labels?.[0]?.childNodes?.[0]?.textContent.trim()||el.id||'#'+(i+1)
+   return label.slice(0,55)+' = '+(el.selectedOptions?.[0]?.textContent||value(el))
+  })
+  const mu=['domain-wall','magnetic-units','skin-depth'].includes(id)?'μ₀ ≈ 4π × 10⁻⁷ H/m · ':''
+  const date=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'})
+  const text=[document.querySelector('.physics-tool h1')?.textContent,'Bussei Tools · '+version+' · '+date+' JST',...lines,formula,
+    mu+t('CODATA 版指定なし','No CODATA edition specified'),url||location.href.split('#')[0]].join('\n')
+  await navigator.clipboard.writeText(link?url:text)
+  if(link)history.replaceState(history.state,'',url)
+  note.value=link?t('入力値を含むURLをコピーしました。','Link copied.'):t('計算条件をコピーしました。','Calculation details copied.')
+ }catch{note.value=t('クリップボードを利用できません。','Clipboard unavailable.')}
+}
+async function save(){
+ try{
+  if(!('serviceWorker' in navigator))throw Error()
+  await navigator.serviceWorker.register('/offline.js')
+  const registration=await navigator.serviceWorker.ready
+  const files=new Set([location.pathname,...[...document.querySelectorAll('script[src],link[rel=stylesheet],link[rel=modulepreload]')].map(el=>new URL(el.src||el.href)).filter(u=>u.origin===location.origin).map(u=>u.pathname),...performance.getEntriesByType('resource').filter(item=>new URL(item.name).origin===location.origin).map(item=>new URL(item.name).pathname)])
+  const port=new MessageChannel()
+  port.port1.onmessage=e=>{note.value=e.data?t('この計算画面をオフライン用に保存しました。','This calculator is available offline.'):t('保存できないファイルがあります。','Some resources could not be saved.')}
+  registration.active.postMessage({files:[...files],path:location.pathname},[port.port2])
+  note.value=t('保存中…','Saving…')
+ }catch{note.value=t('オフライン保存を利用できません。','Offline storage unavailable.')}
+}
+async function init(){
+ target.value=null;note.value=''
+ await nextTick()
+ if(!/^\/(en\/)?tools\/[^/]+/.test(location.pathname))return
+ target.value=document.querySelector('.physics-tool .tool-hero .tool-wrap')
+ en.value=document.documentElement.lang==='en'
+ if(target.value)await restore()
+}
+onMounted(init)
+watch(()=>route.path,init,{flush:'post'})
+</script>
+<template>
+<Teleport v-if="target" :to="target">
+ <details class="conditions" translate="no">
+  <summary>{{t('条件の共有・オフライン保存','Share or save offline')}}</summary>
+  <p>{{t('表示中の数値・選択欄が対象です。ファイル、図の操作、自由記入欄は含みません。URLは入力値を確認してから共有してください。','Includes visible numeric inputs and selectors. Files, plot interactions and free text are excluded. Check inputs before sharing.')}}</p>
+  <button @click="copy(true)">{{t('入力値をURLに保存','Copy link with inputs')}}</button>
+  <button @click="copy(false)">{{t('計算条件をコピー','Copy calculation details')}}</button>
+  <button @click="save">{{t('この画面をオフライン保存','Save this page offline')}}</button>
+  <div role="status">{{note}}</div>
+ </details>
+</Teleport>
+</template>
+<style>
+.conditions{font-size:14px;line-height:1.65;margin:12px 0 0}
+.conditions summary{cursor:pointer;font-weight:600}
+.conditions button{font:inherit;color:inherit;padding:5px 9px;border:1px solid currentColor;border-radius:7px;margin:5px 8px 6px 0}
+.conditions p{margin:8px 0;max-width:55em}
+</style>
