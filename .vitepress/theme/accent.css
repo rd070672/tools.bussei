@@ -27,7 +27,7 @@
 
 @media(max-width:767px){
   .series-entrance .VPHome .VPHero.VPHomeHero {
-    --cover:url("/images/home-mobile.webp");
+    --cover:url("/images/home-e2-mobile.webp");
     background-position:center,center,86% center;
   }
 }
