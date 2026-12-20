@@ -16,6 +16,12 @@ function restore() {
 }
 const height = ref(820)
 const loaded = ref(false)
+function startFrame(){
+  setTheme()
+  if(generation.value||!['/tools/crystal/','/tools/tem','/tools/xrd'].includes(frontmatter.value.toolPath))return
+  const jid=new URLSearchParams(location.search).get('jid')
+  if(/^JVASP-\d+$/.test(jid))panel.value?.contentWindow?.postMessage({jid},'*')
+}
 function setTheme() {
   panel.value?.contentWindow?.postMessage({ dark: isDark.value }, '*')
 }
@@ -47,7 +53,7 @@ onBeforeUnmount(() => window.removeEventListener('message', fit))
     <main class="tool-wrap tool-body">
       <ToolGuide ref="guide" :confirm-reset="warning" @reset="restore" />
       <iframe v-if="loaded" :key="generation" ref="panel" :srcdoc="source" :height="height" :title="frontmatter.title"
-        sandbox="allow-scripts allow-downloads" @load="setTheme"></iframe>
+        sandbox="allow-scripts allow-downloads" @load="startFrame"></iframe>
       <div class="vp-doc notes"><slot /></div>
       <ToolFooter />
     </main>

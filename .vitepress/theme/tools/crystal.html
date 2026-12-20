@@ -30,15 +30,21 @@
 <div class="examples">
 <label for="sample">構造例（<span id="sampleTotal"></span> 種類）</label>
 <button id="sample" aria-haspopup="dialog" aria-controls="picker">構造例を選ぶ</button>
+<p class="hint" id="credit" hidden>K. Choudhary, JARVIS-DFT 3D v11（CC BY 4.0）<br>計算セルの全位置を分率座標に変換。出典は下の解説を参照。</p>
 <dialog id="picker" aria-labelledby="pickerTitle">
 <div class="heading"><h2 id="pickerTitle">構造例を選択</h2><button id="closePicker">閉じる</button></div>
 <div id="pickFilters">
   <select id="pickGroup" aria-label="構造例の分類">
     <option value="main">代表例</option><option value="three">三元系</option>
-    <option value="low">単斜晶・斜方晶</option><option value="all">すべて</option>
+    <option value="low">単斜晶・斜方晶</option>
+    <option value="examples">従来の構造例</option><option value="jarvis">JARVIS 全件</option>
+    <option value="delafossite">デラフォサイト型</option><option value="max-phase">MAX相</option>
+    <option value="tmd-bulk">TMD バルク</option><option value="ruddlesden-popper">RP相</option>
+    <option value="all">すべて</option>
   </select>
-  <input type="search" id="pickQuery" placeholder="全件から検索　例 GaAs" aria-label="化学式・構造型・空間群番号で全件検索">
+  <input type="search" id="pickQuery" placeholder="例　GaAs、JVASP-54" aria-label="化学式・構造型・空間群番号・JARVIS IDで検索">
 </div>
+<span id="matchCount" role="status"></span>
 <div id="library"></div>
 <p id="emptyList" hidden>該当する構造例がありません。</p>
 </dialog>

@@ -16,6 +16,7 @@ export function exportCIF(model) {
   const keys = ['length_a','length_b','length_c','angle_alpha','angle_beta','angle_gamma']
   return [
     'data_crystal',
+    ...(model.credit?['# '+model.credit]:[]),
     ...parameters(base).map((v,i) => '_cell_' + keys[i] + ' ' + number(v)),
     "_space_group_name_H-M_alt 'P 1'", '_space_group_IT_number 1',
     'loop_', '_space_group_symop_operation_xyz', "'x,y,z'",
@@ -39,7 +40,7 @@ export function exportPOSCAR(model, mode='Direct') {
   // Preserve the species order for POTCAR. VASP 4 uses counts without an element row.
   const named = names.every(s => symbols.includes(s))
   return [
-    'Crystal structure', '1.0', ...base.map(triple),
+    model.credit||'Crystal structure', '1.0', ...base.map(triple),
     ...(named ? [names.join(' ')] : []),
     [...groups.values()].map(list => list.length).join(' '), mode,
     ...[...groups.values()].flatMap(list => list.map(a => triple(mode==='Direct'?a.p:cart(base,a.p)))), ''

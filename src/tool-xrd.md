@@ -38,4 +38,10 @@ $$
 
 [粉末回折の計算手順（pymatgen）](https://pymatgen.org/pymatgen.analysis.diffraction.html) ・ [特性X線波長の比較表](https://tigpnano.rcas.sinica.edu.tw/Course/2025_Fall/note/SSP_reciprocal%20lattice%282025%29.pdf#page=24) ・ [XrayDB の Waasmaier 表（H〜Cf）](https://xraypy.github.io/XrayDB/dbschema.html)
 
+## JARVIS の結晶構造を使う
+
+「構造例」で化学式や JARVIS ID（例 JVASP-54）を検索できます。[Bussei AI の層状物質](https://ai.bussei.jp/#layered-materials) と同じデラフォサイト型104件、MAX相126件、遷移金属ダイカルコゲナイドのバルク118件、Ruddlesden–Popper相75件を収録しました。「JARVIS 全件」または各材料群で絞り込めます。
+
+K. Choudhary, [JARVIS-DFT 3D v11](https://doi.org/10.6084/m9.figshare.6815699.v11)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）の第一原理計算から格子と原子座標を抽出しました。対称操作による重複を避けるため、計算セルの全原子を分率座標で P1 として読み込みます。原資料の空間群番号を併記します。面指数は表示セル基準です。菱面体や体心格子の原始胞では慣用セルの指数と異なる場合があります。
+
 </StructurePanel>

@@ -1,7 +1,9 @@
 import { groups, standard, systems, systemOf, groupName, element, numeric, parameters,
   basis, cell, primitive, supercell, det, indicesOf, viewDirection } from './cell.mjs'
 import { suggest } from './positions.mjs'
-import { samples, metrics } from './samples.mjs'
+import { samples as examples, metrics } from './samples.mjs'
+import { jarvisSamples,jarvisCredit } from './jarvis.mjs'
+const samples=[...examples,...jarvisSamples]
 import { vacancyGroups, withVacancies } from './vacancy.mjs'
 import { parse } from './parse.mjs'
 import { exportCIF, exportPOSCAR } from './export.mjs'
@@ -149,18 +151,19 @@ function source(mode){
   showError('issue')
 }
 function sample(i){
-  const [name,n,params,sites,description]=samples[i]
+  const [name,n,params,sites,description,record]=samples[i]
   $('system').value=systemOf(n)
   updateLengths(params)
   updateGroups(n)
   const names=[...new Set(sites.map(([s])=>s))]
   $('arity').value=names.length
   $('allGroups').value=n
-  $('auto').checked=true
+  $('auto').checked=!record
   species(names)
   arrange(sites,names,description??'選択した構造例の座標です。')
   const model=readManual()
   model.name=name
+  if(record)model.credit=jarvisCredit(record.jid)
   model.note=groupName(standard[n-1])+'・'+(description??'格子定数は説明用の近似値です。')
   load(model)
   setSampleLabel(i)
@@ -252,6 +255,7 @@ function updateVacancies(reshuffle=false){
   showError('vacancyError')
   showError('saveError')
   current=result.model
+  if(original.credit)current.credit=original.credit
   let rounded=false
   result.stats.forEach(({total,count,rate},i)=>{
     const percent=Number((100*count/total).toFixed(2))
@@ -288,6 +292,7 @@ function load(model){
   version++
   showError('issue')
   original=model
+  $('credit').hidden=!model.credit
   setSampleLabel(null)
   $('cutoff').value=''
   $('file').value=''
@@ -373,9 +378,9 @@ $('sampleTotal').textContent=samples.length
 const featured=['Fe₃GeTe₂','HfO₂','ZrO₂','SnSe','LiFePO₄','CuFeS₂','LiCoO₂','LiNbO₃','MoS₂',
   'BaTiO₃','Co₂MnSi','Mn₃GaN','NiMnSb','TiO₂','ZnO','NaCl','Fe','Cu','Si','ZnS','Mg','黒鉛 C','CaF₂','CsCl']
 const normalize=s=>s.normalize('NFKC').toLowerCase().replace(/\s+/g,'')
-const choices=samples.map(([name,n,,sites],index)=>{
+const choices=samples.map(([name,n,,sites,,record],index)=>{
   const rank=featured.findIndex(x=>x===name||x===name.split(' ').at(-1))
-  return {name,index,n,rank:rank<0?Infinity:rank,three:new Set(sites.map(row=>row[0])).size===3}
+  return {name,index,jid:record?.jid,n:record?.sg??n,family:record?.family,rank:rank<0?Infinity:rank,three:new Set(sites.map(row=>row[0])).size===3}
 }).sort((a,b)=>a.rank-b.rank)
 for(const item of choices) {
   const {name,index:i}=item
@@ -395,16 +400,19 @@ for(const item of choices) {
 function updatePicker(){
   const q=normalize($('pickQuery').value), filter=$('pickGroup').value
   let count=0
-  for(const {button,name,n,three,rank} of choices){
-    const visible=q?normalize(name).includes(q)||String(n)===q:
-      filter==='main'?isFinite(rank):filter==='low'?n>=3&&n<=74:filter==='three'?three:true
+  for(const {button,name,n,three,rank,family,jid} of choices){
+    const group=filter==='main'?isFinite(rank):filter==='low'?n>=3&&n<=74:filter==='three'?three:
+      filter==='all'||(filter==='jarvis'?!!family:filter==='examples'?!family:filter===family)
+    const matches=/^jvasp-\d+$/.test(q)?jid?.toLowerCase()===q:!q||normalize(name).includes(q)||String(n)===q
+    const visible=group&&matches
     button.hidden=!visible
     if(visible)count++
   }
   $('emptyList').hidden=count>0
+  $('matchCount').textContent=count+' 件'
 }
-$('pickGroup').onchange=()=>{$('pickQuery').value='';updatePicker()}
-$('pickQuery').oninput=()=>{$('pickGroup').value='all';updatePicker()}
+$('pickGroup').onchange=updatePicker
+$('pickQuery').oninput=()=>{if($('pickGroup').value==='main')$('pickGroup').value='all';updatePicker()}
 $('sample').onclick=()=>{
   updatePicker()
   const picker=$('picker')
@@ -438,7 +446,11 @@ $('allGroups').onchange=()=>{
 $('arity').onchange=changeCount
 $('addSite').onclick=()=>addSite()
 $('apply').onclick=()=>{
-  try{load(readManual())}catch(e){showError('issue',new Error(e.message+' 表示・保存対象は直前の構造です。'))}
+  try{
+    const model=readManual()
+    if(original?.credit)model.credit=original.credit
+    load(model)
+  }catch(e){showError('issue',new Error(e.message+' 表示・保存対象は直前の構造です。'))}
 }
 $('reset').onclick=$('clear').onclick=()=>{
   source('file')
@@ -488,6 +500,12 @@ $('saveStructure').onclick=()=>{
   } catch(e) { showError('saveError',e) }
 }
 sample(0)
+window.addEventListener('message',event=>{
+  if(event.source!==parent||typeof event.data?.jid!=='string')return
+  const index=samples.findIndex(row=>row[5]?.jid===event.data.jid)
+  if(index<0)showError('issue',new Error('指定の JARVIS ID は未収録です。'))
+  else sample(index)
+},{capture:false})
 
 // The optional microscopy panel runs inside the same network-isolated document.
 export function observeCell(callback){

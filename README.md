@@ -81,3 +81,7 @@ Node.js 24 と npm を使用します。PowerShell で以下を実行します�
 ツールの出典は各 tool-*.md の説明内で、文献・表の名称とリンクを記載します。外部資料が2件までは操作案内の直下に表示し、3件以上は本文の番号と末尾の一覧を自動生成します。自サイトや CC ライセンスへのリンクは番号の対象外です。
 
 SQS の「スーパーセルの作成と保存」では、表示中の配置または別の CIF・POSCAR を読み込み、3方向の倍率と出力形式を指定します。単位胞の反復と CIF・POSCAR の入出力は、結晶構造ビューアの `src/public/tools/crystal/` の実装を共有します。倍率を上げても探索対象の原子数は増えません。探索時に大きなセルを使う場合は結晶構造の反復数を変えてください。
+
+## JARVIS 計算構造
+
+src/public/tools/crystal/jarvis.json は K. Choudhary, JARVIS-DFT 3D v11（https://doi.org/10.6084/m9.figshare.6815699.v11 、CC BY 4.0）から抽出した計算セルの格子と分率座標です。AI リポジトリで `python scripts/extend_properties.py CACHE --tools ../tools-bussei` を実行して更新します。表示とファイル出力には P1 の全座標を使用します。結晶構造、粉末 XRD、電子回折・TEM で ?jid=JVASP-54 のように指定できます。
