@@ -2,7 +2,7 @@
 import {ref,computed,shallowRef} from 'vue'
 import {norm} from './polytope.mjs'
 import {poscar} from './sqs.mjs'
-const props=defineProps({g:Object,atoms:Uint8Array,optimized:Boolean})
+const props=defineProps({g:Object,atoms:Uint8Array,label:String})
 const format=ref('Direct'),repeat=ref([1,1,1]),other=ref(false),file=shallowRef(null),filename=ref(''),error=ref(''),busy=ref(false)
 const source=computed(()=>{
  if(other.value)return file.value
@@ -49,13 +49,13 @@ async function save(){
  <section class="save-cell">
   <h3>スーパーセルの作成と保存</h3>
   <label>繰り返す構造<select v-model="other" :disabled="busy" @change="error=''">
-   <option :value="false">表示中の{{optimized?'探索結果':'ランダム配置'}}（{{g.n}}原子）</option>
+   <option :value="false">表示中の{{label}}（{{g.n}}原子）</option>
    <option :value="true">別の単位胞を読み込む（CIF・POSCAR）</option>
   </select></label>
   <template v-if="other">
    <input type="file" aria-label="単位胞ファイル" @change="read" :disabled="busy">
    <p v-if="file">{{filename}}　{{file.atoms.length}} 原子</p>
-   <p class="hint">ファイル内の配置をそのまま繰り返します。上のSQS探索と短範囲規則度は変わりません。</p>
+   <p class="hint">ファイル内の配置をそのまま繰り返します。画面の配置と短範囲規則度は変わりません。</p>
   </template>
   <p v-else class="hint">そのまま保存するときは 1 × 1 × 1。倍率を上げると同じ原子配置が周期的に並びます。</p>
   <div class="sizes"><label v-for="(v,i) in repeat" :key="i">{{'abc'[i]}} 方向の倍率<input v-model.number="repeat[i]" type="number" min="1" max="20" @input="error=''"></label></div>

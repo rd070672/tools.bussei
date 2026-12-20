@@ -66,9 +66,10 @@ test('short range order interpretation and 1 to 100 seed selection',()=>{
  assert.match(q.pairMeaning({alpha:.001,i:0,j:1}),/理想/)
 })
 import {binaryModel,example,sampleFive,targetOne} from '../.vitepress/theme/tools/binary-sqs.mjs'
-test('Fe-20 at.% Al, 54 sites, reproduce all three nearest-neighbor pair counts',()=>{
+test('Fe-20 at.% Si, 54 sites, reproduce all three nearest-neighbor pair counts',()=>{
  for(let seed=1;seed<=100;seed++){
   const input=example(0,seed),{g,links}=binaryModel(input)
+  assert.deepEqual(g.names,['Fe','Si'])
   assert.deepEqual(g.counts,[43,11])
   for(const [t,count] of [[0,70],[-.1131,78],[.1152,62]]){
    const r=targetOne(input,t)
@@ -96,4 +97,34 @@ test('Binary random samples and target generation preserve composition and cell'
  for(const patch of [{percent:0},{percent:100},{B:'Fe'},{A:'Fe Cu'}])assert.throws(()=>binaryModel({...example(),...patch}))
  for(const alpha of [NaN,2,-2,''])assert.throws(()=>targetOne(example(),alpha))
  assert.ok(targetOne(example(),-.9).alpha>=-11/43-1e-12)
+})
+
+import {heuslerModel,heuslerOrder} from '../.vitepress/theme/tools/heusler.mjs'
+test('Co2MnAl sublattices, first and second shells and POSCAR',()=>{
+ const input={a:5.76,nx:1,ny:1,nz:1,seed:42}
+ const m=heuslerModel(input),{g,links}=m
+ assert.deepEqual(g.names,['Co','Mn','Al'])
+ assert.deepEqual(g.counts,[8,4,4])
+ assert.deepEqual(g.cell,[[5.76,0,0],[0,5.76,0],[0,0,5.76]])
+ assert.deepEqual(links.map(l=>l.zc),[8,6])
+ const ordered=heuslerOrder(m,'L21',42)
+ assert.deepEqual(ordered.pairs.map(p=>p.values),[[-1,1],[-1,1],[1,-3]])
+ assert.deepEqual([...ordered.atoms],[1,0,2,0,2,0,1,0,2,0,1,0,1,0,2,0])
+ for(const id of ['L21','B2','A2']){
+  const {atoms}=heuslerOrder(m,id,42)
+  assert.deepEqual(q.parsePoscar(g,q.poscar(g,atoms)),atoms)
+  assert.deepEqual(g.names.map((_,i)=>atoms.filter(v=>v===i).length),g.counts)
+ }
+ assert.throws(()=>heuslerModel({...input,nx:1.5}))
+ assert.throws(()=>heuslerModel({...input,nx:5,ny:5,nz:5}))
+})
+test('Co2MnAl B2 mixes only Mn and Al, A2 mixes all sites reproducibly',()=>{
+ const m=heuslerModel({a:5.76,nx:2,ny:2,nz:2,seed:42})
+ const b2=heuslerOrder(m,'B2',42),a2=heuslerOrder(m,'A2',42)
+ assert.deepEqual(b2.pairs.map(p=>p.values[0]),[-1,-1,1])
+ assert.ok(b2.pairs[2].values[1]>-3)
+ assert.ok(b2.atoms.every((v,i)=>(v===0)===(i%2===1)))
+ assert.ok(a2.atoms.some((v,i)=>v===0&&i%2===0))
+ assert.deepEqual(a2,heuslerOrder(m,'A2',42))
+ assert.notDeepEqual(a2.atoms,heuslerOrder(m,'A2',43).atoms)
 })

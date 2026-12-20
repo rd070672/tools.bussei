@@ -1,7 +1,7 @@
 import {init,prepare,random,shuffle,swap,countsByShell} from './sqs.mjs'
 
 export const binaryPresets=[
- ['Fe','Al',20,'bcc',2.87,3], ['Cu','Ni',50,'fcc',3.56,3],
+ ['Fe','Si',20,'bcc',2.87,3], ['Cu','Ni',50,'fcc',3.56,3],
  ['Fe','Cr',25,'bcc',2.87,4], ['Mg','Zn',12.5,'hcp',3.21,4],
  ['Si','Ge',50,'diamond',5.54,2]
 ]
@@ -11,7 +11,7 @@ export function example(i=0,seed=42){
 }
 export function binaryModel(input){
  const {A,B,percent}=input
- if(!/^[A-Z][a-z]?$/.test(A)||!/^[A-Z][a-z]?$/.test(B)||A===B)throw Error('異なる元素記号を2つ入力してください。例　Fe、Al')
+ if(!/^[A-Z][a-z]?$/.test(A)||!/^[A-Z][a-z]?$/.test(B)||A===B)throw Error('異なる元素記号を2つ入力してください。例　Fe、Si')
  if(!Number.isFinite(percent)||percent<=0||percent>=100)throw Error('B の組成は 0 より大きく 100 未満の at.% で指定してください。')
  const p={...init(),...input,elements:A+' '+B,parts:(100-percent)+' '+percent,shells:1}
  const {g,links}=prepare(p)

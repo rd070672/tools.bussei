@@ -1,21 +1,33 @@
 :root { --accent:#7C3AED; }
 
-/* 説明と検索欄の間は説明文の行高で確保する。 */
-.series-entrance { --filter-overlap:48px }
-.series-entrance .VPHome .VPHero.VPHomeHero { padding-bottom:var(--filter-overlap) }
+/* Review の画像と同じ高さ。ボタンより下の余白を元の 70% にする。 */
+.series-entrance .VPHome .VPHero.VPHomeHero {
+  --base-height:clamp(740px,100svh,848px);
+  --top-gap:clamp(44px,6vw,80px);
+  --buttons-end:calc(348px + var(--top-gap));
+  min-height:calc(var(--buttons-end) + (var(--base-height) - var(--buttons-end)) * .7);
+  padding-top:calc(var(--vp-nav-height) + var(--vp-layout-top-height, 0px) + var(--top-gap));
+  padding-bottom:clamp(32px,4vw,52px);
+}
+@media(max-width:959px){
+  .series-entrance .VPHome .VPHero.VPHomeHero {
+    --base-height:clamp(520px,72svh,740px);
+    --buttons-end:calc(324px + var(--top-gap));
+  }
+}
+@media(max-width:767px){
+  .series-entrance .VPHome .VPHero.VPHomeHero {--buttons-end:316px}
+}
+.series-entrance .VPHome .VPHero.VPHomeHero .actions {justify-content:flex-start}
 .series-entrance .VPHome .VPHero.VPHomeHero .tagline {
   margin-bottom:0;
   max-width:none;
 }
-.series-entrance .VPHome .VPHero.VPHomeHero .actions{justify-content:flex-start;padding:28px 0 clamp(70px,8vw,112px)}
 .series-entrance .VPHero .actions .alt{background:#0c1b32ca;border-color:#ffffff91;color:white}
 .series-entrance .VPHero .actions .alt:hover{background:#203452}
 @media(max-width:500px){
   .series-entrance .VPHero .actions .action{padding:3px}
   .series-entrance .VPHero .actions .VPButton{font-size:13px;padding:0 10px}
-}
-@media(max-width:767px) {
-  .series-entrance { --filter-overlap:40px }
 }
 @media(max-width:639px) {
   .series-entrance .VPHome .VPHero.VPHomeHero {
@@ -27,14 +39,7 @@
 
 @media(max-width:767px){
   .series-entrance .VPHome .VPHero.VPHomeHero {
-    --cover:url("/images/home-e2-mobile.webp");
-    background-position:center,center,86% center;
+    --cover:url("/images/home-diffraction-mobile.webp");
+    background-position:center,center,75% center;
   }
-}
-
-@media(max-width:520px){
-  .series-entrance .VPHome .VPHero.VPHomeHero .actions {
-    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:320px;
-  }
-  .series-entrance .VPHome .VPHero.VPHomeHero .actions .VPButton {width:100%;padding-inline:4px}
 }

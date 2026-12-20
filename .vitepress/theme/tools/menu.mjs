@@ -24,6 +24,7 @@ export const groups = [
     text: '結晶構造・回折',
     items: [
       { text: '結晶構造ビューア', link: '/tools/crystal/', summary: 'CIF や POSCAR を読み込み、結晶構造を立体表示します。原子空孔を含む構造も作成できます。' },
+      { text: '合金の原子配置と短範囲規則度', link: '/tools/sqs', keywords: '二元合金 三元合金 不規則合金 ランダム合金 固溶体 SQS SRO α モンテカルロ法 Warren Cowley POSCAR CIF Fe-Si Co-Mn-Al Co2MnAl ホイスラー L21 B2 A2', summary: 'Fe–Si などの二元合金で目標の短範囲規則度に近い配置を生成し、Co₂MnAl の規則・不規則配置も比較できます。' },
       { text: '逆格子とブリルアンゾーン', link: '/tools/brillouin', keywords: 'バンド構造 kパス 第一BZ 高対称点', summary: '逆格子点と第一ブリルアンゾーンを立体表示し、バンド計算に使う高対称点を結ぶ経路をたどります。' },
       { text: '結晶方位と極点図', link: '/tools/pole-figure', keywords: '結晶方位・極点図計算', summary: '結晶面や結晶方位を極点図に示し、面間隔、面同士の角度、方位間の角度を求めます。' },
       { text: '粉末X線回折（XRD）', link: '/tools/xrd', keywords: '粉末XRDシミュレーション 粉末回折 X線回折 シミュレーション', summary: '結晶構造とX線の波長から粉末回折パターンを計算し、各ピークの面指数と面間隔を調べます。' },
@@ -54,7 +55,6 @@ export const groups = [
       { text: 'マイクロ磁気シミュレーション', link: '/tools/micromagnetics', keywords: 'LLG 磁区 磁化過程 マイクロマグネティクス', summary: '薄膜の形状、寸法、材料定数、磁場を指定し、磁化分布の時間変化を計算します。' },
       { text: 'フェーズフィールド法による凝固', link: '/tools/phase-field', keywords: 'フェーズフィールド 二元合金 デンドライト 凝固 樹枝状晶 Allen-Cahn Cahn-Hilliard Ni-Cu Si-As 熱拡散', summary: '二元合金の凝固に伴うデンドライトの成長と、溶質の偏析・潜熱による温度変化を追います。' },
       { text: '分子動力学の軌跡解析', link: '/tools/trajectory', keywords: 'MD トラジェクトリ LAMMPS XYZ CNA RDF MSD ボロノイ', summary: '原子の動きを再生し、動径分布関数や局所結晶構造、ボロノイ多面体、平均二乗変位を調べます。' },
-      { text: '二元合金の原子配置と短範囲規則度', link: '/tools/sqs', keywords: '不規則合金 ランダム合金 固溶体 SQS SRO α モンテカルロ法 Warren Cowley POSCAR CIF Fe Al', summary: 'ランダムな5配置の短範囲規則度 α を比較し、目標の α に近い原子配置を生成します。' },
     ]
   }
 ].map(({ text, items }) => ({
