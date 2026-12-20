@@ -1,0 +1,4 @@
+{
+  "周期表の濃淡は、収録値の最小から最大までの範囲を示す。電気抵抗率には常用対数と同じ間隔の対数目盛を使う。選択した元素は強調色で示す。密度には気体と凝縮相の値が含まれる。電気抵抗率と熱伝導率は温度、純度や結晶方位に依存するため、設計に使う場合は試料ごとの条件を確認する。": "Shading spans the available range for each property. Resistivity uses a base-10 logarithmic scale. The selected element is highlighted. Density values include gases and condensed phases. Resistivity and thermal conductivity depend on temperature, purity and crystal orientation. Check the conditions for your sample.",
+  "[元素の解説記事を周期表から探す]": "[Browse articles by element]"
+}

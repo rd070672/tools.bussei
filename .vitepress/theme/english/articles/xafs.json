@@ -1,0 +1,6 @@
+{
+  "線減弱係数を $、厚さを $ とすると、透過率は $ である。総吸収 $ なら約 8.2 % が透過する。透過法では吸収端での変化 $ を 1 程度にすると、端直後の透過率は直前の約 37 % になる。": "With linear attenuation coefficient $ and thickness $, transmission is $. For $, about 8.2% of the beam passes through. An edge step $ near one reduces transmission to about 37% of its pre-edge value.",
+  "試料と BN の面密度を $（g/cm²）、試料の端直前・直後の質量減弱係数を $（cm²/g）とする。目標ステップ $ を固定し、総吸収は透過光が十分残るかを判断する目安とする。": "Denote the areal masses of sample and BN by $ (g/cm²) and the sample mass attenuation coefficients just below and above the edge by $ (cm²/g). For a specified edge step $, use the following relation.",
+  "直径が一定なら BN を増やしても必要な試料量は変わらない。各成分の密度を $、充填率を $（0～1）として混合厚さを $ と見積もる。初期値の 100 % は空隙のない場合である。": "At fixed diameter, adding BN leaves the required sample mass unchanged. With component densities $ and packing fraction $ between zero and one, the estimated thickness is $.",
+  "均一試料の入射側から蛍光を測る場合、入射光と蛍光の両方が減衰する。試料面からの入射角と出射角を $、混合試料の各エネルギーでの質量減弱係数を $ とする。十分厚い同組成の試料に対する強度比 $ を指定すると、必要な総面密度は次式となる。": "For fluorescence detected on the incident side, both incoming and emitted beams attenuate. Let $ be the angles to the sample surface and $ the mass attenuation coefficients at the two energies. Specify the intensity fraction $ relative to a thick sample of identical composition to obtain the required total areal mass."
+}

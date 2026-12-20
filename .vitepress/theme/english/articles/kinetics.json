@@ -1,0 +1,5 @@
+{
+  "同じ反応に対応するDSCピークを、異なる昇温速度で測定します。絶対温度 $ と昇温速度 $ を使い、次式に直線を当てはめます。": "Measure the same DSC peak at different heating rates. Use absolute peak temperature $ and heating rate $ to fit a straight line.",
+  "等温保持した試料について、変態開始を時間の原点として $ の点を入力します。結晶化率0%と100%の点は対数変換できないため、回帰から除きます。DSCではベースライン補正後の部分積分を全ピーク面積で割って結晶化率 $ を求めます。": "For isothermal holds, set time zero at the onset of transformation and enter points with $. The logarithmic fit excludes 0% and 100% crystallization. For DSC, the crystallized fraction $ is the partial integral divided by the total baseline-corrected peak area.",
+  "両手法とも変換後の点を等重みで最小二乗回帰します。標準誤差は回帰の残差に由来し、温度校正や試料差の不確かさは含みません。CSVは先頭2列のみを残してUTF-8で保存してください。": "Both methods use unweighted least squares on transformed data. Standard errors reflect regression residuals and exclude calibration and sample variability. Save only the first two CSV columns in UTF-8."
+}

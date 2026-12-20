@@ -15,6 +15,7 @@ export default defineConfig(withEnglish({
 
   base: '/',
   lang: 'ja-JP',
+  lastUpdated: true,
   sitemap: { hostname: siteOrigin },
   srcDir: 'src',
   // 小分類を移動しても記事 ID と公開 URL は「分野/ファイル名」のままにする。
@@ -85,10 +86,6 @@ export default defineConfig(withEnglish({
       { icon: 'x', link: 'https://x.com/antimeron' },
       { icon: 'github', link: 'https://github.com/rd070672/tools.bussei' }
     ],
-
-    footer: {
-      copyright: '© 2026– Bussei.jp. All rights reserved.',
-    },
   },
 
 }))

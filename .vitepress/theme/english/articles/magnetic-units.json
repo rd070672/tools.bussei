@@ -1,0 +1,8 @@
+{
+  "入力値に換算係数を掛けて SI 単位に直し、出力単位の係数で割る。磁気モーメントの $ は $、体積の $ は $ である。この比が体積磁化の換算係数 $ になる。": "Multiply the input by its SI conversion factor, then divide by the factor for the output unit. A magnetic moment of $ equals $, and a volume of $ equals $. Dividing the two conversion factors gives $ for magnetization per unit volume.",
+  "**磁化 $**　体積当たりの磁気モーメントであり、$ である。質量磁化 $ から換算する場合は、試料の密度 $ を用いて $ とする。$ である。": "**Magnetization $** is magnetic moment per unit volume, so $. To convert mass magnetization $, use the sample density $ and the relation $. In mass units, $.",
+  "**磁場 $**　$ として換算する。磁場軸にテスラが使われているときは、軸の表記が $ か $ かを確認する。": "**Magnetic field strength $** converts according to $. If a field axis is labeled in tesla, check whether it represents $ or $.",
+  "**磁束密度 $**　$ である。物質中では $ が成り立つ。磁化が未知の試料内部の $ は、$ だけから決まらない。": "**Magnetic flux density $** obeys the conversion $. In matter, $. Without the magnetization, the internal value of $ cannot be determined from $ alone.",
+  "真空の透磁率は $ とする。テスラ表示の $ と $ は、A/m で表した各量にこの値を掛ける。例えば $ なら $ となる。": "For vacuum permeability we use $. To express $ and $ in tesla, multiply the corresponding quantities in A/m by this value. For example, $ gives $.",
+  "[磁気量の単位換算表（NIST）] ・ [振動試料型磁力計による磁化測定]": "[NIST conversion table for magnetic quantities] · [Measuring magnetization with a vibrating sample magnetometer (VSM)]"
+}

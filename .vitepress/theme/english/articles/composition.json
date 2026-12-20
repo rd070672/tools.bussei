@@ -1,0 +1,6 @@
+{
+  "元素 $ の原子百分率を $、質量百分率を $、相対原子質量を $ とする。原子数から質量に直すには原子量を掛け、質量から原子数の比に直すには原子量で割る。": "For element $, let $, $ and $ denote atomic percent, mass percent and relative atomic mass, respectively. Multiply by atomic mass to convert atom counts to masses. Divide by atomic mass to recover relative atom counts.",
+  "分母は全元素について換算した量の合計であり、係数 100 で百分率に直す。例えば Fe と Ni の原子数比が 3 対 1 のとき、質量比は $ 対 $ である。Ni は Fe より原子量が大きいため、25 at.% の Ni は約 25.94 wt.% に相当する。": "The denominator sums the converted amounts over all elements. Multiplication by 100 gives percentages. An Fe/Ni atomic ratio of 3 to 1 gives a mass ratio of $ to $. Because Ni is heavier, 25 at.% Ni corresponds to about 25.94 wt.%.",
+  "原子量は CIAAW の2024年版簡略表に基づく84元素の代表値である。標準原子量が定められていない元素や、同位体濃縮試料には適用しない。表示値を丸めるため、合計が100%からわずかにずれる場合がある。": "Values for 84 elements come from the 2024 CIAAW abridged table. They do not apply to isotopically enriched samples or elements without a standard atomic weight. Rounding may cause small deviations from 100%.",
+  "[標準原子量の簡略表（CIAAW）] ・ [元素の周期表]": "[CIAAW abridged standard atomic weights] · [Periodic table]"
+}

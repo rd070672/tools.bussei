@@ -1,0 +1,5 @@
+{
+  "磁化を主軸 $ にそろえたとき、SI単位系では $、エネルギー密度は $ です。$ で、球と立方体では各方向が 1/3 になります。薄い板では面直方向の係数が大きく、細長い棒では長手方向の係数が小さくなります。": "For magnetization along principal axis $, the SI demagnetizing field is $ and the energy density is $. The factors satisfy $. Each is 1/3 for a sphere or cube. A thin plate has a large normal factor and a long rod has a small axial factor.",
+  "楕円体では内部の反磁場は一様です。半軸を $ として次の積分を評価しています。": "An ellipsoid has a uniform internal demagnetizing field. For semiaxes $, the calculator evaluates the following integral.",
+  "直方体では一様な磁化に対する反磁場の体積平均を、直方体セルの自己相互作用から求めます。端部の局所磁場はこの値と異なります。磁区を含めた検討には [マイクロ磁気シミュレーション] を使ってください。": "For a uniformly magnetized rectangular prism, the cell self-interaction gives the volume-averaged field. Local fields near edges differ. Use [micromagnetic simulations] to include magnetic domains."
+}

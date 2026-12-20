@@ -1,0 +1,12 @@
+{
+  "Bussei Tools は、物性値の検索、単位換算、材料の構造解析やシミュレーションをブラウザで行えるツール集です。": "Use Bussei Tools to look up material properties, convert units, analyze structures and run simulations in your browser.",
+  "[ホームの一覧]からツールを選びます。ヘッダーの検索欄で「磁化」「XRD」などのキーワードからも探せます。": "Choose a tool on the [home page] or search for a term such as “magnetization” or “XRD”.",
+  "まず入力例で結果を確認し、単位を合わせて、試料の寸法や測定条件を入力します。": "Run the example first. Check the units, then enter your sample dimensions or measurement conditions.",
+  "条件を一つずつ変え、数値やグラフを比較します。結果を記録するときは、[計算の前提と出典]も確認してください。": "Vary one parameter at a time and compare the values and plots. Check the [assumptions and sources] when recording results.",
+  "各ツールの入力欄付近または末尾に、計算式の根拠となる論文、物性表、データの配布元を示しています。引用の際は原典とツールの URL、入力条件、実行日を記録してください。": "Each tool lists the papers, data tables and providers behind its calculations near the inputs or at the foot of the page. Cite the original source and record the tool URL, inputs and date.",
+  "入力例は動作確認用です。単位と近似の適用範囲を確認し、模式図や教材用のシミュレーション結果は実測値と区別してください。": "The examples illustrate how the tools work. Check units and the limits of each approximation. Distinguish schematics and teaching simulations from measurements.",
+  "[Bussei.jp の運営者]": "[About the site owner]",
+  "**XAFS の測定を準備する**　[X線吸収端と蛍光X線]で対象元素の吸収端を確認し、[試料厚さの計算]で試料と希釈材の秤量値を見積もります。": "**Plan an XAFS measurement.** Look up the absorption edge in [X-ray edges and emission lines], then use the [sample thickness calculator] to estimate the masses of sample and diluent.",
+  "**不規則合金の構造を調べる**　[原子配置とSQS探索]で組成と格子を決め、ペア分布を比較します。保存した POSCAR は[結晶構造ビューア]で開けます。": "**Explore a disordered alloy.** Choose the composition and lattice in the [SQS tool] and compare pair distributions. Open the saved POSCAR in the [crystal structure viewer].",
+  "**組織が変わる過程を見る**　[デンドライト成長]で凝固に伴う偏析を、[マイクロ磁気シミュレーション]で初期磁化や外部磁場の影響を調べられます。": "**Watch a microstructure evolve.** Explore segregation during [dendritic growth] or vary the initial magnetization and applied field in a [micromagnetic simulation]."
+}

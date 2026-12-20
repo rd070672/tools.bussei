@@ -136,7 +136,7 @@ async function togglePreview(event) {
 /* Keep all category grids on the same rhythm, including filtered results. */
 .cards:not(.home) {gap:clamp(16px,1.8vw,24px)}
 .cards:not(.home) a {background:var(--vp-c-bg);box-shadow:0 4px 14px #18153708;min-width:0}
-.cards:not(.home) a::after {content:'↗';font-weight:500}
+.cards:not(.home) a::after {content:'→';font-weight:500}
 .cards:not(.home) :is(h3,p) {display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;text-overflow:ellipsis;overflow-wrap:anywhere}
 .cards:not(.home) h3 {height:2lh;-webkit-line-clamp:2;text-wrap:pretty}
 .cards:not(.home) p {height:3lh;-webkit-line-clamp:3;font-size:15px}

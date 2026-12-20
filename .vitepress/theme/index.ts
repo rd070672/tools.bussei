@@ -17,7 +17,7 @@ export default {
     onMounted(() => locale.finish())
   },
   Layout: () => h(DefaultTheme.Layout, null, {
-      'layout-bottom': () => h(PageScroll),
+      'layout-bottom': () => [h(Bussei, {area:'footer'}), h(PageScroll)],
       'layout-top': () => h(Bussei, {area:'top'}),
       'not-found': () => h(Bussei, {area:'404'}),
       'doc-before': () => h(Bussei, {area:'trail'}),

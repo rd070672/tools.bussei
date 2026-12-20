@@ -1,0 +1,5 @@
+{
+  "X線を吸収した原子では、内殻電子が空いている状態へ励起される。例えば K 吸収端では 1s 電子が励起され、K 殻に空孔ができる。吸収端の近くでは非占有状態への遷移が現れ、イオン化のしきい値を超えると電子は連続状態へ移る。吸収端の名前は、電子がもともといた殻で決まる。": "X-ray absorption promotes a core electron to an unoccupied state. At the K edge, exciting a 1s electron leaves a K-shell vacancy.",
+  "別の電子が空孔を埋めるときに光子を放出する過程が蛍光X線放出である。鉄の Kα₁ 線では L₃（2p₃/₂）から K（1s）へ電子が移り、L₃ に新たな空孔が残る。K 吸収端の目安は 7,112 eV、放出光子のエネルギーは 6,403.84 eV である。空孔が埋まる際に別の電子が放出されるオージェ過程もある。": "X-ray fluorescence occurs when another electron fills the vacancy and emits a photon. For Fe Kα₁, the transition is from L₃ (2p₃/₂) to K (1s). The Fe K edge is at 7112 eV and Kα₁ at 6403.84 eV.",
+  "蛍光線のエネルギーは、遷移前後の空孔をもつ状態の全エネルギー差で決まる。電子配置の緩和などが影響するため、表の吸収端どうしの差とは必ずしも一致しない。1 keV は 1,000 eV である。": "Fluorescence energy is the difference in total energy between the initial and final core-hole states. Electronic relaxation can make it differ from the tabulated edge separation. One keV equals 1,000 eV."
+}
