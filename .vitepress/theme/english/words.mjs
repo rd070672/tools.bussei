@@ -16,6 +16,7 @@ function makeEnglish(dict,missing=()=>{},found=()=>{}){
    if(m=key.match(/^第(\d+)主成分までの累積寄与率は ([\d.]+)% です。$/))return 'The first '+m[1]+' components explain '+m[2]+'% of the variance.'
    if(m=key.match(/^出典 (.+)$/))return 'Source: '+translate(m[1])
    if(m=key.match(/^(.+) ほか$/))return m[1].replaceAll('、',', ')+', …'
+   if(m=key.match(/^座標（(.+)）$/))return 'Coordinates ('+m[1]+')'
    if(m=key.match(/^(.+?) 座標（(.+)）$/))return m[1]+' · Coordinates ('+m[2]+')'
    if((m=key.match(/^(.+?) \((eV|GPa|K|Pa|T|A\/m)\)$/))&&japanese.test(m[1]))return translate(m[1])+' ('+m[2]+')'
    if(m=key.match(/^([A-Za-z0-9-]+) (\d+)件$/))return m[1]+' ('+m[2]+')'
@@ -44,12 +45,20 @@ function makeEnglish(dict,missing=()=>{},found=()=>{}){
  }
  return translate
 }
+let articleLists={}
+let currentOrigin=''
+function configureArticles(lists,host){articleLists=lists;currentOrigin=host}
+function hasEnglish(url){
+ const list=articleLists[url.origin]
+ return !list||!/^\/(?:focus|topic|calc|sys|data|elem|lab|exp|other)\//.test(url.pathname)||list.includes(url.pathname.replace(/\/$/,''))
+}
 function localizeLink(href){
  if(!href||!/^\/(?!\/)|^https:\/\/(?:(?:notes|review|tools|ai)\.)?bussei\.jp(?:\/|$)/i.test(href))return href
- const url=new URL(href,'https://bussei.jp')
+ const url=new URL(href,currentOrigin||'https://bussei.jp')
+ if(!hasEnglish(url))return href
  if(/^\/(?:en|images|assets|thermo|downloads|figures)(\/|$)|\.[a-z0-9]{1,8}$/i.test(url.pathname))return href
  return (href.startsWith('/')?'':url.origin)+'/en'+url.pathname+url.search+url.hash
 }
 
 // exports
-export {makeEnglish,localizeLink,japanese,normalize}
+export {configureArticles,hasEnglish,makeEnglish,localizeLink,japanese,normalize}

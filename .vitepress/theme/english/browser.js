@@ -10,6 +10,7 @@ function activate(){
      const href=el.getAttribute('href')
      if(!el.closest('.bussei-language')&&!el.hasAttribute('download')){
        const url=localizeLink(href)
+       if(url===href&&/^(?:\/|https:\/\/)/.test(href)&&!hasEnglish(new URL(href,currentOrigin)))el.dataset.japanese='true'
        if(url!==href)el.setAttribute('href',url)
      }
      if(el.origin===location.origin&&el.pathname!==location.pathname&&!el.hasAttribute('target'))el.setAttribute('target','_self')

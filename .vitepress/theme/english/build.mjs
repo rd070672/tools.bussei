@@ -3,7 +3,7 @@ import path from 'node:path'
 import {createHash} from 'node:crypto'
 import {spawnSync} from 'node:child_process'
 import {Parser} from 'htmlparser2'
-import {makeEnglish,localizeLink,japanese,normalize} from './words.mjs'
+import {configureArticles,hasEnglish,makeEnglish,localizeLink,japanese,normalize} from './words.mjs'
 const read=file=>fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'')
 const write=(file,text)=>{fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,text)}
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -62,6 +62,7 @@ function englishHTML(html,translate,originals,url,canonical) {
    if(tag==='img'&&/^\/assets\/[^/]+\.svg$/.test(a.src))s=s.replace('src="'+a.src+'"','src="/en'+a.src+'"')
    if(tag==='a'&&a.href&&!a.hreflang&&!('download' in a)){
      const link=localizeLink(a.href)
+     if(link===a.href&&/^(?:\/|https:\/\/)/.test(link)&&!hasEnglish(new URL(link,canonical)))s=s.replace('<a ','<a data-japanese="true" ')
      if(link!==a.href)s=s.replace('href="'+a.href+'"','href="'+link+'"')
    }
    if(tag==='a'&&a.hreflang==='en')s=s.replace('href="'+a.href+'"','href="'+url+'"').replace('hreflang="en"','hreflang="ja"').replace('aria-label="English"','aria-label="日本語"')
@@ -94,7 +95,11 @@ function localizeDiagram(source,translate){
 export function withEnglish(config){
  const dir=path.resolve('.vitepress/theme/english')
  const origin=config.sitemap.hostname
- config.sitemap.transformItems=items=>items.flatMap(item=>[item,{...item,url:'en/'+item.url.replace(/^\//,'')}])
+ const lists=JSON.parse(read(path.join(dir,'articles.mjs')).slice('export default '.length))
+ configureArticles(lists,origin)
+ const enabled=url=>hasEnglish(new URL(url,origin))
+ const figures=new Set()
+ config.sitemap.transformItems=items=>items.flatMap(item=>enabled(item.url)?[item,{...item,url:'en/'+item.url.replace(/^\//,'')}]:[item])
  if(/^https:\/\/(review|notes)\./.test(origin)){
    config.vite??={}
    config.vite.build??={}
@@ -165,7 +170,8 @@ export function withEnglish(config){
    return html.replace('</head>',alternates+'</head>')
  }
  config.transformHtml=(html,file,ctx)=>{
-   if(ctx.page==='404.md'||ctx.pageData.isNotFound)return html
+   if(ctx.page==='404.md'||ctx.pageData.isNotFound||!enabled('/'+ctx.page.replace(/\.md$/,'')))return html
+   for(const m of html.matchAll(/src="\/assets\/([^"/]+\.svg)"/g))figures.add(m[1])
    return render(html,file,ctx)
  }
  config.buildEnd=async site=>{
@@ -174,7 +180,7 @@ export function withEnglish(config){
    const diagrams=[]
    const translateSVG=makeEnglish(dict,k=>{missing.add(k);active.add(k)},track)
    const assetDir=path.join(site.outDir,'assets')
-   for(const name of fs.readdirSync(assetDir).filter(x=>x.endsWith('.svg'))){
+   for(const name of figures){
      const svg=read(path.join(assetDir,name))
      localizeDiagram(svg,translateSVG)
      diagrams.push([name,svg])
@@ -205,7 +211,7 @@ export function withEnglish(config){
    for(const [name,svg] of diagrams)write(path.join(dest,'en/assets',name),localizeDiagram(svg,translateSVG))
    const globalEntries={...glossary}
    for(const k of ui)if(dict[k])globalEntries[k]=dict[k]
-   const runtime=read(path.join(dir,'words.mjs')).split('// exports')[0]+read(path.join(dir,'browser.js'))
+   const runtime=read(path.join(dir,'words.mjs')).split('// exports')[0]+'\nconfigureArticles('+json(lists)+','+json(origin)+');\n'+read(path.join(dir,'browser.js'))
    write(path.join(dest,'en/english.js'),'(()=>{Object.assign(window.__VP_HASH_MAP__,'+json(handoff)+');Object.assign(window.__BUSSEI_EN__.entries,'+json(globalEntries)+');\n'+runtime+'\nactivate()})()')
    write(path.join(dest,'en/search.json'),json(index.sort((a,b)=>a[0].localeCompare(b[0]))))
    if(process.env.BUSSEI_EN_CHECK&&missing.size)throw Error('English is out of date. Run ./en')

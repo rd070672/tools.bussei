@@ -1189,7 +1189,6 @@ export default {
  "したがって、磁気弾性項が −100 J/m³ なら弾性項は +50 J/m³ で、無ひずみ状態からのエネルギー変化は −50 J/m³ である。": "Thus, if the magnetoelastic term is −100 J/m3, the elastic term is +50 J/m3, and the energy change from the distortion-free state is −50 J/m3.",
  "すでに空孔を含むファイルから欠損前の原子位置は復元できない。": "The atomic position before the defect cannot be restored from a file that already contains an empty hole.",
  "すべてのツールを見る": "View all tools",
- "すべての分野": "All areas",
  "すべての分類": "All classifications",
  "すべて空き": "All free",
  "そこから測定温度までの熱応力を加える。": "From there, thermal stress up to the measurement temperature is applied.",

@@ -333,5 +333,13 @@
   "試料": "Sample",
   "磁気秩序": "Magnetic order",
   "分野別": "By topic",
-  "物性データ": "Material properties"
+  "物性データ": "Material properties",
+  "水素で覆われたタングステンでは水素原子はどこで跳ね返るか": "Where Hydrogen Atoms Scatter from Hydrogen-Covered Tungsten",
+  "表面洗浄のためのイオンミリング": "Ion Milling for Surface Cleaning",
+  "AIMDによるアモルファスシリコンの作製と構造評価": "Modeling Amorphous Silicon with AIMD",
+  "第一原理分子動力学（AIMD）の基礎": "Introduction to Ab Initio Molecular Dynamics",
+  "過去の記事": "Archive",
+  "すべてのカテゴリ": "All topics",
+  "すべての分野": "All topics",
+  "最新記事をカテゴリで絞り込む": "Filter latest articles by topic"
 }
