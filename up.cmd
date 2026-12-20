@@ -19,6 +19,10 @@ if not "%TARGET%"=="https://rd070672@github.com/rd070672/tools.bussei.git" (echo
 git diff --cached --quiet || exit /b 1
 git fetch --no-tags origin main || exit /b 1
 git merge-base --is-ancestor origin/main HEAD || exit /b 1
+rem Include removals of tracked Python scripts even when the directory is gone.
+for /f "delims=" %%F in ('git ls-files --deleted -- scripts/*.py') do (
+  git add -u -- "%%F" || exit /b 1
+)
 git add -- src .vitepress/theme .vitepress/config.mts .vitepress/digest.mjs .vitepress/math-cache.mjs tests package.json package-lock.json README.md up.cmd test.cmd .github/workflows/deploy.yml || exit /b 1
 git -c core.whitespace=cr-at-eol diff --cached --check || exit /b 1
 git diff --cached --quiet
