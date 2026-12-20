@@ -15,4 +15,4 @@ import { onMounted } from 'vue'
 onMounted(() => location.replace('https://ai.bussei.jp/layered'))
 </script>
 
-[層状物質の探索（AI データベース）へ移動します](https://ai.bussei.jp/layered)
+[層状物質の探索（Data & AI）へ移動します](https://ai.bussei.jp/layered)
