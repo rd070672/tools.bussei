@@ -13,6 +13,7 @@ export function checkMC(p){
   if(mcOptions[k]?(!Object.hasOwn(mcOptions[k],v)||Array.isArray(lo)&&!lo.includes(v)):!Number.isFinite(v)||v<lo||v>hi||step===1&&!Number.isInteger(v))
    throw Error(label+(hi?' ('+lo+' – '+hi+')':''))
  }
+ if(p.mode==='grain'&&p.model==='recryst'&&p.nuclei>=p.n*p.h)throw Error('再結晶核数を格子点数未満にしてください。')
  if(sites(p)>65536)throw Error('格子点は合計65,536点までです。')
  if(p.lattice==='honey'&&(p.n%2||p.h%2))throw Error('蜂の巣格子は縦・横とも偶数にしてください。')
  if(p.model==='ternary'&&p.b+p.cc>=100)throw Error('B と C の合計を100%未満にしてください。')
@@ -61,7 +62,8 @@ export function monteCarlo(p,checkpoint){
  }
  function advance(){
   let f
-  for(let i=0;i<stride&&step<start+p.steps;i++){
+  const batch=p.mode==='perc'&&step===start?1:stride
+  for(let i=0;i<batch&&step<start+p.steps;i++){
    step++
    T=ramp?p.temp+(p.end-p.temp)*(step-start)/p.steps:p.temp
    const v=model.step(T);accepted+=v;block++
@@ -82,7 +84,7 @@ export function monteCarlo(p,checkpoint){
  return {frame,advance,finish,done:()=>step>=start+p.steps}
 }
 export function computeMC(p,progress=()=>{},checkpoint=null,brief=false){
- const engine=monteCarlo(p,checkpoint),frames=brief?[]:[engine.frame()]
+ const engine=monteCarlo(p,checkpoint),frames=brief||p.mode==='perc'?[]:[engine.frame()]
  let last
  while(!engine.done()){
   last=engine.advance()

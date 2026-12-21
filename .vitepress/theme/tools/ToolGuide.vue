@@ -10,6 +10,8 @@ const { frontmatter } = useData()
 const refs = computed(() => frontmatter.value.toolReferences || [])
 const id = computed(() => frontmatter.value.tool || frontmatter.value.toolPath?.split('/').filter(Boolean).at(-1))
 const tips = {
+  'monte-carlo':'モデルを選び、計算後にスライダーで変化を確認します。同じ条件でシードを変え、結果のばらつきを比べてください。',
+  plasma:'モデルを選び、磁場、密度、バイアスなどを変えて結果を比較します。各モデルの近似と単位を下に示します。',
   fdtd:'モデルを選んで計算し、図の観測位置を変えて波形を比べます。多層膜では膜厚と周波数をまとめて走査できます。',
   electromagnetics:'モデルを選んで計算し、図をタップして断面を読み取ります。分割数を変えて結果の精度も確認してください。',
   nano: '再生すると核から結晶が広がります。乱数シードを変えずにモードを切り替え、同じ核配置で粒の形を比べてください。',

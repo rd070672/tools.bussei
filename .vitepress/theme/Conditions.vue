@@ -80,7 +80,7 @@ async function copy(link){
   const source=__TOOLS_EQUATIONS__[id]||[]
   const displays=document.querySelectorAll('.physics-tool .notes mjx-container[display="true"]')
   const math=model?[...model.querySelectorAll('[data-tex]')].map(el=>el.dataset.tex):
-   ['md','fdtd','electromagnetics'].includes(id)?source.filter((_,i)=>displays[i]?.getClientRects().length):source
+   ['md','fdtd','electromagnetics','monte-carlo','plasma'].includes(id)?source.filter((_,i)=>displays[i]?.getClientRects().length):source
   const formula=equations[id]||math.join('\n')||t('下記ページの計算方法を参照','See the method on the linked page')
   const lines=fields().map((el,i)=>{
    const label=el.getAttribute('aria-label')||el.labels?.[0]?.childNodes?.[0]?.textContent.trim()||el.id||'#'+(i+1)

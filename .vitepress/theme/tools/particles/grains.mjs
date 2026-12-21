@@ -19,16 +19,22 @@ export function grains(p,rng,s){
     if(d<min){min=d;a[i]=k+1}
    }
   }
+  let inactive=a.reduce((sum,v)=>sum+(v<=0),0)
   function disk(index,r,label){
-   const x=index%n,y=Math.floor(index/n)
-   for(let i=0;i<N;i++)if(delta(i%n-x,n)**2+delta(Math.floor(i/n)-y,h)**2<=r*r)a[i]=label
+   const x=index%n,y=Math.floor(index/n),limit=Math.floor(r)
+   for(let dy=-limit;dy<=limit;dy++)for(let dx=-limit;dx<=limit;dx++){
+    if(dx*dx+dy*dy>r*r)continue
+    const u=x+dx,v=y+dy
+    if(!periodic&&(u<0||u>=n||v<0||v>=h))continue
+    const i=((u%n+n)%n)+n*((v%h+h)%h)
+    if(a[i]<0)continue
+    inactive+=Number(label<=0)-Number(a[i]<=0)
+    a[i]=label
+   }
   }
   if(m==='pin'||sinter){
    const goal=N*(sinter?p.pore:p.volume)/100,r=sinter?2:p.radius
-   for(let k=1;k<N;k++){
-    disk(seeds[k],r,sinter?0:-1)
-    if(a.reduce((sum,v)=>sum+(v<=0),0)>=goal)break
-   }
+   for(let k=1;k<N&&inactive<goal;k++)disk(seeds[k],r,sinter?0:-1)
   }
   if(rx)for(let k=0;k<p.nuclei;k++)disk(seeds[k],1.5,p.grains+1+k)
  }

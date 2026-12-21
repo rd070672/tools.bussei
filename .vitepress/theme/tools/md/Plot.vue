@@ -1,14 +1,14 @@
 <script setup>
 import {computed} from 'vue'
-const p=defineProps({points:Array,reference:Array,index:Number,axis:String})
+const p=defineProps({points:Array,reference:Array,index:Number,axis:String,precise:Boolean})
 const view=computed(()=>{
  const all=p.points.concat(p.reference||[])
  const x=all.map(a=>a[0]),y=all.map(a=>a[1])
  const l=Math.min(...x),r=Math.max(...x),b=Math.min(...y),t=Math.max(...y)
- const locate=([u,v])=>[85+362*(u-l)/(r-l||1),t===b?87:153-132*(v-b)/(t-b)]
+ const locate=([u,v])=>[r===l?266:85+362*(u-l)/(r-l),t===b?87:153-132*(v-b)/(t-b)]
  const line=rows=>rows.map(v=>locate(v).join(',')).join(' ')
- const fmt=v=>Math.abs(v)<1e-10?0:Number(v.toPrecision(4))
- return {line:line(p.points),ref:line(p.reference||[]),pin:p.points[p.index]&&locate(p.points[p.index]),l:fmt(l),r:fmt(r),t:fmt(t),b:fmt(b)}
+ const fmt=v=>!p.precise&&Math.abs(v)<1e-10?0:Number(v.toPrecision(4))
+ return {line:line(p.points),ref:line(p.reference||[]),pin:p.points.length===1?locate(p.points[0]):p.points[p.index]&&locate(p.points[p.index]),l:fmt(l),r:fmt(r),t:fmt(t),b:fmt(b)}
 })
 </script>
 <template>

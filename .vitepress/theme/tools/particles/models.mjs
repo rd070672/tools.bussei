@@ -103,8 +103,10 @@ export function mcControls(p){
  return [main,more]
 }
 export function mcField(p,k){
+ if(k==='method'&&p.model!=='ferro')return [mcFields.method[0],['metro','bath']]
  if(k==='init')return ['初期状態',p.mode==='grain'?['voronoi','elongated','random']:['random','alternating','split',...(p.mode==='spin'?['aligned']:[])]]
  if(k==='prob'&&p.model==='dilute')return ['非磁性サイトの割合',0,.95]
+ if(k==='steps'&&p.method==='wolff')return ['クラスター更新回数',10,100000,1]
  if(k==='steps')return p.mode==='kinetic'?['イベント数',100,5000000,1]:p.mode==='perc'?['独立試行数',1,10000,1]:['ステップ数 (MCS)',10,p.mode==='grain'?50000:100000,1]
  if(k==='atoms'&&p.model==='vacancy')return ['空孔数',1,20000,1]
  return mcFields[k]
