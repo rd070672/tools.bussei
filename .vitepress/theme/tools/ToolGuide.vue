@@ -10,6 +10,8 @@ const { frontmatter } = useData()
 const refs = computed(() => frontmatter.value.toolReferences || [])
 const id = computed(() => frontmatter.value.tool || frontmatter.value.toolPath?.split('/').filter(Boolean).at(-1))
 const tips = {
+  fdtd:'モデルを選んで計算し、図の観測位置を変えて波形を比べます。多層膜では膜厚と周波数をまとめて走査できます。',
+  electromagnetics:'モデルを選んで計算し、図をタップして断面を読み取ります。分割数を変えて結果の精度も確認してください。',
   nano: '再生すると核から結晶が広がります。乱数シードを変えずにモードを切り替え、同じ核配置で粒の形を比べてください。',
   sqs: 'Fe–Si では5配置の α を比較するか、目標値に近い配置を生成します。Co₂MnAl では規則度の異なる3種類の配置を切り替え、第2近接までの α をペア別に比較します。',
   md: '現象と材料系を選び、計算を開始してください。初期条件をそろえて温度やポテンシャルを変えると、原子の動きを比較できます。',

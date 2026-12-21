@@ -56,6 +56,8 @@ export const groups = [
       { text: 'マイクロ磁気シミュレーション', link: '/tools/micromagnetics', keywords: 'LLG 磁区 磁化過程 マイクロマグネティクス', summary: '薄膜の形状、寸法、材料定数、磁場を指定し、磁化分布の時間変化を計算します。' },
       { text: 'フェーズフィールドシミュレーション', link: '/tools/phase-field', keywords: 'フェーズフィールド 二元合金 デンドライト 凝固 樹枝状晶 Allen-Cahn Cahn-Hilliard Ni-Cu Si-As 熱拡散 粒成長 再結晶 スピノーダル分解 析出 粗大化 マルテンサイト 規則 不規則 き裂 腐食 弾性エネルギー', summary: '凝固・粒成長・相分離・再結晶など9種類の現象を計算し、二次元の分布と時系列で比較できます。' },
       { text: '分子動力学（MD）シミュレーション', link: '/tools/md', keywords: 'MD 分子動力学 軌跡解析 LAMMPS XYZ CNA RDF MSD ボロノイ ポテンシャル 融解 凝固 拡散 アモルファス き裂進展 引張 圧縮 粒界 ナノ粒子 薄膜形成 摩擦 摩耗 NVE NVT NPT', summary: '原子間力から原子の運動を計算し、温度や圧力、構造の変化を調べます。XYZ・LAMMPS の軌跡も解析できます。' },
+      { text: 'FDTDシミュレーション', link: '/tools/fdtd', keywords: '電磁波 光学 反射 屈折 スリット 多層膜 電波吸収 導波路 共振器 フォトニック結晶 FDTD', summary: '電磁波の伝搬を可視化し、多層膜の反射率・透過率・吸収率や共振特性を調べます。' },
+      { text: '電磁界シミュレーション', link: '/tools/electromagnetics', keywords: '静磁場 電磁誘導 磁束線 磁石 コイル 渦電流 静電場 電流分布 FEM', summary: '磁石やコイル、電極、導体の形状と物性を選び、磁束密度・電位・電流分布を調べます。' },
     ]
   }
 ].map(({ text, items }) => ({

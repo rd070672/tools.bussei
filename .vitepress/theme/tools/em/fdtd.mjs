@@ -1,0 +1,95 @@
+import {waveGrid,eps0,z0,units} from './wave-models.mjs'
+import {spectrum,probeSpectrum} from './spectra.mjs'
+
+// Scalar Ez (TMz) or Hz (TEz), transverse fields use impedance scaling.
+// Split the two curl contributions in the matched absorbing strips.
+export function propagate(p,progress=()=>{},summary=false){
+ const grid=waveGrid(p)
+ const {n,h,mag,mat,tag,loss,flat,dt,dx,src,sourceY,steps,period,warnings}=grid
+ const te=p.pol==='TE',periodic=p.edge==='periodic'||flat,pec=p.edge==='pec',count=n*h
+ const array=()=>new Float64Array(count)
+ const f=array(),fx=array(),fy=array(),u=array(),v=array()
+ const ax=array(),ay=array(),bx=array(),by=array(),au=array(),av=array(),bu=array(),bv=array()
+ const pad=Math.min(18,Math.round(.09*n))
+ const damp=(x,size)=>pec?0:5/pad*Math.max(0,1-Math.min(x,size-x)/pad)**3
+ for(let j=0;j<h;j++)for(let i=0;i<n;i++){
+  const k=j*n+i,ix=k+1,iy=k+(j===h-1?1-h:1)*n
+  if(te&&tag[k]===255)continue
+  const D=te?mag:mat,H=te?mat:mag
+  const sx=damp(i+.5,n),sy=periodic?0:damp(j+.5,h)
+  const l=te?0:loss[k]*dt/(2*eps0*mat[k])
+  ax[k]=(1-sx-l)/(1+sx+l);bx[k]=.65/(D[k]*(1+sx+l))
+  ay[k]=(1-sy-l)/(1+sy+l);by[k]=.65/(D[k]*(1+sy+l))
+  if(tag[k]===255||pec&&!te&&(!i||i===n-1||!j||j===h-1))ax[k]=ay[k]=bx[k]=by[k]=0
+  if(i<n-1&&(!te||tag[ix]!==255)){
+   const a=damp(i+1,n)+(te?(loss[ix]+loss[k])*dt/(2*eps0*(H[ix]+H[k])):0)
+   au[k]=(1-a)/(1+a);bu[k]=1.3/((H[ix]+H[k])*(1+a))
+  }
+  if(!flat&&(periodic||j<h-1)&&(!te||tag[iy]!==255)){
+   const a=(periodic?0:damp(j+1,h))+(te?(loss[iy]+loss[k])*dt/(2*eps0*(H[iy]+H[k])):0)
+   av[k]=(1-a)/(1+a);bv[k]=1.3/((H[iy]+H[k])*(1+a))
+  }
+ }
+ const trace=new Float64Array(steps),frames=[],stride=Math.ceil(steps/72)
+ const probe=Math.floor(p.probeX*n/100)+Math.floor(p.probeY*h/100)*n
+ let peak=0,tail=0
+ const phase=p.angle*Math.PI/180
+ const source=[]
+ for(let j=0;j<h;j++){
+  const y=j+.5-sourceY,k=j*n+src
+  if(tag[k]===255||p.source==='point'&&j!==Math.floor(sourceY))continue
+  if((p.model==='plates'||p.model==='antenna'||p.model==='cavity')&&Math.abs(y)*dx>=p.aperture/2)continue
+  const scale=p.source==='beam'?Math.exp(-((y*dx/p.waist)**2)):1
+  source.push([k,p.amp*scale,y*Math.sin(phase)/.65])
+ }
+ if(!source.length)throw Error('波源が導体内にあります。寸法を変更してください。')
+ const snap=t=>{
+  const main=Float32Array.from(f),x=new Float32Array(count),y=new Float32Array(count)
+  const factor=(te?z0:-1/z0)*.5
+  for(let k=0;k<count;k++){
+   x[k]=factor*(v[k]+(k>=n?v[k-n]:periodic?v[k+count-n]:0))
+   y[k]=-factor*(u[k]+(k%n?u[k-1]:0))
+  }
+  frames.push({step:t,main,x,y})
+ }
+ if(!summary)snap(0)
+ for(let t=0;t<steps;t++){
+  for(let j=0,k=0;j<h;j++){
+   const next=j===h-1?n*(1-h):n
+   for(let i=0;i<n;i++,k++){
+    u[k]=au[k]*u[k]+bu[k]*(i===n-1?0:f[k+1]-f[k])
+    if(!flat)v[k]=av[k]*v[k]+bv[k]*(f[k+next]-f[k])
+   }
+  }
+  let local=0
+  for(let j=0,k=0;j<h;j++){
+   const prev=j===0?count-n:-n
+   for(let i=0;i<n;i++,k++){
+    fx[k]=ax[k]*fx[k]+bx[k]*(u[k]-(i?u[k-1]:0))
+    if(!flat)fy[k]=ay[k]*fy[k]+by[k]*(v[k]-(j||periodic?v[k+prev]:0))
+    f[k]=fx[k]+fy[k]
+    local=Math.max(local,Math.abs(f[k]))
+   }
+  }
+  for(const [k,scale,delay] of source){
+   const a=(t-delay)/period
+   const window=p.signal==='pulse'?Math.exp(-(((a-4)/1.35)**2)):Math.min(1,Math.max(0,a/2))
+   const value=scale*window*Math.sin(2*Math.PI*a)
+   f[k]+=value;fx[k]+=value
+  }
+  trace[t]=f[probe];peak=Math.max(peak,local)
+  if(t>.95*steps)tail=Math.max(tail,local)
+  if((t+1)%stride===0||t===steps-1){
+   if(!Number.isFinite(peak)||peak>1e12)throw Error('電磁場が発散しました。格子と物性を確認してください。')
+   if(!summary)snap(t+1)
+   progress((t+1)/steps)
+  }
+ }
+ if(p.signal==='pulse'&&tail>.02*peak)warnings.push('終了直前にも最大振幅の2%以上が残っています。共振や反射を調べ、時間を延ばして比較してください。')
+ const spec=flat?spectrum(p):probeSpectrum(p,trace,dt)
+ const metrics={peak,probePeak:trace.reduce((a,v)=>Math.max(a,Math.abs(v)),0),peakFrequency:spec.best.f}
+ if(flat)Object.assign(metrics,{minRL:spec.best.RL,bandwidth:spec.span})
+ else if(spec.Q&&['cavity','ring'].includes(p.model))metrics.Q=spec.Q
+ if(p.signal==='pulse')metrics.tail=100*tail/(peak||1)
+ return {frames,metrics,trace,spec:spec.rows,warnings,dt,steps}
+}

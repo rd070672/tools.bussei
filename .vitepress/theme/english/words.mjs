@@ -46,7 +46,7 @@ function makeEnglish(dict,missing=()=>{},found=()=>{}){
    if(m=key.match(/^(.+) ほか$/))return m[1].replaceAll('、',', ')+', …'
    if(m=key.match(/^座標（(.+)）$/))return 'Coordinates ('+m[1]+')'
    if(m=key.match(/^(.+?) 座標（(.+)）$/))return m[1]+' · Coordinates ('+m[2]+')'
-   if((m=key.match(/^(.+?) \((eV|GPa|K|Pa|T|A\/m)\)$/))&&japanese.test(m[1]))return translate(m[1])+' ('+m[2]+')'
+   if((m=key.match(/^(.+?) \((eV|GPa|K|Pa|T|A\/m|V\/m|mm|µm|Hz|GHz|THz)\)$/))&&japanese.test(m[1]))return translate(m[1])+' ('+m[2]+')'
    if(m=key.match(/^([A-Za-z0-9-]+) (\d+)件$/))return m[1]+' ('+m[2]+')'
    if(m=key.match(/^計算中(.*)$/))return 'Calculating'+m[1]
    if(m=key.match(/^選んだ元素で次元削減（(\d+)件）$/))return 'Analyze selected spectra ('+m[1]+')'
