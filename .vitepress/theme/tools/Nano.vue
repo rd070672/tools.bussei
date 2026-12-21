@@ -247,7 +247,8 @@ function settings(){
             <div><span>平均粒径</span><b>{{stats.count?fmt(stats.mean):'—'}} nm</b></div>
             <div><span>結晶粒数</span><b>{{stats.count}}</b></div>
           </div>
-          <div class="quick-save">
+          <h3 class="save-heading" id="frame-save">表示中の結果を保存</h3>
+          <div class="quick-save" role="group" aria-labelledby="frame-save">
             <button class="run" @click="image('report')">結果を保存 PNG</button>
             <button class="action" @click="image()">組織像 PNG</button>
             <button class="action" @click="exportSummary">集計 CSV</button>
@@ -297,7 +298,9 @@ function settings(){
             <p>全領域が埋まるまでの曲線です。点は現在の表示時刻を示します。</p>
           </div>
         </div>
-        <div class="exports">
+        <h3 class="save-heading" id="data-save">計算結果を以下の形式で保存</h3>
+        <p class="hint save-tip" id="format-guide">PNG は画像、CSV は表データ、NPY は粒番号の配列、JSON は計算条件です。</p>
+        <div class="exports" role="group" aria-labelledby="data-save" aria-describedby="format-guide">
           <button @click="image('report')">結果を保存 PNG</button><button @click="exportSummary">集計 CSV</button>
           <button @click="image()">組織像 PNG</button><button @click="image('core')">粒内の二値画像 PNG</button><button @click="table">結晶粒 CSV</button>
           <button @click="history">時系列 CSV</button><button @click="save(npy(labels(model,time),model.g),'.npy')">粒番号マップ NPY</button><button @click="settings">条件 JSON</button>
@@ -343,6 +346,7 @@ input[type=range]{padding:0;height:30px;accent-color:var(--accent);cursor:pointe
 .metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:14px 0}
 .metrics div{background:var(--vp-c-bg);padding:10px;border:1px solid var(--line);border-radius:9px;text-align:center}
 .metrics span{display:block;font-size:13px;color:var(--muted)}.metrics b{font-size:clamp(16px,1.7vw,21px);font-variant-numeric:tabular-nums}
+.save-heading{margin:18px 0 8px;text-align:left;font-size:16px;line-height:1.5}
 .quick-save{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .quick-save button{min-height:40px;border-radius:8px;flex:auto}
 .hint.save-tip{margin:6px 0 14px}
@@ -352,7 +356,7 @@ input[type=range]{padding:0;height:30px;accent-color:var(--accent);cursor:pointe
 .plots{gap:20px}.plots>div{padding:18px;border:1px solid var(--line);border-radius:12px;min-width:0}
 .plots .bar{min-height:36px}.plots p{color:var(--muted);font-size:13px;margin-top:10px}
 svg{width:100%;display:block;font-size:12px;fill:currentColor}
-.exports{margin:18px 0;gap:8px}.exports button{color:var(--accent);background:var(--vp-c-brand-soft)}
+.exports{margin:0 0 18px;gap:8px}.exports button{color:var(--accent);background:var(--vp-c-brand-soft)}
 @media(max-width:950px){.editor,.answers{padding:16px}.workbench{grid-template-columns:46% 54%}.options label{margin-left:0}}
 @media(max-width:767px){
   .workbench,.plots{grid-template-columns:1fr}.editor{display:contents}.modes{margin:12px;grid-row:1}.params{padding:18px 14px;grid-row:3}
