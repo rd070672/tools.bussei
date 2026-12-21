@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useData } from 'vitepress'
 import ResetButton from './ResetButton.vue'
-defineProps({ confirmReset: String })
+defineProps({ confirmReset: String, hideSources: Boolean })
 defineEmits(['reset'])
 const button = ref()
 defineExpose({ restore: () => button.value.restore() })
@@ -13,7 +13,7 @@ const tips = {
   nano: '再生すると核から結晶が広がります。乱数シードを変えずにモードを切り替え、同じ核配置で粒の形を比べてください。',
   sqs: 'Fe–Si では5配置の α を比較するか、目標値に近い配置を生成します。Co₂MnAl では規則度の異なる3種類の配置を切り替え、第2近接までの α をペア別に比較します。',
   trajectory: 'まずCuとFeを切り替え、配位数とボロノイ多面体を比較しましょう。原子を選ぶと、その位置の局所構造が表示されます。',
-  'phase-field': 'Ni–Cu の初期条件で計算を開始し、枝の先端と枝の間で Cu 濃度と温度を比べてください。各図の同じ位置を調べられます。',
+  'phase-field': '「計算開始」を押し、スライダーで初期組織と比較してください。図をタップすると同じ位置の値を読み取れます。',
   brillouin: '経路の区間を選び、図をドラッグして高対称点が面・辺・頂点のどこにあるかを確認してください。',
   demag: 'まず球、薄膜、細線で係数を比較してください。寸法の単位は3方向でそろえます。',
   micromagnetics: '「計算開始」で磁化を追跡します。計算後はスライダーで時刻を選べます。',
@@ -45,7 +45,7 @@ const tips = {
   <div class="tool-guide">
     <div>
       <span>{{ tips[id] }}</span>
-      <p v-if="refs.length" class="sources">
+      <p v-if="refs.length&&!hideSources" class="sources">
         <a v-if="refs.length > 2" href="#tool-sources">参考文献・データ出典（{{refs.length}}件）</a>
         <template v-else>出典　<template v-for="(ref,i) in refs" :key="ref.href"><span v-if="i"> ・ </span><a :href="ref.href">{{ref.label}}</a></template></template>
       </p>

@@ -2,10 +2,23 @@
 import {ref,computed,watch,onBeforeUnmount,shallowRef,onMounted} from 'vue'
 import ToolGuide from './ToolGuide.vue'
 import ToolFooter from './ToolFooter.vue'
+import PhaseExperiment from './PhaseExperiment.vue'
+import {modes} from './phase-models.mjs'
 import {alloys,parameters,settings,simulation} from './solidification.mjs'
 import {csv,evaluate} from './analysis.mjs'
 const p=ref(parameters()),frames=shallowRef([]),pos=ref(0),busy=ref(false),play=ref(false),err=ref('')
 const read=ref(null),maps=[],adaptive=ref(true)
+const mode=ref('solid'),expanded=ref(false),experiment=ref(null)
+const keys=Object.keys(modes)
+watch(mode,key=>{
+ if(keys.indexOf(key)>=5)expanded.value=true
+ if(key==='solid')preview()
+ else stop()
+})
+function reset(){
+ if(mode.value==='solid'){p.value=parameters();adaptive.value=true}
+ else experiment.value.reset()
+}
 const config=computed(()=>evaluate(()=>settings(p.value)))
 const alloy=computed(()=>alloys[p.value.key])
 const frame=computed(()=>frames.value[pos.value])
@@ -102,11 +115,24 @@ function history(){
 </script>
 <template>
  <div class="physics-tool">
-  <header class="tool-hero"><div class="tool-wrap"><p class="tool-label">Tools</p><h1>フェーズフィールド法による凝固</h1>
-   <p class="tool-desc">過冷却した液体の中心から結晶が成長する過程を、固液界面・溶質濃度・温度の三つの図で追います。</p>
+  <header class="tool-hero"><div class="tool-wrap"><p class="tool-label">Tools</p><h1>フェーズフィールドシミュレーション</h1>
+   <p class="tool-desc">9種類の現象から一つを選び、組織や物性の変化を二次元で観察できます。</p>
   </div></header>
-  <main class="tool-wrap tool-body">
-   <ToolGuide @reset="p=parameters();adaptive=true"/>
+  <main class="tool-wrap tool-body" data-conditions>
+   <ToolGuide @reset="reset" :hide-sources="mode!=='solid'"/>
+   <section class="mode-box">
+    <select v-model="mode" hidden aria-hidden="true" tabindex="-1" aria-label="現象"><option v-for="key in keys" :key="key" :value="key">{{modes[key]}}</option></select>
+    <div class="mode-row">
+     <button v-for="key in keys.slice(0,5)" :key="key" :aria-pressed="mode===key" @click="mode=key">{{modes[key]}}</button>
+     <button class="expand" :aria-expanded="expanded" aria-controls="extra-modes" @click="expanded=!expanded"><span>{{expanded?'閉じる':'さらに開く'}}</span> {{expanded?'−':'＋'}}</button>
+    </div>
+    <div id="extra-modes" v-show="expanded" class="mode-row">
+     <button v-for="key in keys.slice(5)" :key="key" :aria-pressed="mode===key" @click="mode=key">{{modes[key]}}</button>
+    </div>
+    <p class="hint">モードや条件を変更すると、前の計算結果は消えます。</p>
+   </section>
+   <PhaseExperiment v-if="mode!=='solid'" :key="mode" :mode="mode" ref="experiment"/>
+   <template v-else>
    <div class="workbench">
     <section class="editor">
      <div class="bar"><h2>凝固条件</h2><button class="reset" @click="p=parameters(p.key)">この合金の初期値</button></div>
@@ -140,7 +166,7 @@ function history(){
     </section>
    </div>
    <section v-if="frame" class="results">
-    <div class="timing">
+    <div class="timing" data-playback>
      <button v-if="busy" @click="stop">停止</button>
      <button v-else @click="replay" :disabled="frames.length<2">{{play?'一時停止':'再生'}}</button>
      <input type="range" min="0" :max="frames.length-1" v-model.number="pos" aria-label="表示ステップ" :disabled="busy||play">
@@ -159,16 +185,27 @@ function history(){
     </div>
     <p v-if="read==null">図をタップすると、同じ位置の値を3枚の図に表示します。</p>
     <p v-else>格子点 ({{read%p.n}}, {{p.n-1-Math.floor(read/p.n)}})　φ = {{fmt(frame.fields[0][read])}}　{{alloy.solute}} {{fmt(frame.fields[1][read])}} %　{{fmt(frame.fields[2][read])}} K</p>
+    <h3 class="save-title">計算結果を以下の形式で保存</h3>
     <div class="tools"><label><input type="checkbox" v-model="adaptive"> 濃度・温度の色範囲を時刻ごとに調整</label>
      <button @click="exportFrame">分布をCSVで保存</button><button @click="history">時系列をCSVで保存</button>
     </div>
    </section>
-   <div class="vp-doc notes"><slot/></div><ToolFooter/>
+   </template>
+   <div v-show="mode==='solid'" class="vp-doc notes"><slot/></div>
+   <ToolFooter/>
   </main>
  </div>
 </template>
 <style scoped src="./tools.css"></style>
 <style scoped>
+.mode-box{margin:16px 0 20px}.mode-box [hidden]{display:none}
+.mode-row{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px}
+.mode-row button{padding:10px 13px;border-radius:9px;background:var(--vp-c-bg-soft);font-weight:600;font-size:14px;flex:1 1 auto;line-height:1.55}
+.mode-row button:hover,.mode-row .expand{background:var(--vp-c-brand-soft);color:var(--accent)}
+.mode-row button[aria-pressed=true]{background:var(--vp-c-brand-3);color:var(--vp-c-white)}
+.mode-box .hint{margin:8px 0 0}
+.save-title{margin-top:20px}
+@media(max-width:600px){.mode-row{display:grid;grid-template-columns:1fr 1fr}.mode-row button{padding:10px 2px;font-size:13px;overflow-wrap:anywhere}}
 .fields,.views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 label{font-size:14px;display:block;min-width:0}.fields input,.fields select{width:100%;margin-top:4px}
 .reset,summary,.results button{cursor:pointer;color:var(--accent);font-weight:600;font-size:14px}

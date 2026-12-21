@@ -1,6 +1,6 @@
 // Zero-padded linear convolution on a finite slab. The four tensor components
 // are even under simultaneous (x,y) inversion and thus have real spectra.
-function plan(n,stride){
+export function plan(n,stride){
  const rev=new Int32Array(n),c=new Float64Array(n),s=c.slice()
  for(let k=0;k<n;k++){
   rev[k]=(rev[k>>1]>>1)|((k&1)*n/2)

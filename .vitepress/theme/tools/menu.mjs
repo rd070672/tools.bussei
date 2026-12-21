@@ -54,7 +54,7 @@ export const groups = [
     items: [
       { text: 'ナノ組織形成シミュレーション', link: '/tools/nano', keywords: '核生成 結晶成長 ナノ結晶 アモルファス 多結晶 ボロノイ Voronoi 粒径分布 粒界 金属ガラス', summary: 'アモルファス中の結晶成長とボロノイ多結晶を比較し、粒径分布と粒界の面積率を調べます。' },
       { text: 'マイクロ磁気シミュレーション', link: '/tools/micromagnetics', keywords: 'LLG 磁区 磁化過程 マイクロマグネティクス', summary: '薄膜の形状、寸法、材料定数、磁場を指定し、磁化分布の時間変化を計算します。' },
-      { text: 'フェーズフィールド法による凝固', link: '/tools/phase-field', keywords: 'フェーズフィールド 二元合金 デンドライト 凝固 樹枝状晶 Allen-Cahn Cahn-Hilliard Ni-Cu Si-As 熱拡散', summary: '二元合金の凝固に伴うデンドライトの成長と、溶質の偏析・潜熱による温度変化を追います。' },
+      { text: 'フェーズフィールドシミュレーション', link: '/tools/phase-field', keywords: 'フェーズフィールド 二元合金 デンドライト 凝固 樹枝状晶 Allen-Cahn Cahn-Hilliard Ni-Cu Si-As 熱拡散 粒成長 再結晶 スピノーダル分解 析出 粗大化 マルテンサイト 規則 不規則 き裂 腐食 弾性エネルギー', summary: '凝固・粒成長・相分離・再結晶など9種類の現象を計算し、二次元の分布と時系列で比較できます。' },
       { text: '分子動力学の軌跡解析', link: '/tools/trajectory', keywords: 'MD トラジェクトリ LAMMPS XYZ CNA RDF MSD ボロノイ', summary: '原子の動きを再生し、動径分布関数や局所結晶構造、ボロノイ多面体、平均二乗変位を調べます。' },
     ]
   }

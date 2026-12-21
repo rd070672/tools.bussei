@@ -16,7 +16,7 @@ const selector='input[type=number],input[type=range],input[id^="val-"][type=text
 function fields(){
  const settings=document.querySelector('.physics-tool [data-conditions]')
  // Explicit groups include collapsed settings and exclude playback controls.
- if(settings)return [...settings.querySelectorAll(selector)].filter(el=>!el.disabled&&!el.multiple)
+ if(settings)return [...settings.querySelectorAll(selector)].filter(el=>!el.disabled&&!el.multiple&&!el.closest('[data-playback]'))
  return [...document.querySelectorAll('.physics-tool '+selector.split(',').join(',.physics-tool '))].filter(el=>!el.disabled&&!el.multiple&&!el.closest('form.contact,.conditions')&&el.getClientRects().length)
 }
 function kind(el){return el.type==='select-one'?'s':el.type==='checkbox'?'c':el.type==='radio'?'r':'n'}
@@ -36,6 +36,15 @@ async function restore(){
   if(location.hash.length>7900)throw Error()
   const [schema,cells]=JSON.parse(decodeURIComponent(location.hash.slice(10)))
   if(schema!==1||!Array.isArray(cells)||!cells.length||cells.length>120)throw Error()
+  // The original solidification form had no mode, optional advanced
+  // inputs and a playback slider. Keep previously shared links usable.
+  const legacySolid=route.path.split('/').at(-1)==='phase-field'&&cells[0]?.[0]==='s'&&cells[1]?.[0]==='n'
+  if(legacySolid){
+   const types=cells.map(c=>c[0]).join('')
+   if(!/^snnnnns(n{8})?n?c$/.test(types))throw Error()
+   if(cells.length===9||cells.length===17)cells.splice(-2,1)
+   cells.unshift(['s',0])
+  }
   for(const [i,[type,v]] of cells.entries()){
    const el=fields()[i]
    if(!el||kind(el)!==type)throw Error()
@@ -52,6 +61,9 @@ async function restore(){
    }
    el.dispatchEvent(new Event(type==='n'?'input':'change',{bubbles:true}))
    await nextTick()
+   if(legacySolid&&i===1&&cells.length===9){
+    cells.splice(8,0,...fields().slice(8,16).map(input=>[kind(input),value(input)]))
+   }
   }
   if(JSON.stringify(fields().map(el=>[kind(el),value(el)]))!==JSON.stringify(cells))throw Error()
   note.value=t('共有された入力欄を復元しました。','Input values restored.')
@@ -62,7 +74,8 @@ async function copy(link){
   let url
   try{url=state()}catch{if(link){note.value=t('共有できる入力欄がないか、入力値が範囲外です。','No supported inputs or invalid values.');return}}
   const id=location.pathname.split('/').filter(Boolean).at(-1)
-  const math=__TOOLS_EQUATIONS__[id]||[]
+  const model=document.querySelector('.physics-tool [data-model]')
+  const math=model?[...model.querySelectorAll('code')].map(el=>el.textContent):__TOOLS_EQUATIONS__[id]||[]
   const formula=equations[id]||math.join('\n')||t('下記ページの計算方法を参照','See the method on the linked page')
   const lines=fields().map((el,i)=>{
    const label=el.getAttribute('aria-label')||el.labels?.[0]?.childNodes?.[0]?.textContent.trim()||el.id||'#'+(i+1)

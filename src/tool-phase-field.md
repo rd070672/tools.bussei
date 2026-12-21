@@ -2,8 +2,8 @@
 layout: page
 sidebar: false
 aside: false
-title: フェーズフィールド法による凝固
-description: Ni–Cu と Si–As の凝固をフェーズフィールド法で計算し、固液界面、溶質濃度、温度の変化を表示します。
+title: フェーズフィールドシミュレーション
+description: 凝固・粒成長・相分離・再結晶など9種類の現象を計算し、二次元の分布と時系列で比較できます。
 toolPath: /tools/phase-field
 ---
 <script setup>
