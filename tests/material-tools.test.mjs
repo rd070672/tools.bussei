@@ -24,7 +24,7 @@ test('Tools の順序と分野',()=>{
     ['crystal/','sqs','brillouin','pole-figure','xrd','tem'],
     ['interface','film-stress','mean-free-path'],
     ['elements','composition','mixing','kinetics','ellingham'],
-    ['nano','micromagnetics','phase-field','trajectory']
+    ['nano','micromagnetics','phase-field','md']
   ])
   assert.equal(new Set(tools.map(t=>t.link)).size,28)
 })

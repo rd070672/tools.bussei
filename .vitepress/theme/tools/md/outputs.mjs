@@ -1,0 +1,58 @@
+import {materials,cycle} from './presets.mjs'
+import {pairParameters} from './forces.mjs'
+
+export function inspection(p,meta,frames,pos){
+ const {species}=materials[p.material]
+ // External analyzer accepts a fixed cell only. NPT is a single snapshot.
+ const selected=p.ensemble==='NPT'?[frames[pos]]:frames
+ const cut=Math.min(1.2*meta.spacing,...frames[pos].L.map(l=>l*.48))
+ return {cut,frames:selected.map(({step,L,r})=>({
+  step,L:meta.periodic?L:null,unwrapped:true,
+  atoms:Array.from(meta.types,(t,i)=>({key:i+1,el:species[t],r:Array.from(r.slice(3*i,3*i+3))}))
+ }))}
+}
+export function xyz(p,meta,frames){
+ const {species}=materials[p.material]
+ return frames.map(({step,L,r})=>{
+  const [x,y,z]=L
+  const cell=meta.periodic&&p.dim===3?'Lattice="'+[x,0,0,0,y,0,0,0,z].join(' ')+'" ':''
+  const lines=[meta.types.length,cell+'Properties=species:S:1:pos:R:3 step='+step+' dim='+p.dim+' periodic='+Number(meta.periodic)]
+  meta.types.forEach((t,i)=>lines.push([species[t],...r.slice(3*i,3*i+3)].join(' ')))
+  return lines.join('\n')
+ }).join('\n')+'\n'
+}
+export function dump(meta,frames){
+ return frames.map(({step,L,r})=>{
+  const lines=['ITEM: TIMESTEP',step,'ITEM: NUMBER OF ATOMS',meta.types.length,'ITEM: BOX BOUNDS pp pp pp',...L.map(x=>'0 '+x),'ITEM: ATOMS id type xu yu zu']
+  meta.types.forEach((t,i)=>lines.push([i+1,t+1,...r.slice(3*i,3*i+3)].join(' ')))
+  return lines.join('\n')
+ }).join('\n')+'\n'
+}
+export function canExportInput(p,meta){
+ return p.dim===3&&meta.periodic&&p.potential!=='sc'&&p.ensemble!=='NPT'&&(!cycle(p.mode)||p.ensemble==='NVE')
+}
+export function lammps(p,meta,first){
+ if(!canExportInput(p,meta))throw Error('Incompatible settings')
+ const pairs=pairParameters(p),m=materials[p.material],morse=p.potential==='morse'
+ const data=['Bussei MD: initial state in metal units','',meta.types.length+' atoms',m.species.length+' atom types','',
+  ...first.L.map((v,k)=>'0 '+v+' '+['xlo xhi','ylo yhi','zlo zhi'][k]),'','Masses','',
+  ...m.species.map((el,i)=>(i+1)+' '+m.mass*(i?p.massRatio:1)+' # '+el),'','Atoms # atomic','']
+ meta.types.forEach((t,i)=>data.push([i+1,t+1,...first.r.slice(i*3,i*3+3)].join(' ')))
+ data.push('','Velocities','')
+ meta.types.forEach((_,i)=>data.push([i+1,...first.velocities.slice(i*3,i*3+3).map(v=>1000*v)].join(' ')))
+ const input=['# Bussei MD. Requires the EXTRA-PAIR package.','units metal','atom_style atomic','boundary p p p','read_data structure.data',
+  'pair_style '+(morse?'morse':'lj')+'/smooth/linear '+meta.cutoff,
+  ...pairs.map(({eps,sigma,alpha,r0,cut},i)=>['pair_coeff',i===2?2:1,i?2:1,eps,...(morse?[alpha,r0]:[sigma]),cut].join(' ')),
+  'timestep '+p.dt/1000,'fix integrate all nve']
+ if(p.ensemble==='NVT')input.push('fix bath all langevin '+[p.target,p.target,p.tau/1000,1+p.seed%899999999].join(' '))
+ input.push('thermo 10','dump traj all custom '+Math.ceil(p.steps/100)+' trajectory.dump id type xu yu zu','run '+p.steps)
+ return {input:input.join('\n')+'\n',data:data.join('\n')+'\n'}
+}
+
+export function download(name,text){
+ const a=document.createElement('a')
+ a.download=name
+ a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}))
+ a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}

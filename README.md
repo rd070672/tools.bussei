@@ -62,7 +62,7 @@ Node.js 24 と npm を使用します。PowerShell で以下を実行します�
 
 ## 原子配置・逆格子
 
-- /tools/trajectory では、3例のほか固定直方体セルのXYZまたはLAMMPS dumpを読み込めます。座標はブラウザ内で処理します。解析と入出力は .vitepress/theme/tools/trajectory.mjs にまとめています。
+- /tools/md はブラウザ内で古典分子動力学を計算します。計算とプリセットは .vitepress/theme/tools/md/ にあります。旧 /tools/trajectory は軌跡解析に転送します。固定直方体セルのXYZ・LAMMPS dumpの解析は .vitepress/theme/tools/trajectory.mjs で行います。
 - /tools/brillouin の代表経路は brillouin.mjs の lattices に定義しています。多面体の計算は polytope.mjs を共用します。
 - /tools/micromagnetics は1層で長辺32・64セルのプリセットを備え、細かいメッシュではゼロ埋めFFTで反磁場を計算します。回帰試験は `node --test tests/structure.test.mjs tests/magnetics.test.mjs` で実行できます。
 

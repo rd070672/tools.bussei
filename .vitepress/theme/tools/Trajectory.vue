@@ -2,8 +2,6 @@
 import {ref,computed,shallowRef,onUnmounted,watch} from 'vue'
 import {analyze,cellAt,displacement,examples,demo,parse} from './trajectory.mjs'
 import {norm,rotate,sub} from './polytope.mjs'
-import ToolGuide from './ToolGuide.vue'
-import ToolFooter from './ToolFooter.vue'
 
 const frames=shallowRef([]),source=ref(''),issue=ref(''),playing=ref(false),text=ref('')
 const f=ref({})
@@ -27,6 +25,12 @@ function use(input,name,cut){
 }
 function load(i){use(demo(i),examples[i][0],examples[i][1])}
 load(0)
+function inspect(data){
+ stop()
+ frames.value=data.frames;issue.value='';source.value='MD'
+ f.value={...f.value,cut:data.cut,t:data.frames.length-1,index:0,a:'',b:'',box:''}
+}
+defineExpose({inspect,reset:()=>load(0),stop})
 async function read(e){
  const file=e.target.files?.[0]
  if(!file)return
@@ -114,10 +118,7 @@ function atomsCSV(){
 }
 </script>
 <template>
- <div class="physics-tool">
-  <header class="tool-hero"><div class="tool-wrap"><p class="tool-label">Tools</p><h1>分子動力学の軌跡解析</h1><p class="tool-desc">原子配置を再生し、結晶構造とその変化を調べます。読み込んだ座標はブラウザ内で処理します。</p></div></header>
-  <main class="tool-wrap tool-body">
-   <ToolGuide @reset="load(0)"/>
+ <div class="trajectory">
    <div class="workbench">
     <section class="editor">
      <h2>構造の例</h2>
@@ -177,8 +178,7 @@ function atomsCSV(){
      <button v-else class="link" @click="save('msd.csv',[['step','MSD_A2'],...motion.map(m=>[m.step,m.msd])])">MSDをCSVで保存</button>
     </section>
    </div>
-   <div class="vp-doc notes"><slot/></div><ToolFooter/>
-  </main>
+   <div class="vp-doc notes"><slot/></div>
  </div>
 </template>
 <style scoped src="./tools.css"></style>

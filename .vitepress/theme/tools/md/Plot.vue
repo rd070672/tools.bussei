@@ -1,0 +1,27 @@
+<script setup>
+import {computed} from 'vue'
+const p=defineProps({points:Array,reference:Array,index:Number,axis:String})
+const view=computed(()=>{
+ const all=p.points.concat(p.reference||[])
+ const x=all.map(a=>a[0]),y=all.map(a=>a[1])
+ const l=Math.min(...x),r=Math.max(...x),b=Math.min(...y),t=Math.max(...y)
+ const locate=([u,v])=>[85+362*(u-l)/(r-l||1),t===b?87:153-132*(v-b)/(t-b)]
+ const line=rows=>rows.map(v=>locate(v).join(',')).join(' ')
+ const fmt=v=>Math.abs(v)<1e-10?0:Number(v.toPrecision(4))
+ return {line:line(p.points),ref:line(p.reference||[]),pin:p.points[p.index]&&locate(p.points[p.index]),l:fmt(l),r:fmt(r),t:fmt(t),b:fmt(b)}
+})
+</script>
+<template>
+ <svg viewBox="0 0 470 200" role="img" :aria-label="axis">
+  <path d="M85 21V153H447M85 21H447M85 87H447" fill="none" stroke="currentColor" opacity=".2"/>
+  <polyline v-if="view.ref" :points="view.ref" stroke="#e98c36" stroke-dasharray="6 3"/>
+  <polyline :points="view.line" stroke="var(--accent)"/>
+  <circle v-if="view.pin" :cx="view.pin[0]" :cy="view.pin[1]" r="4.5" fill="var(--accent)"/>
+  <g fill="currentColor" text-anchor="end" font-size="15">
+   <text x="78" y="24">{{view.t}}</text><text x="78" y="157">{{view.b}}</text>
+   <text x="85" y="176" text-anchor="start">{{view.l}}</text><text x="452" y="176">{{view.r}}</text>
+   <text x="260" y="191" text-anchor="middle">{{axis}}</text>
+  </g>
+ </svg>
+</template>
+<style scoped>svg{width:100%;display:block}polyline{fill:none;stroke-width:2.4;stroke-linejoin:round}</style>
