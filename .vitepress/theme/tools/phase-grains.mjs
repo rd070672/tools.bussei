@@ -1,14 +1,14 @@
 import {field,clamp,h,dh,elasticity,dots} from './phase-core.mjs'
 
-// One independent order parameter per grain. Two 32-bit masks per site
+// One independent order parameter per grain. Packed 32-bit masks per site
 // track nonzero fields. Only these and their stencil neighbours can evolve.
 export function grainModel(p,[l,r,u,d],rng){
  const {n,count,width,gamma,mobility}=p, periodic=p.boundary==='periodic'
  const size=n*n, stored=p.stored||0, nuclei=p.nuclei||0, circular=p.layout==='circle'
- const total=circular?2:count+nuclei, stride=64
+ const total=circular?2:count+nuclei, stride=total, groups=Math.ceil(total/32)
  const k=gamma*width,W=gamma/width,dt=.095
  const elastic=elasticity(p),q=field(n),sum=field(n),pinned=new Uint8Array(size)
- let active=new Int32Array(size*2),next=active.slice()
+ let active=new Int32Array(size*groups),next=active.slice()
  let eta=new Float32Array(size*stride),dest=eta.slice()
  const sites=Array.from({length:count},()=>[n*rng(),n*rng()])
  const seeds=dots(n,nuclei,3,rng),particles=dots(n,p.pins||0,p.pinRadius||1,rng)
@@ -30,7 +30,7 @@ export function grainModel(p,[l,r,u,d],rng){
   }
   seeds.forEach(([a,b,radius],j)=>{if(squared(x,y,a,b)<radius*radius)winner=count+j})
   eta[stride*i+winner]=1
-  active[i*2+(winner>>5)]|=1<<(winner&31)
+  active[i*groups+(winner>>5)]|=1<<(winner&31)
   q[i]=sign[winner];sum[i]=1
  }
  function step(){
@@ -39,8 +39,9 @@ export function grainModel(p,[l,r,u,d],rng){
    if(pinned[i])continue
    let s=0,e=0
    const a=l[i],b=r[i],c=u[i],f=d[i]
-   for(let g=0;g<2;g++){
-    let bits=active[2*i+g]|active[2*a+g]|active[2*b+g]|active[2*c+g]|active[2*f+g]
+   for(let g=0;g<groups;g++){
+    const at=i*groups+g
+    let bits=active[at]|active[groups*a+g]|active[groups*b+g]|active[groups*c+g]|active[groups*f+g]
     let mask=0
     while(bits){
      const bit=bits&-bits,j=32*g+31-Math.clz32(bit),idx=stride*i+j
@@ -53,9 +54,9 @@ export function grainModel(p,[l,r,u,d],rng){
      else dest[idx]=0
     }
     // The recycled buffer may contain a field which vanished last step.
-    let stale=next[2*i+g]&~mask
+    let stale=next[at]&~mask
     while(stale){const bit=stale&-stale;dest[stride*i+32*g+31-Math.clz32(bit)]=0;stale^=bit}
-    next[2*i+g]=mask
+    next[at]=mask
    }
    sum[i]=s;q[i]=e
   }

@@ -2,6 +2,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createModel,defaults,validate,modes} from '../.vitepress/theme/tools/phase-models.mjs'
 import {elasticity,scalarPotential} from '../.vitepress/theme/tools/phase-core.mjs'
+import {phaseEquations} from '../.vitepress/phase-equations.mjs'
+import {maps,ramp} from '../.vitepress/theme/tools/phase-display.mjs'
+
+test('theory equations render as MathJax and retain TeX for copying',()=>{
+ const equations=phaseEquations()
+ for(const id of ['grains','stored','conserved','diameter','variants','order','crack','transport','periodic']){
+  assert.match(equations[id].html,/<mjx-container[^>]+display="true"/)
+  assert.match(equations[id].html,/<svg /)
+  assert.ok(equations[id].source.length>0)
+ }
+})
 
 const model=(mode,options={})=>createModel({...defaults(mode),...options})
 function advance(s,n){s.advance(n);return s.frame()}
@@ -18,7 +29,27 @@ test('all eight additional modes validate, reject invalid grids and reproduce th
  }
  assert.throws(()=>model('grain',{boundary:'closed',elastic:'periodic'}))
  assert.throws(()=>model('grain',{count:51}))
- assert.throws(()=>model('recrystal',{nuclei:15}))
+ assert.throws(()=>model('recrystal',{nuclei:33}))
+})
+test('mode-specific defaults and bounds do not change other step limits',()=>{
+ assert.equal(defaults('grain').steps,5000)
+ validate({...defaults('grain'),steps:20000})
+ assert.throws(()=>model('grain',{steps:20001}))
+ assert.equal(defaults('recrystal').steps,2000)
+ assert.equal(defaults('recrystal').nuclei,8)
+ assert.throws(()=>model('recrystal',{steps:5001}))
+ assert.throws(()=>model('spinodal',{steps:5001}))
+})
+test('all 32 nuclei can coexist with 50 deformed grains across three mask words',()=>{
+ const s=model('recrystal',{n:64,count:50,nuclei:32})
+ const a=s.frame(),b=advance(s,10)
+ assert.equal(a.areas.length,83)
+ assert.ok(a.areas.slice(51).every(area=>area>0))
+ assert.ok(b.areas[82]>0)
+ assert.ok(b.metrics.energy<a.metrics.energy)
+ assert.ok(b.metrics.recrystallized>a.metrics.recrystallized)
+ assert.equal(b.areas.reduce((s,v)=>s+v),64**2)
+ for(let i=1;i<=82;i++)assert.equal(b.areas[i],b.fields[0].filter(id=>id===i).length)
 })
 test('elastic kernel relaxes uniform and diagonal modes, preserves axial stiffness',()=>{
  const n=16,strength=.7
@@ -48,8 +79,18 @@ test('spinodal decomposition preserves composition and dissipates free energy',(
  }
 })
 test('precipitate population coarsens at fixed total composition',()=>{
- const s=model('precip'),start=s.frame().metrics
- const end=advance(s,defaults('precip').steps).metrics
+ const s=model('precip'),first=s.frame(),start=first.metrics
+ const last=advance(s,defaults('precip').steps),end=last.metrics
+ assert.ok(first.fields[2].every(v=>v===0))
+ assert.ok(end.largestArea>start.largestArea)
+ assert.ok(Math.max(...last.fields[2])>.25&&Math.min(...last.fields[2])<-.25)
+ close(last.fields[2].reduce((s,v)=>s+v,0)/last.fields[2].length,0,1e-8)
+ last.fields[2].forEach((v,i)=>close(v,last.fields[0][i]-first.fields[0][i],1e-7))
+ const withElasticity=model('precip',{elastic:'periodic'}).frame()
+ assert.equal(withElasticity.fields.length,4)
+ assert.ok(withElasticity.fields[3].some(v=>v!==0))
+ assert.deepEqual(maps(defaults('precip')).map(([id])=>id),['concentration','mu','deltaC'])
+ assert.notEqual(ramp('deltaC'),ramp('concentration'))
  close(start.mean,end.mean)
  assert.ok(end.particles<start.particles&&end.diameter>start.diameter)
  assert.ok(end.energy<start.energy)

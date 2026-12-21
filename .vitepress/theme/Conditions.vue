@@ -75,7 +75,7 @@ async function copy(link){
   try{url=state()}catch{if(link){note.value=t('共有できる入力欄がないか、入力値が範囲外です。','No supported inputs or invalid values.');return}}
   const id=location.pathname.split('/').filter(Boolean).at(-1)
   const model=document.querySelector('.physics-tool [data-model]')
-  const math=model?[...model.querySelectorAll('code')].map(el=>el.textContent):__TOOLS_EQUATIONS__[id]||[]
+  const math=model?[...model.querySelectorAll('[data-tex]')].map(el=>el.dataset.tex):__TOOLS_EQUATIONS__[id]||[]
   const formula=equations[id]||math.join('\n')||t('下記ページの計算方法を参照','See the method on the linked page')
   const lines=fields().map((el,i)=>{
    const label=el.getAttribute('aria-label')||el.labels?.[0]?.childNodes?.[0]?.textContent.trim()||el.id||'#'+(i+1)

@@ -11,10 +11,10 @@ export const modes={
 const common={n:64,steps:500,seed:42,mobility:1,elastic:'off',strength:.4}
 const grains={n:128,count:50,width:1,gamma:1,boundary:'periodic',layout:'random',strength:.1}
 const base={
- grain:{...common,...grains,boost:1,pins:0,pinRadius:2},
- recrystal:{...common,...grains,count:32,nuclei:8,stored:.13},
+ grain:{...common,...grains,steps:5000,boost:1,pins:0,pinRadius:2},
+ recrystal:{...common,...grains,steps:2000,count:32,nuclei:8,stored:.13},
  spinodal:{...common,steps:1800,noise:.12,mean:.5,kappa:.65,well:'fourth'},
- precip:{...common,steps:3000,count:14,matrix:-.94,radius:3,kappa:.65,well:'fourth'},
+ precip:{...common,steps:12000,count:14,matrix:-.90,radius:3,kappa:.65,well:'fourth'},
  martensite:{...common,a:-.32,noise:.18,kappa:.65,well:'sixth',elastic:'periodic',strength:1.2},
  order:{...common,a:-.7,noise:.12,kappa:.65,well:'fourth'},
  crack:{n:64,steps:500,law:'at2',length:2,load:.26,notch:.3,gc:1},
@@ -34,7 +34,7 @@ export const controls={
  width:['粒界幅の係数 w',.8,1.6,.1],
  boost:['粒番号1の移動度倍率',1,1.25,.05],
  pins:['固定粒子数',0,64,1],pinRadius:['粒子の基準半径',1,4,.5],
- nuclei:['再結晶核数',1,14,1],stored:['蓄積エネルギー E',0,.25,.01],
+ nuclei:['再結晶核数',1,32,1],stored:['蓄積エネルギー E',0,.25,.01],
  kappa:['勾配エネルギー係数 κ',.4,1,.05],
  well:['化学自由エネルギー',{fourth:'4次多項式',sixth:'6次多項式'}],
  a:['2次の係数 a',-1,1,.01],
@@ -59,16 +59,20 @@ export function inputs(p){
  return list.filter(k=>Object.hasOwn(base[p.mode],k)&&!(k==='strength'&&p.elastic==='off')&&
   !(k==='pinRadius'&&!p.pins)&&!(k==='count'&&p.layout==='circle'))
 }
+export function maximum(p,key){
+ if(key==='steps'&&['grain','precip'].includes(p.mode))return 20000
+ if(key==='strength'&&p.layout)return .2
+ return controls[key][2]
+}
 export function validate(p){
  if(!Object.hasOwn(base,p.mode))throw Error('Invalid mode')
  for(const key of inputs(p)){
-  const [label,min,max,step]=controls[key],v=p[key]
+  const [label,min,,step]=controls[key],v=p[key],max=maximum(p,key)
   if(typeof min==='object'){
    if(!Object.hasOwn(min,v)||(key==='n'&&!Number.isInteger(v)))throw Error(label)
   }else if(!Number.isFinite(v)||v<min||v>max||(step===1&&!Number.isInteger(v)))throw Error(label+' ('+min+' – '+max+')')
  }
  if(p.layout==='circle'&&p.mode!=='grain')throw Error('円形粒は粒成長専用です。')
- if(p.layout&&p.elastic!=='off'&&p.strength>.2)throw Error('粒組織では B を 0.2 以下にしてください。')
  if(p.boundary==='closed'&&p.elastic==='periodic')throw Error('FFT を使う場合は周期境界を選んでください。')
 }
 export function createModel(params){

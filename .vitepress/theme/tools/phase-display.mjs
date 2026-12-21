@@ -9,7 +9,7 @@ export const hints={
  corrosion:'上側が電解液、下側が金属です。溶解の駆動力と拡散移動度を変え、界面の後退と金属濃度を比較します。'
 }
 export const labels={
- particles:'析出粒子数',
+ particles:'析出粒子数',largestArea:'最大粒子の面積（格子数）',
  grains:'残存粒数',diameter:'平均円相当径 D',diameter2:'平均径の2乗 D²',
  recrystallized:'再結晶面積率 (%)',radius2:'円形粒の R²',
  energy:'平均自由エネルギー',elasticEnergy:'平均弾性エネルギー',
@@ -24,16 +24,19 @@ export function maps(p){
  if(p.mode==='corrosion')return [['metal','金属相 φ',0,1],['concentration','金属濃度 c',0,1],['mu','化学ポテンシャル μ']]
  const result=p.a!=null?[['eta',p.mode==='order'?'規則度 η':'変態ひずみ η',-1.25,1.25],['derivative','δF/δη']]:
   [['concentration','濃度 c',0,1],['mu','μₓ = δF/δx']]
+ if(p.mode==='precip')result.push(['deltaC','初期からの濃度変化 Δc',-.7,.7])
  if(p.elastic!=='off')result.push(['elasticDerivative','δFₑₗ/δq'])
  return result
 }
 
 const colors=['#142344','#196e9e','#64d1c4','#f9e888','#d35135']
-export const ramp='linear-gradient(90deg,'+colors.join(',')+')'
-const palette=Array.from({length:257},(_,i)=>{
+const difference=['#193572','#3484c5','#f5f6fa','#ea6b46','#a01532']
+export const ramp=key=>'linear-gradient(90deg,'+(key==='deltaC'?difference:colors).join(',')+')'
+const paletteFor=colors=>Array.from({length:257},(_,i)=>{
  const x=i/64,k=Math.min(3,Math.floor(x))
  return [1,3,5].map(j=>parseInt(colors[k].slice(j,j+2),16)*(1-x+k)+parseInt(colors[k+1].slice(j,j+2),16)*(x-k))
 })
+const standard=paletteFor(colors),changes=paletteFor(difference)
 function grainColor(v,p){
  if(!v)return [18,22,29]
  if(p.mode==='recrystal'&&v<=p.count)return Array(3).fill(80+v*31%100)
@@ -44,6 +47,7 @@ export function paint(canvas,p,frame,index,range){
  canvas.width=canvas.height=n
  const ctx=canvas.getContext('2d'),image=ctx.createImageData(n,n)
  const ids=!!p.layout&&!index
+ const palette=p.mode==='precip'&&index===2?changes:standard
  const colors=ids&&frame.areas.map((_,id)=>grainColor(id,p))
  frame.fields[index].forEach((v,i)=>{
   const rgb=ids?colors[v]:palette[Math.round(Math.max(0,Math.min(1,(v-lo)/(hi-lo)))*256)]

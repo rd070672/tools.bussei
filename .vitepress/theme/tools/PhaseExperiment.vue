@@ -1,11 +1,16 @@
 <script setup>
-import {computed,ref,shallowRef,onBeforeUnmount,onMounted,watch} from 'vue'
-import {createModel,defaults,modes,inputs,controls} from './phase-models.mjs'
+import {computed,h,ref,shallowRef,onBeforeUnmount,onMounted,watch} from 'vue'
+import {createModel,defaults,modes,inputs,controls,maximum} from './phase-models.mjs'
 import {scalarPotential,coefficients} from './phase-core.mjs'
 import {paint,labels,maps,ramp,hints} from './phase-display.mjs'
 import {csv} from './analysis.mjs'
 
 const props=defineProps({mode:String})
+const formulas=__PHASE_EQUATIONS__
+function Equation({name}){
+ const {source,html}=formulas[name]
+ return h('div',{'data-tex':source,innerHTML:html})
+}
 const p=ref(defaults(props.mode)),busy=ref(false),playing=ref(false),error=ref('')
 const frames=shallowRef([]),pos=ref(0),metric=ref(''),probe=ref(null),canvases=[]
 const frame=computed(()=>frames.value[pos.value])
@@ -123,7 +128,7 @@ const grain=computed(()=>{
      <select v-if="typeof controls[k][1]==='object'" v-model="p[k]" :name="k">
       <option v-for="(name,v) in controls[k][1]" :key="v" :value="k==='n'?Number(v):v" :disabled="v==='circle'&&mode==='recrystal'">{{name}}</option>
      </select>
-     <input v-else type="number" :name="k" :min="controls[k][1]" :max="k==='strength'&&p.layout ? .2 : controls[k][2]" :step="controls[k][3]" v-model.number="p[k]">
+     <input v-else type="number" :name="k" :min="controls[k][1]" :max="maximum(p,k)" :step="controls[k][3]" v-model.number="p[k]">
     </label>
    </div>
    <p class="hint">格子間隔は 1 です。時間・長さ・エネルギーは無次元量です。</p>
@@ -160,7 +165,7 @@ const grain=computed(()=>{
      <canvas :ref="c=>canvases[i]=c" :aria-label="title" @click="read" @pointermove="read"/>
      <i v-if="probe!=null" :style="{left:100*(probe%p.n+.5)/p.n+'%',top:100*(Math.floor(probe/p.n)+.5)/p.n+'%'}"/>
     </div>
-    <div v-if="key!=='id'" class="scale" :style="{background:ramp}"/>
+    <div v-if="key!=='id'" class="scale" :style="{background:ramp(key)}"/>
     <div class="bar ticks">
      <span>{{key==='id'?'粒ごとに色分け':fmt(limits[i][0])}}</span>
      <strong v-if="probe!=null">{{fmt(frame.fields[i][probe])}}</strong>
@@ -168,6 +173,7 @@ const grain=computed(()=>{
     </div>
    </div>
   </div>
+  <p v-if="mode==='precip'">濃度変化の図では、青が溶質の減少、白が変化なし、赤が増加です。小粒子の中心と大粒子の縁を比べてください。</p>
   <p v-if="probe!=null"><span>格子点</span> ({{probe%p.n}}, {{p.n-1-Math.floor(probe/p.n)}})
    <template v-if="p.layout&&grain">　ID {{grain.id}}　<span>面積</span> {{grain.area}}　<span>隣接粒数</span> {{grain.count}}</template>
   </p>
@@ -183,26 +189,62 @@ const grain=computed(()=>{
   <div class="tools"><button @click="spatial">分布をCSVで保存</button><button @click="history">時系列をCSVで保存</button></div>
  </section>
  <article class="notes vp-doc" data-model>
-  <h2>自由エネルギーと計算モデル</h2>
-  <p>教育用の二次元モデルです。実材料の変態時間、破壊荷重、腐食速度の予測には使えません。</p>
+  <h2><span>{{modes[mode]}}</span> · <span>計算の原理</span></h2>
   <template v-if="p.layout">
-   <p>粒ごとに秩序変数 ηᵢ を割り当て、Allen–Cahn 方程式で粒界を移動させます。S は ηᵢ² の総和です。</p>
-   <code>∂ηᵢ/∂t = −Lᵢ δF/δηᵢ</code>
-   <code>f = (γ/w)[(1−S)²/4 + Σᵢ﹤ⱼ ηᵢ²ηⱼ²] + (γw/2) Σᵢ ∣∇ηᵢ∣²</code>
-   <p>最大の ηᵢ で粒番号を決め、1 − max ηᵢ を粒界指標とします。粒径は各粒の面積から求めた円相当径です。</p>
-   <p v-if="mode==='grain'">固定粒子では全ての ηᵢ を 0 にします。粒子がない場合と比べて、粒界移動の抑制を調べてください。</p>
-   <p v-else>加工粒だけに E h(ηᵢ) を加えます。再結晶核は初期配置し、計算中の核生成は扱いません。</p>
-   <code>h(v) = v²(3−2v)</code>
+   <p v-if="mode==='grain'">粒界にはエネルギーがあるため、曲がった粒界は全長を減らす向きに動きます。孤立した円形粒は縮み、多結晶では隣り合う粒がその領域を占めます。</p>
+   <p v-else>加工で転位が蓄積した母相は、転位の少ない再結晶粒よりも高いエネルギーをもちます。この差が新粒の成長を促し、粒界の曲率は小さな核を縮める方向に働きます。</p>
+   <p>各粒の秩序変数 ηᵢ は粒内で 1、他の粒内で 0 に近づきます。粒界の自由エネルギー密度は、複数の粒が重なることへの抵抗と、空間変化に伴うエネルギーからなります。</p>
+   <Equation name="grains"/>
+   <template v-if="mode==='recrystal'">
+    <p>加工粒にだけ蓄積エネルギーを加えます。E を 0 にすると、蓄積エネルギー差による駆動力が消えます。</p>
+    <Equation name="stored"/>
+   </template>
+   <p>全自由エネルギー F を下げる方向に、各粒の秩序変数を Allen–Cahn 方程式で更新します。Lᵢ は移動度です。</p>
+   <Equation name="motion"/>
+   <template v-if="mode==='grain'">
+    <p>「単一円形粒」で固定粒子と弾性を切り、移動度を同じにすると、界面幅に比べて半径が十分大きい間は半径の2乗がほぼ直線的に減ります。</p>
+    <Equation name="circle"/>
+    <p>粒番号は ηᵢ が最大の粒、粒界指標は 1 − max ηᵢ です。固定粒子内では全ての ηᵢ を 0 に保ち、粒径の集計から除きます。</p>
+   </template>
+   <template v-else>
+    <p>再結晶面積率は、カラーで示した新粒の面積の総和を全体の面積で割った値です。核は開始時に配置し、途中での核生成は扱いません。</p>
+    <Equation name="fraction"/>
+   </template>
    <a href="https://mooseframework.inl.gov/modules/phase_field/Grain_Growth_Model.html">MOOSE · Grain Growth Model</a>
   </template>
   <template v-else-if="p.well">
-   <p v-if="p.a==null">濃度を保存する Cahn–Hilliard 方程式を使います。高濃度域は c が 0.5 を超える領域です。</p>
-   <p v-else>非保存の秩序変数 η を Allen–Cahn 方程式で更新します。a は温度の効果を表す係数です。</p>
-   <p v-if="mode==='precip'">粒子数は上下左右に連結した高濃度域の数です。粒子半径は基準値の 0.55～1.35 倍とし、配置間隔の 39% を上限とします。</p>
-   <code>{{p.a==null?'c = 0.5 + 0.35x, ∂x/∂t = M ∇²(δF/δx)':'∂η/∂t = −L δF/δη'}}</code>
-   <code>F = ∫ [f(v) + (κ/2) ∣∇v∣²] dA + Fₑₗ</code>
-   <code>f(v) = av²/2 + bv⁴/4 + gv⁶/6</code>
+   <p v-if="mode==='spinodal'">ほぼ一様な固溶体で、わずかな濃度の偏りが成長して二相に分かれる現象です。化学自由エネルギーが上に凸の組成域では、濃度差が生じると化学自由エネルギーが下がります。</p>
+   <p v-else-if="mode==='precip'">大きさの異なる析出粒子を母相に置きます。小さな粒子ほど界面の曲率が大きく、溶質が母相に溶け出し、大きな粒子へ拡散すると粗大化が進みます。これがオストワルド成長です。</p>
+   <p v-else-if="mode==='martensite'">正方形から長方形への変形を考えます。変態ひずみ η の正負が、縦横の伸び縮みを入れ替えた二つのバリアントを表します。原子の長距離拡散は必要ありません。</p>
+   <p v-else>二つの副格子をどちらの原子が優先して占めるかを規則度 η で表します。符号が逆の領域は原子の配列が入れ替わった逆位相領域で、境界では規則度の絶対値が小さくなります。</p>
+   <p>自由エネルギー F は、局所状態を決める化学項、急な空間変化を抑える勾配項、弾性項の和です。下の係数と曲線は現在の設定に対応します。</p>
+   <Equation name="energy"/>
    <p>v = {{p.a==null?'x':'η'}}　(a, b, g) = ({{coefficients(p).join(', ')}})</p>
+   <template v-if="p.a==null">
+    <p>規格化した濃度 x の化学ポテンシャルが高い場所から低い場所へ溶質が移動します。周期境界で Cahn–Hilliard 方程式を解くため、平均濃度は一定です。</p>
+    <Equation name="conserved"/>
+    <template v-if="mode==='spinodal'">
+     <p>弾性がないとき、波数 k の微小な揺らぎは成長率 ω が正なら増幅します。κ を大きくすると短波長の揺らぎが抑えられます。</p>
+     <Equation name="instability"/>
+    </template>
+    <template v-else>
+     <p>濃度 c が 0.5 を超え、上下左右につながる領域を1粒と数えます。各粒の面積から円相当径を求めます。新たな核生成は与えていません。</p>
+     <Equation name="diameter"/>
+     <p>小粒子が消えるだけでも平均径は増えます。最大粒子の面積と濃度変化の図を併せて見ると、大粒子が実際に成長したかを判断できます。</p>
+    </template>
+   </template>
+   <template v-else>
+    <p>η は保存量ではなく、局所的に変化できます。Allen–Cahn 方程式で自由エネルギーが下がる方向へ緩和させます。</p>
+    <Equation name="relax"/>
+    <template v-if="mode==='martensite'">
+     <p>変態に伴う固有ひずみを次式で近似します。周期緩和を選ぶと、周囲と変形が整合しやすい斜めの帯状組織が優先されます。</p>
+     <Equation name="variants"/>
+    </template>
+    <template v-else>
+     <p>4次式で弾性を切った一様系の平衡値は次式です。a を正から負に変えると、不規則状態から二つの規則状態へと安定な状態が変わります。</p>
+     <Equation name="order"/>
+    </template>
+   </template>
    <figure v-if="frame" class="potential">
     <figcaption>化学自由エネルギー密度（弾性項を除く）</figcaption>
     <svg viewBox="0 0 360 118" aria-label="f(v)">
@@ -217,30 +259,36 @@ const grain=computed(()=>{
    <a v-else href="https://nvlpubs.nist.gov/nistpubs/Legacy/IR/nistir5641.pdf">NIST · Antiphase boundaries</a>
   </template>
   <template v-else-if="mode==='crack'">
-   <code>f = [(1−d)² + 10⁻⁴] ∣∇u∣²/2 + (Gc/C)[w(d)/ℓ + ℓ∣∇d∣²]</code>
-   <code>{{p.law==='at1'?'AT1 · w(d) = d, C = 8/3':'AT2 · w(d) = d², C = 2'}}</code>
-   <p>モード III の面外せん断です。上下端の変位を全ステップの 70% まで増やし、以後は固定します。左右端は自由です。</p>
-   <p>各ステップで変位を10回反復緩和し、損傷 d が減らない方向に更新します。厳密な力学平衡や面内の引張破壊は扱いません。</p>
+   <p>面外せん断を受けた板では、切欠き先端にひずみが集中します。損傷 d が 0 から 1 に近づくと剛性が低下し、蓄えられた弾性エネルギーが解放されます。</p>
+   <p>一方、新しいき裂面を作るにはエネルギーが必要です。全エネルギー F は次の二つの密度の面積積分です。u は面外変位、Gc は破壊エネルギー、ℓ は損傷帯の幅を決める長さです。</p>
+   <Equation name="crack"/>
+   <Equation :name="p.law"/>
+   <p>変位を反復緩和した後、エネルギーを下げる方向にだけ損傷を進めます。除荷しても損傷は回復しません。</p>
+   <Equation name="damage"/>
+   <p>上下端を逆方向に動かし、全ステップの 70% で変位を固定します。各ステップで変位の緩和は10回です。面内の引張破壊は扱いません。</p>
    <a href="https://newfrac.github.io/fenicsx-fracture/notebooks/phase-field/phase-field.html">NewFrac · Gradient damage and brittle fracture</a>
   </template>
   <template v-else>
-   <code>h = φ²(3−2φ), μ = 2(c−0.12−0.88h)</code>
-   <code>f = Wφ²(1−φ)² + Δf h + μ²/4 + 0.325∣∇φ∣²</code>
-   <code>∂φ/∂t = −L δF/δφ, ∂c/∂t = M ∇²μ</code>
-   <p>Δf は溶解の駆動力です。上端の濃度を 0 に固定し、他の辺は流束ゼロです。電場・不動態皮膜・応力腐食は扱いません。</p>
+   <p>金属を φ が 1 の領域、電解液を 0 の領域とします。金属の溶解に伴って界面が後退し、溶け出した金属成分が電解液中を拡散します。</p>
+   <p>W は二つの状態を隔てる障壁、Δf は金属の溶解を促す駆動力です。濃度 c と局所平衡濃度の差から化学ポテンシャル μ を求めます。</p>
+   <Equation name="dissolution"/>
+   <p>自由エネルギー密度 f を積分した F から界面を動かし、化学ポテンシャルの勾配に応じて金属成分を輸送します。</p>
+   <Equation name="transport"/>
+   <p>上端の濃度を 0 に保つため、系外へ溶質が流出できます。ほかの辺は流束ゼロです。電場・不動態皮膜・応力腐食は扱いません。</p>
    <a href="https://www.nature.com/articles/s41524-018-0089-4">Phase-field model of pitting corrosion kinetics</a>
   </template>
-  <template v-if="p.elastic">
+  <template v-if="p.elastic&&p.elastic!=='off'">
    <h3>弾性エネルギーの扱い</h3>
-   <p>完全拘束では各点に Bq²/2 を加えます。周期緩和では等方・均質な二次元弾性体に対し、固有ひずみを q diag(1, −1) に比例すると仮定します。</p>
-   <code>δFₑₗ/δq = FFT⁻¹[B ((kₓ²−kᵧ²)/(kₓ²+kᵧ²))² FFT(q)]</code>
-   <p>一様成分は自由に緩和します。B はひずみ振幅を含む有効係数です。実材料の弾性定数テンソルは用いません。</p>
    <template v-if="p.layout">
     <p>粒番号の奇数と偶数に逆符号の固有ひずみを与える二群の例です。実測の結晶方位は使いません。</p>
-    <code>q = Σᵢ (−1)ⁱ⁺¹ h(ηᵢ)</code>
+    <Equation name="grainStrain"/>
    </template>
    <p v-else>q = {{mode==='order'?'η²':mode==='martensite'?'η':'x'}}</p>
+   <p v-if="p.elastic==='fixed'">完全拘束では局所的な固有ひずみを許さないため、各点で q の2乗に比例するエネルギーが加わります。</p>
+   <p v-else>周期緩和では等方・均質な弾性体を仮定し、波数空間で次の項を計算します。一様成分は自由に緩和します。B は固有ひずみの振幅を含む有効係数です。</p>
+   <Equation :name="p.elastic"/>
   </template>
+  <p class="hint">教育用の二次元モデルです。実材料の変態時間、破壊荷重、腐食速度の予測には使えません。</p>
  </article>
 </template>
 
@@ -267,6 +315,9 @@ canvas{width:100%;aspect-ratio:1;display:block;cursor:crosshair;image-rendering:
 .bins{display:flex;align-items:end;margin-top:8px}.bins div{flex:1;text-align:center}
 .bins b{display:block;background:var(--accent);margin:0 2px;border-radius:3px 3px 0 0}
 .bins small{display:block;border-top:1px solid var(--line)}
-.notes code{display:block;width:fit-content;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.9;margin:8px 0}
+.notes{max-width:800px;margin-inline:auto}
+.potential{margin-inline:auto}
+.notes :deep(mjx-container[display="true"]){margin:.75em 0!important}
+.notes .hint{margin:16px 0}
 @media(max-width:720px){.fields{gap:8px}.fields label{font-size:13px}.views{grid-template-columns:1fr}.timing{font-size:13px}.editor{padding:16px 12px}.reset{font-size:13px}}
 </style>

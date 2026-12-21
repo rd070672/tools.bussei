@@ -4,6 +4,7 @@ import {execFileSync} from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { defineConfig } from 'vitepress'
 import { mathRendering } from './math-cache.mjs'
+import { phaseEquations } from './phase-equations.mjs'
 import { toolCitations } from './tool-citations.mjs'
 import { fields as toolGroups, simulations } from './theme/tools/menu.mjs'
 
@@ -24,7 +25,7 @@ const cover = existsSync(new URL('../src/public/images/home-diffraction.webp', i
 export default defineConfig(withEnglish({
 
   base: '/',
-  vite:{define:{__TOOLS_EQUATIONS__:JSON.stringify(equations),__TOOLS_VERSION__:JSON.stringify(process.env.GITHUB_SHA?.slice(0,10)||execFileSync('git',['rev-parse','--short','HEAD'],{encoding:'utf8'}).trim())}},
+  vite:{define:{__PHASE_EQUATIONS__:JSON.stringify(phaseEquations()),__TOOLS_EQUATIONS__:JSON.stringify(equations),__TOOLS_VERSION__:JSON.stringify(process.env.GITHUB_SHA?.slice(0,10)||execFileSync('git',['rev-parse','--short','HEAD'],{encoding:'utf8'}).trim())}},
   lang: 'ja-JP',
   lastUpdated: true,
   sitemap: { hostname: siteOrigin },

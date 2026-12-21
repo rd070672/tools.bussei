@@ -205,6 +205,13 @@ function history(){
 .mode-row button[aria-pressed=true]{background:var(--vp-c-brand-3);color:var(--vp-c-white)}
 .mode-box .hint{margin:8px 0 0}
 .save-title{margin-top:20px}
+.physics-tool :deep(mjx-container[display="true"] > svg){max-width:100%;height:auto}
+.notes{max-width:800px;margin-inline:auto}
+@media(max-width:520px){
+ .notes :deep(table){display:table;table-layout:fixed;width:100%}
+ .notes :deep(:is(td,th)){padding:6px 4px;font-size:12px;overflow-wrap:anywhere}
+ .notes :deep(:is(td,th):first-child){width:42%}
+}
 @media(max-width:600px){.mode-row{display:grid;grid-template-columns:1fr 1fr}.mode-row button{padding:10px 2px;font-size:13px;overflow-wrap:anywhere}}
 .fields,.views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 label{font-size:14px;display:block;min-width:0}.fields input,.fields select{width:100%;margin-top:4px}

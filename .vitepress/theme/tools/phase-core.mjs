@@ -78,7 +78,7 @@ export function coefficients(p){
 // Four-connected precipitates on the periodic grid, thresholded at c=0.5.
 function clusters(x,neighbors){
  const seen=new Uint8Array(x.length),stack=[]
- let particles=0,sum=0
+ let particles=0,sum=0,largestArea=0
  for(let i=0;i<x.length;i++){
   if(seen[i]||x[i]<=0)continue
   stack.push(i);seen[i]=1
@@ -92,8 +92,9 @@ function clusters(x,neighbors){
    }
   }
   particles++;sum+=2*Math.sqrt(area/Math.PI)
+  largestArea=Math.max(largestArea,area)
  }
- return {particles,diameter:particles?sum/particles:0}
+ return {particles,diameter:particles?sum/particles:0,largestArea}
 }
 
 export function scalarModel(p,neighbors,rng){
@@ -111,6 +112,7 @@ export function scalarModel(p,neighbors,rng){
   mean+=x[i]
  }
  if(mode==='spinodal')for(let i=0;i<x.length;i++)x[i]+=(p.mean-.5)/.35-mean/x.length
+ const initial=sites.length?x.slice():null
 
  function evaluate(snapshot){
   let energy=0,strain=0,total=0,sq=0,amount=0
@@ -131,7 +133,10 @@ export function scalarModel(p,neighbors,rng){
    ...(sites.length?clusters(x,neighbors):{}),
    deviation:.35*Math.sqrt(Math.max(0,sq/size-m*m)),mean:.5+.35*m,rich:100*amount/size
   }:{amplitude:amount/size,meanEta:m}
-  return {fields:[conserved?x.map(v=>.5+.35*v):x,mu,force],metrics:{
+  const fields=[conserved?x.map(v=>.5+.35*v):x,mu]
+  if(initial)fields.push(x.map((v,i)=>.35*(v-initial[i])))
+  if(p.elastic!=='off')fields.push(force)
+  return {fields,metrics:{
    ...metrics,energy:(energy+strain)/size,elasticEnergy:strain/size}}
  }
  return {dt,frame:()=>evaluate(true),step(){
