@@ -1,63 +1,173 @@
-import {materials,isBulk} from './presets.mjs'
+import {materials,isBulk,conversion,limits} from './presets.mjs'
+
+import {pairParameters} from './forces.mjs'
+
+// Search for a nearly isotropic periodic cell. A rotated FCC cell with
+// a two-site basis gives finer control over N than cubic cells alone.
+function grids(p){
+ const planar=p.dim===2,simple=p.structure==='simple',bcc=p.structure==='bcc'
+ const cells=planar?simple?[[1,1,1,[[0,0,0]]]]:[[1,Math.sqrt(3),1,[[0,0,0],[.5,.5,0]]]]:
+  simple?[[1,1,1,[[0,0,0]]]]:bcc?[[...Array(3).fill(2/Math.sqrt(3)),[[0,0,0],[.5,.5,.5]]]]:
+  [[...Array(3).fill(Math.SQRT2),[[0,0,0],[0,.5,.5],[.5,0,.5],[.5,.5,0]]],
+   [1,1,Math.SQRT2,[[0,0,0],[.5,.5,.5]]]]
+ const d=p.spacing*(p.potential==='sc'?materials[p.material].a/Math.SQRT2:p.sigma*2**(1/6))
+ const span=2*Math.max(...pairParameters(p).map(a=>a.cut))/d
+ return cells.map(([a,b,c,basis])=>{
+  const nx=Math.floor(span/a)+1,ny=Math.floor(span/b)+1,nz=planar?1:Math.floor(span/c)+1
+  return {a,b,c,basis,nx,ny,nz}
+ })
+}
+export function minimumCount(p){
+ if(!isBulk(p.mode))return limits.count[1]
+ return Math.max(limits.count[1],Math.min(...grids(p).map(({nx,ny,nz,basis})=>nx*ny*nz*basis.length)))
+}
+function periodicGrid(p,d){
+ const planar=p.dim===2
+ let best
+ for(const {a,b,c,basis,nx,ny,nz} of grids(p)){
+  const limit=2.2*p.count**(1/p.dim)
+  for(let x=nx;x<=limit;x++)for(let y=ny;y<=limit;y++){
+   const z=planar?1:Math.max(nz,Math.ceil(p.count/(x*y*basis.length)))
+   const n=x*y*z*basis.length
+   if(n<p.count)continue
+   const sides=[x*a,y*b,z*c].slice(0,p.dim)
+   const score=n+p.count*.08*(Math.max(...sides)/Math.min(...sides)-1)**2
+   if(!best||best.score>score)best={x,y,z,a,b,c,basis,score}
+  }
+ }
+ const min=minimumCount(p)
+ if(p.count<min||!best)throw Error('周期境界に必要な最小原子数'+': '+min)
+ const {x,y,z,a,b,c,basis}=best,sites=[]
+ for(let i=0;i<x;i++)for(let j=0;j<y;j++)for(let k=0;k<z;k++)
+  for(const [u,v,w] of basis)sites.push([(i+u+.25)*a*d,(j+v+.25)*b*d,planar?0:(k+w+.25)*c*d])
+ return {sites,L:[x*a*d,y*b*d,z*c*d]}
+}
+
+// Centered, even number of close-packed layers. The y=0 plane lies
+// between layers in both triangular and FCC specimens.
+function crystal(dim,n,aspect=1,depth=1){
+ const planar=dim===2,h=planar?Math.sqrt(.75):Math.SQRT1_2
+ const side=(n*h/(aspect*depth))**(1/dim)
+ const half=[side*aspect/2,side/2,planar?0:side*depth/2]
+ const [nx,ny,nz]=half.map((v,i)=>Math.ceil(1.7*v/(i===1?h:1))+2)
+ const sites=[]
+ for(let y=-ny;y<ny;y++)for(let x=-nx;x<nx;x++)for(let z=planar?0:-nz;z<(planar?1:nz);z++){
+  const offset=(y&1)?.75:.25
+  sites.push([x+offset,(y+.5)*h,planar?0:z+offset])
+ }
+ return {sites,half}
+}
+function crop(sites,half,n){
+ const rank=([x,y,z])=>Math.max(Math.abs(x)/half[0],Math.abs(y)/half[1],Math.abs(z)/(half[2]||1))
+ // Break ties on a face from the center outwards.
+ return sites.map(r=>({r,score:rank(r),radius:r[0]**2+r[1]**2+r[2]**2}))
+  .sort((a,b)=>a.score-b.score||a.radius-b.radius).slice(0,n).map(a=>a.r)
+}
+const bounds=(points,k)=>{
+ const axis=points.map(r=>r[k])
+ return [Math.min(...axis),Math.max(...axis)]
+}
+function bicrystal(dim,count,angle){
+ const {sites,half}=crystal(dim,count),a=angle*Math.PI/360,left=[],both=[]
+ for(const sign of [-1,1])for(const [x,y,z] of sites){
+  const u=x*Math.cos(a)-sign*y*Math.sin(a),v=sign*x*Math.sin(a)+y*Math.cos(a)
+  if(sign<0?u>=0:u<0)continue
+  if(sign<0&&u>-1)left.push([u,v,z])
+  if(sign>0&&u<1&&left.some(([i,j,k])=>(u-i)**2+(v-j)**2+(z-k)**2<.89**2))continue
+  both.push([u,v,z])
+ }
+ return crop(both,half,count)
+}
+function sphere(dim,n){
+ const {sites}=crystal(dim,n)
+ const sq=([x,y,z])=>x*x+y*y+z*z
+ return sites.sort((a,b)=>sq(a)-sq(b)).slice(0,n)
+}
+
+// Spread incomplete layers across the slab edges so both the grip
+// and the contact surface are populated even at odd atom counts.
+function slab(dim,n,aspect){
+ const {sites,half}=crystal(dim,n,aspect,1.6)
+ const h=dim===2?Math.sqrt(.75):Math.SQRT1_2
+ const layers=Math.max(2,Math.round(2*half[1]/h))
+ const rows=Array.from({length:layers},()=>[])
+ for(const r of sites){
+  const i=Math.round(r[1]/h-.5)+Math.floor(layers/2)
+  if(rows[i])rows[i].push(r)
+ }
+ return rows.flatMap((row,i)=>crop(row,[half[0],Infinity,half[2]],Math.floor(n/layers)+Number(i<n%layers)))
+}
 
 export function structure(p,random){
- const {mode,dim,size,material}=p,m=materials[material],periodic=isBulk(mode)
+ const {mode,dim,count,material}=p,m=materials[material],periodic=isBulk(mode)
  const spacing=p.spacing*(p.potential==='sc'?m.a/Math.SQRT2:p.sigma*2**(1/6))
- const simple=p.structure==='simple',bcc=p.structure==='bcc'
- const points=[],basis=simple?[[0,0,0]]:bcc?[[0,0,0],[.5,.5,.5]]:
-  [[0,0,0],[0,.5,.5],[.5,0,.5],[.5,.5,0]]
- const nx=dim===3?size:size*3,ny=dim===3?size:size*4,nz=dim===3?size:1
- const dx=dim===2||simple?spacing:bcc?2*spacing/Math.sqrt(3):Math.SQRT2*spacing
- const dy=dim===2&&!simple?dx*Math.sqrt(.75):dx
- let L=[nx*dx,ny*dy,nz*dx]
- for(let x=0;x<nx;x++)for(let y=0;y<ny;y++)for(let z=0;z<nz;z++){
-  if(dim===2)points.push([(x+.25+(simple?0:.5*(y%2)))*dx,(y+.5)*dy,0])
-  else for(const [u,v,w] of basis)points.push([(x+u+.25)*dx,(y+v+.25)*dy,(z+w+.25)*dx])
- }
  const atoms=[],groups=[]
+ let L,vacancies=0,midplane,flightSteps=0
  const add=(r,g=0)=>{atoms.push(r);groups.push(g)}
- // group 1: stationary grip or base, 2: driven grip, 3: deposited atoms,
- // 4/5: hot/cold baths. All other atoms move freely.
- if(mode==='boundary'){
-  const a=p.angle*Math.PI/360,left=[]
-  // Cut at the same plane on both sides. Reject only cross-boundary
-  // overlaps rather than deleting an entire strip of lattice sites.
-  for(const sign of [-1,1])for(const [x,y,z] of points){
-   const X=x-L[0]/2,Y=y-L[1]/2
-   const u=X*Math.cos(a)-sign*Y*Math.sin(a),v=sign*X*Math.sin(a)+Y*Math.cos(a)
-   if(sign<0?u>=0:u<0)continue
-   if(sign<0&&u>-spacing)left.push([u,v,z])
-   if(sign>0&&u<spacing&&left.some(([i,j,k])=>(u-i)**2+(v-j)**2+(z-k)**2<(.89*spacing)**2))continue
-   add([u+L[0]/2,v+L[1]/2,z])
-  }
+ // 1 = fixed, 2 = driven, 3 = incident. Free specimens use spacing units
+ // until the final bounding box is known.
+ if(periodic){
+  const grid=periodicGrid(p,spacing)
+  L=grid.L
+  vacancies=grid.sites.length-count
+  for(let i=0;i<vacancies;i++)grid.sites.splice(Math.floor(random()*grid.sites.length),1)
+  for(const r of grid.sites)add(r)
+ }else if(mode==='boundary'){
+  for(const r of bicrystal(dim,count,p.angle))add(r)
  }else if(mode==='nano'){
-  const center=L.map(v=>v/2),radius=.46*Math.min(L[0],L[1])
-  const part=points.filter(r=>r.reduce((s,x,k)=>s+(k<dim?(x-center[k])**2:0),0)<radius*radius)
-  const extent=Math.max(...part.map(r=>r[0]))-Math.min(...part.map(r=>r[0]))
-  for(const r of part)add(r)
-  if(p.shape==='pair'){
-   for(const [x,y,z] of part)add([x+extent+p.gap*spacing,y,z])
-   L[0]+=extent+p.gap*spacing
+  const first=p.shape==='pair'?Math.ceil(count/2):count
+  for(const r of sphere(dim,first))add(r)
+  if(first<count){
+   const other=sphere(dim,count-first),shift=bounds(atoms,0)[1]+p.gap-bounds(other,0)[0]
+   for(const [x,y,z] of other)add([x+shift,y,z])
   }
  }else if(mode==='film'||mode==='friction'){
-  const half=L[1]/2,base=points.filter(r=>r[1]<half)
-  const bottom=Math.min(...base.map(r=>r[1])),top=Math.max(...base.map(r=>r[1]))
-  for(const r of base)add(r,r[1]<bottom+.4*spacing?1:0)
-  if(mode==='friction'){
-   for(const [x,y,z] of base)add([x,y+top-bottom+p.gap*spacing,z],y>top-.4*spacing?2:0)
+  const film=mode==='film',n=film?count:Math.ceil(count/2)
+  const base=slab(dim,n,film?2.8:2)
+  const [bottom,top]=bounds(base,1)
+  for(const r of base)add(r,r[1]===bottom?1:0)
+  if(!film){
+   const upper=slab(dim,count-n,2),[lo,hi]=bounds(upper,1)
+   for(const [x,y,z] of upper)add([x,top+p.gap+y-lo,z],y===hi?2:0)
   }else{
-   const layer=base.filter(r=>r[1]===top)
-   for(const [x,,z] of layer)if(random()<.68)add([x+(random()-.5)*.2*spacing,top+spacing*(2.3+random()*2),z],3)
-   if(!groups.includes(3))add([L[0]/2,top+spacing*3,L[2]/2*(dim===3?1:0)],3)
+   const [x0,x1]=bounds(base,0),[z0,z1]=bounds(base,2)
+   const nx=Math.max(1,Math.floor((x1-x0)/1.5)),nz=Math.max(1,Math.floor((z1-z0)/1.5))
+   let remaining=p.incident
+   for(let row=0;remaining>0;row++){
+    const slots=Array.from({length:nx*nz},(_,i)=>i)
+    while(slots.length&&remaining){
+     const j=slots.splice(Math.floor(random()*slots.length),1)[0]
+     const pos=(i,n,a,b)=>a+(i+.35+.3*random())*(b-a)/n
+     add([pos(j%nx,nx,x0,x1),top+2.8+row*1.8+.5*random(),pos(Math.floor(j/nx),nz,z0,z1)],3)
+     remaining--
+    }
+   }
+   const distance=(bounds(atoms,1)[1]-top)*spacing
+   flightSteps=Math.ceil(distance/(p.dt*Math.sqrt(2*p.impact*conversion/m.mass)))
   }
  }else{
-  const pool=points.slice()
-  if(mode==='defect'||mode==='diffusion')
-   for(let i=0;i<p.vacancies;i++)pool.splice(Math.floor(random()*pool.length),1)
-  for(const r of pool){
-   const end=r[0]<dx?1:r[0]>L[0]-dx?2:0
-   add(r,mode==='strain'?end:mode==='heat'&&end?end+3:0)
+  const crack=mode==='crack',axis=crack?1:0
+  const {sites,half}=crystal(dim,count,crack?1.55:1.25,crack?.55:1)
+  let pool=sites
+  if(crack){
+   // Remove two triangular or four FCC layers, leaving a traction-free slit.
+   const width=dim===2?1:1.1
+   const tip=half[0]*(2*p.notch/100-1)
+   pool=sites.filter(([x,y])=>x>=tip||Math.abs(y)>width)
   }
+  const slab=crop(pool,half,count),[lo,hi]=bounds(slab,axis)
+  for(const r of slab)add(r,r[axis]<lo+.99?1:r[axis]>hi-.99?2:0)
+ }
+ if(!periodic){
+  L=[0,0,0]
+  for(let k=0;k<dim;k++){
+   let [lo,hi]=bounds(atoms,k)
+   if(mode==='boundary'&&k===0){hi=Math.max(-lo,hi);lo=-hi}
+   if(mode==='crack'&&k===1)midplane=(.5-lo)*spacing
+   L[k]=(hi-lo+1)*spacing
+   for(const r of atoms)r[k]=(r[k]-lo+.5)*spacing
+  }
+  if(dim===2)L[2]=spacing
  }
  const n=atoms.length,types=new Uint8Array(n),indices=Array.from(types,(_,i)=>i)
  if(m.frac)for(let i=0;i<Math.round(n*p.frac/100);i++){
@@ -66,5 +176,5 @@ export function structure(p,random){
   types[indices[i]]=1
  }
  const masses=Float64Array.from(types,t=>m.mass*(t?p.massRatio:1))
- return {n,types,masses,groups:Uint8Array.from(groups),r:Float64Array.from(atoms.flat()),L,spacing,periodic}
+ return {n,flightSteps,vacancies,midplane,types,masses,groups:Uint8Array.from(groups),r:Float64Array.from(atoms.flat()),L,spacing,periodic}
 }

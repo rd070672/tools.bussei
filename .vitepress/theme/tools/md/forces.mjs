@@ -28,7 +28,7 @@ export function pairValue(r,pair){
 
 // Verlet neighbor list. Rebuild before any atom moves by half the skin,
 // and on every change of cell. Positions are kept unwrapped throughout.
-export function forces(p,types,periodic){
+export function forces(p,types,periodic,side=null){
  const pairs=pairParameters(p),m=materials[p.material],sc=p.potential==='sc'
  const cutoff=Math.max(...pairs.map(a=>a.cut)),skin=.4*pairs[0].sigma
  const n=types.length,ref=new Float64Array(3*n)
@@ -51,7 +51,7 @@ export function forces(p,types,periodic){
   if(sc&&(!bonds||bonds.length<list.length*3.5))bonds=new Float64Array(list.length*4)
  }
  function compute(r,L){
-  if(periodic&&L.slice(0,p.dim).some(x=>x<=2*cutoff))throw Error('セルが小さすぎます。反復数か原子間隔を増やしてください。')
+  if(periodic&&L.slice(0,p.dim).some(x=>x<=2*cutoff))throw Error('セルが小さすぎます。原子数か原子間隔を増やしてください。')
   nearby(r,L)
   const force=new Float64Array(3*n),atomEnergy=new Float64Array(n)
   const density=sc?new Float64Array(n):null
@@ -76,8 +76,9 @@ export function forces(p,types,periodic){
    if(dist<1.38*pairs[0].sigma){total++;if(types[i]===types[j])like++}
    if(!sc){
     const [u,g]=pairValue(dist,pair)
-    atomEnergy[i]+=u/2;atomEnergy[j]+=u/2
-    add(i,j,x,y,z,-g/dist)
+    const factor=side&&side[i]!==side[j]?p.cohesion:1
+    atomEnergy[i]+=factor*u/2;atomEnergy[j]+=factor*u/2
+    add(i,j,x,y,z,-factor*g/dist)
    }else{
     // Sutton–Chen 9-6 with a smooth cutoff on both repulsion and density.
     const b=m.a/dist,t=Math.max(0,(dist/m.a-1.5)*4),s=1-t*t*(3-2*t),ds=24*t*(t-1)/m.a

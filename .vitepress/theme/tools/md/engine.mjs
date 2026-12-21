@@ -10,21 +10,41 @@ function stream(seed){
   return ((t^(t>>>14))>>>0)/4294967296
  }
 }
+// Track the connected loss of original nearest neighbors across the
+// initial slit plane. A surviving pair arrests the estimate at that x.
+function front(r,plane,d){
+ const pairs=[]
+ for(let i=0;i<r.length;i+=3)if(r[i+1]<plane&&r[i+1]>plane-d)
+  for(let j=0;j<r.length;j+=3)if(r[j+1]>plane&&r[j+1]<plane+d){
+   if(Math.hypot(r[i]-r[j],r[i+1]-r[j+1],r[i+2]-r[j+2])<1.01*d)
+    pairs.push({i,j,x:.5*(r[i]+r[j])})
+  }
+ pairs.sort((a,b)=>a.x-b.x)
+ return ()=>{
+  if(!pairs.length)return 0
+  const intact=pairs.find(({i,j})=>Math.hypot(r[i]-r[j],r[i+1]-r[j+1],r[i+2]-r[j+2])<=1.5*d)
+  return (intact?.x??pairs.at(-1).x+.5*d)-pairs[0].x
+ }
+}
+
 export function simulation(p){
  validate(p)
  const random=stream(p.seed),normal=()=>Math.sqrt(-2*Math.log(1-random()))*Math.cos(2*Math.PI*random())
  const sys=structure(p,random)
  const {n,types,masses,groups,r,L,periodic,spacing}=sys,{dim,mode,ensemble,dt}=p
- const potential=forces(p,types,periodic),v=new Float64Array(r.length)
+ const side=mode==='crack'?Uint8Array.from(types,(_,i)=>Number(r[i*3+1]>sys.midplane)):null
+ const potential=forces(p,types,periodic,side),v=new Float64Array(r.length)
  const moving=Array.from(types,(_,i)=>i).filter(i=>groups[i]!==1&&groups[i]!==2)
  const volume=()=>L[0]*L[1]*(dim===3?L[2]:1)
  const mass=moving.reduce((s,i)=>s+masses[i],0)
+ const crack=mode==='crack',gripAxis=crack?1:0,driveAxis=crack||mode==='strain'&&p.loading==='shear'?1:0
+ const advanceFront=crack?front(r,sys.midplane,spacing):null
  const gripCenter=id=>{
   let x=0,count=0
-  groups.forEach((g,i)=>{if(g===id){x+=r[3*i];count++}})
+  groups.forEach((g,i)=>{if(g===id){x+=r[3*i+gripAxis];count++}})
   return x/count
  }
- const gauge=mode==='strain'?gripCenter(2)-gripCenter(1):0
+ const gauge=crack||mode==='strain'?gripCenter(2)-gripCenter(1):0
  const initial=r.slice(),box=L.slice(),units=pressureUnits(dim)
  let state=potential.compute(r,L),step=0,accepted=0,trials=0
  function removeDrift(){
@@ -48,7 +68,7 @@ export function simulation(p){
   if(groups[i]===3)v[i*3+1]=-Math.sqrt(2*p.impact*conversion/masses[i])
   if(groups[i]===2){
    if(mode==='friction')v[3*i]=p.slide*1e-5
-   else v[3*i+(p.loading==='shear'?1:0)]=(p.loading==='compression'?-1:1)*p.strain*gauge/(p.steps*p.dt)
+   else v[3*i+driveAxis]=(p.loading==='compression'?-1:1)*p.strain*gauge/(p.steps*p.dt)
   }
  }
  function kick(){
@@ -65,8 +85,8 @@ export function simulation(p){
   const targets=thermals(p,step/p.steps)
   if(!targets.length)return
   for(const i of moving){
-   if(groups[i]===3||mode==='heat'&&!groups[i])continue
-   const temp=targets[groups[i]===5?1:0]
+   if(groups[i]===3)continue
+   const temp=targets[0]
    const sd=Math.sqrt((1-damping*damping)*conversion*kb*temp/masses[i])
    for(let j=3*i;j<3*i+dim;j++)v[j]=v[j]*damping+sd*normal()
   }
@@ -106,7 +126,7 @@ export function simulation(p){
   const internal=Math.max(0,energy-.5*mass*meanV.reduce((s,x)=>s+x*x,0)/conversion)
   const temperature=2*internal/((moving.length-1)*dim*kb)
   const speed=new Float64Array(n),disp=new Float64Array(n)
-  let msd=0,force=0,hot=0,cold=0,nh=0,nc=0
+  let msd=0,force=0
   for(let i=0;i<n;i++){
    let sq=0,s=0
    for(let k=0;k<dim;k++){
@@ -115,9 +135,7 @@ export function simulation(p){
     s+=(v[j]-meanV[k])**2
    }
    disp[i]=Math.sqrt(sq);speed[i]=Math.sqrt(s)*1e5
-   if(groups[i]===2)force-=state.force[3*i+(mode==='strain'&&p.loading==='shear'?1:0)]
-   if(groups[i]===4){hot+=kineticByAtom[i];nh++}
-   if(groups[i]===5){cold+=kineticByAtom[i];nc++}
+   if(groups[i]===2)force-=state.force[3*i+driveAxis]
   }
   for(const i of moving)msd+=disp[i]**2
   const stats={temperature,kinetic:energy/n,potential:state.potential/n,total:(energy+state.potential)/n,msd:msd/moving.length}
@@ -126,18 +144,18 @@ export function simulation(p){
    stats.volume=volume()
   }
   if(ensemble==='NPT')stats.acceptance=trials?100*accepted/trials:0
-  if(mode==='strain'){
+  if(mode==='strain'||crack){
+   if(crack)stats.advance=advanceFront()
    stats.strain=(p.loading==='compression'?-1:1)*p.strain*step/p.steps
-   stats.stress=force*units/(box[1]*(dim===3?box[2]:1))
+   stats.stress=force*units/(box[1-gripAxis]*(dim===3?box[2]:1))
   }
   if(mode==='friction')stats.force=force*1.602176634
-  if(mode==='heat'){stats.left=2*hot/(dim*kb*nh);stats.right=2*cold/(dim*kb*nc)}
-  if(mode==='separation'||mode==='glass')stats.like=100*state.like
+  if(p.frac>0)stats.like=100*state.like
   const [target]=thermals(p,step/p.steps)
-  if(target!=null&&mode!=='heat')stats.target=target
+  if(target!=null)stats.target=target
   if(!Object.values(stats).every(Number.isFinite)||temperature>1e6)throw Error('計算が不安定です。時間刻みを小さくしてください。')
   return {step,time:step*dt/1000,stats,r:r.slice(),L:L.slice(),speed,disp,atomEnergy:state.atomEnergy.slice(),velocities:v.slice()}
  }
  return {frame,advance(count){for(let i=0;i<count;i++)tick()},
-  meta:{types,groups,masses,spacing,periodic,cutoff:potential.cutoff}}
+  meta:{flightSteps:sys.flightSteps,vacancies:sys.vacancies,types,groups,masses,spacing,periodic,cutoff:potential.cutoff}}
 }

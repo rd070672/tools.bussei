@@ -21,11 +21,13 @@ function fields(){
 }
 function kind(el){return el.type==='select-one'?'s':el.type==='checkbox'?'c':el.type==='radio'?'r':'n'}
 function value(el){return kind(el)==='s'?el.selectedIndex:kind(el)==='n'?el.value:Number(el.checked)}
+// Reject incompatible positional links before applying any values.
+const settingsVersion=()=>Number(document.querySelector('.physics-tool [data-conditions]')?.dataset.settingsVersion||1)
 function state(){
  const cells=fields().map(el=>[kind(el),value(el)])
  if(!cells.length||cells.length>120||cells.some(([type,v])=>type==='n'&&!numeric(v)))throw Error()
  const url=new URL(location.href)
- url.hash='settings='+encodeURIComponent(JSON.stringify([1,cells]))
+ url.hash='settings='+encodeURIComponent(JSON.stringify([settingsVersion(),cells]))
  if(url.href.length>7800)throw Error()
  return url.href
 }
@@ -35,7 +37,7 @@ async function restore(){
  try{
   if(location.hash.length>7900)throw Error()
   const [schema,cells]=JSON.parse(decodeURIComponent(location.hash.slice(10)))
-  if(schema!==1||!Array.isArray(cells)||!cells.length||cells.length>120)throw Error()
+  if(schema!==settingsVersion()||!Array.isArray(cells)||!cells.length||cells.length>120)throw Error()
   // The original solidification form had no mode, optional advanced
   // inputs and a playback slider. Keep previously shared links usable.
   const legacySolid=route.path.split('/').at(-1)==='phase-field'&&cells[0]?.[0]==='s'&&cells[1]?.[0]==='n'

@@ -6,27 +6,24 @@ import Trajectory from '../Trajectory.vue'
 import Atoms from './Atoms.vue'
 import Plot from './Plot.vue'
 import {modes,materials,potentials,defaults,choices,ensembles,limits,options,controls,cycle,isBulk} from './presets.mjs'
+import {minimumCount} from './structure.mjs'
 import {simulation} from './engine.mjs'
 import {name,potentialCurve,radial,speedDistribution} from './observables.mjs'
 import {download,inspection,xyz,dump,canExportInput,lammps} from './outputs.mjs'
 import {csv} from '../analysis.mjs'
 
-const p=ref(defaults()),keys=Object.keys(modes),active=ref('motion'),expanded=ref(false)
+const p=ref(defaults()),keys=Object.keys(modes),active=ref('motion')
 const analysis=computed(()=>active.value==='analysis'),bulk=computed(()=>isBulk(p.value.mode))
 const fields=computed(()=>controls(p.value)),mat=computed(()=>materials[p.value.material])
-const targetNames={NVE:'NVE',NVT:'NVT · Langevin',NPT:'NPT · Langevin + MC',baths:'高温浴・低温浴'}
+const countMin=computed(()=>minimumCount(p.value))
+const targetNames={NVE:'NVE',NVT:'NVT · Langevin',NPT:'NPT · Langevin + MC'}
 const hints={
- motion:'目標温度を変え、速さの分布と結晶の振動を比べます。',
- melt:'初期温度から保持温度まで加熱し、保持後に目標温度まで冷却します。',
- diffusion:'原子を選び、軌跡と平均二乗変位を調べます。空孔数を変えて比較できます。',
- glass:'高温で混合してから冷却します。冷却時間と組成が最終構造に及ぼす影響を比べます。',
+ motion:'温度履歴と材料系を選び、融解・凝固、拡散や急冷後の構造を調べます。',
+ crack:'左端に切欠きを設け、下端を固定して上端を引き上げます。き裂の開口と反力の変化を比べます。',
  strain:'左端を固定し、右端に変位を与えます。ひずみと端部の反力から公称応力を調べます。',
- defect:'格子点から指定数の原子を取り除き、空孔周辺の変位とエネルギーを観察します。',
  boundary:'二つの結晶を逆方向に回転させて接合します。方位差による粒界構造の変化を観察します。',
- separation:'異種原子間の引力を変え、同種近接対の割合が増える条件を探します。',
  nano:'自由表面を持つ粒子を加熱します。2粒子の接触部がどのようにつながるか観察します。',
  film:'基板に向けて原子を一度に入射させ、付着と跳ね返りを比較します。',
- heat:'目標温度を両端の平均とし、左右の温度差を設定します。中央部は熱浴につなぎません。',
  friction:'下端を固定して上端を横に動かします。接触部のすべりと駆動力を観察します。'
 }
 const frames=shallowRef([]),meta=shallowRef(null),pos=ref(0),busy=ref(false),playing=ref(false),error=ref('')
@@ -42,7 +39,7 @@ const speeds=computed(()=>speedDistribution(frame.value,p.value,meta.value))
 const curve=computed(()=>potentialCurve(p.value,which.value))
 const fmt=v=>Number(v.toPrecision(5))
 const pressureLabel=computed(()=>p.value.dim===2?'目標圧力 (N/m)':limits.pressure[0])
-const dynamic=computed(()=>cycle(p.value.mode)&&p.value.ensemble!=='NVE')
+const dynamic=computed(()=>cycle(p.value))
 const averages=computed(()=>{
  const last=frames.value.slice(Math.ceil(frames.value.length/2))
  const mean=k=>fmt(last.reduce((sum,f)=>sum+f.stats[k],0)/last.length)
@@ -51,8 +48,6 @@ const averages=computed(()=>{
 function lattice(){
  const a=p.value
  if(a.dim===2&&a.structure==='bcc')a.structure='close'
- if(a.dim===3&&a.structure==='simple')a.size=Math.max(a.size,6)
- if(a.dim===3&&a.structure==='bcc')a.size=Math.max(a.size,5)
 }
 const urlMode=()=>new URL(location.href).searchParams.get('mode')
 let worker,timer
@@ -66,7 +61,7 @@ function preview(){
   const model=simulation({...p.value})
   meta.value=model.meta
   frames.value=[model.frame()]
-  metric.value=({melt:'potential',diffusion:'msd',glass:'potential',strain:'stress',defect:'potential',boundary:'potential',separation:'like',nano:'potential',film:'potential',heat:'left',friction:'force'})[p.value.mode]||'temperature'
+  metric.value=({strain:'stress',crack:'advance',boundary:'potential',nano:'potential',film:'potential',friction:'force'})[p.value.mode]||'temperature'
  }catch(e){frames.value=[];meta.value=null;error.value=e.message}
 }
 watch(p,preview,{deep:true,immediate:true})
@@ -74,7 +69,6 @@ function change(key){
  if(key===active.value)return
  stop();active.value=key
  if(key!=='analysis'&&p.value.mode!==key){p.value=defaults(key);reference.value=null}
- if(keys.indexOf(key)>=5)expanded.value=true
  if(typeof window!=='undefined'&&urlMode()!==key){
   const url=new URL(location.href)
   url.searchParams.set('mode',key)
@@ -85,6 +79,11 @@ function change(key){
 onMounted(()=>{
  const key=urlMode()
  if(key==='analysis'||Object.hasOwn(modes,key))change(key)
+ else if(key==='melt'||key==='glass'){
+  p.value=defaults('motion',key==='glass'?'KA':'Ar')
+  p.value.schedule='ramp'
+  if(key==='glass')p.value.initial=p.value.hot
+ }else if(key==='diffusion')p.value.initial=p.value.target=Math.round(p.value.hot*.84)
 })
 onBeforeUnmount(stop)
 function reset(){
@@ -144,18 +143,14 @@ function save(kind){
     <button :aria-pressed="!analysis" @click="change(p.mode)">MDシミュレーション</button>
     <button :aria-pressed="analysis" @click="change('analysis')">軌跡ファイル解析</button>
    </div>
-   <div data-conditions>
+   <div data-conditions data-settings-version="2">
     <select class="hidden" tabindex="-1" aria-hidden="true" aria-label="現象" :value="active" @change="change($event.target.value)">
      <option v-for="(item,k) in modes" :value="k" :key="k">{{item[0]}}</option>
      <option value="analysis">軌跡ファイル解析</option>
     </select>
     <template v-if="!analysis">
      <div class="modes">
-      <button v-for="k in keys.slice(0,5)" :key="k" :aria-pressed="active===k" @click="change(k)">{{modes[k][0]}}</button>
-      <button class="more" :aria-expanded="expanded" aria-controls="more-md" @click="expanded=!expanded"><span>{{expanded?'閉じる':'さらに開く'}}</span> {{expanded?'−':'＋'}}</button>
-     </div>
-     <div id="more-md" v-show="expanded" class="modes">
-      <button v-for="k in keys.slice(5)" :key="k" :aria-pressed="active===k" @click="change(k)">{{modes[k][0]}}</button>
+      <button v-for="k in keys" :key="k" :aria-pressed="active===k" @click="change(k)">{{modes[k][0]}}</button>
      </div>
      <div class="workbench">
       <section class="editor">
@@ -170,19 +165,23 @@ function save(kind){
         <label>原子間ポテンシャル<select name="potential" v-model="p.potential"><option v-for="k in choices(p.material)" :value="k" :key="k">{{potentials[k]}}</option></select></label>
         <label>アンサンブル・熱浴<select name="ensemble" v-model="p.ensemble"><option v-for="k in ensembles(p.mode)" :key="k" :value="k">{{!bulk&&k==='NVE'?'熱浴なし':!bulk&&k==='NVT'?'Langevin 熱浴':targetNames[k]}}</option></select></label>
        </div>
-       <template v-for="(group,i) in [fields.slice(0,fields.indexOf('size')),fields.slice(fields.indexOf('size'))]" :key="i">
+       <template v-for="(group,i) in [fields.slice(0,fields.indexOf('seed')),fields.slice(fields.indexOf('seed'))]" :key="i">
         <component :is="i?'details':'div'">
          <summary v-if="i">原子配置・ポテンシャルの詳細</summary>
          <div class="fields">
-          <label v-for="k in group" :key="k">{{k==='pressure'?pressureLabel:limits[k][0]}}
+          <label v-for="k in group" :key="k"><span><span>{{k==='pressure'?pressureLabel:k==='count'&&p.mode==='film'?'基板原子数':limits[k][0]}}</span>
+           <small v-if="k==='count'||k==='incident'||k==='steps'">{{k==='count'?countMin:limits[k][1]}} – {{limits[k][2]}}</small></span>
            <select v-if="options[k]" :name="k" v-model="p[k]" @change="lattice">
             <option v-for="(s,v) in options[k]" :key="v" :value="k==='dim'?Number(v):v" :disabled="v==='bcc'&&p.dim===2">{{s}}</option>
            </select>
-           <input v-else :name="k" type="number" :min="limits[k][1]" :max="limits[k][2]" :step="limits[k][3]" v-model.number="p[k]">
+           <input v-else :name="k" type="number" :min="k==='count'?countMin:limits[k][1]" :max="limits[k][2]" :step="limits[k][3]" v-model.number="p[k]">
           </label>
          </div>
         </component>
        </template>
+       <p class="hint" v-if="meta?.flightSteps>p.steps"><span>最後の原子が等速で基板に届くまでの目安（ステップ）</span>　{{meta.flightSteps}}</p>
+       <p class="hint" v-if="meta?.vacancies"><span>周期セルの空孔数</span>　{{meta.vacancies}} / {{meta.types.length+meta.vacancies}} <span>格子点</span></p>
+       <p class="hint" v-if="p.mode==='crack'&&p.potential!=='sc'">1 で均質な結晶、1 未満で中央の界面を弱くします。</p>
        <p class="hint" v-if="p.ensemble==='NVE'">{{bulk?'熱浴を使わず、初期速度を初期温度から設定します。':'熱浴なし。外部から仕事が加わる場合はエネルギーが変化します。'}}</p>
        <p class="hint" v-else-if="p.ensemble==='NPT'">10ステップごとにセルの等方的な伸縮を試みます。瞬間圧力は変動するため、平衡化後の時間平均で比較してください。</p>
        <p class="hint" v-if="dynamic">加熱・保持・冷却の順に温度を制御します。加熱には残りの時間を使います。</p>
@@ -228,7 +227,7 @@ function save(kind){
       <small v-if="compare">破線は保存した条件 · {{reference.label}}</small>
       <small v-else-if="overlay">破線は目標温度です。</small>
      </section>
-     <section v-if="p.mode==='strain'">
+     <section v-if="p.mode==='strain'||p.mode==='crack'">
       <h3>{{name('stress',p.dim)}}</h3>
       <Plot :points="frames.map(f=>[f.stats.strain,f.stats.stress])" :index="pos" :axis="name('strain',p.dim)"/>
      </section>
@@ -282,7 +281,7 @@ function save(kind){
 .tabs [aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
 .modes button,.graphs button,.save button,.timing button{padding:9px 11px;border-radius:8px;font-size:14px;font-weight:600;background:var(--vp-c-brand-soft);color:var(--accent)}
 .modes button{background:var(--vp-c-bg-soft);color:var(--vp-c-text-1);flex:1;white-space:normal;line-height:1.45;min-width:104px}
-.modes .more,.modes button:hover{color:var(--accent);background:var(--vp-c-brand-soft)}
+.modes button:hover{color:var(--accent);background:var(--vp-c-brand-soft)}
 .modes [aria-pressed=true],.save .inspect{color:white;background:var(--vp-c-brand-3)}
 .workbench{margin:20px 0;grid-template-columns:1fr 1.15fr}
 .link,summary{color:var(--accent);cursor:pointer;font-size:14px;font-weight:600}
@@ -290,6 +289,7 @@ summary{margin:12px 0}.intro,.save p,.meta,.timing{font-size:14px;line-height:1.
 .fields,.graphs,.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}
 .fields{margin-bottom:6px}.wide{grid-column:1/-1}
 label{display:flex;flex-direction:column;justify-content:flex-end;min-width:0;font-size:14px}
+.fields small{display:inline-block;margin-left:5px;font-size:12px;color:var(--muted);line-height:1.3}
 label select,label input{margin-top:4px}.bar{margin-bottom:12px}.timing{align-items:center}
 .timing input{min-width:85px;flex:1;padding:0;accent-color:var(--accent)}.metrics>div{padding:8px 0;border-top:1px solid var(--line)}
 .metrics span,.graphs small{display:block;font-size:13px;color:var(--muted)}
@@ -298,11 +298,12 @@ label select,label input{margin-top:4px}.bar{margin-bottom:12px}.timing{align-it
 .graphs section,.save{border:1px solid var(--line);border-radius:12px;padding:20px;min-width:0}
 .save h2,.graphs h3{font-size:16px;font-weight:650;margin-bottom:8px}
 .save .inspect{margin-top:10px}
-.graphs .bar select{width:auto}.notes{max-width:820px;margin-inline:auto}
+.graphs .bar select{width:auto}.notes{width:100%;max-width:none}
 .notes :deep(mjx-container[display=true]>svg){height:auto;max-width:100%}
 @media(max-width:767px){
  .tabs button{padding:9px 3px;flex:1;font-size:14px}
  .modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .modes button:last-child{grid-column:1/-1}
  .modes button{padding:10px 4px;font-size:13px;overflow-wrap:anywhere}
  .workbench,.graphs{grid-template-columns:1fr}.graphs section,.save,.editor,.answers{padding:15px 12px}
  .fields{gap:6px 8px}.fields label,.meta,.timing{font-size:13px}.fields select{font-size:14px}

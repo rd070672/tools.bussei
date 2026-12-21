@@ -29,7 +29,7 @@ export function dump(meta,frames){
  }).join('\n')+'\n'
 }
 export function canExportInput(p,meta){
- return p.dim===3&&meta.periodic&&p.potential!=='sc'&&p.ensemble!=='NPT'&&(!cycle(p.mode)||p.ensemble==='NVE')
+ return p.dim===3&&meta.periodic&&p.potential!=='sc'&&p.ensemble!=='NPT'&&!cycle(p)
 }
 export function lammps(p,meta,first){
  if(!canExportInput(p,meta))throw Error('Incompatible settings')

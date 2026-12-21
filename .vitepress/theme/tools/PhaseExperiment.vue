@@ -315,7 +315,7 @@ canvas{width:100%;aspect-ratio:1;display:block;cursor:crosshair;image-rendering:
 .bins{display:flex;align-items:end;margin-top:8px}.bins div{flex:1;text-align:center}
 .bins b{display:block;background:var(--accent);margin:0 2px;border-radius:3px 3px 0 0}
 .bins small{display:block;border-top:1px solid var(--line)}
-.notes{max-width:800px;margin-inline:auto}
+.notes{width:100%;max-width:none}
 .potential{margin-inline:auto}
 .notes :deep(mjx-container[display="true"]){margin:.75em 0!important}
 .notes .hint{margin:16px 0}

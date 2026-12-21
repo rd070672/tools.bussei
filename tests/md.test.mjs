@@ -8,8 +8,8 @@ import {parse,analyze,displacement} from '../.vitepress/theme/tools/trajectory.m
 import {radial} from '../.vitepress/theme/tools/md/observables.mjs'
 
 const close=(a,b,tol=1e-8)=>assert.ok(Math.abs(a-b)<tol,a+' vs '+b)
-test('12 MD presets, compatible materials and ensembles',()=>{
- assert.equal(Object.keys(modes).length,12)
+test('7 MD presets, compatible materials and ensembles',()=>{
+ assert.equal(Object.keys(modes).length,7)
  for(const [key,[,list]] of Object.entries(modes)){
   assert.ok(list.length>=3)
   for(const id of list)for(const potential of choices(id))for(const ensemble of ensembles(key)){
@@ -22,14 +22,14 @@ test('12 MD presets, compatible materials and ensembles',()=>{
   assert.notDeepEqual(a.r,b.r)
   assert.ok(Object.values(b.stats).every(Number.isFinite))
  }
- assert.throws(()=>simulation({...defaults('heat'),ensemble:'NPT'}))
- assert.throws(()=>simulation({...defaults('glass'),potential:'sc'}))
+ assert.throws(()=>simulation({...defaults('film'),ensemble:'NPT'}))
+ assert.throws(()=>simulation({...defaults('motion','KA'),potential:'sc'}))
  assert.throws(()=>simulation({...defaults(),steps:1.5}))
- assert.throws(()=>simulation({...defaults('melt'),hold:80,cooling:80}))
+ assert.throws(()=>simulation({...defaults(),schedule:'ramp',hold:80,cooling:80}))
 })
 test('force is minus the energy gradient for pair and many-body models',()=>{
  for(const material of ['Ar','KA','Cu','Ni'])for(const potential of choices(material)){
-  const p={...defaults(material==='KA'?'glass':'motion',material),potential}
+  const p={...defaults('motion',material),potential}
   const s=potential==='sc'?2.7:p.sigma
   const types=material==='KA'?[0,1,0]:[0,0,0]
   const F=forces(p,types,false),r=[0,0,0,s*.97,.36*s,.1*s,1.9*s,-.1*s,.3*s],L=[20,20,20]
@@ -59,7 +59,9 @@ test('NVE starts at the prescribed temperature, conserves momentum and total ene
  }
 })
 test('thermostat, cooling schedule and pressure respond independently',()=>{
- const p=defaults('melt')
+ const p={...defaults(),schedule:'ramp'}
+ assert.deepEqual(thermals({...p,ensemble:'NVE'},.5),[])
+ assert.equal(canExportInput(p,simulation(p).meta),false)
  close(thermals(p,0)[0],p.initial);close(thermals(p,.25)[0],p.hot);close(thermals(p,.5)[0],p.hot)
  close(thermals(p,1)[0],p.target)
  const state=(target,ensemble,pressure=0)=>{
@@ -73,7 +75,7 @@ test('thermostat, cooling schedule and pressure respond independently',()=>{
  assert.ok(high.stats.acceptance>0&&low.stats.volume>high.stats.volume)
  assert.deepEqual(high.r,state(65,'NPT',1).r)
 })
-test('fixed and mobile groups, hot and cold reservoirs, and grip displacement',()=>{
+test('fixed and mobile groups, and grip displacement',()=>{
  const p=defaults('strain'),s=simulation(p),a=s.frame()
  s.advance(40)
  const b=s.frame()
@@ -81,10 +83,39 @@ test('fixed and mobile groups, hot and cold reservoirs, and grip displacement',(
   if(g===1)close(a.r[3*i],b.r[3*i])
   if(g===2)assert.ok(b.r[3*i]>a.r[3*i])
  }
- const heat=defaults('heat'),h=simulation(heat)
- close(thermals(heat,0)[0]-thermals(heat,0)[1],heat.gradient)
- h.advance(450)
- assert.ok(h.frame().stats.left>h.frame().stats.right)
+})
+test('atom counts include both particles or grips, and film doses are independent',()=>{
+ for(const mode of Object.keys(modes))for(const dim of [2,3])for(const count of [mode==='motion'?256:64,317,1600]){
+  const p={...defaults(mode),count,dim,incident:400}
+  const s=simulation(p),g=s.meta.groups
+  assert.equal(g.length,count+(mode==='film'?400:0))
+  assert.equal(g.filter(x=>x===3).length,mode==='film'?400:0)
+  if(['strain','crack','friction'].includes(mode))assert.ok(g.includes(1)&&g.includes(2)&&g.includes(0))
+  assert.ok(Number.isFinite(s.frame().stats.total))
+ }
+ for(const count of [75,147]){
+  const g=simulation({...defaults('friction'),count}).meta.groups
+  assert.ok(g.includes(1)&&g.includes(2))
+ }
+ assert.ok(simulation({...defaults('film'),incident:400,count:64}).meta.flightSteps>5000)
+ for(const count of [63,1601,99.5])assert.throws(()=>simulation({...defaults(),count}))
+ for(const incident of [0,401,2.5])assert.throws(()=>simulation({...defaults('film'),incident}))
+ const p={...defaults(),count:301},s=simulation(p)
+ assert.ok(s.meta.vacancies>0)
+ assert.deepEqual(s.frame().r,simulation(p).frame().r)
+ assert.equal(simulation(defaults()).meta.vacancies,0)
+})
+test('crack opens with tensile loading, remains bonded without loading',()=>{
+ const p={...defaults('crack'),count:192,steps:1800}
+ for(const strain of [0,.16]){
+  const s=simulation({...p,strain}),start=s.frame()
+  assert.equal(start.stats.advance,0)
+  s.advance(p.steps)
+  const end=s.frame()
+  close(end.stats.strain,strain)
+  if(strain)assert.ok(end.stats.advance>s.meta.spacing)
+  else assert.equal(end.stats.advance,0)
+ }
 })
 test('bicrystals meet across the interface without overlapping sites',()=>{
  for(const dim of [2,3])for(const angle of [0,15,25,35,70,90]){

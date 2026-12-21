@@ -206,7 +206,7 @@ function history(){
 .mode-box .hint{margin:8px 0 0}
 .save-title{margin-top:20px}
 .physics-tool :deep(mjx-container[display="true"] > svg){max-width:100%;height:auto}
-.notes{max-width:800px;margin-inline:auto}
+.notes{width:100%;max-width:none}
 @media(max-width:520px){
  .notes :deep(table){display:table;table-layout:fixed;width:100%}
  .notes :deep(:is(td,th)){padding:6px 4px;font-size:12px;overflow-wrap:anywhere}
