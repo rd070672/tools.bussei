@@ -1,0 +1,3 @@
+{
+  "[結晶化速度の解析]では時系列 CSV の時刻と面積率から Avrami 指数を調べられます。関連資料は [KJMA モデルとボロノイ分割] と [Neper] を参照してください。": "Use [Crystallization kinetics] to estimate the Avrami exponent from the time series CSV. Select seconds and percent. For more detail, see [KJMA kinetics and Voronoi tessellation] and [Neper]."
+}

@@ -14,6 +14,9 @@ const equations={
 }
 const selector='input[type=number],input[type=range],input[id^="val-"][type=text],input[type=checkbox],input[type=radio],select'
 function fields(){
+ const settings=document.querySelector('.physics-tool [data-conditions]')
+ // Explicit groups include collapsed settings and exclude playback controls.
+ if(settings)return [...settings.querySelectorAll(selector)].filter(el=>!el.disabled&&!el.multiple)
  return [...document.querySelectorAll('.physics-tool '+selector.split(',').join(',.physics-tool '))].filter(el=>!el.disabled&&!el.multiple&&!el.closest('form.contact,.conditions')&&el.getClientRects().length)
 }
 function kind(el){return el.type==='select-one'?'s':el.type==='checkbox'?'c':el.type==='radio'?'r':'n'}
@@ -45,6 +48,7 @@ async function restore(){
    }else{
     if(v!==0&&v!==1)throw Error()
     el.checked=!!v
+     if(type==='r'&&!v)continue
    }
    el.dispatchEvent(new Event(type==='n'?'input':'change',{bubbles:true}))
    await nextTick()

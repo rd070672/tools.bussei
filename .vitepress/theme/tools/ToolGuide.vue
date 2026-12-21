@@ -10,6 +10,7 @@ const { frontmatter } = useData()
 const refs = computed(() => frontmatter.value.toolReferences || [])
 const id = computed(() => frontmatter.value.tool || frontmatter.value.toolPath?.split('/').filter(Boolean).at(-1))
 const tips = {
+  nano: '再生すると核から結晶が広がります。乱数シードを変えずにモードを切り替え、同じ核配置で粒の形を比べてください。',
   sqs: 'Fe–Si では5配置の α を比較するか、目標値に近い配置を生成します。Co₂MnAl では規則度の異なる3種類の配置を切り替え、第2近接までの α をペア別に比較します。',
   trajectory: 'まずCuとFeを切り替え、配位数とボロノイ多面体を比較しましょう。原子を選ぶと、その位置の局所構造が表示されます。',
   'phase-field': 'Ni–Cu の初期条件で計算を開始し、枝の先端と枝の間で Cu 濃度と温度を比べてください。各図の同じ位置を調べられます。',
