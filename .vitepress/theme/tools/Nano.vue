@@ -5,10 +5,13 @@ import ToolFooter from './ToolFooter.vue'
 import {csv} from './analysis.mjs'
 import {defaults, geometry, measure, targetTime, fraction} from './nano.mjs'
 import {paint, labels, npy, range} from './nano-image.mjs'
+import {report, summary} from './nano-report.mjs'
 
 const p=ref({...defaults}), model=shallowRef(null), canvas=ref(null)
 const busy=ref(true), error=ref(''), playing=ref(false), progress=ref(1), duration=ref(6)
-const stop=ref('fraction'), goal=ref(70), seconds=ref(8)
+const initialGoal=20
+const placement=ref(null)
+const stop=ref('fraction'), goal=ref(initialGoal), seconds=ref(8)
 const view=ref('id'), markers=ref('off'), edges=ref(true), selected=ref(0), series=ref('d')
 const nano=computed(()=>p.value.mode==='nano')
 const round=computed(()=>['circle','ellipse'].includes(p.value.shape))
@@ -78,7 +81,8 @@ function schedule(){
   },180)
 }
 function reset(){
-  p.value={...defaults};goal.value=70;stop.value='fraction';seconds.value=8
+  placement.value.open=true
+  p.value={...defaults};goal.value=initialGoal;stop.value='fraction';seconds.value=8
   view.value='id';markers.value='off';edges.value=true;series.value='d';duration.value=6
 }
 onMounted(schedule)
@@ -109,15 +113,29 @@ const curve=computed(()=>{
   })
 })
 const name=computed(()=>'nano-'+p.value.mode+'-'+p.value.seed+'-'+fmt(Math.max(0,time.value)))
-function save(blob,suffix){
+function save(blob,suffix,base=name.value){
   const a=document.createElement('a')
-  a.href=URL.createObjectURL(blob);a.download=name.value+suffix;a.click()
+  a.href=URL.createObjectURL(blob);a.download=base+suffix;a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
-function image(binary){
-  const el=document.createElement('canvas')
-  paint(el,model.value,time.value,stats.value,binary?'binary':view.value,binary?'off':markers.value,binary||edges.value||view.value==='edges')
-  el.toBlob(blob=>save(blob,binary?'-core.png':'.png'))
+function image(kind){
+  const base=name.value
+  let el=canvas.value
+  if(kind==='report'){
+    el=document.createElement('canvas')
+    report(el,canvas.value,model.value,time.value,stats.value,{
+      histogram:histogram.value,curve:curve.value,view:view.value,series:series.value,views,units,
+      edges:edges.value,scale:scale.value,fmt,translate:window.busseiEnglish||((text)=>text)
+    })
+  }else if(kind==='core'){
+    el=document.createElement('canvas')
+    paint(el,model.value,time.value,stats.value,'binary','off',true)
+  }
+  el.toBlob(blob=>save(blob,kind?'-'+kind+'.png':'.png',base))
+}
+function exportSummary(){
+  const row=summary(model.value,time.value,stats.value)
+  csv(name.value+'-summary',[Object.keys(row),Object.values(row)])
 }
 function table(){
   const g=model.value.g
@@ -183,7 +201,7 @@ function settings(){
           <input v-if="stop==='fraction'" type="range" min="0" max="100" step=".1" v-model.number="goal" aria-label="目標結晶化率を調整">
         </template>
         <p v-else class="hint">全母点から同時に等速で成長させ、最も近い母点で領域を分けます。再生時の速度は 1 nm/s とします。</p>
-        <details :open="!nano"><summary>配置の調整・結晶方位</summary>
+        <details ref="placement" open><summary>配置の調整・結晶方位</summary>
           <div class="grid">
             <label>初期最小距離 (nm)<input type="number" min="0" step=".1" v-model.number="p.spacing"></label>
             <label>Lloyd 緩和 (回)<input type="number" min="0" max="50" v-model.number="p.relax"></label>
@@ -229,6 +247,12 @@ function settings(){
             <div><span>平均粒径</span><b>{{stats.count?fmt(stats.mean):'—'}} nm</b></div>
             <div><span>結晶粒数</span><b>{{stats.count}}</b></div>
           </div>
+          <div class="quick-save">
+            <button class="run" @click="image('report')">結果を保存 PNG</button>
+            <button class="action" @click="image()">組織像 PNG</button>
+            <button class="action" @click="exportSummary">集計 CSV</button>
+          </div>
+          <p class="hint save-tip">結果画像にはスケールバー、計算条件、集計値とグラフが入ります。</p>
           <div class="options">
             <select v-model="markers" aria-label="核の表示"><option value="off">印なし</option><option value="dot">核の位置</option><option value="id">粒番号</option></select>
             <select v-model.number="duration" :disabled="playing" aria-label="再生速度"><option :value="12">0.5×</option><option :value="6">1×</option><option :value="3">2×</option></select>
@@ -274,7 +298,8 @@ function settings(){
           </div>
         </div>
         <div class="exports">
-          <button @click="image(false)">組織像 PNG</button><button @click="image(true)">粒内の二値画像 PNG</button><button @click="table">結晶粒 CSV</button>
+          <button @click="image('report')">結果を保存 PNG</button><button @click="exportSummary">集計 CSV</button>
+          <button @click="image()">組織像 PNG</button><button @click="image('core')">粒内の二値画像 PNG</button><button @click="table">結晶粒 CSV</button>
           <button @click="history">時系列 CSV</button><button @click="save(npy(labels(model,time),model.g),'.npy')">粒番号マップ NPY</button><button @click="settings">条件 JSON</button>
         </div>
       </section>
@@ -318,6 +343,9 @@ input[type=range]{padding:0;height:30px;accent-color:var(--accent);cursor:pointe
 .metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:14px 0}
 .metrics div{background:var(--vp-c-bg);padding:10px;border:1px solid var(--line);border-radius:9px;text-align:center}
 .metrics span{display:block;font-size:13px;color:var(--muted)}.metrics b{font-size:clamp(16px,1.7vw,21px);font-variant-numeric:tabular-nums}
+.quick-save{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.quick-save button{min-height:40px;border-radius:8px;flex:auto}
+.hint.save-tip{margin:6px 0 14px}
 .options,.exports{flex-wrap:wrap}.options label{margin:0 0 0 auto;gap:5px}.options input{width:16px;height:16px;accent-color:var(--accent)}
 .hint{margin-top:10px}.warn{color:var(--vp-c-warning-1)}
 .results{margin-top:28px;font-size:14px;line-height:1.7}
@@ -332,7 +360,9 @@ svg{width:100%;display:block;font-size:12px;fill:currentColor}
   .bar select,.options select,.options label,.modes label{font-size:13px}.options{gap:6px}
   .run,.exports button{padding:7px 9px;font-size:13px}.playback{gap:6px}.playback output{min-width:48px;font-size:12px}
   .grid label{font-size:13px}.grid{gap:8px}.plots>div{padding:12px}.metrics b{font-size:15px}
+  .quick-save{gap:6px}.quick-save button{font-size:12px;padding:6px}
 }
+@media(max-width:380px){.quick-save .run{flex-basis:100%}}
 @media(max-width:350px){
   .modes{margin:10px 6px}.modes label{font-size:12px;padding-inline:2px}
 }

@@ -2,9 +2,28 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {defaults,simulate,targetTime,measure,fraction} from '../.vitepress/theme/tools/nano.mjs'
 import {labels,npy} from '../.vitepress/theme/tools/nano-image.mjs'
+import {summary} from '../.vitepress/theme/tools/nano-report.mjs'
 
 const run=extra=>simulate({...defaults,resolution:128,count:25,band:0,...extra})
 const positions=m=>m.sites.map(({x,y})=>[x,y])
+
+test('集計用データは表示時刻の各面積率・粒径を返し、未生成時に粒径をゼロとしない',()=>{
+  for(const mode of ['nano','voronoi']){
+    const m=run({mode,band:4})
+    const empty=summary(m,-1,measure(m,-1))
+    assert.equal(empty.mean_nm,'')
+    assert.equal(empty.untransformed_percent,100)
+    for(const percent of [20,70,100]){
+      const t=targetTime(m,percent),s=measure(m,t),row=summary(m,t,s)
+      assert.equal(row.grain_count,s.grains.length)
+      assert.equal(row.mean_nm,s.mean)
+      assert.equal(row.time_s,t)
+      assert.ok(Math.abs(row.transformed_percent-100*fraction(m,t))<1e-9)
+      assert.ok(Math.abs(row.untransformed_percent+row.interior_percent+row.boundary_percent-100)<1e-9)
+      if(mode==='voronoi')assert.equal(row.rate_cv_percent,0)
+    }
+  }
+})
 
 test('同じ配置で等速円形成長とボロノイが一致し、周期方向も最近接の母点になる',()=>{
   for(const boundary of ['xy','x','open']){
