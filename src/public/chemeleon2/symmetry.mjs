@@ -1,6 +1,7 @@
 import {standard,basis,cell,symbols,det,norm,dot} from '../tools/crystal/cell.mjs'
 import templates from './spacegroups.json' with {type:'json'}
 import {composition,difference} from './screen.mjs'
+import {random} from './chemeleon.mjs'
 
 export function template(n){
   if(!Number.isInteger(n)||n<1||n>230)throw Error('group')
@@ -15,8 +16,32 @@ export function groupAtoms(n,pair){
   return pair.flatMap((z,i)=>Array(counts[i]/divisor).fill(z))
 }
 
-export function groupPlans(screen,{group,pair,required,allowed,targets,count}){
-  if(pair)return [{atom:groupAtoms(group,pair)}]
+// Zero denotes a free Wyckoff site. Sample before CSP so the network always
+// receives an explicit reduced composition, including when only B was fixed.
+function sitePlans(elements,group,pair,seed,count){
+  const pool=elements.flatMap((n,i)=>n>0?[i+1]:[])
+  if(pair.length!==2||pair.some(z=>z!==0&&!pool.includes(z)))throw Error('elements')
+  const [a,b]=pair,plans=[],seen=new Set()
+  const key=(x,y)=>Math.min(x,y)+','+Math.max(x,y)
+  const weight=z=>Math.sqrt(elements[z-1])
+  for(let i=0;i<count;i++){
+    const rng=random(seed+i)
+    function pick(ids){
+      let t=rng()*ids.reduce((sum,z)=>sum+weight(z),0)
+      return ids.find(z=>(t-=weight(z))<0)??ids.at(-1)
+    }
+    const first=a||b||pick(pool)
+    const second=pick(pool.filter(z=>z!==first&&!seen.has(key(first,z))))
+    if(!second)break
+    seen.add(key(first,second))
+    plans.push({atom:groupAtoms(group,b?[second,b]:[first,second])})
+  }
+  return plans
+}
+
+export function groupPlans(screen,{group,pair,required,allowed,targets,count=1,seed=0}){
+  if(pair&&!pair.includes(0))return [{atom:groupAtoms(group,pair)}]
+  if(pair||!targets)return sitePlans(screen.meta.elements,group,pair??[0,0],seed,count)
   const [z]=required
   const choices=new Map()
   for(const y of allowed){

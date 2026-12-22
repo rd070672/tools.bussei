@@ -1,13 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
-import {standard} from '../src/public/tools/crystal/cell.mjs'
+import {standard,supercell} from '../src/public/tools/crystal/cell.mjs'
+import {catalog,sampleCell} from '../src/public/tools/crystal/catalog.mjs'
+import {withVacancies} from '../src/public/tools/crystal/vacancy.mjs'
 import {exportCIF,exportPOSCAR} from '../src/public/tools/crystal/export.mjs'
 import {parse} from '../src/public/tools/crystal/parse.mjs'
 import {loadScreen} from '../src/public/chemeleon2/screen.mjs'
 import {constrain,groupAtoms,groupPlans,invariant,template} from '../src/public/chemeleon2/symmetry.mjs'
-import {candidate,formula} from '../.vitepress/theme/tools/crystal-ai/analysis.mjs'
-import {loadFavorites,snapshotOf,updateFavorites,storageKey} from '../.vitepress/theme/tools/crystal-ai/favorites.mjs'
+import {candidate,formula,metrics} from '../.vitepress/theme/tools/crystal-ai/analysis.mjs'
+import {materials,exampleRows} from '../.vitepress/theme/tools/crystal-ai/examples.mjs'
+import {loadFavorites,snapshotOf,updateFavorites,storageKey,viewerSnapshot,restore} from '../.vitepress/theme/tools/crystal-ai/favorites.mjs'
 import demo from '../.vitepress/theme/tools/crystal-ai/demo.json' with {type:'json'}
 
 function proposal(n,pair=[11,17]){
@@ -73,4 +76,45 @@ test('Favorites persist final cells, goals and provenance, avoid duplicates, and
   storage.set(storageKey,'corrupt')
   assert.throws(()=>updateFavorites(storage,saved))
   assert.equal(storage.get(storageKey),'corrupt')
+})
+
+test('Both catalogs preserve expanded cells and attribution in shared favorites',()=>{
+  const models=[...catalog.map((_,i)=>sampleCell(i)),...materials.flatMap(m=>exampleRows(m).map(row=>row.model))]
+  for(const model of models){
+    const saved=restore(JSON.parse(JSON.stringify(viewerSnapshot(model))))
+    assert.deepEqual(saved.model,model)
+    assert.equal(saved.seed,undefined)
+    assert.equal(saved.frames,undefined)
+  }
+})
+
+test('Viewer VCA and AI favorites coexist with full precision and occupancy-weighted density',()=>{
+  const storage=new Map()
+  storage.getItem=storage.get
+  storage.setItem=storage.set
+  const ai=snapshotOf({...candidate(demo[0],42),origin:'live'})
+  const input=exampleRows('TiO2')[0].model
+  const {model}=withVacancies(input,new Map([['O',30]]),1,false,'average')
+  const record=viewerSnapshot(model)
+  updateFavorites(storage,ai)
+  updateFavorites(storage,record)
+  updateFavorites(storage,record)
+  const [saved,generated]=loadFavorites(storage)
+  assert.equal(loadFavorites(storage).length,2)
+  assert.deepEqual(generated.record,JSON.parse(JSON.stringify(ai)))
+  assert.equal(formula(saved.model),'O2.8Ti2')
+  assert.equal(exportCIF(saved.model),exportCIF(model))
+  assert.throws(()=>exportPOSCAR(saved.model),/部分占有/)
+  assert.ok(saved.stats.density<metrics(input).density)
+  assert.ok(Math.abs(saved.stats.v*4.8-metrics(input).v*6)<1e-9)
+  assert.equal(updateFavorites(storage,saved.record,true).length,1)
+  assert.equal(loadFavorites(storage)[0].origin,'live')
+})
+
+test('Viewer favorites retain independent sites in large cells and reject invalid occupancy',()=>{
+  const model=supercell(sampleCell(0),[4,4,4])
+  const saved=restore(viewerSnapshot(model))
+  assert.deepEqual(saved.model.atoms,model.atoms)
+  model.atoms[0].occ=1.01
+  assert.throws(()=>viewerSnapshot(model))
 })

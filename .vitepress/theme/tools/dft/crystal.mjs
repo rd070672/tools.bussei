@@ -279,6 +279,13 @@ export function fields({atoms,volume,B,length,complex},n){
 function solid(l,[x,y,z]){
   if(l===0)return [1/sqrt(4*pi)]
   if(l===1)return [x,y,z].map(t=>t*sqrt(3/(4*pi)))
+  if(l===3){
+    // Real solid harmonics in the order m = 0, ±1, ±2, ±3. Keep q=0 regular.
+    const a=x*x,b=y*y,c=z*z,f=sqrt(7/(16*pi))
+    const m1=f*sqrt(3/2)*(4*c-a-b),m2=f*sqrt(15)*z,m3=f*sqrt(5/2)
+    return [f*z*(2*c-3*(a+b)),m1*x,m1*y,m2*(a-b),2*m2*x*y,
+      m3*x*(a-3*b),m3*y*(3*a-b)]
+  }
   return [x*y,x*z,y*z,(x*x-y*y)/2,(2*z*z-x*x-y*y)/sqrt(12)].map(t=>t*sqrt(15/(4*pi)))
 }
 function gammaHalf(i){

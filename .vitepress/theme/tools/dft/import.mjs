@@ -37,7 +37,7 @@ export function prepareStructure(raw,reduce=true){
   }
   const sites=atoms.map(t=>[t.s,t.p.map(x=>x-Math.round(x))])
   const structure={A:base.map(v=>v.map(x=>x/a)),a,sites,original:raw.atoms.length}
-  const mag=atoms.filter(t=>['Fe','Co','Ni','Mn','Cr'].includes(t.s)).length
+  const mag=atoms.filter(t=>['Fe','Co','Ni','Mn','Cr','Nd','Sm','Gd'].includes(t.s)).length
   const heavy=atoms.length>3||Math.abs(det(base))>85
   const symbol=atoms[0].s
   const single=atoms.every(t=>t.s===symbol)

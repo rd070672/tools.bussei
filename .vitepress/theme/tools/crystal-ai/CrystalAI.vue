@@ -9,7 +9,8 @@ import {parameters,supercell,limit as cellLimit,symbols,standard,systemOf,system
 import {exportCIF,exportPOSCAR} from '../../../../src/public/tools/crystal/export.mjs'
 import {candidate,decoded,reference,formula,subscript,diffraction} from './analysis.mjs'
 import {materials,exampleRows} from './examples.mjs'
-import {catalog,sampleCell} from '../../../../src/public/tools/crystal/catalog.mjs'
+import {spaceSymbol,withSpaceGroup} from '../../../../src/public/tools/crystal/space-symbol.mjs'
+import {catalog,sampleCell,sampleLabel} from '../../../../src/public/tools/crystal/catalog.mjs'
 import demo from './demo.json'
 import gth from '../dft/gth.json'
 
@@ -21,10 +22,10 @@ import metadata from '../../../../src/public/chemeleon2/screen-v1/manifest.json'
 import {template as groupSpec,groupAtoms} from '../../../../src/public/chemeleon2/symmetry.mjs'
 import {loadFavorites,updateFavorites,snapshotOf,viewerRow,sameRecord,storageKey} from './favorites.mjs'
 const modes={live:'自由生成',space:'空間群から生成',formula:'化学式から生成',target:'物性から探索',examples:'構造例・お気に入り'}
-const sg=ref(225),system=ref(-1),elementA=ref(11),elementB=ref(17)
+const sg=ref(225),system=ref(-1),pair=ref([0,0])
 const supported=metadata.elements.flatMap((x,i)=>x?[i+1]:[]).sort((a,b)=>symbols[a-1].localeCompare(symbols[b-1]))
 const groupList=computed(()=>standard.filter(g=>system.value<0||systemOf(g.n)===system.value))
-const groupTitle=n=>'No. '+n+'  '+standard[n-1].hm
+const groupTitle=n=>'No. '+n+'  '+spaceSymbol(n)
 const siteSummary=n=>groupSpec(n).counts.map((v,i)=>v+groupSpec(n).letters[i]).join(' + ')
 function changeSystem(){
   if(!groupList.value.some(g=>g.n===sg.value))sg.value=groupList.value[0].n
@@ -33,7 +34,11 @@ const saved=shallowRef([]),storageError=ref('')
 const gallery=computed(()=>mode.value==='examples'&&material.value==='saved')
 const usesGroup=computed(()=>mode.value==='space')
 const hasGoals=computed(()=>mode.value==='target')
-const groupFormula=computed(()=>elementA.value===elementB.value?'—':subscript(formula({atoms:groupAtoms(sg.value,[elementA.value,elementB.value]).map(k=>({s:symbols[k-1]}))})))
+const groupFormula=computed(()=>{
+  const [a,b]=pair.value
+  if(!a||!b||a===b)return ''
+  return subscript(formula({atoms:groupAtoms(sg.value,pair.value).map(k=>({s:symbols[k-1]}))}))
+})
 const chemical=ref('TiO2'),z=ref(1),steps=ref(64),limit=ref(6)
 const marks=ref({}),lock=ref(false),targets=ref(newTargets())
 const emptyRuns=()=>({space:[],formula:[],target:[]})
@@ -74,7 +79,7 @@ const canRepeat=computed(()=>shown.value?.atoms.length*8<=cellLimit)
 const params=computed(()=>parameters(selected.value.model.base))
 const unavailable=computed(()=>[...new Set(selected.value.model.atoms.filter(a=>!Object.hasOwn(gth.PBE,a.s)).map(a=>a.s))])
 const fixed=(x,p=2)=>Number.isFinite(x)?x.toFixed(p):'—'
-const title=r=>subscript(r.info?material.value:formula(r.model))
+const title=r=>r.origin==='viewer'&&r.model.name?r.model.name:withSpaceGroup(subscript(r.info?material.value:formula(r.model)),r.info?.group??r.group)
 const savedIndex=computed(()=>{
   const r=selected.value
   if(!r||gallery.value)return -1
@@ -162,7 +167,7 @@ function reset(){
   terminate()
   live.value=initial
   runs.value=emptyRuns()
-  sg.value=225;system.value=-1;elementA.value=11;elementB.value=17
+  sg.value=225;system.value=-1;pair.value=[0,0]
   count.value=2;n.value=6;seed.value=43;repeat.value=true
   chemical.value='TiO2';z.value=1;steps.value=64;limit.value=6
   targets.value=newTargets();marks.value={};lock.value=false
@@ -181,8 +186,8 @@ function request(){
   if(fixedFormula.value)Object.assign(job,parseFormula(chemical.value,z.value))
   if(usesGroup.value){
     job.group=sg.value
-    if(elementA.value===elementB.value)throw Error('異なる 2 元素を指定してください。')
-    job.pair=[elementA.value,elementB.value]
+    if(pair.value[0]&&pair.value[0]===pair.value[1])throw Error('異なる 2 元素を指定してください。')
+    job.pair=pair.value.slice()
   }
   if(hasGoals.value){
     job.targets=validateTargets(targets.value)
@@ -328,11 +333,17 @@ function save(type){
               <div class="buttons presets">
                 <button v-for="g in [62,194,225,227,229]" :key="g" class="action" @click="system=-1;sg=g">{{g}}</button>
               </div>
-              <div class="fields">
-                <label>元素 A<select v-model="elementA" id="element-a"><option v-for="k in supported" :key="k" :value="k">{{symbols[k-1]}}</option></select></label>
-                <label>元素 B<select v-model="elementB" id="element-b"><option v-for="k in supported" :key="k" :value="k">{{symbols[k-1]}}</option></select></label>
+              <div class="fields sites">
+                <label v-for="(label,i) in ['元素 A','元素 B']" :key="label">{{label}}
+                  <select v-model="pair[i]" :id="i?'element-b':'element-a'">
+                    <option :value="0">指定なし</option>
+                    <option v-for="k in supported" :key="k" :value="k" :disabled="pair[1-i]===k">{{symbols[k-1]}}</option>
+                  </select>
+                </label>
               </div>
-              <p class="hint"><span>組成式</span>　<strong>{{groupFormula}}</strong></p>
+              <ElementPicker v-model:pair="pair"/>
+              <p v-if="groupFormula" class="hint"><span>組成式</span>　<strong>{{groupFormula}}</strong></p>
+              <p v-else class="hint">指定なしの元素は候補ごとに自動で選びます。片方だけ固定することもできます。</p>
               <p class="hint"><span>ワイコフ位置</span>　{{siteSummary(sg)}}　·　{{groupSpec(sg).counts[0]+groupSpec(sg).counts[1]}} <span>原子</span></p>
               <p class="hint">AI の提案を二元系の配置に合わせ、最後に対称操作で展開します。</p>
             </template>
@@ -394,7 +405,7 @@ function save(type){
               <option v-for="f in materials" :key="f" :value="f">{{subscript(f)}}</option>
             </optgroup>
             <optgroup label="結晶構造ビューアの構造例">
-              <option v-for="([name],i) in catalog" :key="i" :value="i">{{name}}</option>
+              <option v-for="(_,i) in catalog" :key="i" :value="i">{{sampleLabel(i)}}</option>
             </optgroup>
           </select></label>
           <p v-if="fromCatalog" class="hint">{{selected.model.note}}</p>
@@ -409,7 +420,7 @@ function save(type){
         <div class="picks">
           <button v-if="busy" :aria-pressed="watching" @click="stopPlay();frame=last;follow=true">生成中の構造</button>
           <button v-for="(r,i) in rows" :key="i" :aria-pressed="!watching && index===i" @click="follow=false;choose(i)">
-            <small>{{i+1}}</small> {{title(r)}} <span v-if="r.group">No. {{r.group}}</span><span>{{r.origin==='viewer'?r.model.name:r.info?.dim??('Seed '+r.seed)}} {{r.match===undefined?'':r.match?'範囲内':'範囲外'}}</span>
+            <small>{{i+1}}</small> {{title(r)}} <span v-if="r.group">No. {{r.group}}</span><span v-if="r.seed!=null">Seed {{r.seed}} {{r.match===undefined?'':r.match?'範囲内':'範囲外'}}</span>
           </button>
         </div>
         </template>
@@ -421,11 +432,13 @@ function save(type){
       </section>
       <section v-else-if="!watching && !selected && mode==='space'" class="answers intro">
         <h2>空間群から結晶をつくる</h2>
-        <p>230 種類の空間群から 1 つを選び、異なる 2 元素を割り当てます。各群で 1 通りの二元系配置を使います。</p>
+        <p>230 種類の空間群から 1 つを選ぶだけで生成できます。各群で 1 通りの二元系配置を使います。</p>
         <div class="symmetry-summary">
           <strong>{{groupTitle(sg)}}</strong>
           <p>{{systems[systemOf(sg)]}}　·　{{standard[sg-1].ops.length}} <span>対称操作</span></p>
-          <p>{{symbols[elementA-1]}}　{{groupSpec(sg).counts[0]}}{{groupSpec(sg).letters[0]}}　/　{{symbols[elementB-1]}}　{{groupSpec(sg).counts[1]}}{{groupSpec(sg).letters[1]}}</p>
+          <p><template v-for="(letter,i) in groupSpec(sg).letters" :key="i">
+            {{i?'　/　':''}}<span v-if="pair[i]">{{symbols[pair[i]-1]}}</span><span v-else>指定なし</span>　{{groupSpec(sg).counts[i]}}{{letter}}
+          </template></p>
         </div>
         <p>生成後の原子配置と格子が指定した空間群の全対称操作を満たすか確認します。構造の安定性は別途評価してください。</p>
       </section>
@@ -475,7 +488,7 @@ function save(type){
         <p class="hint" v-else-if="selected.group"><span>指定空間群</span>　{{groupTitle(selected.group)}}　·　{{siteSummary(selected.group)}}　<span>対称操作を確認済み</span></p>
         <p v-if="pending&&selected.group" class="hint">途中は組成を固定した AI の提案です。最終段階で空間群の制約を適用します。</p>
         <p class="hint" v-if="partial">色付き部分が占有率、白い扇形が空孔率を示します。部分占有は CIF で保存できます。</p>
-        <p class="hint" v-if="gallery&&selected.origin==='viewer'">{{selected.model.name}}　{{selected.model.note}}</p>
+        <p class="hint" v-if="gallery&&selected.origin==='viewer'&&selected.model.note">{{selected.model.note}}</p>
         <p class="hint" v-else-if="gallery">{{modes[selected.origin]??modes.target}}　·　Seed {{selected.seed}}　·　{{selected.steps}} <span>ステップ</span><template v-if="selected.input">　·　{{selected.input}}</template></p>
         <p class="hint" v-if="selected.required"><span>必須元素</span>　{{symbols[selected.required-1]}}</p>
         <div class="facts">
@@ -485,7 +498,7 @@ function save(type){
         </div>
         <p class="hint">a, b, c = {{params.slice(0,3).map(v=>fixed(v,3)).join(' / ')}} Å<br>α, β, γ = {{params.slice(3).map(v=>fixed(v)).join(' / ')}} °</p>
         <p v-if="selected.stats.distance<1" class="problem">原子間距離が 1 Å 未満です。原子の重なりを確認してください。</p>
-        <p v-if="selected.info?.group" class="hint">{{subscript(formula(selected.model))}}　｜　<span>推定空間群</span>　{{selected.info.group}}　｜　{{selected.info.dim}}</p>
+        <p v-if="selected.info?.group" class="hint">{{subscript(formula(selected.model))}}　｜　<span>推定空間群</span>　{{spaceSymbol(selected.info.group)}}</p>
         <div v-if="selected.values" class="estimates">
           <h3>生成構造の物性</h3>
           <p v-if="selected.targets && selected.input" class="hint">化学式を固定し、生成後の物性で比較しています。</p>
@@ -550,7 +563,7 @@ function save(type){
       <p class="hint">Cu Kα₁　1.54056 Å　半値全幅 0.15°　各曲線の最大強度を 100 としています。</p>
       <div v-if="selected.info" class="table">
         <table><thead><tr><th>候補</th><th>空間群</th><th>エネルギー<br>eV/atom</th><th>平均 |μ|<br>μB/atom</th><th>最大力<br>eV/Å</th></tr></thead>
-        <tbody><tr v-for="(r,i) in rows" :key="i"><td>{{i+1}}</td><td>{{r.info.group??'—'}}</td><td>{{fixed(r.info.energy,4)}}</td><td>{{fixed(r.info.moment,3)}}</td><td>{{fixed(r.info.force,3)}}</td></tr></tbody></table>
+        <tbody><tr v-for="(r,i) in rows" :key="i"><td>{{i+1}}</td><td>{{spaceSymbol(r.info.group)||'—'}}</td><td>{{fixed(r.info.energy,4)}}</td><td>{{fixed(r.info.moment,3)}}</td><td>{{fixed(r.info.force,3)}}</td></tr></tbody></table>
         <p class="hint">CHGNet の単点予測です。エネルギーは同じ組成の候補間で比較してください。局所磁気モーメントの大きさから磁気秩序は決まりません。</p>
       </div>
     </section>
@@ -593,6 +606,7 @@ fieldset{min-width:0;border:0;padding:0;margin:0}
 .box{margin-top:18px;border:1px solid var(--line);border-radius:14px;background:var(--vp-c-bg)}
 .fields,.seed,.links,.facts{display:grid;gap:12px}
 .fields{grid-template-columns:1.3fr 1fr;margin:16px 0 8px}
+.fields.sites{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:0}
 label input,label select{margin-top:6px}
 .seed{grid-template-columns:1fr auto}
 .go,.minor,.picks button{font-size:14px;font-weight:600;line-height:1.5;border-radius:8px;padding:9px 12px}

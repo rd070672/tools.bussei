@@ -2,7 +2,7 @@ import { groups, standard, systems, systemOf, groupName, element, numeric, param
   basis, cell, primitive, supercell, det, indicesOf, viewDirection } from './cell.mjs'
 import { suggest } from './positions.mjs'
 import { metrics } from './samples.mjs'
-import { catalog as samples,sampleCell } from './catalog.mjs'
+import { catalog as samples,sampleCell,sampleLabel,sampleGroup } from './catalog.mjs'
 import { vacancyGroups, withVacancies } from './vacancy.mjs'
 import { parse } from './parse.mjs'
 import { exportCIF, exportPOSCAR } from './export.mjs'
@@ -152,20 +152,22 @@ function source(mode){
 }
 let favorites=[],aiExamples=[],savedIndex=-1
 function updateFavoriteButton(){
+  const base=JSON.stringify(current.base)
+  let sites
   savedIndex=favorites.findIndex(({model})=>model.atoms.length===current.atoms.length&&
-    JSON.stringify(model.base)===JSON.stringify(current.base)&&JSON.stringify(model.atoms)===JSON.stringify(current.atoms))
+    JSON.stringify(model.base)===base&&JSON.stringify(model.atoms)===(sites??=JSON.stringify(current.atoms)))
   $('saveFavorite').textContent=savedIndex<0?'☆ お気に入りに保存':'★ 保存済み · お気に入りを開く'
+  $('favorites').value=savedIndex<0?'':savedIndex
+  $('removeFavorite').hidden=savedIndex<0
 }
 function updateLibrary(data){
   favorites=data.favorites
   aiExamples=data.aiExamples
   $('favoriteCount').textContent=favorites.length
-  options($('favorites'),[['',favorites.length?'保存した構造を選ぶ':'保存した構造はありません'],...favorites.map((r,i)=>[i,r.label])],'')
+  options($('favorites'),[['',favorites.length?'保存した構造を選ぶ':'保存した構造はありません'],...favorites.map((r,i)=>[i,(i+1)+'　'+r.label])],'')
   $('favorites').disabled=!favorites.length
   options($('aiExamples'),[['','AI 候補を選ぶ'],...aiExamples.map((m,i)=>[i,m.name])],$('aiExamples').value)
   updateFavoriteButton()
-  $('favorites').value=savedIndex<0?'':savedIndex
-  $('removeFavorite').hidden=savedIndex<0
 }
 function favoriteRequest(favorite){
   parent.postMessage({favorite},new URL(document.baseURI).origin)
@@ -338,9 +340,7 @@ function load(model){
   $('xyzCell').hidden=true
   showError('issue')
   original=model
-  $('favorites').value=''
   $('aiExamples').value=''
-  $('removeFavorite').hidden=true
   $('credit').hidden=!model.credit?.includes('JARVIS-DFT')
   setSampleLabel(null)
   $('cutoff').value=''
@@ -431,19 +431,19 @@ function look(indices,normal=false){
 options($('system'),systems.map((name,i)=>[i,name]))
 options($('arity'),Array.from({length:12},(_,i)=>[i+1,(i+1)+' 元系']))
 function setSampleLabel(i) {
-  $('sample').textContent=(i===null?'構造例を選ぶ':samples[i][0])+'　▾'
+  $('sample').textContent=(i===null?'構造例を選ぶ':sampleLabel(i))+'　▾'
   Array.from($('library').children).forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.index)===i)))
 }
 $('sampleTotal').textContent=samples.length
 const featured=['Fe₃GeTe₂','HfO₂','ZrO₂','SnSe','LiFePO₄','CuFeS₂','LiCoO₂','LiNbO₃','MoS₂',
   'BaTiO₃','Co₂MnSi','Mn₃GaN','NiMnSb','TiO₂','ZnO','NaCl','Fe','Cu','Si','ZnS','Mg','黒鉛 C','CaF₂','CsCl']
 const normalize=s=>s.normalize('NFKC').toLowerCase().replace(/\s+/g,'')
-const choices=samples.map(([name,n,,sites,,record],index)=>{
+const choices=samples.map(([name,,,sites,,record],index)=>{
   const rank=featured.findIndex(x=>x===name||x===name.split(' ').at(-1))
-  return {name,index,jid:record?.jid,n:record?.sg??n,family:record?.family,rank:rank<0?Infinity:rank,three:new Set(sites.map(row=>row[0])).size===3}
+  return {name,index,jid:record?.jid,n:sampleGroup(index),family:record?.family,rank:rank<0?Infinity:rank,three:new Set(sites.map(row=>row[0])).size===3}
 }).sort((a,b)=>a.rank-b.rank)
 for(const item of choices) {
-  const {name,index:i}=item
+  const i=item.index,name=sampleLabel(i)
   const b=document.createElement('button'),type=document.createElement('small')
   const split=name.lastIndexOf(' ')
   b.textContent=name.slice(split+1)

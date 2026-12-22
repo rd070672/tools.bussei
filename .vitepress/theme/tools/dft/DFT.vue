@@ -174,6 +174,7 @@ const tabs=computed(()=>Object.keys(labels).filter(k=>
   k==='relax'?scans.value.length>0:k==='alloy'?scanning.value&&rows.value.length>1&&rows.value.some(x=>x.converged):['fermi','surface','transport','pdos'].includes(k)?result.value?.converged:k==='volume'?p.value.task==='volume'&&rows.value.length>1:!['band','fat'].includes(k)||result.value?.converged))
 const fmt=(x,d=4)=>Number.isFinite(x)?x.toFixed(d):'—'
 const fmtDOS=x=>x>0&&x<.0001?x.toExponential(2):fmt(x)
+const hasElement=list=>p.value.material==='Custom'&&p.value.structure.sites.some(([s])=>list.includes(s))
 function potentials(p){
   return [...new Set(cell(p).atoms.map(x=>x.symbol+' '+x.name))].join(' · ')
 }
@@ -434,6 +435,8 @@ onBeforeUnmount(()=>{stop();screenQuery?.removeEventListener('change',updateLayo
         <p class="pseudo"><b>擬ポテンシャル</b><br>
           {{potentials(p)}}
         </p>
+        <p v-if="hasElement(['Nd','Sm','Gd'])" class="hint">Nd・Sm・Gd は 4f 電子を価電子に含めます。DFT+U とスピン軌道相互作用は含みません。軌道別表示は s・p・d のみです。</p>
+        <p v-else-if="hasElement(['Sb','Bi','Pb','Hf','Ta','Ir','Rh'])" class="hint">この電子状態計算はスピン軌道相互作用を含みません。重元素のバンド分裂を評価する際はご注意ください。</p>
         <div class="fields">
           <label>カットオフ (eV)<input type="number" v-model.number="cutoff" :min="cutoffEV(8)" :max="maxCutoffEV" step="any"><span>{{cutoffEV(8)}} – {{maxCutoffEV}} eV</span></label>
           <label>k点分割<select v-model="p.mesh"><option v-for="x in 8" :key="x" :value="x">{{x}} × {{x}} × {{x}}</option></select><span>{{p.shift&&p.mesh%2===0?'Monkhorst–Pack':'Γ-centered'}}</span></label>
