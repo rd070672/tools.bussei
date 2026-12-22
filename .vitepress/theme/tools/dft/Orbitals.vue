@@ -1,12 +1,12 @@
 <script setup>
-import {computed,ref} from 'vue'
+import {computed,ref,toRefs} from 'vue'
 import Plot from './Plot.vue'
 import {orbitalNames,pdos,pdosRows,fatBands} from './spectra.mjs'
 import {projectionRows,weight} from './projection.mjs'
 
 const props=defineProps({r:Object,kind:String,range:Array,sigma:Number})
-const figure=ref(),site=ref(0),spin=ref(-1),total=ref(true)
-const orbital=ref('split')
+const figure=ref()
+const {site,spin,total,orbital}=toRefs(props.r.analysis.view[props.kind])
 const fat=computed(()=>props.kind==='fat')
 const selected=computed(()=>props.r.sites[site.value])
 const key=orbital
@@ -37,7 +37,7 @@ function download(raw){
   link.download=[r.p.material,r.p.xc,r.p.a,raw&&fat.value?'fat-band':'pdos',raw?'all-weights':selected.value.label+'-'+key.value+'-sigma'+props.sigma].join('-')+'.csv'
   link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)
 }
-defineExpose({save,download})
+defineExpose({save,download,imageCanvas:()=>figure.value.imageCanvas(),table:()=>pdosRows(projected.value)})
 </script>
 <template>
   <div class="projection">

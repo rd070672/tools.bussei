@@ -1,4 +1,5 @@
 <script setup>
+import Archive from './Archive.vue'
 import {ref,computed,shallowRef,watch,onBeforeUnmount,onMounted} from 'vue'
 import Plot from './Plot.vue'
 import Results from './Results.vue'
@@ -42,10 +43,11 @@ const valid=computed(()=>mode.value==='soc'?literature.value||grids.value.includ
 const selected=computed(()=>literature.value?[offset.value/1000,figure6(offset.value/1000)]:result.value?.values[pick.value+100])
 const labels=computed(()=>literature.value?['|σxy|']:['σ⁰','σ (T)','α (T)',...(mode.value==='model'?['α · Mott']:[])])
 const title=computed(()=>literature.value?'Fe₃GeTe₂ · Fig. 6 · arXiv:2502.07420':[mode.value==='soc'?examples[material.value].name+' · '+grid.value+'³':mode.value==='tb'?file.value?.name:mode.value==='dirac'?'Dirac · Δ = '+(reverse.value?'-':'')+gap.value+' meV':'Gaussian',temperature.value+' K',component.value].join(' · '))
-const graph=computed(()=>({
- tracks:[{color:'#7056d8',points:result.value.values.map(r=>[r[0],r[literature.value?1:column.value]])}],
- xlabel:'Δμ (eV)',ylabel:labels.value[literature.value?0:column.value-1]+(column.value<=2?' (S/cm)':' (A/m K)'),reference:0,vertical:true
-}))
+const graph=computed(()=>graphFor(literature.value?1:column.value))
+function graphFor(i){return {
+ tracks:[{color:'#7056d8',points:result.value.values.map(r=>[r[0],r[i]])}],
+ xlabel:'Δμ (eV)',ylabel:labels.value[i-1]+(i<=2?' (S/cm)':' (A/m K)'),reference:0,vertical:true
+}}
 let worker,request,serial=0
 function stop(){serial++;request?.abort();request=null;worker?.terminate();worker=null;busy.value=false}
 function invalidate(){stop();result.value=null;error.value='';progress.value=0}
@@ -104,13 +106,26 @@ async function run(){
   w.postMessage(data)
  }catch{if(id===serial){error.value=mode.value==='soc'?'soc':'format';stop()}}
 }
-function save(){
+function table(){
  const h=literature.value?['delta_mu_eV','abs_sigma_xy_S_cm','source']:['delta_mu_eV','sigma0_S_cm','sigma_S_cm','alpha_A_mK',...(mode.value==='model'?['alpha_Mott_A_mK']:[]),'component','T_K','source','EF_eV','grid','delta_meV','spacing_A']
  const rows=result.value.values.map(r=>literature.value?[...r,'arXiv:2502.07420_Fig6_interpolated']:[...r,component.value,temperature.value,mode.value==='soc'?material.value+(input.value?'_input':'_WannierTools')+'_hr':mode.value,
  mode.value==='soc'?result.value.ef:mode.value==='tb'?ef.value:0,
  mode.value==='model'?'':params.value.mesh,mode.value==='dirac'?(reverse.value?-1:1)*gap.value:'',mode.value==='dirac'?spacing.value:''])
+ return [h,...rows]
+}
+async function bundle({add,figure}){
+ const plots=labels.value.map((_,i)=>({kind:'hall',graph:graphFor(i+1),title:title.value,
+  r:{p:{material:mode.value==='soc'?material.value:'AHC',xc:mode.value}}}))
+ const rows=table()
+ await add('conditions.json',JSON.stringify(literature.value?{source:'arXiv:2502.07420 Fig. 6'}:{
+  ...params.value,component:component.value,ef:result.value.ef??ef.value,
+  material:mode.value==='soc'?material.value:undefined,file:mode.value==='tb'?file.value?.name:undefined},null,2))
+ await add('hall.csv',rows)
+ for(const [i,plot] of plots.entries())await figure(plots.length===1?'abs-sigma':['sigma0','sigma','alpha','alpha-Mott'][i],Plot,plot)
+}
+function save(){
  const a=document.createElement('a')
- a.href=URL.createObjectURL(new Blob([[h,...rows].map(r=>r.join(',')).join('\n')],{type:'text/csv'}))
+ a.href=URL.createObjectURL(new Blob([table().map(r=>r.join(',')).join('\n')],{type:'text/csv'}))
  a.download=literature.value?'Fe3GeTe2-fig6.csv':'AHC-'+(mode.value==='soc'?material.value+'-SOC':mode.value)+'-'+component.value+'.csv'
  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
@@ -194,6 +209,7 @@ function save(){
        <button v-for="(v,i) in labels" :key="v" class="action" :aria-pressed="column===i+1" @click="column=i+1">{{v}}</button>
      </div></template>
      <template #save><div>
+       <Archive :collect="bundle" :name="'AHC-'+mode"/>
        <button class="action" @click="plot.save()">表示図 PNG</button>
        <button class="action" @click="save">AHC CSV</button>
      </div></template>

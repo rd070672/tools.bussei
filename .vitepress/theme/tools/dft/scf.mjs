@@ -168,7 +168,7 @@ export function calculate(wasm,p,emit=()=>{},fixed=null){
     const result={pathError:0,dispersion:[]}
     if(fixed?.response)Object.assign(result,{levels:[],transitions:[],volume:c.volume*bohr**3})
     w.potential(+(p.xc==='PBE'),stats)
-    const cache=new Map(),local=fixed&&!fixed.band?null:projector(c,p.cut)
+    const cache=new Map(),local=fixed?.response?projector(c,p.cut,ops):fixed&&!fixed.band?null:projector(c,p.cut)
     for(const [j,x] of route.entries()){
       emit({stage:'band',index:j+1,count:route.length})
       const key=x.k.join(',')
@@ -180,10 +180,11 @@ export function calculate(wasm,p,emit=()=>{},fixed=null){
           const err=Math.max(...view(b.err,nb))*ha
           if(!Number.isFinite(err))throw Error('numeric')
           result.pathError=Math.max(result.pathError,err)
-          if(local)weights.push(local.project(b.k,b.indices,n,view(b.states,parts*b.size*nb),nb))
+          const projected=local?.project(b.k,b.indices,n,view(b.states,parts*b.size*nb),nb)
+          if(local&&!fixed?.response)weights.push(projected)
           const values=Array.from(view(b.eig,nb),e=>e*ha)
           if(fixed?.response){
-            const levels=values.map((e,i)=>({e,k:b.k,s:b.s,band:i+1,w:2*b.weight/spin,occ:1/(1+Math.exp((e-fixed.mu)/p.smear))}))
+            const levels=values.map((e,i)=>({e,k:b.k,s:b.s,band:i+1,w:2*b.weight/spin,weights:projected[i],err:view(b.err,nb)[i]*ha,occ:1/(1+Math.exp((e-fixed.mu)/p.smear))}))
             velocity(c,b.waves,view(b.D,b.count*parts*b.size),view(b.states,parts*b.size*nb),
               levels,result.transitions)
             result.levels.push(...levels)

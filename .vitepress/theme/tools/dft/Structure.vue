@@ -1,14 +1,16 @@
 <script setup>
-import {computed,onMounted,onBeforeUnmount,ref,watch} from 'vue'
+import {computed,toRefs,onMounted,onBeforeUnmount,ref,watch} from 'vue'
 import {geometry} from './geometry.mjs'
-const props=defineProps({p:Object})
-const canvas=ref(),primitive=ref(false),links=ref(true),labels=ref(false)
+const props=defineProps({p:Object,view:Object})
+const canvas=ref()
+const state=props.view||{primitive:ref(false),links:ref(true),labels:ref(false),az:-.62,el:.44}
+const {primitive,links,labels}=props.view?toRefs(state):state
 const shape=computed(()=>geometry(props.p,primitive.value))
 const colors={Hf:'#5f9ed0',Sb:'#836ac2',Pd:'#66a7af',FeCo:'#9a529c','Ge/Ga':'#4b87b8',Cu:'#bd6936',Mn:'#b16593',Ga:'#28819c',Te:'#bf923a',Si:'#4673cf',Ge:'#507d86',C:'#46516b',Na:'#7958d8',Cl:'#239b74',Mg:'#2187b9',O:'#d74456',Fe:'#c45c37',N:'#3168dc',Al:'#7085a4',Ni:'#148684',Co:'#684cb6'}
-let az=-.62,el=.44,drag,resize,theme
+let {az,el}=state,drag,resize,theme
 function release(){drag=null}
 const elements=computed(()=>[...new Set(shape.value.sites.map(x=>x.symbol))])
-function view(a=-.62,b=.44){az=a;el=b;draw()}
+function view(a=-.62,b=.44){az=state.az=a;el=state.el=b;draw()}
 function move(e){
   if(!drag)return
   view(drag.az+(e.clientX-drag.x)*.012,Math.max(-Math.PI/2,Math.min(Math.PI/2,drag.el+(e.clientY-drag.y)*.012)))
@@ -66,7 +68,9 @@ function draw(){
     }
   }
   ctx.font='600 13px system-ui';ctx.fillStyle=style.color
-  ctx.fillText(props.p.material+'    a = '+Number(props.p.a.toFixed(5))+' Å',W/2,18)
+  const lengths=shape.value.axes.map(a=>Math.hypot(...a)*props.p.a)
+  const metric=lengths.map((x,i)=>'abc'[i]+' = '+Number(x.toFixed(4))).join('   ')
+  ctx.fillText(props.p.material+'    '+metric+' Å',W/2,18,W-12)
   for(let i=0;i<3;i++){
     const [x,y]=rotate([+(i===0),+(i===1),+(i===2)])
     ctx.strokeStyle=ctx.fillStyle=['#e65c58','#169d82','#4888e8'][i];ctx.lineWidth=2
@@ -91,14 +95,15 @@ defineExpose({save})
 <template>
   <div class="crystal">
     <div class="buttons">
-      <button v-if="!p.structure&&p.material!=='Fe3GeTe2'" class="action" :aria-pressed="!primitive" @click="primitive=false">慣用胞</button>
-      <button v-if="!p.structure&&p.material!=='Fe3GeTe2'" class="action" :aria-pressed="primitive" @click="primitive=true">基本胞</button>
+      <button v-if="shape.alternate" class="action" :aria-pressed="!primitive" @click="primitive=false">慣用胞</button>
+      <button v-if="shape.alternate" class="action" :aria-pressed="primitive" @click="primitive=true">原始胞</button>
       <button class="action" @click="view()">視点を戻す</button>
       <button class="action" @click="view(0,Math.PI/2)">[001]</button>
       <button class="action" @click="view(-3*Math.PI/4,Math.asin(1/Math.sqrt(3)))">[111]</button>
       <button class="action" :aria-pressed="links" @click="links=!links">近接線</button>
       <button class="action" :aria-pressed="labels" @click="labels=!labels">元素記号</button>
     </div>
+    <p class="hint setting" v-if="p.material==='PdCoO2'">{{primitive?'菱面体の原始胞（計算セル）':'六方軸の慣用胞（原始胞の3倍）'}}</p>
     <canvas ref="canvas" role="img" :aria-label="p.material+' · '+p.a+' Å'" @pointerdown="down" @pointermove="move" @lostpointercapture="release"/>
     <div class="legend">
       <span v-for="e in elements" :key="e"><i :style="{background:colors[e]||'hsl('+(elements.indexOf(e)*137%360)+' 48% 46%)'}"/>{{e}}</span>
@@ -109,6 +114,7 @@ defineExpose({save})
 </template>
 <style scoped src="../tools.css"></style>
 <style scoped>
+.setting{text-align:center}
 .buttons,.legend{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px}
 .action[aria-pressed=true]{color:var(--vp-c-bg);background:var(--accent)}
 canvas{display:block;width:100%;touch-action:none;cursor:grab}

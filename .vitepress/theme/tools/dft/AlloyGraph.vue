@@ -29,7 +29,7 @@ function download(){
   a.download=current.value.p.material+'-DOS-'+props.channel+'-sigma'+props.sigma+'.csv'
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
-defineExpose({save:()=>figure.value?.save(),download,ready})
+defineExpose({save:()=>figure.value?.save(),download,ready,imageCanvas:()=>figure.value?.imageCanvas(),table:()=>overlayCSV(source.value,props.sigma)})
 </script>
 <template>
   <div class="alloy-graph">

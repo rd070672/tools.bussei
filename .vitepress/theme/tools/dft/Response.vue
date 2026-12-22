@@ -1,14 +1,11 @@
 <script setup>
-import {ref,computed,watch,shallowRef} from 'vue'
+import {ref,computed,watch,toRefs} from 'vue'
 import {transport,kuboDC} from './response.mjs'
 import Plot from './Plot.vue'
-import Mesh from './Mesh.vue'
 const props=defineProps({r:Object,kind:String})
-const refined=shallowRef(null)
-const source=computed(()=>refined.value||props.r)
-const kg=ref(false)
-const figure=ref(),column=ref(0),temperature=ref(300),tau=ref(10),width=ref(.05)
-const pick=ref(0),warp=ref(.0107)
+const source=computed(()=>props.r)
+const figure=ref()
+const {kg,column,temperature,tau,width,pick,warp}=toRefs(props.r.analysis.view.transport)
 const ratio=computed(()=>1/(warp.value*17.743/3)**2)
 watch(kg,()=>{column.value=0;pick.value=0})
 const labels=computed(()=>[...(kg.value?['σ DC (S/m)','σ intra + deg (S/m)','σ inter (S/m)']:['σ (S/m)','S (μV/K)','κₑ (W/m K)','PF (mW/m K²)']),'σxx (S/m)','σyy (S/m)','σzz (S/m)','σ∥ / σzz'])
@@ -29,20 +26,23 @@ const graph=computed(()=>({
   xlabel:'Δμ (eV)',ylabel:labels.value[column.value],reference:0,vertical:true
 }))
 const title=computed(()=>props.r.p.material+' · '+props.r.p.xc+' · '+source.value.p.mesh+'³ · '+(kg.value?'KG · '+temperature.value+' K · η = '+width.value+' eV':temperature.value+' K · τ = '+tau.value+' fs'))
-function download(){
+function table(){
   const header=kg.value?'delta_mu_eV,sigma_DC_S_m,sigma_intra_and_degenerate_S_m,sigma_inter_S_m,T_K,eta_eV':'delta_mu_eV,sigma_S_m,S_uV_K,kappa_e_W_mK,PF_mW_mK2,T_K,tau_fs'
   const mesh=source.value.p.mesh
   const lines=rows.value.map(row=>[...row.slice(0,-4),temperature.value,kg.value?width.value:tau.value,mesh,...row.slice(-4).map(v=>Number.isFinite(v)?v:"")].join(','))
+  return [header+',mesh,sigma_xx_S_m,sigma_yy_S_m,sigma_zz_S_m,sigma_plane_over_z',...lines].join('\n')
+}
+function download(){
   const a=document.createElement('a')
   a.download=props.r.p.material+'-'+(kg.value?'kubo-greenwood':props.kind)+'.csv'
-  a.href=URL.createObjectURL(new Blob([[header+',mesh,sigma_xx_S_m,sigma_yy_S_m,sigma_zz_S_m,sigma_plane_over_z',...lines].join('\n')],{type:'text/csv'}))
+  a.href=URL.createObjectURL(new Blob([table()],{type:'text/csv'}))
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
-defineExpose({save:()=>figure.value.save(),download,ready})
+defineExpose({save:()=>figure.value.save(),download,ready,table,imageCanvas:()=>figure.value?.imageCanvas()})
 </script>
 <template>
   <div class="response">
-    <Mesh :r="r" response @change="refined=$event"/>
+
     <p class="hint" v-if="!ready">速度を評価できるよう、k点分割を3以上にして再計算してください。</p>
     <template v-else>
       <div class="settings">

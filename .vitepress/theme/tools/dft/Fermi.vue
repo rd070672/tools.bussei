@@ -1,9 +1,14 @@
 <script setup>
-import {computed,ref,shallowRef,watch,onMounted,onBeforeUnmount} from 'vue'
+import {computed,ref,toRefs,watch,onMounted,onBeforeUnmount} from 'vue'
 import {cell} from './crystal.mjs'
 import {extent,plane,interpolator,wedge,boundary,contours,planeCSV} from './fermi.mjs'
 const props=defineProps({r:Object,en:Boolean})
-const kz=ref(0),offset=ref(0),spin=ref(-1),div=ref(6),canvas=ref(),precise=shallowRef(null)
+const {kz,offset,spin,div}=toRefs(props.r.analysis.view.fermi)
+const canvas=ref()
+const precise=computed(()=>{
+  const stored=props.r.analysis.plane
+  return stored?.kz===kz.value&&stored.div===div.value?stored.result:null
+})
 const status=ref(''),busy=ref(false),probe=ref(''),crossing=ref(false)
 const limit=computed(()=>extent(props.r.p))
 const preview=computed(()=>interpolator(props.r))
@@ -14,11 +19,11 @@ let worker,theme,resize
 function cancel(){
   worker?.terminate();worker=null;busy.value=false;status.value=''
 }
-function reset(){cancel();precise.value=null;probe.value=''}
-watch([()=>props.r,kz,div],reset,{flush:'sync'})
+function reset(){cancel();probe.value=''}
+watch([kz,div],reset,{flush:'sync'})
 function refine(){
   reset()
-  const {p,density}=props.r
+  const {p,density}=props.r.scf||props.r
   const fail=()=>{cancel();status.value=props.en?'Calculation failed. Check the cutoff and empty bands.':'計算できませんでした。カットオフと空バンド数を確認してください。'}
   try{
     const w=new Worker(new URL('./dft.worker.mjs',import.meta.url),{type:'module'})
@@ -29,7 +34,7 @@ function refine(){
       if(d.stage==='error')return fail()
       if(d.stage==='band')status.value='k · '+d.index+' / '+d.count
       if(d.stage==='plane'){
-        cancel();precise.value=d.result
+        cancel();props.r.analysis.plane={kz:kz.value,div:div.value,result:d.result}
         status.value='max ‖Hψ − εψ‖ = '+d.result.pathError.toExponential(2)+' eV'
       }
     }
@@ -59,7 +64,7 @@ function draw(){
   ctx.fillStyle=css.color;ctx.font='12px system-ui';ctx.textAlign='center'
   const r=props.r
   ctx.fillText(r.p.material+' · '+r.p.xc+(g.reduced?'    k₃ = ':'    kz = ')+kz.value.toFixed(2)+'    E − μ = '+offset.value.toFixed(2)+' eV',W/2,17)
-  ctx.fillText((g.precise?'NSCF':'SCF · '+r.p.mesh+'³')+'    '+n+' × '+n+(g.reduced?'    [b₁,b₂,b₃]':'    [2π/a]'),W/2,36)
+  ctx.fillText((g.precise?'NSCF':(r.scf?'NSCF':'SCF')+' · '+r.p.mesh+'³')+'    '+n+' × '+n+(g.reduced?'    [b₁,b₂,b₃]':'    [2π/a]'),W/2,36)
   ctx.save();ctx.beginPath();ctx.rect(x0,y0,side,side);ctx.clip()
   const raster=document.createElement('canvas')
   raster.width=raster.height=n
@@ -123,7 +128,7 @@ onMounted(()=>{
 })
 watch([grid,spin,offset],()=>{probe.value='';draw()},{flush:'post'})
 onBeforeUnmount(()=>{reset();resize?.disconnect();theme?.disconnect();window.removeEventListener('pagehide',cancel)})
-defineExpose({save,download,hasGrid:computed(()=>!!grid.value)})
+defineExpose({busy,save,download,table:()=>planeCSV(grid.value,props.r.nb),hasGrid:computed(()=>!!grid.value)})
 </script>
 <template>
   <div class="plane">
@@ -139,7 +144,7 @@ defineExpose({save,download,hasGrid:computed(()=>!!grid.value)})
       <button class="action" :disabled="busy" @click="refine">断面の固有値を計算</button>
       <button v-if="busy" class="action" @click="cancel">停止</button>
     </div>
-    <p class="hint"><span>断面の計算点数</span> {{count}} · {{precise?'固定密度で再計算':preview?'SCF 格子から補間':'断面の計算が必要です。'}}</p>
+    <p class="hint"><span>断面の計算点数</span> {{count}} · {{precise?'断面上の固有値（NSCF）':preview?'選択中のk点から補間':'断面の計算が必要です。'}}</p>
     <p role="status">{{status}}</p>
     <p v-if="precise?.pathError>.001" class="problem">断面上の一部の固有値に大きな残差があります。</p>
     <canvas v-show="grid" ref="canvas" role="img" aria-label="kx – ky" @pointermove="probe=locate?.($event.offsetX,$event.offsetY)" @pointerdown="probe=locate?.($event.offsetX,$event.offsetY)"/>

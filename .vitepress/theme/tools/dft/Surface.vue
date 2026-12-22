@@ -1,14 +1,15 @@
 <script setup>
-import {computed,ref,shallowRef,watch,onMounted,onBeforeUnmount} from 'vue'
-import Mesh from './Mesh.vue'
+import {computed,ref,watch,onMounted,onBeforeUnmount} from 'vue'
+import {toRefs} from 'vue'
 import {frame,fold} from './zone.mjs'
 import {sample,surface} from './surface.mjs'
 const props=defineProps({r:Object})
-const canvas=ref(),offset=ref(0),band=ref(-1)
-const refined=shallowRef(null)
-const source=computed(()=>refined.value||props.r)
+const canvas=ref()
+const view=props.r.analysis.view.surface
+const {offset,band,first,rainbow}=toRefs(view)
+const source=computed(()=>props.r)
 const grid=computed(()=>sample(source.value))
-const first=ref(true),rainbow=ref(false)
+
 const edgesNear=computed(()=>{
   const bands=grid.value?.bands||[]
   const low=bands.filter(t=>t.max<=0&&t.min<t.max).sort((a,b)=>b.max-a.max)[0]
@@ -16,17 +17,17 @@ const edgesNear=computed(()=>{
   return [low&&Math.max(low.min*.5+low.max*.5,low.max-.6),high&&Math.min(high.min*.5+high.max*.5,high.min+.6)]
 })
 const maxE=computed(()=>Math.ceil(Math.max(3,...edgesNear.value.filter(Number.isFinite).map(Math.abs))))
-function restore(){az=.68;el=.52;drag=null;draw()}
+function restore(){az=view.az=.68;el=view.el=.52;drag=null;draw()}
 const zone=computed(()=>frame(props.r.p,first.value))
 const triangles=computed(()=>fold(surface(grid.value,offset.value,band.value),zone.value.planes))
 const hue=b=>props.r.p.spin?(b>=props.r.nb?22:208):(199+b*137)%360
 const active=computed(()=>grid.value?.bands.filter(t=>t.min<offset.value&&t.max>=offset.value)||[])
 const label=b=>(props.r.p.spin?(b>=props.r.nb?'↓ ':'↑ '):'')+'#'+(b%props.r.nb+1)
 let observer,theme,drag
-let az=.68,el=.52
+let {az,el}=view
 function move(e){
   if(!drag)return
-  az=drag.a+.012*(e.clientX-drag.x);el=drag.e-.012*(e.clientY-drag.y);draw()
+  az=view.az=drag.a+.012*(e.clientX-drag.x);el=view.el=drag.e-.012*(e.clientY-drag.y);draw()
 }
 function down(e){
   canvas.value.setPointerCapture(e.pointerId)
@@ -88,18 +89,21 @@ function draw(){
     ctx.fillStyle=g;ctx.fillRect(x,y,116,10)
   }else ctx.fillText((r.p.spin?'↑ blue   ↓ orange    ':'')+(band.value<0?active.value.map(t=>label(t.b)).join('  '):label(band.value)),W/2,H-10,W-10)
 }
+function table(){
+  const rows=['spin,band,E_minus_mu_eV,speed_m_s,'+[1,2,3].flatMap(i=>['x','y','z'].map(k=>'k'+k+i+'_inv_A')).join(',')]
+  for(const {b,v,speed} of triangles.value)rows.push([props.r.p.spin?(b<props.r.nb?'up':'down'):'both',b%props.r.nb+1,offset.value,speed,...v.flat()].join(','))
+  return rows.join('\n')
+}
 function save(csv=false){
   const a=document.createElement('a')
   a.download=props.r.p.material+'-surface-'+offset.value.toFixed(4)+(csv?'.csv':'.png')
   if(csv){
-    const rows=['spin,band,E_minus_mu_eV,speed_m_s,'+[1,2,3].flatMap(i=>['x','y','z'].map(k=>'k'+k+i+'_inv_A')).join(',')]
-    for(const {b,v,speed} of triangles.value)rows.push([props.r.p.spin?(b<props.r.nb?'up':'down'):'both',b%props.r.nb+1,offset.value,speed,...v.flat()].join(','))
-    a.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'}))
+    a.href=URL.createObjectURL(new Blob([table()],{type:'text/csv'}))
     setTimeout(()=>URL.revokeObjectURL(a.href),3000)
   }else a.href=canvas.value.toDataURL()
   a.click()
 }
-watch(()=>props.r,()=>{offset.value=0})
+watch(()=>props.r.levels,()=>{band.value=-1})
 watch(offset,()=>{if(!active.value.some(t=>t.b===band.value))band.value=-1})
 watch([triangles,rainbow],draw,{flush:'post'})
 onMounted(()=>{
@@ -108,7 +112,7 @@ onMounted(()=>{
   draw()
 })
 onBeforeUnmount(()=>{observer?.disconnect();theme?.disconnect()})
-defineExpose({save,hasSurface:computed(()=>!!triangles.value.length)})
+defineExpose({save,table,hasSurface:computed(()=>!!triangles.value.length)})
 </script>
 <template>
   <div class="surface">
@@ -121,7 +125,7 @@ defineExpose({save,hasSurface:computed(()=>!!triangles.value.length)})
       <button class="action" @click="restore">向きを戻す</button>
     </div>
     <canvas ref="canvas" @pointerdown="down" @pointermove="move" @lostpointercapture="drag=null" aria-label="3D Fermi surface"/>
-    <p v-if="!grid" class="hint">Γ 点だけでは面を生成できません。下のボタンで立体格子の固有値を計算してください。</p>
+    <p v-if="!grid" class="hint">Γ 点だけでは面を生成できません。上のボタンでk点を増やしてください。</p>
     <template v-else-if="!triangles.length">
       <p class="hint" v-if="!offset&&edgesNear.every(Number.isFinite)">この格子では化学ポテンシャルを横切る面がありません。半導体のギャップ内にはフェルミ面がありません。粗い格子では交差を見落とす場合もあります。</p>
       <p v-else class="hint">このエネルギーでは等値面が見つかりません。エネルギーまたは格子分割を変えてください。</p>
@@ -138,7 +142,7 @@ defineExpose({save,hasSurface:computed(()=>!!triangles.value.length)})
     </div>
     <p v-if="!zone.planes.length" class="hint">枠は逆格子の基本ベクトルが張る原始胞です。軸は必ずしも直交しません。</p>
     <p class="hint">ドラッグで回転できます。粗い格子の補間では小さなポケットを見落とす場合があります。</p>
-    <Mesh surface :r="r" @change="refined=$event;band=-1"/>
+
   </div>
 </template>
 <style scoped src="../tools.css"></style>

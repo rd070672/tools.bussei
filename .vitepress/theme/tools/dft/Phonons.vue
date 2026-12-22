@@ -1,4 +1,5 @@
 <script setup>
+import Archive from './Archive.vue'
 import {computed,ref,shallowRef,onBeforeUnmount,onMounted} from 'vue'
 import {datasets,units,dielectric,routes} from './phonons.mjs'
 import {R,thermalAt,phononDOS} from './thermal.mjs'
@@ -34,24 +35,26 @@ const dos=computed(()=>phononDOS(result.value.modes,width.value,units[unit.value
 const densityGraph=computed(()=>({tracks:[{points:dos.value,color:'#159985'}],xlabel:'ν ('+unit.value+')',ylabel:'DOS (1/'+unit.value+')'}))
 const field=ref(10),response=computed(()=>dielectric(data.value,mass.value))
 const components=[['total','P','#7850d4'],['electronic','Pₑ','#1682c4'],['ionic','Pᵢ','#d97723']]
-const graph=computed(()=>{
-  if(kind.value==='born')return {
+const graph=computed(()=>graphFor(kind.value,quantity.value))
+function graphFor(k,q){
+  if(k==='born')return {
     xlabel:'E (MV/m)',ylabel:'P (mC/m²)',vertical:true,reference:0,
     tracks:components.map(([id,name,color])=>({name,color,dashed:id==='electronic',
       points:response.value.rows.map(x=>[x.field,1000*x[id]])}))
   }
-  if(kind.value==='phdos')return densityGraph.value
-  if(kind.value!=='thermo')return null
-  const q=quantity.value,d=divisor.value
+  if(k==='phdos')return densityGraph.value
+  if(k!=='thermo')return null
+  const d=divisor.value
   const tracks=[{points:result.value.rows.map(row=>[row.T,row[q]/d]),color:'#3986e6'}]
   if(q==='cv')tracks.push({points:[[lo.value,branches.value*R/d],[hi.value,branches.value*R/d]],dashed:true,color:'#da8045',name:'Dulong–Petit'})
   return {tracks,xlabel:'T (K)',ylabel:names[q]+' · '+thermalUnits[q]}
-})
-const title=computed(()=>{
-  if(kind.value==='born')return material.value+' · P = ε₀ χ E · χ = '+response.value.chi.toFixed(4)
-  const label=kind.value==='phdos'?'Phonon DOS':kind.value==='thermo'?names[quantity.value]+' · '+basis.value:(props.en?'Phonons':'フォノン分散')
+}
+const title=computed(()=>titleFor(kind.value,quantity.value))
+function titleFor(k,q){
+  if(k==='born')return material.value+' · P = ε₀ χ E · χ = '+response.value.chi.toFixed(4)
+  const label=k==='phdos'?'Phonon DOS':k==='thermo'?names[q]+' · '+basis.value:(props.en?'Phonons':'フォノン分散')
   return material.value+' · '+label
-})
+}
 let worker
 function stop(){
   worker?.terminate();worker=null;busy.value=false
@@ -94,27 +97,45 @@ function saveRows(name,rows){
   a.href=URL.createObjectURL(new Blob([rows.map(row=>row.join(',')).join('\n')],{type:'text/csv;charset=utf-8'}))
   a.download=material.value+'-'+name+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
-function saveThermal(density){
+function saveThermal(density,output=saveRows){
   const head=['material','a_A',...massKeys(),'NAC','q_divisions']
   const params=[material.value,data.value.a,...mass.value,material.value!=='Si'&&nac.value,n.value]
   if(density){
-    saveRows('phonon-DOS',[[...head,'sigma_THz','frequency_'+unit.value,'DOS_per_cell_per_'+unit.value],
+    output('phonon-DOS',[[...head,'sigma_THz','frequency_'+unit.value,'DOS_per_cell_per_'+unit.value],
       ...dos.value.map(x=>[...params,width.value,...x])])
     return
   }
-  saveRows('thermodynamics',[[...head,'molar_basis','T_K','ZPE_kJ_mol','F_kJ_mol','U_kJ_mol','S_J_mol_K','Cv_J_mol_K'],
+  output('thermodynamics',[[...head,'molar_basis','T_K','ZPE_kJ_mol','F_kJ_mol','U_kJ_mol','S_J_mol_K','Cv_J_mol_K'],
     ...result.value.rows.map(row=>[...params,basis.value,row.T,...['zpe','f','u','s','cv'].map(k=>row[k]/divisor.value)])])
 }
-function saveDielectric(){
+function saveDielectric(output=saveRows){
   const d=response.value
   const head=['material','volume_A3','atom1','Z1_e','atom2','Z2_e','m1_u','m2_u','TO_THz','LO_THz','epsilon_inf','ionic_delta_epsilon','epsilon_static','chi','alpha_cell_C_m2_V','E_MV_m','P_e_C_m2','P_ion_C_m2','P_total_C_m2']
   const prefix=[material.value,d.volume,...data.value.symbols.flatMap((s,i)=>[s,data.value.charge[i]]),...mass.value,d.to,d.lo,d.high,d.ionic,d.epsilon,d.chi,d.alpha]
-  saveRows('dielectric',[head,...d.rows.map(x=>[...prefix,x.field,x.electronic,x.ionic,x.total])])
+  output('dielectric',[head,...d.rows.map(x=>[...prefix,x.field,x.electronic,x.ionic,x.total])])
 }
-function csv(){
+function csv(output=saveRows){
   const {p,dispersion}=result.value
   const header=['material','a_A',...massKeys(),'NAC','distance_2pi_a','label','q1','q2','q3',...Array.from({length:branches.value},(_,i)=>'nu'+(i+1)+'_'+unit.value)]
-  saveRows('phonon',[header,...dispersion.map(x=>[p.material,p.a,...mass.value,material.value!=='Si'&&nac.value,x.distance,x.label,...x.k,...x.frequencies.map(f=>f*units[unit.value])])])
+  output('phonon',[header,...dispersion.map(x=>[p.material,p.a,...mass.value,material.value!=='Si'&&nac.value,x.distance,x.label,...x.k,...x.frequencies.map(f=>f*units[unit.value])])])
+}
+async function bundle({add,figure}){
+  const r=spectrum.value
+  const files=[],out=(name,rows)=>files.push([name+'.csv',rows])
+  csv(out);saveThermal(true,out)
+  if(r.rows)saveThermal(false,out)
+  if(!large.value)saveDielectric(out)
+  const kinds=['phonon','phdos',...(large.value?[]:['born']),...(r.rows?Object.keys(names):[])]
+  const plots=kinds.map(q=>{
+    const kind=Object.hasOwn(names,q)?'thermo':q
+    return {r,kind,title:titleFor(kind,q),graph:graphFor(kind,q),side:kind==='phonon'?densityGraph.value:null}
+  })
+  await add('conditions.json',JSON.stringify({parameters:r.p,masses_u:mass.value,unit:unit.value,
+    NAC:material.value!=='Si'&&nac.value,steps:steps.value,qMesh:n.value,sigma_THz:width.value,
+    temperature_K:[lo.value,hi.value,step.value],basis:basis.value},null,2))
+  for(const file of files)await add(...file)
+  for(const [i,item] of plots.entries())await figure(kinds[i],Plot,item)
+  await figure('structure',Structure,{p:r.p})
 }
 defineExpose({reset})
 </script>
@@ -243,9 +264,10 @@ defineExpose({reset})
     </table></div>
     <template #save>
     <div class="choices">
+      <Archive :name="'Phonons-'+material" :collect="bundle"/>
       <button class="action" @click="figure.save()">表示図 PNG</button>
-      <button v-if="!large" class="action" @click="saveDielectric">分極・誘電率 CSV</button>
-      <button class="action" @click="csv">フォノン CSV</button>
+      <button v-if="!large" class="action" @click="saveDielectric()">分極・誘電率 CSV</button>
+      <button class="action" @click="csv()">フォノン CSV</button>
       <button class="action" @click="saveThermal(true)">フォノンDOS CSV</button>
       <button v-if="result.rows" class="action" @click="saveThermal(false)">熱物性 CSV</button>
     </div></template>

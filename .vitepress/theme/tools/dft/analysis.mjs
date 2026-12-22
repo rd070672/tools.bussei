@@ -77,12 +77,14 @@ export function csv(kind,r,rows,sigma){
     case 'series':return r.p.task==='alloy'?comparisonCSV(rows,sigma):[['material','Co_at_percent','xc','a_A','volume_A3','E_eV','F_eV','moment_muB','converged'],...rows.map(x=>[x.p.material,x.p.co??'',x.p.xc,x.p.a,x.volume,x.step.energy,x.step.free,x.step.moment,x.converged])]
   }
 }
-export function densityText(r){
+export function* densityLines(r){
   const {n,density:d}=r,m=gridCount(n),[x,y,z]=dimensions(n)
-  const lines=['u,v,w,density_per_A3,spin_per_A3']
+  yield 'u,v,w,density_per_A3,spin_per_A3'
   for(let i=0;i<m;i++){
     const down=d[i+m]??0
-    lines.push([Math.floor(i/y/z)/x,Math.floor(i/z)%y/y,(i%z)/z,d[i]+down,r.p.spin?d[i]-down:0].join(','))
+    yield [Math.floor(i/y/z)/x,Math.floor(i/z)%y/y,(i%z)/z,d[i]+down,r.p.spin?d[i]-down:0].join(',')
   }
-  return lines.join('\n')
+}
+export function densityText(r){
+  return Array.from(densityLines(r)).join('\n')
 }

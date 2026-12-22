@@ -265,7 +265,7 @@ function draw(){
     return label
   }
 }
-function save(){
+function imageCanvas(){
   let image=canvas.value
   if(props.legend?.length){
     const out=document.createElement('canvas')
@@ -286,7 +286,10 @@ function save(){
     })
     image=out
   }
-  image.toBlob(blob=>{
+  return image
+}
+function save(){
+  imageCanvas().toBlob(blob=>{
     if(!blob)return
     const a=document.createElement('a')
     a.href=URL.createObjectURL(blob);a.download='dft-'+props.r.p.material+'-'+props.r.p.xc+'-'+props.kind+'.png'
@@ -300,7 +303,7 @@ onMounted(()=>{
 })
 watch(()=>({...props,steps:props.history?.length}),draw,{flush:'post'})
 onBeforeUnmount(()=>{observer?.disconnect();theme?.disconnect()})
-defineExpose({save})
+defineExpose({save,imageCanvas})
 </script>
 <template>
   <div class="figure">

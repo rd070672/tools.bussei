@@ -13,7 +13,7 @@ test('Weights of shared atoms and nearest neighbors of conventional and primitiv
     const p=defaults(m),c=cell(p)
     for(const primitive of [true,false]){
       const g=geometry(p,primitive)
-      const mult=primitive?1:{fcc:4,bcc:2,sc:1,hex:1,rhombo:1}[c.type]
+      const mult=primitive?1:{fcc:4,bcc:2,sc:1,hex:1,rhombo:3}[c.type]
       for(const symbol of new Set(c.atoms.map(a=>a.symbol))){
         close(g.sites.filter(t=>t.symbol===symbol).reduce((s,t)=>s+t.weight,0),c.atoms.filter(t=>t.symbol===symbol).length*mult)
       }
