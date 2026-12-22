@@ -64,6 +64,17 @@ export function fatBands(r,ids,key,window,spin){
   return {tracks,xticks,ylabel:'E − μ (eV)',xlabel:'',reference:0,range:bounds(window)}
 }
 
+export function spinDOS(r,sigma){
+  if(!r.p.spin||!r.converged||!(sigma>0))return null
+  const values=[0,0]
+  for(const {s,e,w} of r.levels){
+    const x=(e-r.step.mu)/sigma
+    if(Math.abs(x)<=7)values[s]+=w*Math.exp(-.5*x*x)/(Math.sqrt(2*Math.PI)*sigma)
+  }
+  const [up,down]=values
+  return {up,down,percent:up+down>1e-8?100*(up-down)/(up+down):null}
+}
+
 export function pdosRows(graph){
   // The down-spin channel is mirrored only on screen.
   const tracks=graph.tracks

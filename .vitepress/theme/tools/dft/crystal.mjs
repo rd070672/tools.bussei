@@ -6,7 +6,7 @@ const tau=2*pi
 export const elements=Object.keys(gth.PBE).sort()
 export const materials = {
   Si: ['fcc',5.431,16,0], C: ['fcc',3.567,36,0], Ge: ['fcc',5.658,20,0],
-  Al: ['fcc',4.05,16,0], Cu:['fcc',3.615,48,0], Na: ['bcc',4.23,12,0],
+  Al: ['fcc',4.05,16,0], Cu:['fcc',3.615,96,0], Na: ['bcc',4.23,12,0],
   NaCl: ['fcc',5.64,24,0], MgO: ['fcc',4.212,40,0],
   Fe: ['bcc',2.866,100,2.2], Ni: ['fcc',3.524,100,.6], Co: ['fcc',3.544,100,1.6],
   Fe4N: ['sc',3.795,60,9],

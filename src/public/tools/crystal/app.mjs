@@ -172,7 +172,7 @@ function sample(i){
 let original,pristine,current,listener,version=0,cellPending=false
 function suspendCell(error){
   cellPending=true
-  for(const id of ['png','saveStructure','shuffle'])$(id).disabled=true
+  for(const id of ['png','saveStructure','toDFT','shuffle'])$(id).disabled=true
   listener?.(null)
   showError('cellError',error)
 }
@@ -228,7 +228,7 @@ function updateVacancies(reshuffle=false){
   }[mode]
   if(!active)$('seed').value=1
   const outputs=$('rates').querySelectorAll('output')
-  const save=['png','saveStructure']
+  const save=['png','saveStructure','toDFT']
   let result
   try{
     let seed=$('seed').valueAsNumber
@@ -487,6 +487,15 @@ $('png').onclick=()=>{
   const link=document.createElement('a')
   link.href=$('view').toDataURL('image/png');link.download='crystal.png';link.click()
 }
+$('toDFT').onclick=()=>{
+  if(cellPending||!current)return
+  try{
+    if(current.atoms.length>16)throw Error('DFT の計算セルは16原子までです。原始胞や小さいセルを選んでください。')
+    const poscar=exportPOSCAR(current)
+    showError('saveError')
+    parent.postMessage({dftInput:poscar},new URL(document.baseURI).origin)
+  }catch(e){showError('saveError',e)}
+}
 $('saveStructure').onclick=()=>{
   const format=$('outputFormat').value
   const name=format==='cif'?'crystal.cif':'POSCAR'
@@ -501,7 +510,9 @@ $('saveStructure').onclick=()=>{
 }
 sample(0)
 window.addEventListener('message',event=>{
-  if(event.source!==parent||typeof event.data?.jid!=='string')return
+  if(event.source!==parent)return
+  if(event.data?.dftError)showError('saveError',new Error('DFT 画面を開けません。POSCAR を保存して DFT 画面で読み込んでください。'))
+  if(typeof event.data?.jid!=='string')return
   const index=samples.findIndex(row=>row[5]?.jid===event.data.jid)
   if(index<0)showError('issue',new Error('指定の JARVIS ID は未収録です。'))
   else sample(index)

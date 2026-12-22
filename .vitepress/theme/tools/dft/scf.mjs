@@ -123,7 +123,7 @@ export function calculate(wasm,p,emit=()=>{},fixed=null){
   }
   function eigenvalues(route){
     const result={pathError:0,dispersion:[]}
-    if(fixed?.response)Object.assign(result,{levels:[],transitions:[],volumeBohr:c.volume,volume:c.volume*bohr**3})
+    if(fixed?.response)Object.assign(result,{levels:[],transitions:[],volume:c.volume*bohr**3})
     w.potential(+(p.xc==='PBE'),stats)
     const cache=new Map(),local=fixed?null:projector(c,p.cut)
     for(const [j,x] of route.entries()){
@@ -198,7 +198,6 @@ export function calculate(wasm,p,emit=()=>{},fixed=null){
     result.sites=siteOptions(p.material,c)
     result.radius=local.radius
     result.transitions=[]
-    result.volumeBohr=c.volume
     jobs.forEach((b,j)=>{
       const weights=local.project(b.k,b.indices,n,view(b.states,parts*b.size*nb),nb)
       weights.forEach((w,i)=>levels[j*nb+i].weights=w)

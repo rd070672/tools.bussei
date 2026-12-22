@@ -3,7 +3,7 @@ import {ref,computed,watch,onMounted} from 'vue'
 import {rotate} from '../polytope.mjs'
 import {materials} from './presets.mjs'
 
-const props=defineProps({meta:Object,p:Object,frame:Object,history:Array})
+const props=defineProps({meta:Object,p:Object,frame:Object,history:Array,relaxed:Boolean})
 const canvas=ref(null),az=ref(26),el=ref(20),zoom=ref(1),color=ref('type'),selected=ref(0),trail=ref(false)
 const spec=computed(()=>materials[props.p.material].species)
 const values=computed(()=>color.value==='type'?null:props.frame[color.value])
@@ -107,11 +107,11 @@ defineExpose({save})
  <div class="row">
   <select aria-label="色分け" v-model="color">
    <option value="type">原子種・役割</option>
-   <option value="speed">速さ (m/s)</option>
+   <option v-if="!relaxed" value="speed">速さ (m/s)</option>
    <option value="disp">変位 (Å)</option>
    <option value="atomEnergy">位置エネルギー (eV)</option>
   </select>
-  <label><input type="checkbox" v-model="trail">軌跡</label>
+  <label v-if="!relaxed"><input type="checkbox" v-model="trail">軌跡</label>
   <button @click="zoom=Math.max(.5,zoom-.15)" aria-label="縮小">−</button>
   <button @click="zoom=Math.min(3,zoom+.15)" aria-label="拡大">＋</button>
   <button @click="reset">視点を戻す</button>
@@ -123,7 +123,7 @@ defineExpose({save})
   <span v-if="meta.groups.includes(2)"><i style="background:#ff9a5d"/>駆動</span>
   <span v-if="meta.groups.includes(3)"><i style="background:#ffe579"/>入射</span>
  </div>
- <p>#{{selected+1}} {{spec[meta.types[selected]]}} · {{fmt(frame.speed[selected])}} m/s · {{fmt(frame.disp[selected])}} Å · {{fmt(frame.atomEnergy[selected])}} eV</p>
+ <p>#{{selected+1}} {{spec[meta.types[selected]]}} · <span v-if="!relaxed">{{fmt(frame.speed[selected])}} m/s · </span>{{fmt(frame.disp[selected])}} Å · {{fmt(frame.atomEnergy[selected])}} eV</p>
 </template>
 <style scoped>
 canvas{display:block;width:100%;aspect-ratio:1000/760;border-radius:12px;touch-action:none;cursor:grab}

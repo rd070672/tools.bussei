@@ -4,6 +4,7 @@ import ToolGuide from '../ToolGuide.vue'
 import ToolFooter from '../ToolFooter.vue'
 import Trajectory from '../Trajectory.vue'
 import Atoms from './Atoms.vue'
+import FilmRelax from './FilmRelax.vue'
 import Plot from './Plot.vue'
 import {modes,materials,potentials,defaults,choices,ensembles,limits,options,controls,cycle,isBulk} from './presets.mjs'
 import {minimumCount} from './structure.mjs'
@@ -248,6 +249,7 @@ function save(kind){
       <Plot :points="curve" axis="r (Å)"/>
      </section>
     </div>
+    <FilmRelax v-if="active==='film'&&frame&&!busy&&!playing" :p="p" :meta="meta" :frame="frame"/>
     <section class="save">
      <h2>計算結果を以下の形式で保存</h2>
      <p>PNG は表示中の配置、CSV は熱力学量と変位、XYZ は全保存時刻の連続座標、JSON は入力条件です。</p>

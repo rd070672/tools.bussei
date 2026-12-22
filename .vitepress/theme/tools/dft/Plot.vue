@@ -12,7 +12,8 @@ function draw(){
   const el=canvas.value
   if(!el||!el.clientWidth)return
   const {r,kind,history,rows,side}=props
-  const W=el.clientWidth,H=kind==='density'?Math.min(W+58,440):side?Math.min(500,Math.max(340,W*.56)):Math.min(395,Math.max(280,W*.54))
+  const energy=kind==='total'
+  const W=el.clientWidth,H=energy?Math.min(540,Math.max(415,W*.87)):kind==='density'?Math.min(W+58,440):side?Math.min(500,Math.max(340,W*.56)):Math.min(395,Math.max(280,W*.54))
   const scale=Math.max(2,window.devicePixelRatio||1)
   el.style.height=H+'px'
   el.width=W*scale;el.height=H*scale
@@ -86,9 +87,9 @@ function draw(){
     const residual=kind==='residual',total=kind==='total'
     const min=Math.min(...history.map(x=>x.free))
     tracks=[{s:0,points:history.map(x=>[x.it,total?x.energy:residual?Math.log10(Math.max(1e-15,x.residual)):x.free-min])}]
-    xlabel='SCF';ylabel=total?'E (eV/cell)':residual?'log₁₀ R':'ΔF (eV)'
+    xlabel='SCF';ylabel=total?'↑ E (eV/cell)':residual?'log₁₀ R':'ΔF (eV)'
   }
-  const L=kind==='total'?Math.min(102,W*.32):W<460?43:61,end=W-(side?12:24),T=50,B=H-42,U=tracks.flatMap(t=>t.points)
+  const L=kind==='total'?Math.min(102,W*.32):W<460?(kind==='transport'?56:43):61,end=W-(side?12:24),T=50,B=energy?Math.round(H*.51):H-42,U=tracks.flatMap(t=>t.points)
   const D=end-Math.max(64,(end-L)*.27),R=side?D-(W<460?10:18):end
   const xs=U.map(x=>x[0]),ys=U.map(x=>x[1])
   const lo=Math.min(...xs),hi=Math.max(...xs)===lo?lo+1:Math.max(...xs)
@@ -108,7 +109,7 @@ function draw(){
   const energyDigits=min===max?6:Math.max(2,Math.min(9,Math.ceil(-Math.log10((max-min)/4))+1))
   for(let i=0;i<=4;i++){
     const v=min+(max-min)*i/4
-    segment(L,Y(v),R,Y(v));text(kind==='total'?v.toFixed(energyDigits):range?tick(v,max-min):fmt(v),L-6,Y(v)+4,'right')
+    segment(L,Y(v),R,Y(v));text(kind==='total'?v.toFixed(energyDigits):kind==='transport'&&Math.abs(v)>=1e5?v.toExponential(1):range?tick(v,max-min):fmt(v),L-6,Y(v)+4,'right')
     if(side)segment(D,Y(v),end,Y(v))
     if(min===max)break
   }
@@ -123,6 +124,33 @@ function draw(){
   }
   for(const [x,label] of xticks){
     segment(X(x),B,X(x),T);text(label,X(x),B+17)
+  }
+  let changeProbe
+  if(energy){
+    const top=B+52,bottom=H-42
+    text('↑ |ΔE| (eV/cell) · log',9,top-12,'left',palette[1])
+    const changes=history.slice(1).map(({it,energy},i)=>[it,Math.abs(energy-history[i].energy)])
+    const logs=changes.map(([,d])=>Math.log10(Math.max(1e-14,d)))
+    const low=Math.floor(Math.min(-6,...logs)),high=Math.ceil(Math.max(0,...logs))
+    const DY=v=>bottom-(bottom-top)*(v-low)/(high-low)
+    for(const [x,label] of xticks){
+      segment(X(x),bottom,X(x),top);text(label,X(x),bottom+17)
+    }
+    for(let i=0;i<=3;i++){
+      const exponent=Math.round(low+(high-low)*i/3)
+      segment(L,DY(exponent),R,DY(exponent))
+      text((exponent===-14?'≤ ':'')+'1e'+exponent,L-6,DY(exponent)+4,'right')
+    }
+    changes.forEach(([it],i)=>{
+      const x=X(it),y=DY(logs[i])
+      if(i)segment(X(changes[i-1][0]),DY(logs[i-1]),x,y,palette[1])
+      ctx.beginPath();ctx.arc(x,y,3,0,2*Math.PI);ctx.fillStyle=palette[1];ctx.fill()
+    })
+    changeProbe=x=>{
+      if(!changes.length)return ''
+      const [it,d]=changes.reduce((a,b)=>Math.abs(X(a[0])-x)<Math.abs(X(b[0])-x)?a:b)
+      return 'SCF '+it+'　|ΔE| = '+d.toExponential(5)+' eV'
+    }
   }
   text(xlabel,(L+R)/2,H-4)
   if(graph&&vertical&&min<0&&max>0)segment(L,Y(0),R,Y(0),ink)
@@ -208,6 +236,7 @@ function draw(){
     text('↑',end-24,20,'right',palette[0]);text('↓',end,20,'right',palette[1])
   }
   probe=(x,y)=>{
+    if(changeProbe&&y>B+24)return changeProbe(x)
     if(side&&x>R)return densityProbe(x,y)
     let best=Infinity,label=''
     for(const {points,s,name} of tracks)for(const [a,b,w,parts] of points){

@@ -1,4 +1,4 @@
-import {projectors,ha} from './crystal.mjs'
+import {projectors} from './crystal.mjs'
 
 // <state|projector> for real or split-complex plane-wave coefficients.
 function overlap(a,i,b,j,n,complex){
@@ -42,15 +42,11 @@ export function velocity(c,waves,D,states,levels,transitions){
       }
     }
   }
-  for(let i=0;i<nb;i++){
-    const a=levels[i]
-    a.v2=v2[i*nb+i]*(2187691.26364**2)
-    for(let j=i+1;j<nb;j++){
-      const b=levels[j],gap=b.e-a.e
-      const strength=a.w*(a.occ-b.occ)*v2[i*nb+j]
-      if(gap>1e-3&&strength>1e-14)transitions.push([gap,strength])
-    }
-  }
+  // Keep the upper triangle including degenerate states. Occupation
+  // differences must be recomputed at the requested temperature and mu.
+  const unit=2187691.26364**2
+  for(let i=0;i<nb;i++)levels[i].v2=v2[i*nb+i]*unit
+  transitions.push({energies:levels.map(a=>a.e),weight:levels[0].w,v2:v2.map(v=>v*unit)})
 }
 
 const charge=1.602176634e-19,kB=8.617333262145e-5
@@ -70,17 +66,38 @@ export function transport(r,T,tau,shift){
   return [sigma,S*1e6,kappa,S*S*sigma*1000]
 }
 
-// Trace/3 of the independent-particle interband dielectric response.
-// The resonant and anti-resonant terms are combined in atomic units.
-export function optics(r,energy,width){
-  const z=energy/ha,g=width/ha
-  let re=1,im=0
-  for(const [gap,s] of r.transitions){
-    const d=gap/ha,x=d*d-z*z+g*g,y=2*z*g
-    const f=8*Math.PI*s/(r.volumeBohr*d*(x*x+y*y))
-    re+=f*x;im+=f*y
+// DC Kubo–Greenwood, trace/3, Lorentzian HWHM eta in eV.
+// Eq. 30 of arXiv:1707.08437. The k weights already include spin.
+// Collect coefficients of f_i and -df_i/dE separately, so scanning mu
+// costs O(bands), not O(bands^2), per point after preparation.
+export function kuboDC(r,T,eta){
+  if(!(eta>0&&T>0))throw RangeError()
+  const thermal=kB*T,scale=charge*1e30*6.582119569e-16/r.volume
+  const terms=[]
+  for(const {energies,weight,v2} of r.transitions){
+    const n=energies.length,c=new Float64Array(n),d=new Float64Array(n)
+    for(let i=0;i<n;i++){
+      d[i]+=v2[i*n+i]/eta
+      for(let j=i+1;j<n;j++){
+        const gap=energies[j]-energies[i],v=v2[i*n+j]
+        if(Math.abs(gap)<1e-7){
+          d[i]+=v/eta;d[j]+=v/eta
+        }else{
+          const f=2*v*eta/(gap*(gap*gap+eta*eta))
+          c[i]+=f;c[j]-=f
+        }
+      }
+    }
+    for(let i=0;i<n;i++)terms.push([energies[i]-r.step.mu,weight*c[i],weight*d[i]])
   }
-  const n=Math.sqrt((Math.hypot(re,im)+re)/2),k=n?im/(2*n):0
-  const R=((n-1)**2+k*k)/((n+1)**2+k*k)
-  return [re,im,n,k,2*energy*k/1.973269804e-5,R]
+  return shift=>{
+    let diagonal=0,inter=0
+    for(const [e,c,d] of terms){
+      const x=(e-shift)/thermal,t=Math.exp(-Math.abs(x))
+      diagonal+=d*t/(thermal*(1+t)**2)
+      inter+=c*(x>0?t:1)/(1+t)
+    }
+    const a=scale*diagonal,b=scale*Math.max(0,inter)
+    return [a+b,a,b]
+  }
 }

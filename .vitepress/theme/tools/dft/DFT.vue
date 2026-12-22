@@ -3,19 +3,20 @@ import {defineAsyncComponent, ref, computed, shallowRef, onBeforeUnmount, onMoun
 import ToolGuide from '../ToolGuide.vue'
 import ToolFooter from '../ToolFooter.vue'
 import Plot from './Plot.vue'
-import {energyLimits,pdos} from './spectra.mjs'
+import {energyLimits,pdos,spinDOS} from './spectra.mjs'
 import Structure from './Structure.vue'
 import Fermi from './Fermi.vue'
 import Orbitals from './Orbitals.vue'
 const Phonons=defineAsyncComponent(()=>import('./Phonons.vue'))
 import Surface from './Surface.vue'
 import Response from './Response.vue'
+import Differences from './Differences.vue'
 import {dimensions,elements,cell} from './crystal.mjs'
 import {defaults,plan,equilibrium} from './scf.mjs'
 import {edges,csv,densityText,problem} from './analysis.mjs'
 
 const tasks={scf:'電子状態',band:'バンド構造',volume:'格子定数の探索',phonon:'フォノン分散',compare:'LDA・PBE比較'}
-const labels={structure:'原子構造',fermi:'フェルミ面（2D）',surface:'フェルミ面（3D）',transport:'電子輸送',optics:'光学特性',total:'全エネルギー',residual:'密度残差',energy:'自由エネルギー',band:'バンド構造',fat:'軌道別バンド',dos:'状態密度',pdos:'部分状態密度（PDOS）',density:'電子密度',volume:'体積と自由エネルギー'}
+const labels={structure:'原子構造',fermi:'フェルミ面（2D）',surface:'フェルミ面（3D）',transport:'電子輸送',total:'全エネルギー',residual:'密度残差',energy:'自由エネルギー',band:'バンド構造',fat:'軌道別バンド',dos:'状態密度',pdos:'部分状態密度（PDOS）',density:'電子密度',volume:'体積と自由エネルギー'}
 const names={Si:'Si · diamond',C:'C · diamond',Ge:'Ge · diamond',Al:'Al · fcc',Cu:'Cu · fcc',Na:'Na · bcc',MgO:'MgO · NaCl',NaCl:'NaCl · NaCl',Fe:'Fe · bcc',Ni:'Ni · fcc',Co:'Co · fcc',Fe4N:'Fe₄N · cubic',Fe3GeTe2:'Fe₃GeTe₂ · P6₃/mmc',Co2MnGa:'Co₂MnGa · L2₁',Co2MnSi:'Co₂MnSi · L2₁'}
 const en=ref(false)
 const reading=ref(false),fileError=ref(''),reduce=ref(true),filename=ref('')
@@ -29,7 +30,9 @@ const importErrors={
 async function readFile(event){
   const input=event.target,file=input.files[0]
   input.value=''
-  if(!file)return
+  if(file)await importStructure(file)
+}
+async function importStructure(file){
   reading.value=true;fileError.value=''
   try{
     if(file.size>1e6)throw Error('size')
@@ -58,12 +61,12 @@ const errors={
  numeric:'数値計算が不安定です。密度混合率を下げて再実行してください。',
  wasm:'計算モジュールを読み込めません。ページを再読み込みしてください。'
 }
-const phonon=ref()
+const phonon=ref(),differences=ref()
 const p=ref(defaults()),rows=shallowRef([]),selected=ref(0),status=ref(''),error=ref('')
 const live=ref([]),active=ref(null),progress=ref(null),running=ref(false)
 const axis=ref(2),position=ref(.125),magnetic=ref(false),sigma=ref(.2),kind=ref('dos'),plot=ref()
 const invalid=computed(()=>problem(p.value))
-const isResponse=computed(()=>['transport','optics'].includes(kind.value))
+const isResponse=computed(()=>kind.value==='transport')
 const densityN=computed(()=>dimensions(result.value.n)[axis.value])
 const preview=computed(()=>invalid.value?null:plan(p.value))
 const result=computed(()=>rows.value[selected.value])
@@ -77,13 +80,14 @@ function adjustRange(i,input){
   energyRange.value=i?[lo,clamp(Math.max(lo+.1,value))]:[clamp(Math.min(hi-.1,value)),hi]
   input.value=energyRange.value[i]
 }
+const polarization=computed(()=>spinDOS(result.value,sigma.value))
 const totalDos=computed(()=>pdos(result.value,[],'total',sigma.value,energyRange.value,-1,true))
 const bandDos=computed(()=>pdos(result.value,result.value.sites[0].ids,'split',sigma.value,energyRange.value,-1,true))
 const bandLegend=computed(()=>bandDos.value.tracks.filter(t=>!t.s).map(t=>({...t,name:t.name.replace(' ↑','')})))
 const edge=computed(()=>result.value&&edges(result.value))
 const fit=computed(()=>p.value.task==='volume'&&rows.value.length===p.value.points?equilibrium(rows.value):null)
 const tabs=computed(()=>Object.keys(labels).filter(k=>
-  ['fermi','surface','transport','optics','pdos'].includes(k)?result.value?.converged:k==='volume'?p.value.task==='volume'&&rows.value.length>1:!['band','fat'].includes(k)||result.value?.dispersion.length))
+  ['fermi','surface','transport','pdos'].includes(k)?result.value?.converged:k==='volume'?p.value.task==='volume'&&rows.value.length>1:!['band','fat'].includes(k)||result.value?.dispersion.length))
 const fmt=(x,d=4)=>Number.isFinite(x)?x.toFixed(d):'—'
 function potentials(p){
   return [...new Set(cell(p).atoms.map(x=>x.symbol+' '+x.name))].join(' · ')
@@ -107,7 +111,7 @@ function selectResult(i){
 }
 function taskChanged(task){if(!running.value&&p.value.task!==task){p.value.task=task;clear()}}
 function start(){
-  if(running.value||invalid.value)return
+  if(running.value||invalid.value||fileError.value)return
   clear();active.value=null
   status.value='計算を準備中'
   running.value=true
@@ -143,14 +147,26 @@ function start(){
 function save(key){
   const r=result.value
   const content=key==='json'?JSON.stringify({settings:r.p,atoms:cell(r.p).atoms,summary:r.step,converged:r.converged,
-    grid:r.n,meshPoints:r.kCount,dosSigma_eV:sigma.value,displayRange_eV:energyRange.value,series:rows.value.map(x=>({p:x.p,step:x.step,converged:x.converged}))},null,2)
+    difference:differences.value?.record,spinDOSatMu:polarization.value,grid:r.n,meshPoints:r.kCount,dosSigma_eV:sigma.value,displayRange_eV:energyRange.value,series:rows.value.map(x=>({p:x.p,step:x.step,converged:x.converged}))},null,2)
     :key==='density'?densityText(r):csv(key,r,rows.value,sigma.value).map(row=>row.join(',')).join('\n')
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([content],{type:key==='json'?'application/json':'text/csv;charset=utf-8'}))
   a.download=['DFT',r.p.material,r.p.xc,fmt(r.p.a),r.converged?'SCF':'unconverged',key].join('-')+(key==='json'?'.json':'.csv')
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
-onMounted(()=>{en.value=document.documentElement.lang==='en';window.addEventListener('pagehide',stop)})
+onMounted(async()=>{
+  en.value=document.documentElement.lang==='en'
+  window.addEventListener('pagehide',stop)
+  if(new URLSearchParams(location.search).get('from')==='crystal'){
+    try{
+      const input=sessionStorage.getItem('bussei:dft:input')
+      if(!input)throw Error()
+      sessionStorage.removeItem('bussei:dft:input')
+      reduce.value=false
+      await importStructure(new File([input],'POSCAR · Viewer'))
+    }catch{fileError.value=importErrors.format}
+  }
+})
 onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
 </script>
 <template>
@@ -170,13 +186,13 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
     <div class="workbench">
       <fieldset class="editor" :disabled="running||reading" @input="clear" @change="clear">
         <div class="bar"><h2>結晶と計算条件</h2></div>
-        <details class="reader" :open="!!p.structure">
+        <details class="reader" :open="!!p.structure||!!fileError">
           <summary>CIF / POSCAR</summary>
           <label><input type="checkbox" v-model="reduce" @change.stop @input.stop> 読込時に原始胞へ変換</label>
           <input type="file" aria-label="CIF / POSCAR" @input.stop @change.stop="readFile">
           <p class="hint">全占有の結晶を16原子まで計算できます。ファイルは端末内で処理します。</p>
           <p class="hint">{{elements.join(' · ')}}</p>
-          <p v-if="fileError" class="problem" role="alert">{{fileError}}</p>
+          <p v-if="fileError" class="problem" role="alert">{{fileError}} <button class="action" @click="fileError=''">前の構造に戻す</button></p>
         </details>
         <div class="fields">
           <label>材料・結晶構造<select :value="p.material" @change="materialChanged"><option v-if="p.structure" value="Custom">{{filename}}</option><option v-for="(name,id) in names" :key="id" :value="id">{{name}}</option></select></label>
@@ -225,7 +241,7 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
         </template>
         <p v-if="invalid||error" role="alert" class="problem">{{errors[invalid]||error}}</p>
         <div class="actions">
-          <button class="run" @click="start" :disabled="running||reading||!!invalid">計算開始</button>
+          <button class="run" @click="start" :disabled="running||reading||!!invalid||!!fileError">計算開始</button>
           <button class="action" @click="stop" :disabled="!running">停止</button>
         </div>
         <p role="status" class="state">{{status}}</p>
@@ -233,10 +249,11 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
           <p>{{active.i+1}} / {{active.count}} · {{active.p.xc}} · {{fmt(active.p.a)}} Å</p>
           <p v-if="progress">{{progress.stage==='scf'?'SCF '+progress.it+' / '+p.iterations+' · ':''}}{{progress.stage==='scf'&&p.spin?'k × spin':'k'}} {{progress.index}} / {{progress.count}}</p>
           <Plot v-if="live.length" kind="total" :history="live" :title="en?plotTitles.total:labels.total"/>
+          <p v-if="live.length" class="hint">上段は全エネルギー、下段は前回との差の絶対値です。収束中も値が上下する場合があります。</p>
           <p v-if="live.length" class="energy-readout">
             <span>SCF {{live.at(-1).it}}</span>
             <span>E = {{fmt(live.at(-1).energy,6)}} eV</span>
-            <span v-if="live.length>1">ΔE = {{(live.at(-1).energy-live.at(-2).energy).toExponential(3)}} eV</span>
+            <span v-if="live.length>1">|ΔE| = {{Math.abs(live.at(-1).energy-live.at(-2).energy).toExponential(3)}} eV</span>
           </p>
         </template>
         <dl v-else-if="result">
@@ -290,6 +307,13 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
           </template>
         </div>
       </div>
+      <div v-if="(kind==='dos'||kind==='band')&&polarization" class="spin-summary">
+        <strong>スピン偏極率</strong>
+        <b>P(μ) = {{polarization.percent===null?'—':polarization.percent.toFixed(2)+' %'}}</b>
+        <span>D↑ = {{Number(polarization.up.toPrecision(4))}} eV⁻¹</span>
+        <span>D↓ = {{Number(polarization.down.toPrecision(4))}} eV⁻¹</span>
+        <small>全DOSから計算します。ギャップ内ではガウス幅に敏感で、全DOSがほぼゼロのときは表示しません。</small>
+      </div>
       <Structure v-if="kind==='structure'" ref="plot" :p="result.p"/>
       <Fermi v-else-if="kind==='fermi'" ref="plot" :r="result" :en="en"/>
       <Surface v-else-if="kind==='surface'" ref="plot" :r="result"/>
@@ -301,6 +325,7 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
       <p class="hint" v-if="kind==='density'">基本格子の分率座標を正方形に展開しています。色の強さは密度の絶対値の平方根に比例します。</p>
       <p class="hint" v-if="kind==='dos'||kind==='band'">SCF の標本点をガウス関数で広げています。粗い分割ではピークやギャップが大きく変わります。</p>
       <p class="hint" v-if="kind==='band'||kind==='fat'">max ‖Hψ − εψ‖ = {{result.pathError.toExponential(2)}} eV</p>
+      <Differences v-if="result.converged" ref="differences" :r="result"/>
       <h3>図・数値・計算条件を保存</h3>
       <div class="actions">
         <button v-if="kind==='fermi'?plot?.hasGrid:kind==='surface'?plot?.hasSurface:isResponse?plot?.ready:true" class="action" @click="plot.save()">表示図 PNG</button>
@@ -339,6 +364,9 @@ label input,label select{margin:5px 0 1px}
 .pseudo{font-size:14px;color:var(--muted);background:var(--vp-c-bg-soft);padding:12px 16px;border-radius:9px;margin:16px 0}
 .state,.fit{color:var(--accent);font-weight:600}
 .warning{font-size:14px;line-height:1.8;border-left:3px solid var(--vp-c-warning-1);background:var(--vp-c-warning-soft);padding:9px 12px;margin:15px 0}
+.spin-summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 15px;font-size:14px;background:var(--vp-c-bg-soft);border-radius:10px;padding:10px 14px}
+.spin-summary b{color:var(--accent);font-size:17px}
+.spin-summary small{flex-basis:100%;line-height:1.65}
 .energy-readout{display:flex;gap:5px 16px;flex-wrap:wrap;font-variant-numeric:tabular-nums;font-size:14px}
 .energy-readout span{white-space:nowrap}
 .answers dl{margin:12px 0}
