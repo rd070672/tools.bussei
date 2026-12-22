@@ -46,14 +46,16 @@
 
 ## ビルドと公開
 
-Node.js 24 と npm を使用します。PowerShell で以下を実行します。
+Node.js 24 と npm を使用します。初回は PowerShell で `npm.cmd ci` を実行します。編集中の確認には `npm.cmd run docs:dev` を使います。
 
-    npm.cmd ci
-    npm.cmd run docs:dev
-    npm.cmd run docs:build
-    npm.cmd run docs:preview
+ツールや記事を変更した後の動作確認には、次の共通コマンドを使います。
 
-開発サーバーの停止は Ctrl+C です。公開前に git status で対象を確認し、リポジトリ直下で .\up を実行します。main への通常の push で GitHub Actions が起動します。Actions の Deploy と公開 URL を確認してください。失敗時にはログから原因を確認し、修正して再送します。GitHub Pages の Source は GitHub Actions、Custom domain は tools.bussei.jp です。
+    npm.cmd run check:build
+    npm.cmd run check:preview
+
+確認用サイトは毎回 `.cache/preview/` に作り直します。前回のファイルは自動で消えるので、保存したい画像や検証データはこのフォルダの外に置いてください。ビルドは一度に1つずつ実行し、完了後にプレビューを開きます。サーバーの停止は Ctrl+C です。
+
+公開用の `npm.cmd run docs:build` と `npm.cmd run docs:preview` は従来どおり `.vitepress/dist/` を使います。公開前に git status で対象を確認し、リポジトリ直下で .\up を実行します。main への通常の push で GitHub Actions が起動します。Actions の Deploy と公開 URL を確認してください。失敗時にはログから原因を確認し、修正して再送します。GitHub Pages の Source は GitHub Actions、Custom domain は tools.bussei.jp です。
 
 ## 共通設定
 

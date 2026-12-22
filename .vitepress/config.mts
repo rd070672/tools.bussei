@@ -30,6 +30,9 @@ export default defineConfig(withEnglish({
   lastUpdated: true,
   sitemap: { hostname: siteOrigin },
   srcDir: 'src',
+  // VitePress clears the build directory. Keep local checks separate from Pages.
+  outDir: ['check:build', 'check:preview'].includes(process.env.npm_lifecycle_event ?? '')
+    ? '.cache/preview' : undefined,
   // 小分類を移動しても記事 ID と公開 URL は「分野/ファイル名」のままにする。
   rewrites: path => path === 'tool-crystal.md' ? 'tools/crystal/index.md' : path.replace(/^tool-/, 'tools/'),
   buildConcurrency: 8,
