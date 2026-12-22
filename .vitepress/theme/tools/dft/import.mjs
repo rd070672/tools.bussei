@@ -4,14 +4,28 @@ import {elements} from './crystal.mjs'
 import {defaults,initialize} from './scf.mjs'
 
 export function fromText(text,reduce=true,parameters){
+  return prepareStructure(readStructure(text,parameters),reduce)
+}
+
+export function readStructure(text,parameters){
   if(text.length>1_000_000)throw Error('size')
   let raw
   try{raw=parse(text,parameters)}catch(cause){throw Error('format',{cause})}
   if(raw.atoms.some(x=>x.occ!==undefined&&x.occ!==1))throw Error('occupancy')
+  if(raw.atoms.length>256)throw Error('size')
+  return raw
+}
+
+// Keep the expanded input cell out of worker messages and saved SCF settings.
+export function sourceCell({base,atoms}){
+  const a=norm(base[0])
+  return {material:'Custom',a,structure:{A:base.map(v=>v.map(x=>x/a)),a,
+    sites:atoms.map(({s,p})=>[s,p]),original:atoms.length}}
+}
+export function prepareStructure(raw,reduce=true){
   const missing=[...new Set(raw.atoms.map(x=>x.s).filter(s=>!elements.includes(s)))]
   if(missing.some(s=>/^X\d+$/.test(s)))throw Error('species')
   if(missing.length)throw Error('element:'+missing.join(', '))
-  if(raw.atoms.length>256)throw Error('size')
   const {base,atoms}=reduce?primitive(raw):raw
   if(atoms.length>24)throw Error('size')
   const a=norm(base[0]),dual=reciprocal(base)

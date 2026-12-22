@@ -46,7 +46,14 @@ button:hover,select:hover,input:hover {border-color:var(--blue)}
 .warning,#issue {color:var(--error);margin:10px 0}
 .inputs label,legend {font-weight:600;display:block}
 .inputs select,.inputs input {display:block;width:100%;margin-top:5px;font-weight:400}
-.examples {border-top:1px solid var(--line);padding-top:16px;margin-top:20px}
+#source button {min-width:0;font-size:13px;padding-inline:1px}
+#source button:last-child {flex:2}
+.examples>label {margin-top:14px}
+.examples .heading {gap:4px}
+.examples .heading label {color:var(--blue)}
+#removeFavorite {min-height:26px;margin:0;font-size:12px}
+#saveFavorite {width:100%;margin-top:14px;color:var(--blue);background:var(--accent)}
+#favoriteStatus {color:var(--blue)}
 #sample {margin-top:6px;width:100%;white-space:normal;text-align:left}
 #picker {
   position:absolute;inset:auto 0;margin:0 auto;width:min(760px,98%);max-width:98%;
@@ -124,7 +131,6 @@ input[type=checkbox] {width:16px;height:16px}
 #autoNote {margin:4px 0 8px}
 #sites :disabled {opacity:1;color:var(--sub);background:var(--soft)}
 button:disabled {opacity:.5;cursor:default}
-#source button {min-width:0}
 input[type=range] {width:96px}
 #cutoff {width:80px}
 @media (max-width:1020px) {
@@ -141,14 +147,13 @@ input[type=range] {width:96px}
   #source {margin:4px 0}
   #upload {grid-row:span 2}
   #drop {padding:12px 4px;gap:3px}
-  .examples {margin:0;padding:0;border:0}
   .inputs input,.inputs select,.custom input {font-size:16px}
 }
 @media (max-width:560px) {
   .inputs:not(:has(#upload[hidden])) {display:block}
   .inputs {padding:14px}
   #source {margin:12px 0}
-  .examples {margin-top:12px}
+  #source button {font-size:clamp(11px,3.6vw,13px)}
   #drop {display:flex;justify-content:center;flex-wrap:wrap;font-size:12px;gap:8px}
   #drop span:not(.pick) {display:none}
   #drop .pick {padding:7px 9px;font-size:12px}

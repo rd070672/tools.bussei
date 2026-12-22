@@ -17,6 +17,7 @@ import {summaries,widths} from './alloy.mjs'
 import {energyLimits,pdos,spinDOS} from './spectra.mjs'
 import Density from './Density.vue'
 import Structure from './Structure.vue'
+import InputStructure from './InputStructure.vue'
 import Fermi from './Fermi.vue'
 import Orbitals from './Orbitals.vue'
 const Phonons=defineAsyncComponent(()=>import('./Phonons.vue'))
@@ -42,7 +43,13 @@ function jumpToSection(event){
   event.target.value=''
 }
 const reading=ref(false),fileError=ref(''),reduce=ref(true),filename=ref('')
-const pendingXYZ=shallowRef(null)
+const pendingXYZ=shallowRef(null),source=shallowRef(null),rejected=shallowRef(null)
+const mobileAnchor=ref(),mobile=ref(false),output=ref()
+let screenQuery,priorInput
+function updateLayout(){mobile.value=screenQuery.matches}
+const input=computed(()=>fileError.value?rejected.value?.p:p.value)
+const inputName=computed(()=>fileError.value?rejected.value?.name:
+  p.value.material==='Custom'?filename.value:names[p.value.material])
 const importErrors={
   size:'1 MB 以下、展開後256原子以内、計算セル24原子以内の構造を選択してください。',
   format:'構造を読み込めません。ファイル形式と原子座標を確認してください。',
@@ -65,11 +72,15 @@ function configure(next){
 }
 async function importStructure(file,parameters){
   if(parameters===undefined)pendingXYZ.value=null
-  reading.value=true;fileError.value=''
+  reading.value=true;fileError.value='';rejected.value=null
   try{
     if(file.size>1e6)throw Error('size')
-    const {fromText}=await import('./import.mjs')
-    p.value=configure(fromText(await file.text(),reduce.value,parameters))
+    const {readStructure,prepareStructure,sourceCell}=await import('./import.mjs')
+    const raw=readStructure(await file.text(),parameters)
+    const original=sourceCell(raw)
+    rejected.value={p:original,name:file.name}
+    p.value=configure(prepareStructure(raw,reduce.value))
+    source.value=original;rejected.value=null
     pendingXYZ.value=null
     filename.value=file.name
     clear()
@@ -179,13 +190,13 @@ function clear(){
   metric.value=p.value.spin?'moment':'energy';channel.value=p.value.spin?'both':'sum'
   sigma.value=.2;energyRange.value=[-8,8];progress.value=null
 }
-function cancelImport(){fileError.value='';pendingXYZ.value=null}
+function cancelImport(){fileError.value='';pendingXYZ.value=null;rejected.value=null}
 function fitMemory(){
   p.value=initialize({...p.value},cutoff.value)
   clear()
 }
-function reset(){if(reading.value)return;cancelImport();if(phonon.value){phonon.value.reset();return}stop();relaxed.value=null;p.value=initial();clear()}
-function materialChanged(e){cancelImport();p.value=configure(defaults(e.target.value));clear()}
+function reset(){if(reading.value)return;cancelImport();if(phonon.value){phonon.value.reset();return}stop();relaxed.value=null;source.value=null;priorInput=null;p.value=initial();clear()}
+function materialChanged(e){cancelImport();source.value=null;p.value=configure(defaults(e.target.value));clear()}
 function selectResult(i){
   selected.value=i
   if(!tabs.value.includes(kind.value))kind.value='residual'
@@ -202,18 +213,24 @@ function applyRelaxed(){
   const target=task==='alloy'&&!alloys[params.material]
     ?defaults(params.material==='Fe'?'FeCo':'Co2MnGeGa'):params
   p.value={...target,a:params.a,task}
-  filename.value=name;cancelImport();clear()
+  source.value=null;filename.value=name;cancelImport();clear()
 }
 function taskChanged(task){
   if(running.value||p.value.task===task)return
   if(task==='alloy'){
+    if(p.value.material==='Custom')priorInput={p:p.value,source:source.value,name:filename.value}
+    source.value=null
     if(!spec.value)p.value=defaults(p.value.material==='Co2MnGa'?'Co2MnGeGa':'FeCo')
     cancelImport()
+  }
+  if(priorInput&&(task==='scf'||task==='volume')){
+    p.value=priorInput.p;source.value=priorInput.source;filename.value=priorInput.name
+    priorInput=null
   }
   p.value.task=task;clear()
 }
 function start(){
-  if(running.value||invalid.value||fileError.value)return
+  if(running.value||reading.value||invalid.value||fileError.value)return
   clear();active.value=null
   if(p.value.task==='volume')relaxed.value=null
   status.value='計算を準備中'
@@ -315,6 +332,8 @@ function save(key){
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
 onMounted(async()=>{
+  screenQuery=window.matchMedia('(max-width:767px)')
+  updateLayout();screenQuery.addEventListener('change',updateLayout)
   device.value=deviceHints(navigator)
   en.value=document.documentElement.lang==='en'
   sections.value=Array.from(notes.value.querySelectorAll('h2[id],h3[id]'),h=>({
@@ -332,7 +351,7 @@ onMounted(async()=>{
     }catch{fileError.value=importErrors.format}
   }
 })
-onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
+onBeforeUnmount(()=>{stop();screenQuery?.removeEventListener('change',updateLayout);window.removeEventListener('pagehide',stop)})
 </script>
 <template>
 <div class="physics-tool">
@@ -411,6 +430,7 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
         <p v-if="p.material==='FeCo'" class="hint">bcc を固定し、仮想結晶近似で局所・非局所ポテンシャルと価電子数を組成平均します。合金散乱や局所緩和を含みません。</p>
         <p v-if="p.material==='Custom'" class="hint">{{filename}} · {{p.structure.original}} → {{p.structure.sites.length}} <br>格子定数 a を変えると全軸が同じ比率で伸縮します。バンド経路の 1・2・3 は各逆格子ベクトルの中点です。</p>
         <p v-if="p.material==='Fe3GeTe2'" class="hint">Fe サイトを全占有とした理想組成です。スピン軌道相互作用は含みません。<br>c = {{fmt(axialC)}} Å</p>
+        <div ref="mobileAnchor" class="mobile-preview"></div>
         <p class="pseudo"><b>擬ポテンシャル</b><br>
           {{potentials(p)}}
         </p>
@@ -426,6 +446,13 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
         </div>
       </fieldset>
       <section class="answers">
+        <Teleport :to="mobileAnchor||'body'" :disabled="!mobile||!mobileAnchor">
+          <p v-if="reading" role="status">構造を読み込んでいます。</p>
+          <InputStructure v-else-if="input" :key="input.material+'-'+inputName" :p="input" :name="inputName"
+            :source="fileError?null:source" :only="!!fileError"/>
+        </Teleport>
+        <p v-if="fileError" class="problem">構造ファイルの入力を確認してください。</p>
+        <template v-else-if="!reading">
         <div class="bar"><h2>計算の実行</h2><strong>{{p.material}} · {{p.xc}}</strong></div>
         <template v-if="preview">
           <dl>
@@ -455,6 +482,7 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
         <div class="actions">
           <button class="run" @click="start" :disabled="running||reading||!!invalid||!!fileError">計算開始</button>
           <button class="action" @click="stop" :disabled="!running">停止</button>
+          <button v-if="result&&!running" class="action" @click="output?.scrollIntoView({block:'start'})">計算結果へ</button>
         </div>
         <p role="status" class="state">{{status}}</p>
         <p v-if="p.task==='alloy'&&preview" class="hint">{{spec.element}} {{p[spec.key]}} → {{p[spec.end]}} % · {{Math.ceil((p[spec.end]-p[spec.key])/p[spec.step])+1}} SCF</p>
@@ -482,10 +510,11 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
           <div><dt>|ΔF| (eV)</dt><dd>{{result.step.delta?.toExponential(2)}}</dd></div>
           <div><dt>max ‖Hψ − εψ‖ (eV)</dt><dd>{{result.step.err.toExponential(2)}}</dd></div>
         </dl>
+        </template>
       </section>
     </div>
-    <section v-if="result&&!running" class="results">
-      <div class="bar"><h2>計算結果</h2><strong>{{spec?names[result.p.material].split(' · ')[0]:result.p.material}} <span v-if="spec"> · {{compositionLabel(result.p)}} · </span>{{result.p.xc}} · {{fmt(result.p.a)}} Å · {{report?'SCF ':''}}{{result.converged?'収束':'未収束'}}</strong></div>
+    <section v-if="result&&!running&&!reading&&!fileError" ref="output" class="results">
+      <div class="bar"><h2>計算結果</h2><strong>{{result.p.material==='Custom'?filename:spec?names[result.p.material].split(' · ')[0]:result.p.material}} <span v-if="spec"> · {{compositionLabel(result.p)}} · </span>{{result.p.xc}} · {{fmt(result.p.a)}} Å · {{report?'SCF ':''}}{{result.converged?'収束':'未収束'}}</strong></div>
       <template v-if="report">
         <p v-if="report.reason&&report.scans.length" class="hint">{{report.scans.at(-1).key}} · SCF {{report.calls}}</p>
         <p v-if="report.reason==='scf'" class="warning">探索中に SCF が収束しませんでした。緩和構造は引き継げません。</p>
@@ -649,7 +678,9 @@ label input,label select{margin:5px 0 1px}
 .energy-readout span{white-space:nowrap}
 .answers dl{margin:12px 0}
 .answers dd{font-size:17px}
-.results{padding:24px;border:1px solid var(--line);border-radius:15px;margin-top:22px;min-width:0}
+.mobile-preview:empty{display:none}
+.mobile-preview:not(:empty){margin-top:16px}
+.results{overflow-wrap:anywhere;scroll-margin-top:128px;padding:24px;border:1px solid var(--line);border-radius:15px;margin-top:22px;min-width:0}
 .inline label{min-width:110px}
 .reader{margin:12px 0;min-width:0;overflow-wrap:anywhere}
 .reader summary{cursor:pointer;color:var(--accent);font-weight:600}

@@ -1,11 +1,12 @@
 <script setup>
 import Archive from './Archive.vue'
-import {computed,ref,shallowRef,onBeforeUnmount,onMounted} from 'vue'
+import {computed,ref,shallowRef,watch,onBeforeUnmount,onMounted} from 'vue'
 import {datasets,units,dielectric,routes} from './phonons.mjs'
 import {R,thermalAt,phononDOS} from './thermal.mjs'
 import Results from './Results.vue'
 import Plot from './Plot.vue'
 import Structure from './Structure.vue'
+import InputStructure from './InputStructure.vue'
 
 const props=defineProps({initial:String,en:Boolean,relaxed:Object})
 const material=ref(datasets[props.initial]?props.initial:'Si')
@@ -20,6 +21,17 @@ const data=computed(()=>{
  const base=info[material.value]||datasets[material.value]
  return relaxedA.value==null?base:{...base,a:relaxedA.value}
 })
+const reference=shallowRef(null),previewFailed=ref(false)
+watch([material,relaxedA],async ([id,a],_,onCleanup)=>{
+  let stale=false
+  onCleanup(()=>{stale=true})
+  reference.value=null;previewFailed.value=false
+  try{
+    const cell=id==='HfO2'?(await import('./ifc/HfO2.json')).default:
+      id==='Ge2Sb2Te5'?(await import('./ifc/Ge2Sb2Te5.json')).default:datasets[id]
+    if(!stale)reference.value={material:id,a:a??cell.a,structure:cell.structure}
+  }catch{if(!stale)previewFailed.value=true}
+},{immediate:true})
 function reuse(){
  material.value=props.relaxed.material
  restore()
@@ -182,6 +194,9 @@ defineExpose({reset})
       <template v-else><span role="status">波数格子を計算中</span><button class="action run" @click="stop">停止</button></template>
     </section>
     <section class="answers">
+      <p v-if="initial==='Custom'" class="hint">フォノン分散には選択した物質の参照構造と力定数を使います。読み込んだ構造は構造緩和・電子状態で使えます。</p>
+      <InputStructure v-if="reference" :key="material" :p="reference" reference/>
+      <p v-else-if="previewFailed" class="hint">参照構造を表示できませんでした。</p>
       <div class="bar"><h2>力定数と参照構造</h2></div>
       <template v-if="large">
         <dl>

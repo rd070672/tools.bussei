@@ -1,7 +1,11 @@
 <div class="desk">
 <section class="panel inputs">
 <h2>構造の入力</h2>
-<div class="switch" id="source"><button data-mode="file" aria-pressed="true">ファイル</button><button data-mode="manual" aria-pressed="false">手入力</button></div>
+<div class="switch" id="source">
+<button data-mode="file" aria-pressed="true">ファイル</button>
+<button data-mode="manual" aria-pressed="false">手入力</button>
+<button data-mode="examples" aria-pressed="false">構造例・お気に入り</button>
+</div>
 <div id="upload">
 <label id="drop">CIF / POSCAR / CONTCAR / XYZ
 <span>ここにドロップ、または</span><span class="pick">ファイルを選択</span>
@@ -32,7 +36,15 @@
 <button class="primary" id="apply">構造を表示</button>
 </div>
 <p id="issue" role="alert" hidden></p>
-<div class="examples">
+<div class="examples" id="examples" hidden>
+<div class="heading">
+<label for="favorites">★ お気に入り（<span id="favoriteCount">0</span> 件）</label>
+<button id="removeFavorite" class="text" hidden>選択した項目を削除</button>
+</div>
+<select id="favorites"></select>
+<p class="hint">生成AIによる結晶構造探索と共有しています。このブラウザのサイトデータを消去すると、お気に入りも削除されます。</p>
+<label for="aiExamples">生成AIの構造例</label>
+<select id="aiExamples"></select>
 <label for="sample">構造例（<span id="sampleTotal"></span> 種類）</label>
 <button id="sample" aria-haspopup="dialog" aria-controls="picker">構造例を選ぶ</button>
 <p class="hint" id="credit" hidden>K. Choudhary, JARVIS-DFT 3D v11（CC BY 4.0）<br>計算セルの全位置を分率座標に変換。出典は下の解説を参照。</p>
@@ -53,6 +65,11 @@
 <div id="library"></div>
 <p id="emptyList" hidden>該当する構造例がありません。</p>
 </dialog>
+</div>
+<div id="favoriteActions">
+<button id="saveFavorite">☆ お気に入りに保存</button>
+<p id="favoriteStatus" class="hint" role="status" hidden></p>
+<p id="libraryError" class="warning" role="alert" hidden></p>
 </div>
 <button id="clear" class="text">構造の入力を取り消す</button>
 <fieldset id="defects">

@@ -2,6 +2,9 @@
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useData } from 'vitepress'
 import { openStructure } from './structure-transfer.mjs'
+import { loadFavorites, updateFavorites, viewerSnapshot, storageKey } from './crystal-ai/favorites.mjs'
+import { materials, exampleRows } from './crystal-ai/examples.mjs'
+import { formula, subscript } from './crystal-ai/analysis.mjs'
 import ToolGuide from './ToolGuide.vue'
 import ToolFooter from './ToolFooter.vue'
 
@@ -17,9 +20,36 @@ function restore() {
 }
 const height = ref(820)
 const loaded = ref(false)
+// The isolated srcdoc cannot access localStorage. Keep storage and confirmation here.
+const hasLibrary=()=>['/tools/crystal/','/tools/tem','/tools/xrd'].includes(frontmatter.value.toolPath)
+function syncLibrary(event){
+  if(!hasLibrary()||(event&&event.key!==null&&event.key!==storageKey))return
+  let favorites=[],libraryError=''
+  try{
+    favorites=loadFavorites(window.localStorage).map(({model,seed,record})=>{
+      const title=subscript(formula(model))
+      const name=model.name||title+' · Seed '+seed
+      return {model:{...model,name},record,label:model.name?name+' · '+title:name}
+    })
+  }catch{libraryError='このブラウザではお気に入りを読み込めません。'}
+  const aiExamples=materials.flatMap(key=>exampleRows(key).map(row=>row.model))
+  panel.value?.contentWindow?.postMessage({favorites,aiExamples,libraryError},'*')
+}
+function changeFavorite({action,model,record}){
+  const remove=action==='remove'
+  if(remove&&!window.confirm('選択した構造をお気に入りから削除しますか？'))return
+  try{
+    updateFavorites(window.localStorage,remove?record:viewerSnapshot(model),remove)
+    syncLibrary()
+    panel.value.contentWindow.postMessage({favoriteStatus:remove?'お気に入りから削除しました。':'このブラウザに保存しました。'},'*')
+  }catch{
+    panel.value.contentWindow.postMessage({libraryError:'お気に入りを更新できません。ブラウザの保存設定と空き容量を確認してください。'},'*')
+  }
+}
 function startFrame(){
   setTheme()
-  if(generation.value||!['/tools/crystal/','/tools/tem','/tools/xrd'].includes(frontmatter.value.toolPath))return
+  syncLibrary()
+  if(generation.value||!hasLibrary())return
   const params=new URLSearchParams(location.search)
   const target=frontmatter.value.toolPath.split('/')[2]
   if((params.get('from')==='crystal'&&['tem','xrd'].includes(target))||
@@ -38,6 +68,10 @@ function setTheme() {
 }
 function fit(event) {
   if (event.source !== panel.value?.contentWindow) return
+  if(hasLibrary()&&['save','remove'].includes(event.data?.favorite?.action)){
+    changeFavorite(event.data.favorite)
+    return
+  }
   if (event.data?.parametersChanged) panel.value.dispatchEvent(new Event('parameter-change', {bubbles:true}))
   if(typeof event.data?.structure==='string'){
     const {target,structure}=event.data
@@ -58,9 +92,13 @@ function fit(event) {
 watch(isDark, setTheme)
 onMounted(() => {
   window.addEventListener('message', fit)
+  window.addEventListener('storage', syncLibrary)
   loaded.value = true
 })
-onBeforeUnmount(() => window.removeEventListener('message', fit))
+onBeforeUnmount(() => {
+  window.removeEventListener('message', fit)
+  window.removeEventListener('storage', syncLibrary)
+})
 </script>
 
 <template>

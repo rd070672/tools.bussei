@@ -11,13 +11,20 @@ export function displayBasis(p,primitive=false){
   return {c,alternate,axes,map,origin:c.sites[0][1]}
 }
 
-export function geometry(p,primitive=false){
-  const {c,axes,origin,alternate,map}=displayBasis(p,primitive),sites=[],lines=[]
+export function geometry(p,primitive=false,asInput=false){
+  const {c,axes,origin:corner,alternate,map}=displayBasis(p,primitive),sites=[],lines=[]
+  // Preserve the actual origin (including slab vacuum) in file previews.
+  const origin=asInput?[0,0,0]:corner
   const corners=Array.from({length:8},(_,i)=>transform(axes,[i&1,i>>1&1,i>>2&1]))
   for(let i=0;i<8;i++)for(const bit of [1,2,4])if(!(i&bit))lines.push([corners[i],corners[i|bit]])
   // Put the first site at a corner for viewing. Relative positions
   // and the solver coordinates are unchanged.
   for(const [symbol,pos] of c.sites){
+    if(asInput&&c.sites.length>24){
+      const frac=pos.map(x=>x-Math.floor(x))
+      sites.push({symbol,xyz:transform(c.A,frac),frac,weight:1})
+      continue
+    }
     for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)for(let k=-3;k<=3;k++){
       const u=[i,j,k].map((v,d)=>v+pos[d]-origin[d])
       const xyz=transform(c.A,u)

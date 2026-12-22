@@ -13,6 +13,7 @@ const radii={H:.52,O:.82,F:.79,Na:.86,Cl:1.16,Si:1.05,Ti:.89,Ba:1.19,S:1.08,C:.8
 const corners=Array.from({length:8},(_,i)=>[i&1,(i>>1)&1,(i>>2)&1])
 const rgb=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16))
 const gray=[161,174,196]
+const vacancyColor=[255,255,255]
 
 function geometry(model,options) {
   const {base,atoms}=model
@@ -63,7 +64,7 @@ function geometry(model,options) {
 }
 
 // A shared depth buffer for spheres, frame and rods keeps occlusion correct under rotation.
-function raster(ctx,W,H,dark) {
+export function raster(ctx,W,H,dark) {
   const image=ctx.createImageData(W,H), px=image.data
   const depth=new Float32Array(W*H)
   depth.fill(-Infinity)
@@ -71,13 +72,16 @@ function raster(ctx,W,H,dark) {
   for(let k=0;k<px.length;k+=4){
     px[k]=bg[0];px[k+1]=bg[1];px[k+2]=bg[2];px[k+3]=255
   }
-  function paint(i,z,c,light,spec,occ=1){
+  function paint(i,z,c,light,spec){
     if(z<=depth[i])return
     depth[i]=z
     const j=4*i
-    for(let k=0;k<3;k++)px[j+k]=occ*(c[k]*light+spec)+(1-occ)*bg[k]
+    for(let k=0;k<3;k++)px[j+k]=c[k]*light+spec
   }
-  function sphere([x,y,z],r,c,occ){
+  function sphere([x,y,z],r,c,occ=1){
+    // Measure the vacant sector clockwise from screen up, independent of crystal orientation.
+    const angle=2*Math.PI*(1-occ)
+    const sin=Math.sin(angle),cos=Math.cos(angle)
     const left=Math.max(0,Math.floor(x-r)),right=Math.min(W-1,Math.ceil(x+r))
     const top=Math.max(0,Math.floor(y-r)),bottom=Math.min(H-1,Math.ceil(y+r))
     for(let j=top;j<=bottom;j++){
@@ -89,7 +93,18 @@ function raster(ctx,W,H,dark) {
         const diffuse=Math.max(0,-.45*u-.63*v+.632*w)
         const shine=Math.max(0,-.25*u-.35*v+.903*w)
         const rim=(1-w)**3
-        paint(j*W+i,z+r*w,c,.37+.67*diffuse+.08*w+.09*v,145*shine**46+24*shine**8+37*rim,occ)
+        let color=c,light=.37+.67*diffuse+.08*w+.09*v
+        if(occ<1){
+          // A sector wider than 180° covers the union of the two half-planes.
+          const end=-cos*u-sin*v
+          const inside=occ<.5?Math.max(u,end):Math.min(u,end)
+          if(inside>=0){
+            color=vacancyColor
+            // A fine seam keeps the sector visible even on nearly white atoms.
+            light*=.68+.32*Math.min(1,inside*r)
+          }
+        }
+        paint(j*W+i,z+r*w,color,light,145*shine**46+24*shine**8+37*rim)
       }
     }
   }

@@ -28,15 +28,15 @@ export function reference(formula){
 }
 export function formula({atoms}){
   const counts=new Map()
-  for(const {s} of atoms)counts.set(s,(counts.get(s)??0)+1)
-  return Array.from(counts,([s,n])=>s+(n===1?'':n)).join('')
+  for(const {s,occ=1} of atoms)counts.set(s,(counts.get(s)??0)+occ)
+  return Array.from(counts,([s,n])=>s+(n===1?'':Number(n.toFixed(8)))).join('')
 }
-export const subscript=s=>s.replace(/\d/g,n=>'₀₁₂₃₄₅₆₇₈₉'[n])
+export const subscript=s=>s.includes('.')?s:s.replace(/\d/g,n=>'₀₁₂₃₄₅₆₇₈₉'[n])
 
 // Reciprocal lengths bound the fractional components of any vector shorter
 // than the shortest basis vector, including images in oblique cells.
 export function metrics({base,atoms}){
-  const volume=Math.abs(det(base)),v=volume/atoms.length
+  const volume=Math.abs(det(base)),v=volume/atoms.reduce((sum,a)=>sum+(a.occ??1),0)
   let distance=Math.min(...base.map(norm))
   const limits=reciprocal(base).map(u=>Math.ceil(norm(u)*distance+0.5))
   if(!Number.isFinite(v)||v<1||v>250||Math.max(...limits)>6)throw Error('geometry')
@@ -48,7 +48,7 @@ export function metrics({base,atoms}){
       distance=Math.min(distance,norm(cart(base,[x+l,y+m,z+n])))
     }
   }
-  const mass=atoms.reduce((s,a)=>s+masses[symbols.indexOf(a.s)],0)
+  const mass=atoms.reduce((s,a)=>s+(a.occ??1)*masses[symbols.indexOf(a.s)],0)
   return {density:mass*1.6605390666/volume,distance,v}
 }
 export function diffraction(model){

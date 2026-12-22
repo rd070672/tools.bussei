@@ -1,9 +1,8 @@
 import { groups, standard, systems, systemOf, groupName, element, numeric, parameters,
   basis, cell, primitive, supercell, det, indicesOf, viewDirection } from './cell.mjs'
 import { suggest } from './positions.mjs'
-import { samples as examples, metrics } from './samples.mjs'
-import { jarvisSamples,jarvisCredit } from './jarvis.mjs'
-const samples=[...examples,...jarvisSamples]
+import { metrics } from './samples.mjs'
+import { catalog as samples,sampleCell } from './catalog.mjs'
 import { vacancyGroups, withVacancies } from './vacancy.mjs'
 import { parse } from './parse.mjs'
 import { exportCIF, exportPOSCAR } from './export.mjs'
@@ -148,10 +147,57 @@ function source(mode){
   pressed('source','mode',mode)
   $('upload').hidden=mode!=='file'
   $('manual').hidden=mode!=='manual'
+  $('examples').hidden=mode!=='examples'
   showError('issue')
 }
+let favorites=[],aiExamples=[],savedIndex=-1
+function updateFavoriteButton(){
+  savedIndex=favorites.findIndex(({model})=>model.atoms.length===current.atoms.length&&
+    JSON.stringify(model.base)===JSON.stringify(current.base)&&JSON.stringify(model.atoms)===JSON.stringify(current.atoms))
+  $('saveFavorite').textContent=savedIndex<0?'☆ お気に入りに保存':'★ 保存済み · お気に入りを開く'
+}
+function updateLibrary(data){
+  favorites=data.favorites
+  aiExamples=data.aiExamples
+  $('favoriteCount').textContent=favorites.length
+  options($('favorites'),[['',favorites.length?'保存した構造を選ぶ':'保存した構造はありません'],...favorites.map((r,i)=>[i,r.label])],'')
+  $('favorites').disabled=!favorites.length
+  options($('aiExamples'),[['','AI 候補を選ぶ'],...aiExamples.map((m,i)=>[i,m.name])],$('aiExamples').value)
+  updateFavoriteButton()
+  $('favorites').value=savedIndex<0?'':savedIndex
+  $('removeFavorite').hidden=savedIndex<0
+}
+function favoriteRequest(favorite){
+  parent.postMessage({favorite},new URL(document.baseURI).origin)
+}
+$('saveFavorite').onclick=()=>{
+  if(savedIndex>=0){
+    source('examples')
+    $('favorites').value=savedIndex
+    $('removeFavorite').hidden=false
+    $('favorites').focus()
+    return
+  }
+  const {base,atoms,name,note,credit}=current
+  favoriteRequest({action:'save',model:{base,atoms,name,note,credit}})
+}
+$('removeFavorite').onclick=()=>{
+  const row=favorites[$('favorites').value]
+  if(row)favoriteRequest({action:'remove',record:row.record})
+}
+$('favorites').onchange=()=>{
+  const i=$('favorites').value
+  if(i!=='')load(favorites[i].model)
+  $('favorites').value=i
+  $('removeFavorite').hidden=i===''
+}
+$('aiExamples').onchange=()=>{
+  const i=$('aiExamples').value
+  if(i!=='')load(aiExamples[i])
+  $('aiExamples').value=i
+}
 function sample(i){
-  const [name,n,params,sites,description,record]=samples[i]
+  const [,n,params,sites,description,record]=samples[i]
   $('system').value=systemOf(n)
   updateLengths(params)
   updateGroups(n)
@@ -161,18 +207,14 @@ function sample(i){
   $('auto').checked=!record
   species(names)
   arrange(sites,names,description??'選択した構造例の座標です。')
-  const model=readManual()
-  model.name=name
-  if(record)model.credit=jarvisCredit(record.jid)
-  model.note=groupName(standard[n-1])+'・'+(description??'格子定数は説明用の近似値です。')
-  load(model)
+  load(sampleCell(i))
   setSampleLabel(i)
 }
 
 let original,pristine,current,listener,version=0,cellPending=false
 function suspendCell(error){
   cellPending=true
-  for(const id of ['png','saveStructure','toDFT','toTEM','toXRD','toMD','shuffle'])$(id).disabled=true
+  for(const id of ['png','saveStructure','saveFavorite','toDFT','toTEM','toXRD','toMD','shuffle'])$(id).disabled=true
   listener?.(null)
   showError('cellError',error)
 }
@@ -228,7 +270,8 @@ function updateVacancies(reshuffle=false){
   }[mode]
   if(!active)$('seed').value=1
   const outputs=$('rates').querySelectorAll('output')
-  const save=['png','saveStructure','toDFT','toTEM','toXRD','toMD']
+  $('favoriteStatus').hidden=true
+  const save=['png','saveStructure','saveFavorite','toDFT','toTEM','toXRD','toMD']
   let result
   try{
     let seed=$('seed').valueAsNumber
@@ -256,6 +299,7 @@ function updateVacancies(reshuffle=false){
   showError('saveError')
   current=result.model
   if(original.credit)current.credit=original.credit
+  updateFavoriteButton()
   let rounded=false
   result.stats.forEach(({total,count,rate},i)=>{
     const percent=Number((100*count/total).toFixed(2))
@@ -294,7 +338,10 @@ function load(model){
   $('xyzCell').hidden=true
   showError('issue')
   original=model
-  $('credit').hidden=!model.credit
+  $('favorites').value=''
+  $('aiExamples').value=''
+  $('removeFavorite').hidden=true
+  $('credit').hidden=!model.credit?.includes('JARVIS-DFT')
   setSampleLabel(null)
   $('cutoff').value=''
   $('file').value=''
@@ -341,7 +388,7 @@ function render(){
     $('legend').append(entry)
   }
   const info=[current.note]
-  if(current.atoms.some(a=>a.occ!=null))info.push('球の色の濃さは占有率、原子数は平均値です。部分占有の保存は CIF のみです。')
+  if(current.atoms.some(a=>a.occ!=null))info.push('各球の色付き部分が占有率、白い扇形が空孔率を示します。原子数は平均値です。部分占有の保存は CIF のみです。')
   if(scene.holes.length)info.push('破線の円は空孔の投影位置です。')
   if($('bonds').checked)info.push(scene.dense||scene.overflow?'表示が過密なため結合線を省略。':
     '結合線は '+Number(scene.cutoff.toPrecision(5))+' Å 以下。')
@@ -528,6 +575,12 @@ $('saveStructure').onclick=()=>{
 sample(0)
 window.addEventListener('message',event=>{
   if(event.source!==parent)return
+  if(event.data?.favorites)updateLibrary(event.data)
+  if(event.data?.libraryError!=null)showError('libraryError',new Error(event.data.libraryError))
+  if(event.data?.favoriteStatus){
+    $('favoriteStatus').textContent=event.data.favoriteStatus
+    $('favoriteStatus').hidden=false
+  }
   if(event.data?.transferError)showError('saveError',new Error('新しいタブを開けません。ポップアップの許可を確認してください。'))
   if(typeof event.data?.structure==='string'){
     try{load(parse(event.data.structure))}

@@ -1,10 +1,39 @@
-import {candidate} from './analysis.mjs'
-import {symbols} from '../../../../src/public/tools/crystal/cell.mjs'
+import {candidate,metrics} from './analysis.mjs'
+import {cell,symbols,limit} from '../../../../src/public/tools/crystal/cell.mjs'
 
 export const storageKey='bussei:crystal-ai:favorites:v1'
 
+// A viewer cell can be larger than a generated candidate and can have partial sites.
+// Keep coordinates at full precision, without display copies or transient controls.
+export function viewerSnapshot({base,atoms,name,note,credit}){
+  if(!Array.isArray(base)||base.length!==3||base.some(v=>!Array.isArray(v)||v.length!==3||!v.every(Number.isFinite))||
+     !Array.isArray(atoms)||!atoms.length||atoms.length>limit||
+     [name,note,credit].some(s=>s!=null&&(typeof s!=='string'||s.length>2000||/[\r\n]/.test(s))))throw Error('invalid cell')
+  const sites=atoms.map(({s,p,site,occ=1})=>{
+    if((!symbols.includes(s)&&!(typeof s==='string'&&/^X[1-9]\d*$/.test(s)))||
+       !Array.isArray(p)||!Number.isFinite(occ)||occ<=0||occ>1||
+       (site!=null&&(!Number.isInteger(site)||site<1)))throw Error('invalid site')
+    return {s,p,site,occ}
+  })
+  const model=cell(base,sites,null,name,note)
+  if(model.atoms.length!==atoms.length)throw Error('duplicate site')
+  if(credit)model.credit=credit
+  return {origin:'viewer',model}
+}
+
+export function viewerRow(model){
+  // The generator's geometry filter must not reject an imported cell.
+  let stats={}
+  if(model.atoms.length<=240){
+    try{stats=metrics(model)}catch{}
+  }
+  return {origin:'viewer',model,stats}
+}
+
 // Store the completed cell only. No recomputation or model download on reload.
 export function snapshotOf(row){
+  if(!row.frames&&!row.record)return viewerSnapshot(row.model)
+  if(row.record)return row.record
   const {model,seed,input,values,targets,match,origin,required,group,steps}=row
   const frame={
     base:model.base,atom:model.atoms.map(a=>symbols.indexOf(a.s)+1),
@@ -16,6 +45,10 @@ export function sameRecord(a,b){
   return JSON.stringify(a)===JSON.stringify(b)
 }
 export function restore(record){
+  if(record.origin==='viewer'){
+    const {model}=viewerSnapshot(record.model)
+    return {...viewerRow(model),record}
+  }
   const {frame,seed,input,values,targets,match,origin,required}=record
   if(!['live','space','formula','target','hybrid'].includes(origin)||
      !Number.isInteger(seed)||seed<0||seed>4294967295||

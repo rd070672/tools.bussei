@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { basis, cell, standard, primitive, supercell } from '../src/public/tools/crystal/cell.mjs'
 import { suggest, ternaries } from '../src/public/tools/crystal/positions.mjs'
 import { vacancyGroups, withVacancies } from '../src/public/tools/crystal/vacancy.mjs'
+import { raster } from '../src/public/tools/crystal/render.mjs'
 import { exportCIF, exportPOSCAR } from '../src/public/tools/crystal/export.mjs'
 import { parse } from '../src/public/tools/crystal/parse.mjs'
 
@@ -125,4 +126,26 @@ test('部分占有の CIF は再読込とセル変換で占有率を保持する
   assert.equal(copy.atoms.find(a=>a.s==='O').occ,.8)
   assert.equal(withVacancies(copy,rates({O:50}),1,false,'average').model.atoms.find(a=>a.s==='O').occ,.4)
   assert.throws(()=>withVacancies(mother,rates({Ba:100,Ti:100,O:100}),1,false,'average'),/すべて/)
+})
+
+test('部分占有の球は元素色を保ち、空孔率に比例する面積を白い扇形で示す',()=>{
+  const size=200,center=99.5
+  function draw(occ){
+    const data=new Uint8ClampedArray(size*size*4)
+    const view=raster({createImageData:()=>({data})},size,size,false)
+    view.sphere([center,center,0],100,[240,68,72],occ)
+    return data
+  }
+  const full=draw(1)
+  for(const occ of [.9,.7,.5,.4,.1]){
+    const pixels=draw(occ)
+    let white=0,total=0
+    for(let i=0;i<pixels.length;i+=4){
+      if(full[i]<full[i+1])continue // background
+      total++
+      if(pixels[i]===pixels[i+1]&&pixels[i+1]===pixels[i+2])white++
+      else assert.equal(pixels[i+1],full[i+1])
+    }
+    assert.ok(Math.abs(white/total-(1-occ))<.002)
+  }
 })

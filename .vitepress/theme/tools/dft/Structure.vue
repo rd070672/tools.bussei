@@ -1,11 +1,11 @@
 <script setup>
 import {computed,toRefs,onMounted,onBeforeUnmount,ref,watch} from 'vue'
 import {geometry} from './geometry.mjs'
-const props=defineProps({p:Object,view:Object})
+const props=defineProps({p:Object,view:Object,compact:Boolean})
 const canvas=ref()
 const state=props.view||{primitive:ref(false),links:ref(true),labels:ref(false),az:-.62,el:.44}
 const {primitive,links,labels}=props.view?toRefs(state):state
-const shape=computed(()=>geometry(props.p,primitive.value))
+const shape=computed(()=>geometry(props.p,primitive.value,props.compact&&props.p.material==='Custom'))
 const colors={Hf:'#5f9ed0',Sb:'#836ac2',Pd:'#66a7af',FeCo:'#9a529c','Ge/Ga':'#4b87b8',Cu:'#bd6936',Mn:'#b16593',Ga:'#28819c',Te:'#bf923a',Si:'#4673cf',Ge:'#507d86',C:'#46516b',Na:'#7958d8',Cl:'#239b74',Mg:'#2187b9',O:'#d74456',Fe:'#c45c37',N:'#3168dc',Al:'#7085a4',Ni:'#148684',Co:'#684cb6'}
 let {az,el}=state,drag,resize,theme
 function release(){drag=null}
@@ -26,25 +26,25 @@ function down(e){
 function draw(){
   const node=canvas.value
   if(!node?.clientWidth)return
-  const W=node.clientWidth,H=Math.min(430,Math.max(W*.65,300))
+  const W=node.clientWidth,H=props.compact?Math.min(265,Math.max(204,W*.50)):Math.min(430,Math.max(W*.65,300))
   node.width=W*2;node.height=H*2;node.style.height=H+'px'
   const ctx=node.getContext('2d'),style=getComputedStyle(node)
   ctx.scale(2,2);ctx.fillStyle=style.getPropertyValue('--vp-c-bg');ctx.fillRect(0,0,W,H)
   const {sites,lines,bonds,center,corners}=shape.value
   const r=Math.max(...corners.map(x=>Math.hypot(...x.map((a,i)=>a-center[i]))))
-  const s=Math.min(W-52,H-74)/(2*r)
+  const s=Math.min(W-52,H-(props.compact?36:74))/(2*r)
   function rotate([x,y,z]){
     const u=x*Math.cos(az)-y*Math.sin(az),v=x*Math.sin(az)+y*Math.cos(az)
     return [u,v*Math.sin(el)-z*Math.cos(el),-v*Math.cos(el)-z*Math.sin(el)]
   }
   function project(x){
     const [u,v,d]=rotate(x.map((a,i)=>a-center[i]))
-    return [W/2+s*u,H/2+6+s*v,d]
+    return [W/2+s*u,H/2+(props.compact?0:6)+s*v,d]
   }
   const items=[]
   for(const [a,b] of lines)items.push({a:project(a),b:project(b),wire:true})
   if(links.value)for(const {a,b} of bonds)items.push({a:project(a),b:project(b)})
-  const radius=Math.max(8,Math.min(21,s*.109))
+  const radius=props.compact?Math.max(4,Math.min(14,52/Math.cbrt(sites.length),s*.11)):Math.max(8,Math.min(21,s*.109))
   for(const atom of sites)items.push({a:project(atom.xyz),atom})
   const depth=t=>t.b?(t.a[2]+t.b[2])/2:t.a[2]+.1
   // Short segments approximate depth ordering along bonds.
@@ -74,7 +74,7 @@ function draw(){
   ctx.font='600 13px system-ui';ctx.fillStyle=style.color
   const lengths=shape.value.axes.map(a=>Math.hypot(...a)*props.p.a)
   const metric=lengths.map((x,i)=>'abc'[i]+' = '+Number(x.toFixed(4))).join('   ')
-  ctx.fillText(props.p.material+'    '+metric+' Å',W/2,18,W-12)
+  if(!props.compact)ctx.fillText(props.p.material+'    '+metric+' Å',W/2,18,W-12)
   for(let i=0;i<3;i++){
     const [x,y]=rotate([+(i===0),+(i===1),+(i===2)])
     ctx.strokeStyle=ctx.fillStyle=['#e65c58','#169d82','#4888e8'][i];ctx.lineWidth=2
@@ -97,7 +97,7 @@ onBeforeUnmount(()=>{resize?.disconnect();theme?.disconnect()})
 defineExpose({save})
 </script>
 <template>
-  <div class="crystal">
+  <div class="crystal" :class="{compact}">
     <div class="buttons">
       <button v-if="shape.alternate" class="action" :aria-pressed="!primitive" @click="primitive=false">慣用胞</button>
       <button v-if="shape.alternate" class="action" :aria-pressed="primitive" @click="primitive=true">原始胞</button>
@@ -107,17 +107,22 @@ defineExpose({save})
       <button class="action" :aria-pressed="links" @click="links=!links">近接線</button>
       <button class="action" :aria-pressed="labels" @click="labels=!labels">元素記号</button>
     </div>
-    <p class="hint setting" v-if="p.material==='PdCoO2'">{{primitive?'菱面体の原始胞（計算セル）':'六方軸の慣用胞（原始胞の3倍）'}}</p>
+    <p class="hint setting" v-if="!compact&&p.material==='PdCoO2'">{{primitive?'菱面体の原始胞（計算セル）':'六方軸の慣用胞（原始胞の3倍）'}}</p>
     <canvas ref="canvas" role="img" :aria-label="p.material+' · '+p.a+' Å'" @pointerdown="down" @pointermove="move" @lostpointercapture="release"/>
     <div class="legend">
       <span v-for="e in elements" :key="e"><i :style="{background:colors[e]||'hsl('+(elements.indexOf(e)*137%360)+' 48% 46%)'}"/>{{e}}</span>
-      <span>原子数　{{shape.count}}</span>
+      <span v-if="!compact">原子数　{{shape.count}}</span>
     </div>
-    <p class="hint">ドラッグで回転します。表示では最初の原子をセルの頂点に置いています。境界の原子は隣のセルとの共有分を差し引いて数えます。近接線は表示範囲内の最短距離の原子対を結びます。</p>
+    <p v-if="!compact" class="hint">ドラッグで回転します。表示では最初の原子をセルの頂点に置いています。境界の原子は隣のセルとの共有分を差し引いて数えます。近接線は表示範囲内の最短距離の原子対を結びます。</p>
   </div>
 </template>
 <style scoped src="../tools.css"></style>
 <style scoped>
+.compact{display:flex;flex-direction:column;gap:6px}
+.compact canvas{order:-2;border-radius:9px}
+.compact .legend{order:-1;gap:5px 12px;font-size:13px}
+.compact .buttons{gap:5px}
+.compact .action{padding:5px 9px;font-size:12px}
 .setting{text-align:center}
 .buttons,.legend{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px}
 .action[aria-pressed=true]{color:var(--vp-c-bg);background:var(--accent)}
