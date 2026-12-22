@@ -60,7 +60,12 @@ function draw(){
     return
   }
   let tracks=[],xticks=[],xlabel='',ylabel='',reference=null,vertical=false
-  if(kind==='band'){
+  if(kind==='phonon'){
+    const path=r.dispersion
+    xticks=path.filter(x=>x.label).map(x=>[x.distance,x.label])
+    for(let i=0;i<6;i++)tracks.push({s:i<3?0:1,points:path.map(x=>[x.distance,x.frequencies[i]*r.scale])})
+    reference=0;ylabel='ν ('+r.unit+')'
+  }else if(kind==='band'){
     const path=r.dispersion
     xticks=path.filter(x=>x.label).map(x=>[x.distance,x.label])
     for(let s=0;s<(r.p.spin?2:1);s++)for(let i=0;i<r.nb;i++)
@@ -119,7 +124,7 @@ function draw(){
       ctx.beginPath();ctx.arc(X(x),Y(y),3,0,Math.PI*2);ctx.fill()
     }
   }
-  if(tracks.some(t=>t.s===1)){
+  if(kind!=='phonon'&&tracks.some(t=>t.s===1)){
     text('↑',R-38,20,'right',palette[0]);text('↓',R-8,20,'right',palette[1])
   }
   probe=(x,y)=>{
@@ -127,7 +132,7 @@ function draw(){
     for(const {points,s} of tracks)for(const [a,b] of points){
       const d=(X(a)-x)**2+(Y(b)-y)**2
       if(d<best){
-        best=d;label=(tracks.some(t=>t.s===1)?(s?'↓ ':'↑ '):'')+(xlabel||'k')+' = '+fmt(a)+'　'+ylabel+' = '+fmt(b)
+        best=d;label=(kind==='phonon'?'':tracks.some(t=>t.s===1)?(s?'↓ ':'↑ '):'')+(xlabel||(kind==='phonon'?'q':'k'))+' = '+fmt(a)+'　'+ylabel+' = '+fmt(b)
       }
     }
     return label
@@ -137,7 +142,7 @@ function save(){
   canvas.value.toBlob(blob=>{
     if(!blob)return
     const a=document.createElement('a')
-    a.href=URL.createObjectURL(blob);a.download='dft-'+props.r.p.material+'-'+props.r.p.xc+'-'+props.kind+'.png'
+    a.href=URL.createObjectURL(blob);a.download='dft-'+props.r.p.material+'-'+(props.kind==='phonon'?'PBEsol':props.r.p.xc)+'-'+props.kind+'.png'
     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
   })
 }

@@ -6,6 +6,11 @@ self.onmessage=async ({data})=>{
     const response=await fetch(wasmURL)
     if(!response.ok)throw Error('wasm')
     const wasm=await WebAssembly.compile(await response.arrayBuffer())
+    if(data.fixed){
+      const result=calculate(wasm,data.p,d=>self.postMessage(d),data.fixed)
+      self.postMessage({stage:'plane',result})
+      return
+    }
     const batch=series(data)
     for(const [i,p] of batch.entries()){
       self.postMessage({stage:'start',i,count:batch.length,p})

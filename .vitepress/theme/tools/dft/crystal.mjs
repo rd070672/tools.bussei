@@ -20,17 +20,21 @@ const bases={
   NaCl:[['Na',zero],['Cl',half]], MgO:[['Mg',zero],['O',half]],
   Fe4N:[['Fe',zero],['Fe',[0,.5,.5]],['Fe',[.5,0,.5]],['Fe',[.5,.5,0]],['N',half]]
 }
-export function cell({material,xc,a}){
+export function lattice(material){
   const [type]=materials[material], [A,B,m]=lattices[type]
   const diamond=['Si','C','Ge'].includes(material)
   const sites=diamond ? [1,-1].map(s=>[material,half.map(t=>t*s/4)]) : bases[material]||[[material,zero]]
+  return {type,A,B,m,sites}
+}
+export function cell({material,xc,a}){
+  const {type,A,B,m,sites}=lattice(material)
   const atoms=sites.map(([symbol,p])=>({symbol,p,...gth[xc][symbol]}))
   const length=a/bohr
   return {type,A,B,length,volume:length**3/m,atoms,ne:atoms.reduce((s,x)=>s+x.q,0)}
 }
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
 const norm2=a=>dot(a,a)
-function transform([d,b],v,f=1){
+export function transform([d,b],v,f=1){
   const off=b*(v[0]+v[1]+v[2])
   return v.map(x=>f*((d-b)*x+off))
 }

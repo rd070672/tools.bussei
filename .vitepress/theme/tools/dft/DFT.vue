@@ -1,14 +1,17 @@
 <script setup>
-import {ref, computed, shallowRef, onBeforeUnmount, onMounted} from 'vue'
+import {defineAsyncComponent, ref, computed, shallowRef, onBeforeUnmount, onMounted} from 'vue'
 import ToolGuide from '../ToolGuide.vue'
 import ToolFooter from '../ToolFooter.vue'
 import Plot from './Plot.vue'
+import Structure from './Structure.vue'
+import Fermi from './Fermi.vue'
+const Phonons=defineAsyncComponent(()=>import('./Phonons.vue'))
 import {materials,cell} from './crystal.mjs'
 import {defaults,plan,equilibrium} from './scf.mjs'
 import {edges,csv,densityText,problem} from './analysis.mjs'
 
-const tasks={scf:'電子状態',band:'バンド構造',volume:'格子定数の探索',compare:'LDA・PBE比較'}
-const labels={residual:'密度残差',energy:'自由エネルギー',band:'バンド構造',dos:'状態密度',density:'電子密度',volume:'体積と自由エネルギー'}
+const tasks={scf:'電子状態',band:'バンド構造',volume:'格子定数の探索',phonon:'フォノン分散',compare:'LDA・PBE比較'}
+const labels={structure:'原子構造',fermi:'フェルミ面',residual:'密度残差',energy:'自由エネルギー',band:'バンド構造',dos:'状態密度',density:'電子密度',volume:'体積と自由エネルギー'}
 const names={Si:'Si · diamond',C:'C · diamond',Ge:'Ge · diamond',Al:'Al · fcc',Na:'Na · bcc',MgO:'MgO · NaCl',NaCl:'NaCl · NaCl',Fe:'Fe · bcc',Ni:'Ni · fcc',Co:'Co · fcc',Fe4N:'Fe₄N · cubic'}
 const en=ref(false)
 const plotTitles={residual:'Density residual',energy:'Free energy',band:'Band structure',dos:'Density of states',density:'Electron density',volume:'Volume and free energy'}
@@ -27,6 +30,7 @@ const errors={
  numeric:'数値計算が不安定です。密度混合率を下げて再実行してください。',
  wasm:'計算モジュールを読み込めません。ページを再読み込みしてください。'
 }
+const phonon=ref()
 const p=ref(defaults()),rows=shallowRef([]),selected=ref(0),status=ref(''),error=ref('')
 const live=ref([]),active=ref(null),progress=ref(null),running=ref(false)
 const axis=ref(2),position=ref(.125),magnetic=ref(false),sigma=ref(.2),kind=ref('dos'),plot=ref()
@@ -36,7 +40,7 @@ const result=computed(()=>rows.value[selected.value])
 const edge=computed(()=>result.value&&edges(result.value))
 const fit=computed(()=>p.value.task==='volume'&&rows.value.length===p.value.points?equilibrium(rows.value):null)
 const tabs=computed(()=>Object.keys(labels).filter(k=>
-  k==='volume'?p.value.task==='volume'&&rows.value.length>1:k!=='band'||result.value?.dispersion.length))
+  k==='fermi'?result.value?.converged:k==='volume'?p.value.task==='volume'&&rows.value.length>1:k!=='band'||result.value?.dispersion.length))
 const fmt=(x,d=4)=>Number.isFinite(x)?x.toFixed(d):'—'
 function potentials(p){
   return [...new Set(cell(p).atoms.map(x=>x.symbol+' '+x.name))].join(' · ')
@@ -52,8 +56,12 @@ function clear(){
   rows.value=[];selected.value=0;live.value=[];status.value='';error.value=''
   magnetic.value=false;position.value=.125;axis.value=2;sigma.value=.2;progress.value=null
 }
-function reset(){stop();p.value=defaults();clear()}
+function reset(){if(phonon.value){phonon.value.reset();return}stop();p.value=defaults();clear()}
 function materialChanged(e){p.value={...defaults(e.target.value),task:p.value.task};clear()}
+function selectResult(i){
+  selected.value=i
+  if(!tabs.value.includes(kind.value))kind.value='residual'
+}
 function taskChanged(task){if(!running.value&&p.value.task!==task){p.value.task=task;clear()}}
 function start(){
   if(running.value||invalid.value)return
@@ -114,6 +122,8 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
     <div class="modes">
       <button v-for="(title,id) in tasks" :key="id" :aria-pressed="p.task===id" :disabled="running" @click="taskChanged(id)">{{title}}</button>
     </div>
+    <Phonons v-if="p.task==='phonon'" ref="phonon" :en="en" :initial="p.material"/>
+    <template v-else>
     <div class="workbench">
       <fieldset class="editor" :disabled="running" @input="clear" @change="clear">
         <div class="bar"><h2>結晶と計算条件</h2></div>
@@ -190,7 +200,7 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
       <template v-if="rows.length>1">
         <div class="tablewrap"><table>
           <thead><tr><th>選択</th><th>a (Å)</th><th>V (Å³)</th><th>F (eV)</th><th>{{p.spin?'M (μB)':'μ (eV)'}}</th><th v-if="edge">ギャップ (eV)</th><th>SCF</th></tr></thead>
-          <tbody><tr v-for="(x,i) in rows" :key="i"><td><button class="action" :aria-pressed="selected===i" @click="selected=i">{{i+1}} · {{x.p.xc}}</button></td><td>{{fmt(x.p.a)}}</td><td>{{fmt(x.volume,2)}}</td><td>{{fmt(x.step.free,6)}}</td><td>{{fmt(p.spin?x.step.moment:x.step.mu)}}</td><td v-if="edge">{{fmt(edges(x).gap)}}</td><td>{{x.converged?x.step.it:'未収束'}}</td></tr></tbody>
+          <tbody><tr v-for="(x,i) in rows" :key="i"><td><button class="action" :aria-pressed="selected===i" @click="selectResult(i)">{{i+1}} · {{x.p.xc}}</button></td><td>{{fmt(x.p.a)}}</td><td>{{fmt(x.volume,2)}}</td><td>{{fmt(x.step.free,6)}}</td><td>{{fmt(p.spin?x.step.moment:x.step.mu)}}</td><td v-if="edge">{{fmt(edges(x).gap)}}</td><td>{{x.converged?x.step.it:'未収束'}}</td></tr></tbody>
         </table></div>
         <p v-if="fit" class="fit">a₀ ≈ {{fmt(fit.a)}} Å　 B ≈ {{fmt(fit.bulk,1)}} GPa</p>
         <p v-else-if="p.task==='volume'" class="warning">全点が収束し、範囲の内側に極小がある場合に平衡格子定数を推定します。</p>
@@ -206,13 +216,15 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
         <label v-if="p.spin">表示量<select v-model="magnetic"><option :value="false">電子密度</option><option :value="true">スピン密度</option></select></label>
       </div>
       <div v-if="kind==='dos'" class="inline"><label>DOS σ (eV)<select v-model="sigma"><option v-for="s in [.05,.1,.2,.3,.5,1]" :key="s" :value="s">{{s}}</option></select></label><span v-if="p.spin">↑ 正側 / ↓ 負側</span></div>
-      <Plot ref="plot" :kind="kind" :r="result" :rows="rows" :history="result.history" :sigma="sigma" :axis="axis" :position="position" :magnetic="magnetic" :title="plotTitle"/>
+      <Structure v-if="kind==='structure'" ref="plot" :p="result.p"/>
+      <Fermi v-else-if="kind==='fermi'" ref="plot" :r="result" :en="en"/>
+      <Plot v-else ref="plot" :kind="kind" :r="result" :rows="rows" :history="result.history" :sigma="sigma" :axis="axis" :position="position" :magnetic="magnetic" :title="plotTitle"/>
       <p class="hint" v-if="kind==='density'">基本格子の分率座標を正方形に展開しています。色の強さは密度の絶対値の平方根に比例します。</p>
       <p class="hint" v-if="kind==='dos'">SCF の標本点をガウス関数で広げています。粗い分割ではピークやギャップが大きく変わります。</p>
       <p class="hint" v-if="kind==='band'">max ‖Hψ − εψ‖ = {{result.pathError.toExponential(2)}} eV</p>
       <h3>図・数値・計算条件を保存</h3>
       <div class="actions">
-        <button class="action" @click="plot.save()">表示図 PNG</button>
+        <button v-if="kind!=='fermi'" class="action" @click="plot.save()">表示図 PNG</button>
         <button class="action" @click="save('scf')">SCF CSV</button>
         <button class="action" @click="save('levels')">固有値 CSV</button>
         <button class="action" @click="save('dos')">DOS CSV</button>
@@ -222,6 +234,7 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
         <button class="action" @click="save('json')">条件 JSON</button>
       </div>
     </section>
+    </template>
     <div class="vp-doc notes"><slot/></div>
     <ToolFooter/>
   </main>

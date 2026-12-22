@@ -78,7 +78,7 @@ export function occupations(levels,ne,smear){
   }
   return {mu,entropy,sum,moment,err,tail}
 }
-export function calculate(wasm,p,emit=()=>{}){
+export function calculate(wasm,p,emit=()=>{},fixed=null){
   if(!materials[p.material]||!['LDA','PBE'].includes(p.xc))throw Error('input')
   const {c,n,spin,ops,points,nb,pw,mb}=plan(p)
   if(!n||mb>300)throw Error('memory')
@@ -98,6 +98,11 @@ export function calculate(wasm,p,emit=()=>{}){
     a.set(view(init,m));sym(a)
     normalize(a,total*(1+(spin===2?(s?-1:1)*p.moment/c.ne:0))/spin)
   }
+  if(fixed){
+    if(fixed.density.length!==m*spin)throw Error('input')
+    view(input,m*spin).set(fixed.density.map(x=>x*bohr**3))
+    return eigenvalues(fixed.route)
+  }
   const nuclei=ewald(c)
   function blocks({k,weight},bands=nb){
     const {size,count,indices,kin,beta,betaH}=basis(c,k,p.cut,n)
@@ -110,6 +115,29 @@ export function calculate(wasm,p,emit=()=>{}){
       const ptr=w.create(...common,w.buffer(size*bands),eig,err)
       return {s,ptr,eig,err,occ,k,weight,size}
     })
+  }
+  function eigenvalues(route){
+    const result={pathError:0,dispersion:[]}
+    w.potential(+(p.xc==='PBE'),stats)
+    const cache=new Map()
+    for(const [j,x] of route.entries()){
+      emit({stage:'band',index:j+1,count:route.length})
+      const key=x.k.join(',')
+      if(!cache.has(key)){
+        const saved=w.mark()
+        const energies=blocks(x,nb+2).map(b=>{
+          if(w.solve(b.ptr,b.s,1,1e-5,50)<0)throw Error('numeric')
+          const err=Math.max(...view(b.err,nb))*ha
+          if(!Number.isFinite(err))throw Error('numeric')
+          result.pathError=Math.max(result.pathError,err)
+          return Array.from(view(b.eig,nb),e=>e*ha)
+        })
+        cache.set(key,energies)
+        w.rewindTo(saved)
+      }
+      result.dispersion.push({...x,energies:cache.get(key)})
+    }
+    return result
   }
   const start=w.mark(), jobs=points.flatMap(x=>blocks(x))
   const history=[]
@@ -152,25 +180,7 @@ export function calculate(wasm,p,emit=()=>{}){
     sizes:jobs.map(x=>x.size),kCount:points.length,dispersion:[],pathError:0}
   if(p.task==='band'&&converged){
     w.rewindTo(start)
-    w.potential(+(p.xc==='PBE'),stats)
-    const route=path(c,p.segments),cache=new Map()
-    for(const [j,x] of route.entries()){
-      emit({stage:'band',index:j+1,count:route.length})
-      const key=x.k.join(',')
-      if(!cache.has(key)){
-        const saved=w.mark()
-        const energies=blocks(x,nb+2).map(b=>{
-          if(w.solve(b.ptr,b.s,1,1e-5,50)<0)throw Error('numeric')
-          const err=Math.max(...view(b.err,nb))*ha
-          if(!Number.isFinite(err))throw Error('numeric')
-          result.pathError=Math.max(result.pathError,err)
-          return Array.from(view(b.eig,nb),e=>e*ha)
-        })
-        cache.set(key,energies)
-        w.rewindTo(saved)
-      }
-      result.dispersion.push({...x,energies:cache.get(key)})
-    }
+    Object.assign(result,eigenvalues(path(c,p.segments)))
   }
   return result
 }
