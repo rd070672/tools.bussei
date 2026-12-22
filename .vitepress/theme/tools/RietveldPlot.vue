@@ -51,7 +51,8 @@ function paint(){
   const [bg,fg,grid,fit,diff,base]=isDark.value?
     ['#1b1c25','#e8eef8','#414451','#67cadd','#ffae78','#c3a2ff']:
     ['#fff','#20334b','#dfe4ee','#00738a','#b24208','#7952ba']
-  const {x,y,calc,background,diff:res,ticks}=props.result
+  const {x,y,calc,background,diff:res,ticks,calibrant}=props.result
+  const gold=isDark.value?'#ffcf62':'#946205'
   const [lo,hi]=bounds.value
   let first=0,last=x.length-1
   while(x[first]<lo)first++
@@ -60,7 +61,7 @@ function paint(){
   const ymax=Math.max(1,max(y),max(calc),max(background))*1.06
   const ymin=Math.min(0,...y.slice(first,last+1),...calc.slice(first,last+1),...background.slice(first,last+1))
   const limit=Math.max(max(res)*1.08,1)
-  const bottom=h-176, mid=h-97
+  const bottom=h-(calibrant?194:176), mid=h-97
   const X=t=>left+(w-left-right)*(t-lo)/(hi-lo)
   const Y=v=>bottom-(v-ymin)*(bottom-45)/(ymax-ymin)
   const D=v=>mid-42*v/limit
@@ -91,8 +92,12 @@ function paint(){
     line(X(v),45,X(v),mid+42,grid);label(+v.toFixed(4),X(v),h-34,'center')
   }
   label(en?'2θ (°)':'回折角 2θ (°)',(left+w-right)/2,h-9,'center')
-  label('Kα₁',left-7,bottom+16,'right',base)
-  for(const {angle} of ticks)if(angle>=lo&&angle<=hi)line(X(angle),bottom+6,X(angle),bottom+18,base)
+  label(calibrant?(en?'Sample':'試料'):'Kα₁',left-7,bottom+16,'right',base)
+  if(calibrant)label('Au',left-7,bottom+33,'right',gold)
+  for(const {angle,phase} of ticks)if(angle>=lo&&angle<=hi){
+    const aux=phase==='Au', top=bottom+(aux?23:6)
+    line(X(angle),top,X(angle),top+12,aux?gold:base,calibrant?2:1)
+  }
   function curve(a,scale,c,width){
     ctx.beginPath();ctx.strokeStyle=c;ctx.lineWidth=width
     for(let i=first;i<=last;i++)ctx.lineTo(X(x[i]),scale(a[i]))
@@ -103,6 +108,10 @@ function paint(){
   const radius=last-first>w?1.05:2.45
   for(let i=first;i<=last;i++){
     ctx.beginPath();ctx.arc(X(x[i]),Y(y[i]),radius,0,2*Math.PI);ctx.stroke()
+  }
+  if(calibrant){
+    label('┄ Au',w-7,w<280?18:37,'right',gold)
+    ctx.setLineDash([3,3]);curve(calibrant,Y,gold,1.4);ctx.setLineDash([])
   }
   curve(calc,Y,fit,1.85);curve(res,D,diff,1.4)
   if(point.value!=null){

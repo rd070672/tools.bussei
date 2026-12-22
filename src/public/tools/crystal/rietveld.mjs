@@ -76,7 +76,9 @@ function pattern(s,p,x,lines,ratio){
       const cs=Math.sqrt(1-sn*sn), tan=sn/cs
       const H=Math.sqrt(W+V*tan+U*tan*tan)
       if(!(H>=.02 && H<=2))return null
-      const area=intensity*(j?ratio:1)*(1+(1-2*sn*sn)**2)/(sn*sn*cs)
+      // APS profiles were integrated with polarization correction (pyFAI header).
+      const polarization=p.H?1:1+(1-2*sn*sn)**2
+      const area=intensity*(j?ratio:1)*polarization/(sn*sn*cs)
       if(!j&&angle>=x[0]&&angle<=x.at(-1))ticks.push({h,k,l,angle,H,area,d:1/Math.sqrt(q2)})
       const span=Math.min(5,30*H)
       const stop=lower(x,angle+span)
@@ -92,7 +94,7 @@ function packTicks(ticks,group){
   const map=new Map()
   for(const r of ticks){
     const hkl=[r.h,r.k,r.l]
-    if(group==='Pm-3m')hkl.sort((a,b)=>b-a)
+    if(['Pm-3m','Im-3m','Fm-3m'].includes(group))hkl.sort((a,b)=>b-a)
     // Ia-3 has cyclic permutations, not arbitrary swaps of h, k and l.
     const key=(group==='Ia-3'?[hkl,[r.k,r.l,r.h],[r.l,r.h,r.k]].sort(([a,b],[c,d])=>c-a||d-b)[0]:hkl).join(' ')
     if(!map.has(key))map.set(key,{...r,hkl:key});else map.get(key).area+=r.area
@@ -103,11 +105,14 @@ const limits={zero:[-.6,.6],eta:[0,1],B:[0,4],W:[.0004,1],V:[-1,1],U:[0,1]}
 function bounds(s,k){
   const v=s.initial[k]
   if(k==='pos')return [v-.03,v+.03]
+  if(k==='H'||k==='HAu')return [.02,.4]
   return limits[k]??[v*.98,v*1.02]
 }
 const delta={zero:.0001,eta:.0001,B:.0001,pos:.00001,W:.000001,V:.000001,U:.000001}
 export function refine({sample:s,data,low,high,degree,ratio,params,free,steps,weight},progress=()=>{}){
   const {x:allX,y:allY}=data
+  const au=s.calibrant
+  if(au && (ratio!==0||weight!=='equal'))throw Error('APS の実測例は単色・等重みで解析してください。')
   if(!(low>=3&&high<=150&&high-low>=10&&low>=allX[0]-1e-6&&high<=allX.at(-1)+1e-6))
     throw Error('測定範囲内で 10° 以上の解析区間を指定してください。')
   if(!Number.isInteger(degree)||degree<0||degree>8||!Number.isInteger(steps)||steps<0||steps>80||![0,.5].includes(ratio))
@@ -121,20 +126,30 @@ export function refine({sample:s,data,low,high,degree,ratio,params,free,steps,we
   if(degree)bg.push(w.map((v,i)=>v*z[i]))
   for(let j=2;j<=degree;j++)bg.push(bg[j-1].map((v,i)=>2*z[i]*v-bg[j-2][i]))
   const refs=reflections(s,high)
+  const auLines=au&&structure(au,reflections(au,high))
+  // For the small angular span of the DAC scans use a constant width
+  // for each phase. Zero offset and displacement factors stay fixed.
+  const fixed=(p,a,H)=>({a,H,eta:p.eta,U:0,V:0,W:H*H,B:.4,zero:0})
   let cachedPos,cachedLines
   function fit(p){
-    if(p.pos!==cachedPos){
+    if(!cachedLines||p.pos!==cachedPos){
       cachedLines=structure(s,refs,p.pos)
       cachedPos=p.pos
     }
-    const model=pattern(s,p,x,cachedLines,ratio)
+    const model=pattern(s,au?fixed(p,p.a,p.H):p,x,cachedLines,ratio)
     if(!model||!model.ticks.length)return null
-    const columns=[...bg,model.profile.map((v,i)=>v*w[i])]
+    const columns=[...bg]
+    const gold=au&&pattern(au,fixed(p,p.aAu,p.HAu),x,auLines,0)
+    if(au){
+      if(!gold?.ticks.length)return null
+      columns.push(gold.profile.map((v,i)=>v*w[i]))
+    }
+    columns.push(model.profile.map((v,i)=>v*w[i]))
     const coeff=solve(columns,wy)
-    if(!coeff||!(coeff.at(-1)>0))return null
+    if(!coeff||!(coeff.at(-1)>0)||(au&&!(coeff.at(-2)>0)))return null
     const error=wy.slice()
     for(let j=0;j<columns.length;j++)for(let i=0;i<n;i++)error[i]-=coeff[j]*columns[j][i]
-    return {error,ss:dot(error,error),coeff,ticks:model.ticks}
+    return {error,ss:dot(error,error),coeff,ticks:model.ticks,gold}
   }
   let p={...params}
   for(const k of Object.keys(s.initial)){
@@ -181,5 +196,13 @@ export function refine({sample:s,data,low,high,degree,ratio,params,free,steps,we
   const background=y.map((_,i)=>bg.reduce((v,c,j)=>v+c[i]*best.coeff[j],0)/w[i])
   const rp=100*diff.reduce((v,t)=>v+Math.abs(t),0)/y.reduce((v,t)=>v+Math.abs(t),0)
   const atLimit=free.filter(k=>bounds(s,k).some(v=>Math.abs(p[k]-v)<1e-9))
-  return {x,y,calc,diff,background,history,p,atLimit,status,rp,coeff:best.coeff,ticks:packTicks(best.ticks,s.group)}
+  let ticks=packTicks(best.ticks,s.group)
+  let calibrant
+  if(au){
+    calibrant=Array.from(best.gold.profile,v=>v*best.coeff.at(-2))
+    const scaleTicks=(list,phase,scale)=>list.map(t=>({...t,phase,area:t.area*scale}))
+    ticks=[...scaleTicks(ticks,s.name,best.coeff.at(-1)),
+      ...scaleTicks(packTicks(best.gold.ticks,au.group),'Au',best.coeff.at(-2))].sort((a,b)=>a.angle-b.angle)
+  }
+  return {x,y,calc,diff,background,calibrant,history,p,atLimit,status,rp,coeff:best.coeff,ticks}
 }

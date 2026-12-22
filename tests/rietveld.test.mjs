@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {join,basename} from 'node:path'
-import {samples,decodeExample,fetchExample} from '../.vitepress/theme/tools/rietveld-data.mjs'
+import {samples,decodeExample,fetchExample,verifyExample,initialSettings,localModel} from '../.vitepress/theme/tools/rietveld-data.mjs'
 import {refine,sitesOf} from '../src/public/tools/crystal/rietveld.mjs'
 
 test('空間群で展開した化学量論と混合サイト',()=>{
-  const expected=[{La:1,B:6},{Y:32,O:48},{Mn:4,Dy:2,Sr:2,O:12}]
+  const expected=[{La:1,B:6},{Y:32,O:48},{Mn:4,Dy:2,Sr:2,O:12},{Fe:2},{Fe:4,N:1}]
   for(const [i,s] of samples.entries()){
     const sites=sitesOf(s,s.initial.pos), count={}
     for(const site of sites)count[site.s]=(count[site.s]||0)+site.occ*site.points.length
@@ -24,11 +24,49 @@ test('データの欠損、角度の逆転、壊れた取得結果を拒否す�
   assert.equal(fetch.mock.callCount(),2)
 })
 
+
+for(const [i,sample] of samples.slice(3).entries()){
+  const bytes=readFileSync(new URL('../src/public/data/rietveld/'+sample.path,import.meta.url))
+  test('APS P2 の原本・回折角・Au 成分 '+sample.name,async()=>{
+    const data=await verifyExample(sample,bytes)
+    assert.ok(data.y.some(t=>t<0))
+    const cfg={sample,data,...initialSettings(sample)}
+    const r=refine(cfg)
+    assert.equal(r.x.length,1028)
+    assert.ok(Math.abs(r.p.a-[2.86090,3.79115][i])<.0001)
+    assert.ok(Math.abs(r.p.aAu-4.072)<.003)
+    assert.ok(Math.abs(r.history.at(-1)-[14.24465,27.39763][i])<.001)
+    assert.ok(r.history.at(-1)<r.history[0])
+    assert.ok(r.calibrant.every((v,j)=>v>=0&&r.calc[j]-r.background[j]>=v-1e-8))
+    const peak=(phase,hkl)=>r.ticks.find(t=>t.phase===phase&&t.hkl===hkl)?.angle
+    assert.ok(Math.abs(peak('Au','1 1 1')-10.59)<.01)
+    assert.ok(Math.abs(peak(sample.name,'2 0 0')-[17.451,13.147][i])<.01)
+    assert.equal(peak('Au','1 1 0'),undefined)
+    if(i===0){
+      assert.equal(peak(sample.name,'1 1 1'),undefined)
+      assert.ok(Math.abs(peak(sample.name,'1 1 0')-12.316)<.01)
+    }else assert.ok(Math.abs(peak(sample.name,'1 1 1')-11.379)<.01)
+    assert.throws(()=>refine({...cfg,ratio:.5}))
+    assert.throws(()=>refine({...cfg,weight:'counts'}))
+    const local=localModel(sample)
+    assert.equal(local.calibrant,undefined)
+    assert.equal(local.wave,1.54056)
+    assert.equal(initialSettings(local).ratio,.5)
+    await assert.rejects(verifyExample(sample,bytes.subarray(1)))
+  })
+  test('Zenodo 障害時も照合済みの測定点を使用 '+sample.name,async t=>{
+    t.mock.method(globalThis,'fetch',async url=>url.startsWith('https:')?new Response(null,{status:503}):new Response(bytes))
+    const data=await fetchExample(sample,new AbortController().signal)
+    assert.equal(data.via,'Bussei · Zenodo')
+    assert.deepEqual(data.y,decodeExample(sample,bytes).y)
+  })
+}
+
 // Optional integration tests use original files to avoid redistributing measurements.
 // Rietveld example filenames must be preserved. No network access in tests.
 const folder=process.env.RIETVELD_DATA
 const expected=[[2785,14.87837,4.15567],[4001,7.01591,10.59903],[4201,14.89744,5.40151]]
-for(const [i,sample] of samples.entries()){
+for(const [i,sample] of samples.slice(0,3).entries()){
   test('公開実測図の精密化と原稿の再現 '+sample.name,{skip:!folder},()=>{
     const bytes=readFileSync(join(folder,basename(sample.path)))
     assert.equal(createHash('sha256').update(bytes).digest('hex'),sample.hash)

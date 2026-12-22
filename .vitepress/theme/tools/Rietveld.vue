@@ -3,14 +3,15 @@ import {computed, onMounted, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import ToolGuide from './ToolGuide.vue'
 import ToolFooter from './ToolFooter.vue'
 import RietveldPlot from './RietveldPlot.vue'
-import {samples,sourceUrl,fetchExample,verifyExample} from './rietveld-data.mjs'
+import {samples,sourceUrl,fetchExample,verifyExample,localModel,initialSettings} from './rietveld-data.mjs'
 
-const index=ref(0), sample=computed(()=>samples[index.value])
+const index=ref(0)
+const sample=computed(()=>data.value?.file?localModel(samples[index.value]):samples[index.value])
 const config=ref(), data=shallowRef(null), result=shallowRef(null), plot=ref()
 const message=ref(''), problem=ref(''), loading=ref(false), running=ref(false)
 const cache=new Map(), en=ref(false)
 let worker, controller, generation=0
-const labels={a:'a (Å)',b:'b (Å)',c:'c (Å)',B:'B (Å²)',zero:'ゼロ点 (°)',U:'U (°²)',V:'V (°²)',W:'W (°²)',eta:'混合率 η'}
+const labels={aAu:'a Au (Å)',H:'H (°)',HAu:'H Au (°)',a:'a (Å)',b:'b (Å)',c:'c (Å)',B:'B (Å²)',zero:'ゼロ点 (°)',U:'U (°²)',V:'V (°²)',W:'W (°²)',eta:'混合率 η'}
 const name=k=>en.value?({zero:'Zero (°)',eta:'Mixing η',pos:['B site x','Y2 site x','Dy/Sr y'][index.value]}[k]??labels[k]):k==='pos'?sample.value.coord:labels[k]
 const busy=computed(()=>loading.value||running.value)
 const fmt=v=>+v.toFixed(6)
@@ -19,9 +20,8 @@ const strongest=computed(()=>[...(result.value?.ticks??[])].sort((a,b)=>b.area-a
 const signature=computed(()=>JSON.stringify(config.value))
 const changed=computed(()=>result.value&&result.value.signature!==signature.value)
 function defaults(){
-  const {range,initial}=sample.value
-  config.value={low:range[0],high:range[1],degree:6,steps:30,ratio:.5,weight:'counts',
-    params:{...initial},free:keys.value.filter(k=>!['pos','B'].includes(k))}
+  config.value=initialSettings(sample.value)
+  if(data.value?.file)Object.assign(config.value,{low:Math.max(3,data.value.x[0]),high:Math.min(150,data.value.x.at(-1))})
 }
 defaults()
 function stop(){
@@ -61,12 +61,12 @@ function fit(linear=false){
 async function select(i,force=false){
   stop()
   index.value=i
-  defaults()
   data.value=result.value=null
+  defaults()
   problem.value=''
   const s=sample.value, token=generation
   loading.value=true
-  message.value='GitHub から実測データを取得中…'
+  message.value=s.archive?'Zenodo から実測データを取得中…':'GitHub から実測データを取得中…'
   controller=new AbortController()
   try{
     const loaded=!force&&cache.has(s.id)?cache.get(s.id):await fetchExample(s,controller.signal)
@@ -112,10 +112,9 @@ async function local(e){
     }
     const low=Math.max(3,xy.x[0]),high=Math.min(150,xy.x.at(-1))
     if(high-low<10)throw Error('3〜150° の範囲で 10° 以上のデータが必要です。')
-    defaults()
-    Object.assign(config.value,{low,high})
     result.value=null
     data.value={...xy,via:'ローカル',file:file.name}
+    defaults()
     loading.value=false
     fit()
   }catch(e){if(token===generation){stop();problem.value=e.message}}
@@ -126,14 +125,17 @@ function download(kind){
   if(kind==='json'){
     body=JSON.stringify({model:s.id,crystal:s.group,sites:s.sites,
       source:data.value.file??sourceUrl(s),via:data.value.via,sha256:data.value.file?undefined:s.hash,
-      wave1:s.wave,wave2:1.54439,settings:r.args,values:r.p,backgroundChebyshev:r.coeff.slice(0,-1),
+      archive:s.archive,measurement:data.value.file??s.path,wave1:s.wave,wave2:r.args.ratio?1.54439:null,
+      calibrant:s.calibrant?{name:'Au',...s.calibrant,scale:r.coeff.at(-2)}:undefined,
+      settings:r.args,values:r.p,backgroundChebyshev:r.coeff.slice(0,r.args.degree+1),
       scale:r.coeff.at(-1),RpPercent:r.rp,RwpPercent:r.history,status:r.status,limits:r.atLimit},null,2)
   }else if(kind==='hkl'){
-    body=['h,k,l,two_theta_Ka1_deg,d_A,FWHM_deg,relative_area_Ka1',
-      ...r.ticks.map(t=>[...t.hkl.split(' '),t.angle,t.d,t.H,t.area/strongest.value[0].area*100].join(','))].join('\n')
+    body=[r.calibrant?'phase,h,k,l,two_theta_deg,d_A,FWHM_deg,relative_area':'h,k,l,two_theta_Ka1_deg,d_A,FWHM_deg,relative_area_Ka1',
+      ...r.ticks.map(t=>[...(t.phase?[t.phase]:[]),...t.hkl.split(' '),t.angle,t.d,t.H,t.area/strongest.value[0].area*100].join(','))].join('\n')
   }else{
-    body=['two_theta_deg,observed,calculated,background,observed_minus_calculated',
-      ...r.x.map((v,i)=>[v,r.y[i],r.calc[i],r.background[i],r.diff[i]].join(','))].join('\n')
+    body=['two_theta_deg,observed,calculated,background,observed_minus_calculated'+(r.calibrant?',sample,Au':''),
+      ...r.x.map((v,i)=>[v,r.y[i],r.calc[i],r.background[i],r.diff[i],
+        ...(r.calibrant?[r.calc[i]-r.background[i]-r.calibrant[i],r.calibrant[i]]:[])].join(','))].join('\n')
   }
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([body],{type:kind==='json'?'application/json':'text/csv'}))
@@ -164,6 +166,7 @@ onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
     <div class="source">
       <div><b><span>{{data?.file?'手元のデータ':'公開実測データ'}}</span>　<span>{{data?.file||sample.instrument}}</span></b>
         <div v-if="!data?.file"><a :href="sample.paper">{{sample.credit}}</a> ・ <a :href="sourceUrl(sample)">測定ファイル</a>
+          <div v-if="sample.archive">{{sample.archive}} / {{sample.path}} · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></div>
           <span v-if="data">　{{data.via}} <span>で取得・原本照合済み</span></span>
         </div>
         <div v-else>選択中の構造と Cu Kα の波長を適用。ファイルは送信しません。</div>
@@ -177,12 +180,19 @@ onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
           <div class="fields">
             <label>開始 2θ (°)<input type="number" step="any" v-model.number="config.low"></label>
             <label>終了 2θ (°)<input type="number" step="any" v-model.number="config.high"></label>
+            <template v-if="sample.archive">
+              <label>波長成分<input readonly value="0.434 Å"></label>
+              <label>重み<input readonly :value="en?'Equal weights':'等重み'"></label>
+            </template>
+            <template v-else>
             <label>波長成分<select v-model="config.ratio"><option :value=".5">Kα₁ ＋ Kα₂</option><option :value="0">Kα₁ のみ</option></select></label>
             <label>重み<select v-model="config.weight"><option value="counts">強度の逆数</option><option value="equal">等重み</option></select></label>
+            </template>
             <label>背景の次数<input type="number" min="0" max="8" step="1" v-model.number="config.degree"></label>
             <label>反復上限<input type="number" min="1" max="80" step="1" v-model.number="config.steps"></label>
           </div>
-          <p class="hint">Cu Kα₁ {{sample.wave.toFixed(5)}} Å<span v-if="config.ratio">、Kα₂ 1.54439 Å（強度比 0.5）</span></p>
+          <p v-if="sample.archive" class="hint">放射光単色X線。試料と圧力校正用の Au を同時に精密化します。H は半値全幅です。</p>
+          <p v-else class="hint">Cu Kα₁ {{sample.wave.toFixed(5)}} Å<span v-if="config.ratio">、Kα₂ 1.54439 Å（強度比 0.5）</span></p>
           <p class="hint" v-if="data">{{en?'Range':'取得範囲'}} {{fmt(data.x[0])}}–{{fmt(data.x.at(-1))}}° ・ {{data.x.length.toLocaleString()}} {{en?'points':'点'}}</p>
           <div class="head"><span>変化させる量</span><span>初期値</span><span>計算結果</span></div>
           <div class="param" v-for="k in keys" :key="k">
@@ -220,19 +230,21 @@ onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
             <div><small>更新回数</small><b>{{result.history.length-1}}</b></div>
           </div>
           <p class="hint">{{en?({'残差変化が微小':'Small change','線形項のみ':'Linear fit','反復上限':'Iteration limit','改善停止':'No improvement'}[result.status]):result.status}} ・ {{result.x.length.toLocaleString()}} {{en?'points · Scale':'点 ・ スケール'}} {{result.coeff.at(-1).toExponential(4)}}</p>
+          <p v-if="result.calibrant" class="hint">Au · {{result.coeff.at(-2).toExponential(4)}}</p>
           <p v-if="result.atLimit.length" class="problem">設定範囲の端に達した量　{{result.atLimit.map(name).join('、')}}</p>
           <RietveldPlot ref="plot" :title="sample.name+' ・ '+(en?(data.file?'Local data':'Measured example'):(data.file?'手元の測定':'公開実測例'))" :result="result"/>
           <p v-if="!data.file">{{sample.tip}}</p>
           <details open>
-            <summary>主な反射を拡大（Kα₁）</summary>
-            <div class="peaks"><button v-for="t in strongest.slice(0,6)" :key="t.hkl" @click="plot.range(t.angle)">({{t.hkl}})　{{t.angle.toFixed(2)}}°</button></div>
+            <summary v-if="result.calibrant">反射を拡大（試料・Au）</summary>
+            <summary v-else>主な反射を拡大（Kα₁）</summary>
+            <div class="peaks"><button v-for="t in strongest.slice(0,6)" :key="(t.phase||'')+t.hkl" :class="{gold:t.phase==='Au'}" @click="plot.range(t.angle)">{{t.phase}} ({{t.hkl}})　{{t.angle.toFixed(2)}}°</button></div>
           </details>
           <details>
             <summary>反射位置と半値全幅</summary>
             <div class="scroll"><table>
               <thead><tr><th>h k l</th><th>2θ (°)</th><th>d (Å)</th><th>幅 (°)</th><th>面積比</th></tr></thead>
-              <tbody><tr v-for="t in result.ticks" :key="t.hkl">
-                <td><button @click="plot.range(t.angle)">{{t.hkl}}</button></td><td>{{t.angle.toFixed(3)}}</td>
+              <tbody><tr v-for="t in result.ticks" :key="(t.phase||'')+t.hkl">
+                <td><button @click="plot.range(t.angle)">{{t.phase}} {{t.hkl}}</button></td><td>{{t.angle.toFixed(3)}}</td>
                 <td>{{t.d.toFixed(4)}}</td><td>{{t.H.toFixed(4)}}</td><td>{{(100*t.area/strongest[0].area).toFixed(2)}}</td>
               </tr></tbody>
             </table></div>
@@ -266,6 +278,7 @@ onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
 <style scoped src="./tools.css"></style>
 <style scoped>
 .choices,.metrics,.fields,.peaks{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.choices{grid-template-columns:repeat(5,minmax(0,1fr))}
 .choices button{display:grid;text-align:left;border-radius:12px;padding:12px 18px;line-height:1.6;border:1px solid var(--line);background:var(--vp-c-bg);font-size:14px}
 .choices strong{font-size:21px;color:var(--accent)}
 .choices [aria-pressed=true]{background:var(--vp-c-brand-soft);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
@@ -294,10 +307,13 @@ details,h3{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
 summary,h3{font-weight:600;font-size:14px}
 summary{cursor:pointer}
 .peaks{margin-top:8px;grid-template-columns:repeat(auto-fit,minmax(134px,1fr));gap:6px}
+.peaks button.gold{border:1px solid #af842b;color:var(--vp-c-text-1)}
+.answers:has(.gold) .peaks{grid-template-columns:repeat(auto-fit,minmax(182px,1fr))}
 .peaks button{background:var(--vp-c-bg);padding:7px;border-radius:6px;color:var(--accent);font-size:13px}
 .scroll{overflow:auto;max-height:240px}
 table{width:100%;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13px}
 td,th{text-align:right;border-bottom:1px solid var(--line);padding:6px}
+@media(max-width:1120px){.choices{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:970px){.editor,.answers{padding:14px}.metrics b{font-size:16px}.metrics div{padding:6px 2px}}
 @media(max-width:840px){
   .workbench{grid-template-columns:minmax(0,1fr)}
