@@ -1,4 +1,5 @@
 import wasmURL from './pw.wasm?url'
+import {relax,relaxationPlan} from './relaxation.mjs'
 import {calculate,series} from './scf.mjs'
 
 self.onmessage=async ({data})=>{
@@ -9,6 +10,15 @@ self.onmessage=async ({data})=>{
     if(data.fixed){
       const result=calculate(wasm,data.p,d=>self.postMessage(d),data.fixed)
       self.postMessage({stage:'plane',result})
+      return
+    }
+    if(data.task==='volume'&&!relaxationPlan(data).isotropic){
+      const {result,report}=relax(data,(p,progress)=>{
+        self.postMessage({stage:'start',...progress,p})
+        return calculate(wasm,p,d=>self.postMessage(d))
+      })
+      self.postMessage({stage:'result',result,report},[result.density.buffer])
+      self.postMessage({stage:'end'})
       return
     }
     const batch=series(data)

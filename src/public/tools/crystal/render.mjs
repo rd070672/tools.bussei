@@ -183,7 +183,7 @@ export class Viewer {
     const W=Math.round(canvas.clientWidth*ratio),H=Math.round(canvas.clientHeight*ratio)
     if(!W||!H)return
     if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
-    const dark=document.documentElement.dataset.theme==='dark'
+    const dark=options.dark??(document.documentElement.dataset.theme==='dark')
     const rasterizer=raster(ctx,W,H,dark)
     const radius=near*.216*options.size
     const extent=Math.max(...box.map(norm))+radius*1.2

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { basis, cell, primitive, supercell, parameters, det, standard, systemOf, numeric } from '../src/public/tools/crystal/cell.mjs'
+import hafnia from '../.vitepress/theme/tools/dft/ifc/HfO2.json' with {type:'json'}
 import { samples, metrics } from '../src/public/tools/crystal/samples.mjs'
 import { withVacancies, vacancyGroups } from '../src/public/tools/crystal/vacancy.mjs'
 import { parse } from '../src/public/tools/crystal/parse.mjs'
@@ -12,6 +13,19 @@ const mixed=cell(basis([4,5,6,76,88,109]),[
 ])
 const positions=model=>model.atoms.map(a=>a.s+' '+a.p.map(v=>v.toFixed(9)).join(' ')).sort()
 const formats=[exportCIF,exportPOSCAR,model=>exportPOSCAR(model,'Cartesian')]
+test('HfO₂ の代表例は NIMS mp-685097 の Pca2₁ 全12位置と一致し、ZrO₂ は単斜晶を維持する',()=>{
+  const [name,n,lengths,sites]=samples.find(([name])=>name.endsWith(' HfO₂'))
+  assert.match(name,/斜方晶 Pca2₁/)
+  assert.equal(n,29)
+  assert.equal(standard[n-1].hm,'Pca21')
+  const model=cell(basis([...lengths,90,90,90]),sites.map(([s,...p])=>({s,p})),standard[n-1].ops)
+  const ref=hafnia.structure
+  assert.equal(model.atoms.length,12)
+  assert.deepEqual(positions(model),positions({atoms:ref.sites.map(([s,p])=>({s,p}))}))
+  model.base.forEach((v,i)=>v.forEach((x,j)=>assert.ok(Math.abs(x-hafnia.a*ref.A[i][j])<1e-8)))
+  assert.equal(samples.find(([name])=>name.endsWith(' ZrO₂'))[1],14)
+})
+
 test('全構造例と欠損セルの CIF・POSCAR を再読込する',()=>{
   assert.equal(samples.length,45)
   for (const [name,n,lengths,sites] of samples) {

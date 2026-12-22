@@ -1,7 +1,8 @@
 import {materials,cell,dimensions,gridCount,ha} from './crystal.mjs'
+import {relaxationPlan} from './relaxation.mjs'
 import {comparisonCSV} from './alloy.mjs'
 import {validComposition} from './composition.mjs'
-import {plan,series,spinSeedSteps,maxCutoffEV} from './scf.mjs'
+import {plan,trialPlan,series,spinSeedSteps,maxCutoffEV} from './scf.mjs'
 
 // Solver inputs are in Ry. Preserve exact integer-Ry inputs on a UI round trip.
 export const cutoffEV=ry=>Number.isFinite(ry)?Number((ry*ha/2).toFixed(3)):''
@@ -21,7 +22,15 @@ export function problem(p){
     [1e-3,1e-4,1e-5,1e-6].includes(p.tolerance)))return 'input'
   if(!validComposition(p))return 'input'
   if(p.spin&&!(Number.isFinite(p.moment)&&Math.abs(p.moment)<cell(p).ne))return 'moment'
-  if(p.task==='volume'&&(!(p.range>=1&&p.range<=12)||![5,7,9].includes(p.points)))return 'range'
+  if(p.task==='volume'){
+    const {variables,mode}=relaxationPlan(p)
+    if(!['full','ions','volume'].includes(mode)||![5,7,9].includes(p.points))return 'input'
+    if(!variables.length)return 'noPositions'
+    if(mode!=='ions'&&!(p.range>=1&&p.range<=12))return 'range'
+    if(variables.length>1&&!integer(p.cycles??1,1,3))return 'input'
+    if(variables.some(v=>!v.unit)&&!(p.positionRange>=.001&&p.positionRange<=.05))return 'input'
+    if(p.material==='Custom'&&mode==='full'&&!(p.angleRange>=.1&&p.angleRange<=5))return 'input'
+  }
   if(p.iterations<spinSeedSteps(p)+2)return 'iterations'
   const batch=series(p)
   let retained=0
@@ -30,6 +39,7 @@ export function problem(p){
     if(v.spin&&Math.abs(v.moment)>=c.ne)return 'moment'
     if(n&&p.task==='alloy')retained+=8*gridCount(n)*(p.spin?2:1)/1e6
     if(!n||mb+retained>300)return 'memory'
+    if(p.task==='volume'&&batch.length===1&&trialPlan(v).mb>300)return 'memory'
     if(pw<nb*1.4)return 'basis'
   }
   return ''

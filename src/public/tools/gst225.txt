@@ -1,0 +1,18 @@
+Ge2Sb2Te5 crystallization trajectory, 315 atoms
+F. C. Mocanu and K. Konstantinou (2018), University of Cambridge
+Data for "Modeling the Phase-Change Memory Material, Ge2Sb2Te5, with a Machine-Learned Interatomic Potential"
+https://doi.org/10.17863/CAM.26412
+Original file: 4_crystallization.zip / crystallization.xyz
+https://www.repository.cam.ac.uk/bitstreams/24da07c8-8235-41ab-96d4-42bbc10edf2f/download
+SHA-256 of source ZIP: 7ad9cbdd0c4e82d826be5a3d928f94b1f8ca3afe0ea3158332ea322d912b78b0
+License for original and this adaptation: CC BY-SA 4.0
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Bussei Tools adaptation: 241 frames (zero-based 0 to 60000, stride 250).
+Species, row order and Cartesian coordinates retained. Z column omitted.
+Header rewritten. Step is the source frame index, not an MD time step.
+No physical time interval supplied. No interpolation or generated coordinates.
+All source lattice lengths equal the coordinate range plus 10 angstroms,
+inconsistent with apparent boundary crossings. Cell metadata omitted and
+pbc set to F F F for finite-window structural analysis. Boundary neighbors
+are excluded. Do not use for transport, strain or quantitative bulk RDF.

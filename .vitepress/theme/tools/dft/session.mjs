@@ -1,5 +1,6 @@
 import {cell,gridCount} from './crystal.mjs'
-import {plan,series} from './scf.mjs'
+import {relaxationPlan} from './relaxation.mjs'
+import {plan,series,trialPlan} from './scf.mjs'
 
 // Keep the SCF density, chemical potential, iteration history and band path intact.
 // Only k-space quadratures consume the alternate spectrum.
@@ -39,6 +40,10 @@ export function loadEstimate(p,device,count=0){
   mb=Math.max(mb,q.mb+retained+extra)
   retained+=8*m*q.spin/1e6
   work+=q.pw*q.nb*samples
+ }
+ if(!count&&p.task==='volume'&&batch.length===1){
+   work*=relaxationPlan(p).limit
+   mb=Math.max(mb,trialPlan(p).mb)
  }
  return {mb:Math.ceil(mb),work,highMemory:mb>=device.mb,highWork:work>=device.work}
 }

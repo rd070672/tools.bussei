@@ -45,7 +45,7 @@ import { data } from '../.vitepress/theme/tools/crystal.data.js'
 
 ## 単斜晶・斜方晶と層状構造
 
-[単斜晶 ZrO₂・HfO₂（表 I）](https://doi.org/10.1103/PhysRevB.81.085119) は空間群 14 で酸素が 2 種類の独立位置を占める。斜方晶の [SnSe](https://arxiv.org/pdf/1608.01883#page=4) と [LiFePO₄](https://doi.org/10.1103/PhysRevB.92.024404) はともに空間群 62 で、単位胞の原子数はそれぞれ 8、28 である。[2H 型 MoS₂](https://github.com/OpenChemistry/crystals/blob/master/sulfides/2H-MoS2.cif) では層の重なりを [100] 方向から観察できる。
+[斜方晶 HfO₂](https://mdr.nims.go.jp/datasets/2a7adb0e-fbb2-4c58-9a88-1a1208d84044?locale=en) は極性相 Pca2₁（空間群 29）で、極性軸は c 軸である。Atsushi Togo の NIMS 公開データ（mp-685097、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）から独立な 3 位置を取り、対称操作で Hf 4 個と O 8 個を生成する。[単斜晶 ZrO₂（表 I）](https://doi.org/10.1103/PhysRevB.81.085119) は空間群 14 である。斜方晶の [SnSe](https://arxiv.org/pdf/1608.01883#page=4) と [LiFePO₄](https://doi.org/10.1103/PhysRevB.92.024404) はともに空間群 62 で、単位胞の原子数はそれぞれ 8、28 である。[2H 型 MoS₂](https://github.com/OpenChemistry/crystals/blob/master/sulfides/2H-MoS2.cif) では層の重なりを [100] 方向から観察できる。
 
 ## 三元系の構造例と出典
 

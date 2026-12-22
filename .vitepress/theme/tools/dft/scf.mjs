@@ -1,6 +1,7 @@
 import {cell,materials,gridCount,dimensions,symmetry,reciprocalOps,mesh,symmetrizer,path,gridSize,fields,ewald,basis,ha,bohr} from './crystal.mjs'
 
 import {compositionDefaults,compositions} from './composition.mjs'
+import {relaxationPlan} from './relaxation.mjs'
 import {velocity} from './response.mjs'
 import {projector,siteOptions} from './projection.mjs'
 
@@ -17,6 +18,12 @@ export function referenceEV(p){
   if(p.material==='Co2MnGeGa')symbols.push('Ge','Ga')
   return Math.max(...symbols.map(s=>trialEV[s]??1600))
 }
+// Upper estimate for the largest cell in a relaxation sweep.
+export function trialPlan(p){
+  const moving=p.task==='volume'&&p.relaxMode!=='volume'
+  const q=p.task==='volume'&&p.relaxMode!=='ions'?{...p,a:p.a*(1+p.range/100)}:p
+  return plan(q,moving&&p.material==='Custom'&&p.structure.sites.length>1)
+}
 export function initialize(p,target=referenceEV(p)){
   const meshLimit=p.mesh
   const count=p.task==='alloy'?compositions(p).length:0
@@ -24,7 +31,7 @@ export function initialize(p,target=referenceEV(p)){
   for(let ev=target;ev>=150;ev-=50){
     p.cut=2*ev/ha
     for(p.mesh=meshLimit;p.mesh>=1;p.mesh--){
-      const {mb,n,spin}=plan(p.task==='volume'?{...p,a:p.a*(1+p.range/100)}:p)
+      const {mb,n,spin}=trialPlan(p)
       if(n&&mb+count*8*gridCount(n)*spin/1e6<=300)return p
       if(!n)break
     }
@@ -38,14 +45,14 @@ export function defaults(material='Si'){
   const pd=material==='PdCoO2',heuslerSweep=material==='Co2MnGeGa'
   return initialize({material,a,...compositionDefaults(material),...(heuslerSweep?{seedMoment:false}:{}),spin:!!moment,moment,xc:'PBE',mesh:pd||material==='C'?3:heuslerSweep?2:large?1:moment||material==='Cu'?3:4,shift:false,
     bands:layered?12:large?9:moment||material==='Cu'||pd?6:4,smear:pd||layered||material==='Cu' ? .12 : moment ? .15 : .05,
-    mix:pd ? .18 : large ? .28 : moment ? .35 : .5,iterations:heuslerSweep?90:pd||layered||moment?80:60,tolerance:1e-5,segments:4,task:'scf',range:5,points:5})
+    mix:pd ? .18 : large ? .28 : moment ? .35 : .5,iterations:heuslerSweep?90:pd||layered||moment?80:60,tolerance:1e-5,segments:4,task:'scf',range:5,points:5,relaxMode:'full',positionRange:.015,angleRange:2,cycles:1,mobile:0})
 }
-export function plan(p){
+export function plan(p,allowComplex=false){
   const c=cell(p),ops=symmetry(c),points=mesh(p.mesh,reciprocalOps(ops),c.type==='sc'&&p.shift&&p.mesh%2===0),spin=p.spin?2:1
   const n=gridSize(c,p.cut),nb=Math.ceil((c.ne+(p.spin?Math.abs(p.moment):0))/2)+p.bands
   const pw=Math.ceil(c.volume*p.cut**1.5/(6*Math.PI**2))
   const proj=c.atoms.reduce((s,a)=>s+a.channels.reduce((t,[,h,order],l)=>t+h.length*(2*(order??l)+1),0),0)
-  const bytes=n?8*((22+24*spin)*gridCount(n)+(c.complex?2:1)*(pw*((2*proj+spin*nb)*points.length+10*(nb+2))+48*(nb+2)**2)):Infinity
+  const bytes=n?8*((22+24*spin)*gridCount(n)+(c.complex||allowComplex?2:1)*(pw*((2*proj+spin*nb)*points.length+10*(nb+2))+48*(nb+2)**2)):Infinity
   return {c,ops,points,n,nb,spin,pw,mb:Math.ceil(bytes/1e6)}
 }
 function normalize(a,total){
@@ -270,7 +277,7 @@ export function calculate(wasm,p,emit=()=>{},fixed=null){
 }
 export function series(p){
   if(p.task==='alloy')return compositions(p)
-  if(p.task==='volume')return Array.from({length:p.points},(_,i)=>({...p,a:p.a*(1+p.range/100*(2*i/(p.points-1)-1))}))
+  if(p.task==='volume'&&relaxationPlan(p).isotropic)return Array.from({length:p.points},(_,i)=>({...p,a:p.a*(1+p.range/100*(2*i/(p.points-1)-1))}))
   return [p]
 }
 export function equilibrium(rows){

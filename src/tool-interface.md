@@ -56,9 +56,9 @@ $$
 
 ## 格子定数の参照先
 
-初期値は各構造の参考値である。薄膜は金属、二元系、その他の薄膜、単斜晶酸化物に分け、各群を主な金属元素の原子番号順に並べた。Mn は面心正方晶にひずんだ γ 相の推定値、MnN は θ 相の正方晶、Fe₄N は γ′ 相を使う。室温の安定相と異なる場合がある。成長温度での比較や第一原理計算では、実測値や同じ計算条件で最適化した値に置き換える。
+初期値は各構造の参考値である。薄膜は金属、二元系、その他の薄膜、酸化物に分け、各群を主な金属元素の原子番号順に並べた。Mn は面心正方晶にひずんだ γ 相の推定値、MnN は θ 相の正方晶、Fe₄N は γ′ 相を使う。室温の安定相と異なる場合がある。成長温度での比較や第一原理計算では、実測値や同じ計算条件で最適化した値に置き換える。
 
-- 基板・薄膜の [単斜晶 ZrO₂・HfO₂（表 I）](https://doi.org/10.1103/PhysRevB.81.085119) は b 軸を主軸とし、α = γ = 90°、β は a 軸と c 軸のなす角とする。探索面は (001)、(010)、(100)、(110)、(111) に限定している。
+- 基板・薄膜の [斜方晶 HfO₂](https://mdr.nims.go.jp/datasets/2a7adb0e-fbb2-4c58-9a88-1a1208d84044?locale=en) は Pca2₁（空間群 29）で、格子角はすべて 90° とする。Atsushi Togo の NIMS 公開データ（mp-685097、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）を用いた。[単斜晶 ZrO₂（表 I）](https://doi.org/10.1103/PhysRevB.81.085119) は b 軸を主軸とし、β は a 軸と c 軸のなす角とする。両相の探索面は (001)、(010)、(100)、(110)、(111) とする。
 - [信光社の MgO 基板](https://www.shinkosha.com/product/epi_substrate/mgo/)・[SrTiO₃ 基板](https://www.shinkosha.com/product/epi_substrate/srtio3/)
 - [WebElements の結晶構造表（Fe）](https://www.webelements.com/iron/crystal_structure_pdb.html)・[Si と Ge の格子定数](https://www.ioffe.ru/SVA/NSM/Semicond/SiGe/basic.html)
 - [半導体の格子定数（北海道大学、表1.2）](https://eprints.lib.hokudai.ac.jp/repo/huscap/all/91024/NEMOTO_Kazuhiro.pdf#page=40)

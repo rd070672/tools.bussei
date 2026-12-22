@@ -20,14 +20,14 @@ let matches,active,model,fixed=false,expanded=false
 const faceName=g=>g.surface.material.name+' ('+g.surface.hkl+')'
 const sample=k=>(k==='S'?materials:films).find(m=>m.name===$('mat'+k).value)
 const read=k=>({...sample(k),a:value('a'+k),c:sample(k).c?value('c'+k):undefined,
-  ...(sample(k).sites?{b:value('b'+k),beta:value('beta'+k)}:{})})
+  ...(sample(k).sites?{b:value('b'+k),beta:sample(k).sg===14?value('beta'+k):90}:{})})
 const filters=m=>!fixed || m.s.surface.hkl===$('faceS').value
 
 function material(k) {
   const m=sample(k)
   $('a'+k).value=m.a
   for(const key of ['b','c','beta']){
-    $(key+'Box'+k).hidden=!m[key]
+    $(key+'Box'+k).hidden=!m[key]||(key==='beta'&&m.sg!==14)
     $(key+k).value=m[key]??''
   }
   const old=$('face'+k).value

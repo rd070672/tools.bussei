@@ -85,7 +85,7 @@ export function parse(text){
   }).sort((a,b)=>a.key-b.key)
   const first=frames[0]
   check(atoms.every((a,i)=>!i||atoms[i-1].key!==a.key),'同じ原子IDが複数あります。')
-  if(first)check(n===first.atoms.length&&String(first.L)===String(L)&&String(origin)===String(first.origin)&&first.unwrapped===unwrapped&&atoms.every((a,i)=>a.key===first.atoms[i].key&&a.el===first.atoms[i].el),'周期条件・原子数・ID・元素が共通のデータを指定してください。')
+  if(first)check(n===first.atoms.length&&!!first.L===!!L&&first.dim===dim&&first.sample===sample&&first.unwrapped===unwrapped&&atoms.every((a,i)=>a.key===first.atoms[i].key&&a.el===first.atoms[i].el),'周期条件・原子数・ID・元素が共通のデータを指定してください。')
   frames.push({atoms,L,origin,step,unwrapped,time,dim,sample})
  }
  check(frames.length,'フレームがありません。')
@@ -93,14 +93,18 @@ export function parse(text){
 }
 export const diff=(a,b,L)=>L?a.map((v,i)=>v-b[i]-L[i]*Math.round((v-b[i])/L[i])):sub(a,b)
 export function displacement(frames,L,reference=0,element=''){
- const dr=frames[0].atoms.map(()=>[0,0,0])
+ // Track box images in fractional coordinates. For a changing cell,
+ // evaluate the unwrapped laboratory position in the current box.
+ const images=frames[0].atoms.map(()=>[0,0,0])
  const track=frames.map(({atoms,unwrapped,L:cell,origin},t)=>{
-  if(t)atoms.forEach(({r},i)=>{
-   const prev=frames[t-1],before=prev.atoms[i].r
-   const d=diff(r,before,unwrapped?null:cell||L)
-   for(const k of axes)dr[i][k]+=d[k]+((origin?.[k]||0)-(prev.origin?.[k]||0))
-  })
-  return dr.map(v=>v.slice())
+  const box=cell||L,prev=frames[t-1]
+  return atoms.map(({r},i)=>r.map((x,k)=>{
+   if(box&&!unwrapped&&prev){
+    const before=prev.atoms[i].r[k]/(prev.L||L)[k]
+    images[i][k]-=Math.round(x/box[k]-before)
+   }
+   return x+(origin?.[k]||0)+(box?images[i][k]*box[k]:0)
+  }))
  })
  return frames.map(({atoms,step},t)=>{
   const delta=track[t].map((v,i)=>sub(v,track[reference][i]))

@@ -1,61 +1,108 @@
 <script setup>
-import {ref,computed,shallowRef,onUnmounted,watch} from 'vue'
-import {analyze,cellAt,displacement,examples,demo,parse} from './trajectory.mjs'
+import {ref,computed,shallowRef,watch,onMounted,onBeforeUnmount,nextTick,watchPostEffect} from 'vue'
+import ToolGuide from './ToolGuide.vue'
+import ToolFooter from './ToolFooter.vue'
+import Plot from './md/Plot.vue'
+import {analyze,cellAt,displacement,parse} from './trajectory.mjs'
+import {webm,capture} from './trajectory-video.mjs'
+import {receiveTrajectory} from './trajectory-transfer.mjs'
+import {diffusion,histogram,order,shell,strain,structureFactor} from './trajectory-metrics.mjs'
+import {draw,geometry,colors,palette,ramp} from './trajectory-scene.mjs'
 import {norm,rotate,sub} from './polytope.mjs'
 
-const frames=shallowRef([]),source=ref(''),issue=ref(''),playing=ref(false),text=ref('')
-const f=ref({})
-let timer,drag
-function stop(){clearInterval(timer);playing.value=false}
-onUnmounted(stop)
-function play(){
- if(playing.value)return stop()
- playing.value=true
- timer=setInterval(()=>{f.value.t=(f.value.t+1)%frames.value.length},145)
-}
-function use(input,name,cut){
- stop()
- try{
-  const parsed=parse(input)
-  const L=parsed[0].L
-  if(L&&cut>=Math.min(...L)/2)cut=Number((.49*Math.min(...L)).toPrecision(4))
-  frames.value=parsed
-  source.value=name;issue.value=''
-  f.value={cut,t:0,index:0,az:28,el:22,mode:'局所構造',a:'',b:'',box:'',radius:1,near:false}
-  text.value=''
- }catch(e){issue.value=e.message}
-}
-function load(i){use(demo(i),examples[i][0],examples[i][1])}
-load(0)
-function inspect(data){
- stop()
- frames.value=data.frames;issue.value='';source.value=data.source||'MD'
- f.value={...f.value,cut:data.cut,t:data.frames.length-1,index:0,a:'',b:'',box:''}
-}
-defineExpose({inspect,reset:()=>load(0),stop})
-async function read(e){
- const file=e.target.files?.[0]
- if(!file)return
- e.target.value=''
- if(file.size>32*1024*1024){issue.value='ファイルは32 MB以内にしてください。';return}
- try{use(await file.text(),file.name,3.1)}catch{issue.value='ファイルを読み込めませんでした。'}
-}
-const frame=computed(()=>frames.value[f.value.t])
-const elements=computed(()=>[...new Set(frames.value[0].atoms.map(x=>x.el))])
-const box=computed(()=>frames.value[0].L||(!f.value.box.trim()?null:f.value.box.trim().split(/[,\s]+/).map(Number)))
-const valid=computed(()=>!box.value||box.value.length===3&&box.value.every(x=>x>0&&Number.isFinite(x)))
+const frames=shallowRef([]),source=ref(''),issue=ref(''),loading=ref(false),dragging=ref(false)
+const f=ref({}),input=ref(),canvas=ref(),pasted=ref(''),playing=ref(false),recording=ref(false)
+const pt=shallowRef(),series=shallowRef(),pending=ref(''),video=ref(false)
+const frame=computed(()=>frames.value[f.value.t]),last=computed(()=>frames.value.length-1)
+const fmt=x=>Number.isFinite(x)?Number(x.toPrecision(4)):'—'
+const sample=computed(()=>frames.value[0]?.sample)
+const dim=computed(()=>f.value.dim)
+const elements=computed(()=>[...new Set(frames.value[0].atoms.map(a=>a.el))])
+const variable=computed(()=>frames.value.some(row=>String(row.L)!==String(frames.value[0].L)))
+const box=computed(()=>frame.value.L||(!f.value.box.trim()?null:f.value.box.trim().split(/[,\s]+/).map(Number)))
 const stats=computed(()=>{
  try{
-  if(!valid.value)throw Error('セルの3辺を正の数で入力してください。')
+  const L=box.value
+  if(L&&(L.length!==3||!L.every(x=>Number.isFinite(x)&&x>0)))throw Error('セルの3辺を正の数で入力してください。')
   const {cut,a,b}=f.value
-  return analyze(frame.value.atoms,box.value,cut,a,b)
+  return analyze(frame.value.atoms,L,cut,a,b,dim.value)
  }catch(e){return {error:e.message}}
 })
-watch(stats,v=>{if(v.error)stop()})
-const motion=computed(()=>valid.value?displacement(frames.value,box.value):[])
-const colors={FCC:'#3dc398',BCC:'#719fff',HCP:'#f88361',ICO:'#f1c24b',Other:'#9a9fab'}
-const counts=computed(()=>stats.value.labels.reduce((a,k)=>{a[k]++;return a},Object.fromEntries(Object.keys(colors).map(k=>[k,0]))))
-const solid=computed(()=>stats.value.error?null:cellAt(frame.value.atoms,box.value,f.value.index))
+let generation=0,timer,worker,drag,hits=[],exportId=0
+function stop(){
+ clearTimeout(timer);playing.value=false
+ exportId++
+ recording.value=false
+}
+function cancel(){worker?.terminate();worker=null;pending.value=''}
+function use(data){
+ const rows=data.frames,first=rows[0],d=data.dim||first.dim||3
+ let cut=data.cut||(first.sample?3.5:3.1)
+ if(first.L)cut=Math.min(cut,...rows.map(row=>.48*Math.min(...row.L.slice(0,d))))
+ stop();cancel()
+ pt.value=series.value=null
+ f.value={t:data.position??0,dim:d,cut:+cut.toPrecision(5),box:'',index:0,az:d===2?0:24,el:d===2?90:21,zoom:1,radius:1,cell:true,
+  near:false,trail:false,bonds:false,color:'元素',element:'',ids:'',slice:false,axis:2,position:50,width:35,
+  a:'',b:'',ref:0,dt:'',start:0,end:rows.length-1,msdEl:'',fps:10,angle:10,min:3,limit:.12,sq:false,vor:false}
+ frames.value=rows;source.value=data.source;issue.value='';pasted.value=''
+}
+async function load(task){
+ if(recording.value)return
+ const id=++generation
+ stop();loading.value=true;issue.value=''
+ try{
+  const data=await task()
+  if(id===generation)use(data)
+ }catch(e){if(id===generation)issue.value=e.message}
+ finally{if(id===generation)loading.value=false}
+}
+const sampleURL='/tools/gst225.xyz'
+function reset(){
+ return load(async()=>{
+  const response=await fetch(sampleURL)
+  if(!response.ok)throw Error('GST225 の例を取得できませんでした。')
+  return {frames:parse(await response.text()),source:'GST225 · Ge₂Sb₂Te₅'}
+ })
+}
+function read(file){
+ if(!file)return
+ load(async()=>{
+  if(file.size>32*1024*1024)throw Error('ファイルは32 MB以内にしてください。')
+  return {frames:parse(await file.text()),source:file.name}
+ })
+}
+onMounted(()=>{
+ video.value=document.createElement('canvas').toDataURL('image/webp').startsWith('data:image/webp')
+ if(location.hash.startsWith('#md-'))load(async()=>{
+  const data=await receiveTrajectory()
+  if(!data)throw Error('MD のデータを取得できません。計算結果から再度開いてください。')
+  return data
+ })
+ else reset()
+})
+onBeforeUnmount(()=>{generation++;stop();cancel()})
+watch(()=>[frames.value,f.value.cut,f.value.box],()=>{cancel();series.value=null;pt.value=null})
+watch(()=>[f.value.t,f.value.limit,f.value.angle,f.value.min],()=>{if(pending.value==='ptm')cancel();pt.value=null;if(['PTM','結晶粒'].includes(f.value.color))f.value.color='元素'})
+watch(stats,s=>{if(s?.error)stop()})
+const refIndex=computed(()=>Number.isInteger(f.value.ref)&&f.value.ref>=0&&f.value.ref<=last.value?f.value.ref:0)
+const motion=computed(()=>sample.value?null:displacement(frames.value,frames.value[0].L||!f.value.box.trim()?null:f.value.box.trim().split(/[,\s]+/).map(Number),refIndex.value,f.value.msdEl))
+const times=computed(()=>{
+ const rows=frames.value
+ if(rows.every((row,i)=>Number.isFinite(row.time)&&(!i||row.time>rows[i-1].time)))return rows.map(row=>row.time)
+ return f.value.dt>0?rows.map((_,i)=>i*f.value.dt/1000):null
+})
+const msd=computed(()=>motion.value?.map((v,i)=>[times.value?.[i]??i,v.msd]))
+const fit=computed(()=>times.value&&msd.value&&!variable.value&&f.value.start>=refIndex.value?diffusion(msd.value,f.value.start,f.value.end,dim.value):null)
+const orders=computed(()=>stats.value.adj.map((ids,i)=>order(shell(frame.value.atoms,box.value,i,ids))))
+const baseline=computed(()=>{
+ const row=frames.value[refIndex.value],L=row.L||(!f.value.box.trim()?null:f.value.box.trim().split(/[,\s]+/).map(Number))
+ try{return {row,L,adj:analyze(row.atoms,L,f.value.cut,'','',dim.value).adj}}catch{return null}
+})
+const local=computed(()=>baseline.value?.adj.map((ids,i)=>{
+ const {row,L}=baseline.value
+ return strain(shell(row.atoms,L,i,ids),shell(frame.value.atoms,box.value,i,ids),dim.value)
+}))
+const solid=computed(()=>f.value.vor?cellAt(frame.value.atoms,box.value,f.value.index):null)
 const shape=computed(()=>{
  const c=solid.value
  if(!c)return []
@@ -65,30 +112,80 @@ const shape=computed(()=>{
   return {depth:a.reduce((t,p)=>t+p[2],0)/a.length,xy:a.map(([x,y])=>[x*s,y*s].join(',')).join(' ')}
  }).sort((a,b)=>a.depth-b.depth)
 })
-const cloud=computed(()=>{
- const L=box.value
- const xyz=frame.value.atoms.map(({r})=>L?r.map((v,i)=>v-L[i]*Math.floor(v/L[i])):r)
- const lo=[0,1,2].map(i=>L?0:Math.min(...xyz.map(r=>r[i])))
- const hi=[0,1,2].map(i=>L?L[i]:Math.max(...xyz.map(r=>r[i])))
- const mid=lo.map((v,i)=>(v+hi[i])/2)
- const scale=466/(norm(sub(hi,lo))||1)
- return {xyz,lo,hi,mid,scale}
+const sq=computed(()=>{
+ if(!f.value.sq)return null
+ try{return {rows:structureFactor(frame.value.atoms,box.value)}}catch(e){return {error:e.message}}
 })
-const view=computed(()=>{
- const {t,az,el,index,mode,near}=f.value,{xyz,lo,hi,mid,scale}=cloud.value
- const {adj,coord,labels}=stats.value
- const project=p=>rotate(sub(p,mid),az,el).map((v,i)=>v*scale+[290,248,0][i])
- const corners=Array.from({length:8},(_,j)=>project(lo.map((v,i)=>j&(1<<i)?hi[i]:v)))
- const edges=corners.flatMap(([x,y],j)=>[1,2,4].filter(k=>!(j&k)).map(k=>[x,y,...corners[j+k]]))
- const top=Math.max(1e-10,...motion.value[t].sq)
- const atoms=xyz.map((p,i)=>{
-  const [x,y,z]=project(p),el=frame.value.atoms[i].el
-  const color=mode==='局所構造'?colors[labels[i]]:mode==='元素'?'hsl('+137*elements.value.indexOf(el)+' 75% 62%)':mode==='配位数'?'hsl('+coord[i]*39+' 74% 60%)':'hsl('+220*(1-Math.sqrt(motion.value[t].sq[i]/top))+' 85% 65%)'
-  return {i,x,y,z,color,el,dim:near&&i!==index&&!adj[index].has(i)}
- }).sort((u,v)=>u.z-v.z)
- return {atoms,edges,r:f.value.radius*Math.min(20,60/Math.cbrt(atoms.length))}
+function calculate(kind){
+ stop();cancel();issue.value=''
+ const w=new Worker(new URL('./trajectory.worker.mjs',import.meta.url),{type:'module'})
+ worker=w;pending.value=kind
+ w.onmessage=({data})=>{
+  if(worker!==w)return
+  if(data.error)issue.value=data.error
+  else if(kind==='ptm'){pt.value=data;f.value.color='PTM'}
+  else series.value=data.rows
+  cancel()
+ }
+ w.onerror=()=>{issue.value='解析に失敗しました。';cancel()}
+ const {cut,limit,min,angle}=f.value
+ w.postMessage(kind==='ptm'?{atoms:frame.value.atoms,L:box.value,adj:stats.value.adj,limit,min,angle}:{frames:frames.value,L:box.value,cut})
+}
+const options=computed(()=>['元素','配位数',...(dim.value===3?['CNA','Q₄','Q₆']:[]),
+ ...(!sample.value?['変位','局所せん断ひずみ','D²min']:[]),...(pt.value?['PTM','結晶粒']:[])])
+const mode=computed(()=>options.value.includes(f.value.color)?f.value.color:'元素')
+const mapping=computed(()=>{
+ const m=mode.value
+ if(['元素','CNA','PTM','結晶粒'].includes(m)){
+  const keys=m==='元素'?frame.value.atoms.map(a=>a.el):m==='CNA'?stats.value.labels:m==='PTM'?pt.value.matches.map(a=>a.label):pt.value.ids
+  const unique=[...new Set(keys)],legend=unique.map((k,i)=>({name:k,color:m==='結晶粒'&&!k?'#8894aa':Object.hasOwn(colors,k)?colors[k]:palette[i]||'hsl('+137.51*i+' 75% 64%)',count:0}))
+  const dict=new Map(legend.map(a=>[a.name,a]))
+  const paint=keys.map(k=>{const o=dict.get(k);o.count++;return o.color})
+  return {legend,paint}
+ }
+ const values=frame.value.atoms.map((_,i)=>{
+  if(m==='配位数')return stats.value.coord[i]
+  if(m==='Q₄'||m==='Q₆')return orders.value[i][m==='Q₄'?0:1]
+  if(m==='変位')return Math.sqrt(motion.value[f.value.t].sq[i])
+  return local.value?.[i]?.[m==='D²min'?'d2':'shear']
+ })
+ const max=m.startsWith('Q')?1:Math.max(0,...values.filter(Number.isFinite))
+ return {max,paint:values.map(x=>Number.isFinite(x)?ramp(x/(max||1)):'#8792aa')}
 })
-function grab(e){drag={x:e.clientX,y:e.clientY,az:f.value.az,el:f.value.el};e.currentTarget.setPointerCapture(e.pointerId)}
+const cloud=computed(()=>geometry(frame.value.atoms,box.value,dim.value))
+const visible=computed(()=>{
+ const {axis,slice,position,width,element,ids}=f.value,{xyz,hi,lo}=cloud.value
+ const selected=new Set(ids.trim().split(/[\s,]+/).map(Number))
+ return frame.value.atoms.flatMap(({el,key},i)=>{
+  if((element&&el!==element)||(ids.trim()&&!selected.has(key)))return []
+  if(slice&&Math.abs((xyz[i][axis]-lo[axis])/(hi[axis]-lo[axis]||1)*100-position)>width/2)return []
+  return [i]
+ })
+})
+const trail=computed(()=>{
+ const {trail,t,index}=f.value
+ if(!trail||!visible.value.includes(index))return []
+ if(sample.value){
+  const points=[]
+  for(let i=0;i<=t;i++){
+   const r=frames.value[i].atoms[index].r
+   if(i&&norm(sub(points.at(-1),r))>10)points.push(null)
+   points.push(r)
+  }
+  return points
+ }
+ const end=motion.value[t].delta[index]
+ return motion.value.slice(0,t+1).map(row=>sub(cloud.value.xyz[index],sub(end,row.delta[index])))
+})
+const atom=computed(()=>frame.value.atoms[f.value.index])
+const caption=computed(()=>[f.value.t+' / '+last.value,times.value?fmt(times.value[f.value.t])+' ps':'',sample.value?'GST225':''].filter(Boolean).join('   ·   '))
+function redraw(){
+ if(!canvas.value||!frame.value||stats.value.error)return
+ hits=draw(canvas.value,{f:f.value,atoms:frame.value.atoms,cloud:cloud.value,box:box.value,dim:dim.value,
+  adj:stats.value.adj,visible:visible.value,paint:mapping.value.paint,trail:trail.value,caption:caption.value})
+}
+watchPostEffect(redraw)
+function grab(e){if(recording.value)return;drag={x:e.clientX,y:e.clientY,az:f.value.az,el:f.value.el};e.currentTarget.setPointerCapture(e.pointerId)}
 function move(e){
  if(!drag)return
  f.value.az=drag.az+(e.clientX-drag.x)*.55
@@ -96,104 +193,273 @@ function move(e){
 }
 function release(e){
  if(drag&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5){
-  const hit=document.elementFromPoint(e.clientX,e.clientY)?.getAttribute('data-i')
-  if(hit!=null)f.value.index=Number(hit)
+  const b=canvas.value.getBoundingClientRect()
+  const hit=hits.find(({p,r})=>Math.hypot(p[0]-(e.clientX-b.left)*720/b.width,p[1]-(e.clientY-b.top)*476/b.height)<r+2)
+  if(hit)f.value.index=hit.i
  }
  drag=null
 }
-function plot(rows){
- const high=Math.max(...rows.map(r=>r[1]))||1
- return {high,end:rows.at(-1)[0],line:rows.map((r,i)=>[58+i*480/Math.max(rows.length-1,1),150-r[1]*130/high].join(',')).join(' ')}
+function play(){
+ if(playing.value)return stop()
+ if(f.value.t===last.value)f.value.t=0
+ playing.value=true
+ function tick(){
+  if(f.value.t>=last.value)return stop()
+  f.value.t++
+  timer=setTimeout(tick,1000/f.value.fps)
+ }
+ timer=setTimeout(tick,1000/f.value.fps)
 }
-const charts=computed(()=>[
- {...plot(stats.value.rdf),title:box.value?'動径分布関数 g(r)':'距離別の原子対数',unit:'距離 (Å)'},
- {...plot(motion.value.map((m,t)=>[t,m.msd])),title:'平均二乗変位 (Å²)',unit:'フレーム'}
-])
-function save(name,rows){
+function save(name,blob){
  const a=document.createElement('a')
- a.download=name;a.href=URL.createObjectURL(new Blob([typeof rows==='string'?rows:rows.map(r=>r.join(',')).join('\n')],{type:'text/plain'}))
- a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+ a.download=name;a.href=URL.createObjectURL(blob);a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+function csv(name,rows){
+ save(name+'.csv',new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}))
 }
 function atomsCSV(){
- const {t}=f.value
- save('atoms.csv',[['step','id','species','x_A','y_A','z_A','coordination','CNA','displacement_A'],...frame.value.atoms.map(({key,el,r},i)=>[frame.value.step,key,el,...r,stats.value.coord[i],stats.value.labels[i],Math.sqrt(motion.value[t].sq[i])])])
+ const k=f.value.t
+ csv('atoms',[['step','id','species','x_A','y_A','z_A','coordination','CNA','Q4','Q6','displacement_A','shear','Dmin2_A2','Exx','Eyy','Ezz','Exy','Exz','Eyz','PTM','RMSD','grain'],
+ ...visible.value.map(i=>{
+  const {key,el,r}=frame.value.atoms[i],v=sample.value?null:local.value?.[i],E=v?.E,m=pt.value?.matches[i]
+  return [frame.value.step,key,el,...r,stats.value.coord[i],dim.value===3?stats.value.labels[i]:null,...(dim.value===3?orders.value[i]:[null,null]),
+   sample.value?null:Math.sqrt(motion.value[k].sq[i]),v?.shear,v?.d2,E?.[0][0],E?.[1][1],E?.[2][2],E?.[0][1],E?.[0][2],E?.[1][2],m?.label,m?.rms,pt.value?.ids[i]]
+ })])
+}
+async function record(){
+ if(recording.value)return stop()
+ stop();pt.value=null;issue.value=''
+ const id=exportId,images=[],fps=f.value.fps,previous=f.value.t
+ recording.value=true
+ let bytes=0
+ try{
+  for(let i=0;i<=last.value;i++){
+   f.value.t=i
+   await nextTick()
+   if(id!==exportId)return
+   const image=await capture(canvas.value)
+   if(id!==exportId)return
+   bytes+=image.byteLength
+   if(bytes>256*1024*1024)throw Error('動画が256 MBを超えました。フレームを間引いてください。')
+   images.push(image)
+  }
+  save('trajectory.webm',webm(images,canvas.value.width,canvas.value.height,fps))
+ }catch(e){issue.value=e.message}
+ finally{if(id===exportId){recording.value=false;f.value.t=previous}}
 }
 </script>
 <template>
- <div class="trajectory">
-   <div class="workbench">
-    <section class="editor">
-     <h2>構造の例</h2>
-     <div class="pills"><button v-for="([name],i) in examples" :key="name" :aria-pressed="source===name" @click="load(i)">{{name}}</button></div>
-     <p>理想結晶に微小な変位を加えた例です。<button v-if="examples.some(a=>a[0]===source)" class="link" @click="save('examples.xyz',examples.map((a,i)=>source===a[0]?demo(i):'').join('')||demo(0))">例をXYZで保存</button></p>
-     <h2>手元のデータ</h2>
-     <label>XYZ / 拡張XYZ / LAMMPS dump<input type="file" @change="read"></label>
-     <details><summary>座標を貼り付ける</summary><textarea v-model="text" rows="4" placeholder="XYZ または dump"></textarea><button class="action" @click="use(text,'貼り付け',3.1)">読み込む</button></details>
-     <p v-if="issue" role="alert">{{issue}} 直前のデータを表示しています。</p>
-     <p class="name">{{source}}　{{frame.atoms.length}} 原子・{{frames.length}} フレーム</p>
-     <label v-if="!frame.L">周期セルの3辺 (Å)　空欄で非周期<input v-model="f.box" placeholder="12 12 12"></label>
-     <p v-if="box&&valid">周期境界　{{box.map(x=>+x.toFixed(3)).join(' × ')}} Å</p>
-     <label>近接原子のカットオフ (Å)<input type="number" v-model.number="f.cut" min="0" step="any"></label>
-     <p v-if="frame.L&&Math.min(...frame.L)<=6.2" class="hint">小さな周期セルでは、近接距離を最短辺の半分未満に制限します。最近接原子が範囲外になる場合は、より大きなスーパーセルの軌跡を使ってください。</p>
-     <p v-if="stats.error" role="alert">{{stats.error}}</p>
-     <template v-else>
-      <div class="pair"><label>色分け<select v-model="f.mode"><option v-for="m in ['局所構造','元素','配位数','変位']" :key="m">{{m}}</option></select></label>
-       <label>原子の表示倍率<input type="range" v-model.number="f.radius" min=".3" max="1.6" step=".05"></label></div>
-      <label><input type="checkbox" v-model="f.near"> 選択原子と近接原子を強調</label>
-      <button class="link" @click="atomsCSV">原子ごとの結果をCSVで保存</button>
-     </template>
-    </section>
-    <section class="answers" v-if="!stats.error">
-     <div class="bar"><h2>原子配置</h2><span>Step {{frame.step}}</span></div>
-     <svg class="scene" viewBox="0 0 580 496" aria-label="回転可能な原子配置" @pointerdown="grab" @pointermove="move" @pointerup="release" @pointercancel="drag=null">
-      <g v-if="box" stroke="#a9b9e4" stroke-width="1.4" opacity=".65"><line v-for="([x,y,u,v],j) in view.edges" :key="j" :x1="x" :y1="y" :x2="u" :y2="v"/></g>
-      <circle v-for="p in view.atoms" :data-i="p.i" :key="p.i" :cx="p.x" :cy="p.y" :r="view.r" :fill="p.color" :opacity="p.dim ? .09 : 1" :stroke="f.index===p.i?'#fff':'#142031'" :stroke-width="f.index===p.i?4:1"><title>{{p.el}} #{{frame.atoms[p.i].key}} · {{stats.labels[p.i]}} · 配位数 {{stats.coord[p.i]}}</title></circle>
-     </svg>
-     <div class="player"><button @click="play" :disabled="frames.length<2">{{playing?'停止':'再生'}}</button><input type="range" aria-label="フレーム" min="0" :max="frames.length-1" v-model.number="f.t"><span>{{f.t+1}} / {{frames.length}}</span></div>
-     <div class="legend" v-if="f.mode==='局所構造'"><span v-for="(n,key) in counts" :key="key"><i :style="{background:colors[key]}"></i>{{key}} {{n}}</span></div>
-     <p v-else-if="f.mode==='変位'">青から赤へ、変位 0 ～ {{Math.sqrt(Math.max(...motion[f.t].sq)).toPrecision(3)}} Å</p>
-     <p>ドラッグで回転、タップで原子を選択。# は原子IDです。</p>
-     <div class="atom"><div>
-      <label>選択（表示順）<select v-model.number="f.index"><option v-for="(a,i) in frame.atoms" :value="i" :key="a.key">{{i+1}}　{{a.el}} #{{a.key}}</option></select></label>
-      <b>{{stats.labels[f.index]}}　配位数 {{stats.coord[f.index]}}</b>
-      <p>変位 {{Math.sqrt(motion[f.t].sq[f.index]).toPrecision(4)}} Å</p>
-     </div>
-     <svg v-if="solid" viewBox="-85 -85 170 170" aria-label="選択原子のボロノイ多面体"><polygon v-for="(face,j) in shape" :key="j" :points="face.xy" fill="#8373df" stroke="#958aff" :fill-opacity="face.depth>0 ? .68 : .12"/></svg></div>
-     <h2>ボロノイ多面体</h2>
-     <template v-if="solid"><p>体積 {{solid.volume.toFixed(4)}} Å³　表面積 {{solid.area.toFixed(3)}} Å²</p>
-     <div class="legend"><span v-for="(n,k) in solid.counts" :key="k">{{k}}角形 × {{n}}</span></div></template>
-     <p v-else>非周期系の外側に開いた、または十分に閉じない領域です。</p>
-    </section>
+ <div class="physics-tool trajectory" @dragover.prevent="dragging=true" @dragleave.self="dragging=false" @drop.prevent="dragging=false;read($event.dataTransfer.files[0])">
+  <header class="tool-hero"><div class="tool-wrap">
+   <p class="tool-label">Tools</p><h1>MD軌跡解析</h1>
+   <p class="tool-desc">記録済みの原子配置を再生し、局所構造や結晶粒、原子の移動を解析します。</p>
+  </div></header>
+  <main class="tool-wrap tool-body">
+   <ToolGuide @reset="reset"/>
+   <div class="drop" :class="{over:dragging}" @dragleave="dragging=false">
+    <input ref="input" type="file" hidden @change="read($event.target.files[0]);$event.target.value=''">
+    <button class="primary-btn" :disabled="recording" @click="input.click()">ファイルを開く</button>
+    <span>XYZ・Extended XYZ・LAMMPS dump をドロップ</span>
+    <button class="link" :disabled="recording" @click="reset">GST225 の例を開く</button>
    </div>
-   <div v-if="!stats.error" class="plots">
-    <section v-for="(g,j) in charts" :key="j">
-     <h2>{{g.title}}</h2>
-     <div v-if="!j" class="pair"><label v-for="k in ['a','b']" :key="k">元素 {{k.toUpperCase()}}<select v-model="f[k]"><option value="">すべて</option><option v-for="el in elements" :key="el">{{el}}</option></select></label></div>
-     <p v-else>初期配置からの変位を全原子で平均。選択中のフレームは {{motion[f.t].msd.toPrecision(4)}} Å² です。</p>
-     <p v-if="!j&&!stats.pairs">該当する原子対はありません。</p>
-     <svg v-else viewBox="0 0 570 205">
-      <path d="M58 19V150H536" fill="none" stroke="currentColor"/>
-      <polyline :points="g.line" stroke="var(--accent)" stroke-width="2.5" fill="none"/>
-      <circle v-if="j" :cx="58+480*f.t/Math.max(1,frames.length-1)" :cy="150-130*motion[f.t].msd/g.high" r="5" fill="#e7823c"/>
-      <g fill="currentColor" text-anchor="middle" font-size="18"><text x="62" y="15">{{+g.high.toPrecision(3)}}</text><text x="58" y="175">{{j?0:+stats.rdf[0][0].toPrecision(2)}}</text><text x="525" y="175">{{+g.end.toPrecision(4)}}</text><text x="290" y="190">{{g.unit}}</text></g>
-     </svg>
-     <button v-if="!j" class="link" :disabled="!stats.pairs" @click="save('pairs.csv',[['r_A',box?'g_r':'pairs'],...stats.rdf])">距離分布をCSVで保存</button>
-     <button v-else class="link" @click="save('msd.csv',[['step','MSD_A2'],...motion.map(m=>[m.step,m.msd])])">MSDをCSVで保存</button>
-    </section>
-   </div>
+   <details class="paste"><summary>座標を貼り付ける</summary>
+    <textarea v-model="pasted" rows="4" aria-label="XYZ / LAMMPS dump"></textarea>
+    <button class="action" @click="load(()=>({frames:parse(pasted),source:'貼り付け'}))">読み込む</button>
+   </details>
+   <p v-if="loading" role="status">読み込み中…</p>
+   <p v-if="issue" role="alert">{{issue}} <span v-if="frame">現在のデータを保持しています。</span></p>
+   <template v-if="frame">
+    <div class="bar data"><h2>{{source}}</h2><span>{{frame.atoms.length}} 原子 · {{frames.length}} フレーム · {{dim}}D</span></div>
+    <p class="info" v-if="sample">結晶化の記録から250フレームごとに抽出。セル長と時間間隔が不確かなため非周期で表示し、変位・ひずみ・拡散の評価を除外しています。<a :href="sampleURL" download>XYZ を保存</a> · <a href="#gst225">出典と条件</a></p>
+    <p class="info" v-else-if="variable">可変セルです。MSDにはセルの伸縮も含まれるため、拡散係数の回帰を行いません。</p>
+    <div class="workbench">
+     <section class="editor" :inert="recording">
+      <div class="bar"><h2>表示と解析条件</h2></div>
+      <div class="pair">
+       <label>色分け<select :value="mode" @change="f.color=$event.target.value"><option v-for="m in options" :key="m">{{m}}</option></select></label>
+       <label>近接距離 (Å)<input type="number" step="any" min="0" v-model.number="f.cut" :disabled="recording"></label>
+      </div>
+      <label v-if="!frame.L&&!sample">周期セルの3辺 (Å)　空欄で非周期<input v-model="f.box" placeholder="12 12 12" :disabled="recording"></label>
+      <p v-if="frame.L" class="minor">周期セル　{{frame.L.slice(0,dim).map(fmt).join(' × ')}} Å</p>
+      <p v-if="stats.error" role="alert">{{stats.error}}</p>
+      <template v-else>
+       <div class="pair">
+        <label>原子の大きさ<input type="range" min=".25" max="2" step=".05" v-model.number="f.radius"></label>
+        <label>拡大率<input type="range" min=".45" max="3" step=".05" v-model.number="f.zoom"></label>
+       </div>
+       <div class="checks">
+        <label v-if="box"><input type="checkbox" v-model="f.cell"> セル</label>
+        <label><input type="checkbox" v-model="f.bonds"> 結合</label>
+        <label><input type="checkbox" v-model="f.near"> 近傍を強調</label>
+        <label v-if="last"><input type="checkbox" v-model="f.trail"> 選択原子の軌跡</label>
+       </div>
+       <p class="minor" v-if="sample&&f.trail">原本の座標を結び、10 Åを超える跳びで線を切ります。</p>
+       <details>
+        <summary>スライス・原子の抽出</summary>
+        <div class="pair">
+         <label>元素<select v-model="f.element"><option value="">すべて</option><option v-for="k in elements" :key="k">{{k}}</option></select></label>
+         <label>原子ID<input v-model="f.ids" placeholder="1, 2, 3"></label>
+        </div>
+        <div class="checks"><label><input type="checkbox" v-model="f.slice"> スライス</label>
+         <select v-if="f.slice" aria-label="スライス軸" v-model.number="f.axis"><option v-for="(v,i) in ['X','Y','Z']" :key="v" :value="i">{{v}}</option></select>
+        </div>
+        <div v-if="f.slice" class="pair">
+         <label>中心 {{f.position}}%<input type="range" min="0" max="100" v-model.number="f.position"></label>
+         <label>厚さ {{f.width}}%<input type="range" min="1" max="100" v-model.number="f.width"></label>
+        </div>
+        <p class="minor">表示と原子別CSVに適用。近傍とグラフには全原子を使います。</p>
+       </details>
+       <div class="bar selected"><h2>選択原子</h2>
+        <select aria-label="選択原子" v-model.number="f.index"><option v-for="(a,i) in frame.atoms" :key="a.key" :value="i">{{a.el}} #{{a.key}}</option></select>
+       </div>
+       <p class="minor">{{atom.r.map(fmt).join(' , ')}} Å {{visible.includes(f.index)?'':'（非表示）'}}</p>
+       <dl>
+        <div><dt>配位数</dt><dd>{{stats.coord[f.index]}}</dd></div>
+        <div v-if="dim===3"><dt>CNA</dt><dd>{{stats.labels[f.index]}}</dd></div>
+        <div v-if="dim===3"><dt>Q₄ / Q₆</dt><dd>{{orders[f.index].map(fmt).join(' / ')}}</dd></div>
+        <div v-if="pt"><dt>PTM / RMSD</dt><dd>{{pt.matches[f.index].label}} / {{fmt(pt.matches[f.index].rms)}}</dd></div>
+        <template v-if="!sample">
+         <div><dt>変位 (Å)</dt><dd>{{fmt(Math.sqrt(motion[f.t].sq[f.index]))}}</dd></div>
+         <div><dt>局所せん断ひずみ</dt><dd>{{fmt(local?.[f.index]?.shear)}}</dd></div>
+         <div><dt>D²min (Å²)</dt><dd>{{fmt(local?.[f.index]?.d2)}}</dd></div>
+        </template>
+       </dl>
+       <label v-if="!sample">基準フレーム (0–{{last}})<input type="number" min="0" :max="last" v-model.number="f.ref" @change="f.ref=refIndex"></label>
+       <label v-if="dim===3"><input type="checkbox" v-model="f.vor"> ボロノイ多面体</label>
+       <template v-if="f.vor">
+        <div v-if="solid" class="pair"><svg viewBox="-85 -85 170 170"><polygon v-for="(face,j) in shape" :key="j" :points="face.xy" fill="#8373df" stroke="#958aff" :fill-opacity="face.depth>0?.68:.12"/></svg><p>{{fmt(solid.volume)}} Å³<br>{{fmt(solid.area)}} Å²<br><span v-for="(n,k) in solid.counts" :key="k">{{k}}角形 × {{n}}　</span></p></div>
+        <p v-else>閉じた領域を取得できません。</p>
+       </template>
+       <button class="link" :disabled="!visible.length" @click="atomsCSV">表示原子のCSVを保存（{{visible.length}}）</button>
+      </template>
+     </section>
+     <section v-if="!stats.error" class="answers">
+      <div class="bar"><h2>原子配置</h2><span>{{sample?'原本フレーム':'Step'}} {{frame.step}}</span></div>
+      <canvas ref="canvas" width="1440" height="952" aria-label="回転可能な原子配置" @pointerdown="grab" @pointermove="move" @pointerup="release" @pointercancel="drag=null"></canvas>
+      <div class="player" :inert="recording">
+       <button aria-label="前のフレーム" :disabled="playing||!f.t" @click="f.t--">◀</button>
+       <button class="primary-btn" :disabled="!last||recording" @click="play">{{playing?'停止':'再生'}}</button>
+       <button aria-label="次のフレーム" :disabled="playing||f.t===last" @click="f.t++">▶</button>
+       <input type="range" aria-label="フレーム" min="0" :max="last" v-model.number="f.t" :disabled="recording">
+       <select aria-label="再生速度" v-model.number="f.fps"><option v-for="n in [2,5,10,20,30]" :key="n" :value="n">{{n}} fps</option></select>
+      </div>
+      <div class="legend" v-if="mapping.legend"><span v-for="item in mapping.legend" :key="item.name"><i :style="{background:item.color}"></i>{{item.name}}　{{item.count}}</span></div>
+      <div class="legend" v-else>0 <b class="ramp"></b> {{fmt(mapping.max)}} · {{mode}}　灰色は未定義</div>
+      <p class="minor">ドラッグで回転、クリックで原子を選択</p>
+      <div class="checks">
+       <button class="action" @click="canvas.toBlob(b=>save('atoms.png',b))">PNG 保存</button>
+       <button v-if="last" class="action" :disabled="!video||pending==='ptm'" @click="record">{{recording?'中止 '+(f.t+1)+' / '+frames.length:'動画を保存（WebM）'}}</button>
+      </div>
+      <p v-if="!video" class="minor">このブラウザはWebM録画に対応していません。</p>
+      <p v-else-if="last" class="minor">選択した fps で全フレームを書き出します。PTM・結晶粒は静止画のみです。</p>
+     </section>
+    </div>
+    <div class="plots" v-if="!stats.error" :inert="recording">
+     <section>
+      <h2>{{box?'動径分布関数 g(r)':'距離別の原子対数'}}</h2>
+      <div class="pair"><label v-for="k in ['a','b']" :key="k">元素 {{k.toUpperCase()}}<select v-model="f[k]"><option value="">すべて</option><option v-for="el in elements" :key="el">{{el}}</option></select></label></div>
+      <Plot v-if="stats.pairs" :points="stats.rdf" axis="r (Å)"/><p v-else>該当する原子対はありません。</p>
+      <button class="link" :disabled="!stats.pairs" @click="csv('pairs',[['r_A',box?'g_r':'pairs'],...stats.rdf])">距離分布をCSVで保存</button>
+     </section>
+     <section>
+      <h2>配位数分布</h2>
+      <p class="minor">平均配位数　{{fmt(stats.coord.reduce((s,v)=>s+v,0)/stats.coord.length)}}</p>
+      <div class="hist">
+       <div v-for="[k,n] in histogram(stats.coord)" :key="k"><span>{{k}}</span><i :style="{width:100*n/frame.atoms.length+'%'}"></i><span>{{n}}</span></div>
+      </div><p class="minor">左は配位数、右は原子数</p>
+     </section>
+     <section v-if="dim===3">
+      <h2>結合配向秩序 Q₄・Q₆</h2>
+      <p>近接原子が3個以上の原子について平均し、時間変化を表示します。</p>
+      <button class="action" :disabled="!!pending" @click="calculate('series')">全フレームを解析</button>
+      <template v-if="series">
+       <p>Q₄　{{fmt(series[f.t][1])}}　 Q₆　{{fmt(series[f.t][2])}}　 N = {{series[f.t][3]}}</p>
+       <Plot v-if="series.every(r=>r[3])" :points="series.map(r=>[r[0],r[1]])" :reference="series.map(r=>[r[0],r[2]])" :index="f.t" axis="Frame · Q₄ (―) / Q₆ (--)"/>
+       <p v-else>対象原子のないフレームを含みます。CSVで確認できます。</p>
+       <button class="link" @click="csv('order',[['frame','Q4','Q6','N'],...series])">Q₄・Q₆をCSVで保存</button>
+      </template>
+     </section>
+     <section v-if="dim===3">
+      <h2>構造因子 S(q)</h2>
+      <p>{{box?'周期系の距離分布から計算します。':'有限系の原子対を等しい重みで集計します。'}} 散乱因子の元素依存性は含みません。</p>
+      <label><input type="checkbox" v-model="f.sq"> S(q) を表示</label>
+      <template v-if="sq?.rows">
+       <Plot :points="sq.rows" axis="q (Å⁻¹)"/>
+       <button class="link" @click="csv('sq',[['q_invA','S_q'],...sq.rows])">S(q) をCSVで保存</button>
+      </template>
+      <p v-else-if="sq?.error" role="alert">{{sq.error}}</p>
+     </section>
+     <section v-if="dim===3">
+      <h2>PTM・結晶粒の識別</h2>
+      <p>表示フレームのSC・FCC・HCP・BCCを簡易PTMで判定します。近接距離内の原子を使います。</p>
+      <div class="pair">
+       <label>RMSD 上限<input type="number" min=".01" max=".3" step=".01" v-model.number="f.limit"></label>
+       <label>方位差 (°)<input type="number" min="0" max="90" v-model.number="f.angle"></label>
+      </div>
+      <label>最小原子数<input type="number" min="1" v-model.number="f.min"></label>
+      <button class="action" :disabled="!!pending||recording||!(f.limit>0&&f.limit<=.3&&Number.isFinite(f.angle)&&f.angle>=0&&f.angle<=90&&Number.isInteger(f.min)&&f.min>0)" @click="calculate('ptm')">このフレームを解析</button>
+      <template v-if="pt">
+       <p>結晶粒 {{pt.sizes.length}} 個　粒番号 0 は未分類</p>
+       <template v-if="pt.sizes.length">
+        <button class="link" @click="f.color='結晶粒'">結晶粒で色分け</button>
+        <h3>粒径分布（原子数）</h3>
+        <div class="hist"><div v-for="[k,n] in histogram(pt.sizes)" :key="k"><span>{{k}}</span><i :style="{width:100*n/pt.sizes.length+'%'}"></i>{{n}} 粒</div></div>
+        <button class="link" @click="csv('grains',[['grain','atoms'],...pt.sizes.map((n,i)=>[i+1,n])])">結晶粒をCSVで保存</button>
+       </template>
+      </template>
+      <p v-if="sample" class="minor">GST225 の空孔や元素の並びを考慮していないため、分類率を結晶化率としては使えません。</p>
+     </section>
+     <section v-if="!sample&&last">
+      <h2>平均二乗変位・拡散係数</h2>
+      <label>対象元素<select v-model="f.msdEl"><option value="">すべて</option><option v-for="el in elements" :key="el">{{el}}</option></select></label>
+      <p>MSD　{{fmt(motion[f.t].msd)}} Å²</p>
+      <Plot :points="msd" :reference="fit?.line" :index="f.t" :axis="times?'t (ps)':'Frame'"/>
+      <label v-if="!frames.every((r,i)=>Number.isFinite(r.time)&&(!i||r.time>frames[i-1].time))">保存間隔 (fs)　等間隔の場合のみ<input type="number" step="any" min="0" v-model.number="f.dt"></label>
+      <template v-if="times&&!variable">
+       <div class="pair"><label>開始フレーム<input type="number" :min="refIndex" :max="last" v-model.number="f.start"></label>
+        <label>終了フレーム<input type="number" min="0" :max="last" v-model.number="f.end"></label></div>
+       <p v-if="fit">D　{{fit.D===null?'負の傾きのため算出不可':fmt(fit.D)+' m²/s'}}　 R²　{{fmt(fit.r2)}}</p>
+       <p v-else>基準フレーム以降を3点以上選択してください。</p>
+       <p class="minor">重心移動を含む単一起点の推定値です。定常拡散の直線区間を指定してください。</p>
+      </template>
+      <button class="link" @click="csv('msd',[['step',times?'time_ps':'frame','MSD_A2'],...msd.map((r,i)=>[frames[i].step,...r])])">MSDをCSVで保存</button>
+     </section>
+    </div>
+    <div v-if="pending" class="pending" role="status">解析中… <button class="link" @click="cancel">中止</button></div>
+   </template>
    <div class="vp-doc notes"><slot/></div>
+   <ToolFooter/>
+  </main>
  </div>
 </template>
 <style scoped src="./tools.css"></style>
 <style scoped>
-h2{font-size:19px;font-weight:650}p,label,details{display:block;margin-block:12px;font-size:14px;line-height:1.75}
-summary{cursor:pointer}.name{font-weight:700;overflow-wrap:anywhere}input,select,textarea{margin-top:5px;min-width:0;max-width:100%}textarea{width:100%;border:1px solid var(--line)}input[type=checkbox]{width:auto;height:auto}input[type=range]{padding:0;accent-color:var(--accent);height:28px}
-.link,[role=alert]{color:var(--accent);font-size:14px}.pills,.legend,.player{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;margin-top:12px}
-.pills button,.player button{padding:7px 12px;border-radius:7px;background:var(--vp-c-bg-soft);border:1px solid var(--line)}
-.pills [aria-pressed=true]{color:var(--accent);border-color:currentColor}
-.player input{flex:1}.scene{background:#131d30;cursor:grab;border-radius:14px;touch-action:none;user-select:none;max-height:485px}svg{width:100%;display:block}
-.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
-.atom,.pair,.plots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:center}.atom svg{max-height:165px}
-.plots{align-items:stretch;margin:25px 0}.plots section{padding:22px;border:1px solid var(--line);border-radius:14px;min-width:0}
-@media(max-width:760px){.plots{grid-template-columns:1fr}.plots section{padding:14px}.legend{font-size:12px}}
+h2{font-size:19px;font-weight:650}h3{margin:12px 0;font-weight:600}
+p,label,details{font-size:14px;line-height:1.7}section p,label,details{margin:11px 0}summary{cursor:pointer}
+.drop,.checks,.player,.legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}
+.drop{padding:15px;border:1px dashed var(--vp-c-brand-2);border-radius:12px;background:var(--vp-c-bg-soft)}
+.drop.over,.over{background:var(--vp-c-brand-soft)}.drop .link{margin-left:auto}
+input[hidden]{display:none}.primary-btn{background:var(--vp-c-brand-3);color:white;padding:8px 14px;border-radius:8px;font-weight:600}
+.link,.info a,summary{color:var(--accent);font-weight:550;font-size:14px}.link:hover,.info a:hover{text-decoration:underline}
+.paste{margin-bottom:20px}textarea{width:100%;border:1px solid var(--line);padding:6px}
+.info,.minor,.data span,.answers .bar span{color:var(--muted);font-size:13px}.info{margin:-6px 0 16px}
+.data h2{overflow-wrap:anywhere}.workbench{grid-template-columns:minmax(300px,.8fr) minmax(0,1.5fr)}
+.editor,.answers,.plots section{padding:22px;min-width:0}
+.pair,.plots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+input,select{height:38px;margin-top:4px}input[type=checkbox]{display:inline;width:auto;height:auto;margin:0;accent-color:var(--accent)}
+input[type=range]{height:24px;padding:0;accent-color:var(--accent)}.checks label{margin:3px 0}
+.checks select,.player select,.selected select{width:auto;max-width:58%;margin:0}.selected{margin:18px 0 0}
+dl>div{padding:5px 0}dd,dt{font-size:14px}
+canvas{width:100%;display:block;border-radius:12px;touch-action:none;cursor:grab}
+.player{margin:12px 0;gap:8px}.player input{flex:1;min-width:60px}.player select{font-size:13px}
+.legend{max-height:94px;overflow:auto}.legend i{display:inline-block;width:11px;height:11px;margin-right:6px;border-radius:50%}
+.ramp{height:10px;width:130px;border-radius:8px;background:linear-gradient(90deg,#5b82ef,#58e8ea,#59ef76,#f6e65a,#ef604f)}
+.plots{gap:18px;margin-top:20px}.plots section{border:1px solid var(--line);border-radius:14px}
+.hist{max-height:220px;overflow:auto;margin-top:14px;font-size:13px}
+.hist div{display:grid;grid-template-columns:40px 1fr 58px;align-items:center;gap:10px}
+.hist i{height:10px;background:var(--vp-c-brand-2);border-radius:3px}
+[role=alert]{color:var(--vp-c-danger-1)}
+.pending{position:sticky;bottom:20px;margin:auto;width:fit-content;background:var(--vp-c-bg);padding:12px 18px;border-radius:14px;box-shadow:var(--vp-shadow-3)}
+@media(max-width:860px){.workbench,.plots{grid-template-columns:1fr}.editor,.answers,.plots section{padding:15px}.answers{border-left:none}.drop .link{margin-left:0}.player input{order:5;flex-basis:100%}}
 </style>

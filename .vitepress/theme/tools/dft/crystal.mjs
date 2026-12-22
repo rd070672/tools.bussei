@@ -35,7 +35,10 @@ function general(type,A,sites){
   return {type,A,B:normals.map(v=>v.map(t=>t/volume)),m:1/Math.abs(volume),sites}
 }
 export function lattice(material,structure){
-  if(structure)return general('custom',structure.A,structure.sites)
+  if(structure){
+    const type=material==='PdCoO2'?'rhombo':['Fe3GeTe2','C'].includes(material)?'hex':'custom'
+    return general(type,structure.A,structure.sites)
+  }
   if(material==='C')return general('hex',[[1,0,0],[-.5,Math.sqrt(.75),0],[0,0,12/2.46]],
     [['C',[1/6,-1/6,0]],['C',[-1/6,1/6,0]]])
   if(material==='PdCoO2'){

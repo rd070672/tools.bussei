@@ -1,7 +1,7 @@
 import { dioxides } from './oxides.mjs'
 import { standard, add, sub, scale, cart, cross, dot, unit, norm, fraction, basis, cell } from './cell.mjs'
 
-// Representative room-temperature lattice constants (Å). See the page for sources.
+// Representative lattice constants (Å). See the page for sources.
 export const materials = [
   ['MgO','岩塩',4.212], ['SrTiO3','ペロブスカイト',3.905], ['NaCl','岩塩',5.640],
   ['GaAs','閃亜鉛鉱',5.6533], ['ZnS','閃亜鉛鉱',5.409], ['Si','ダイヤモンド',5.431],
@@ -29,7 +29,7 @@ export const filmGroups=[
     ...['Al','Ti','Pd'].map(lookup),{name:'Ta',type:'bcc',a:3.306},
     lookup('W'),lookup('Pt')
   ]],
-  ['単斜晶酸化物',dioxides]
+  ['酸化物',dioxides]
 ]
 export const films=filmGroups.flatMap(([,items])=>items)
 
@@ -51,8 +51,8 @@ function crystal(m) {
   if(m.sites){
     if(!Number.isFinite(m.b)||m.b<1||m.b>30||!Number.isFinite(c)||!Number.isFinite(m.beta)||m.beta<60||m.beta>120)
       throw Error('格子定数は 1〜30 Å、β は 60〜120° で指定してください。')
-    const base=basis([a,m.b,c,90,m.beta,90])
-    const model=cell(base,m.sites.map(([s,...p])=>({s,p})),standard[13].ops,name)
+    const base=basis([a,m.b,c,90,m.sg===14?m.beta:90,90])
+    const model=cell(base,m.sites.map(([s,...p])=>({s,p})),standard[m.sg-1].ops,name)
     return {p:identity,base,sites:model.atoms.map(({s,p})=>({s,p:cart(base,p)}))}
   }
   const conventional=basis([a,a,c??a,90,90,hex?120:90])

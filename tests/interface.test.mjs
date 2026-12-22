@@ -22,6 +22,19 @@ test('230空間群で独立な位置を自動設定し、全元素が残る',()=
   }
 })
 
+test('HfO₂ の基板と薄膜で Pca2₁ の (001) 面に同じ高さの原子が対をなす',()=>{
+  const hf=material('HfO2')
+  assert.equal(hf,films.find(m=>m.name==='HfO2'))
+  assert.equal(hf.sg,29)
+  assert.equal(hf.beta,90)
+  const plane=surface(hf,'001')
+  assert.equal(plane.points.length,12)
+  assert.equal(plane.levels.length,6)
+  close(plane.local[2][2],hf.c)
+  assert.equal(material('ZrO2').sg,14)
+  assert.equal(material('ZrO2').beta,99.23)
+})
+
 test('各面で基底は面内にあり、斜めの積層ベクトルを含む体積が原始胞に一致する',()=>{
   for(const m of materials)for(const h of planes(m)){
     const g=surface(m,h)

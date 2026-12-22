@@ -162,7 +162,7 @@ function draw(){
         }
       }
     }
-    if(['volume','residual','energy','total','alloy'].includes(kind))for(const [x,y] of points){
+    if(['volume','relax','residual','energy','total','alloy'].includes(kind))for(const [x,y] of points){
       ctx.beginPath();ctx.arc(X(x),Y(y),3,0,Math.PI*2);ctx.fill()
     }
   }
