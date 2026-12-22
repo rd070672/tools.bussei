@@ -162,3 +162,26 @@ test('MD snapshot and trajectory exports agree with the existing analyzer',()=>{
  assert.equal(inspection({...p,ensemble:'NPT'},s.meta,frames,1).frames.length,2)
  assert.ok(radial(first,s.meta,p).some(([,v])=>v>1))
 })
+
+test('Verlet image reuse agrees with fresh lists at cutoffs, wraps and independent cell changes',()=>{
+ for(const potential of ['lj','morse']){
+  const p={...defaults(),potential},types=[0,0,0]
+  const cached=forces(p,types,true),cut=cached.cutoff,L=[25,26,27]
+  const r=[.1,.2,.3,25.1-cut-.3,.2,.3,.1,22,27.3]
+  const check=()=>assert.deepEqual(cached.compute(r,L),forces(p,types,true).compute(r,L))
+  check()
+  r[3]+=.5 // enters the cutoff without rebuilding
+  check()
+  L[1]=27
+  check()
+  L[2]=28
+  check()
+  r[0]-=25
+  check()
+  L[0]=2*cut+.2 // no unique image within cutoff + skin
+  r[0]=.1;r[3]=L[0]/2-.2
+  check()
+  r[3]+=.6
+  check()
+ }
+})

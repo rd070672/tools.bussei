@@ -57,19 +57,22 @@ export function monteCarlo(p,checkpoint){
  const ramp=thermal(p)&&p.schedule==='ramp',burn=Math.floor(p.steps*p.warm/100)
  const samples=[],stride=Math.ceil(p.steps/80),measure=Math.ceil(p.steps/3000)
  let step=start,accepted=0,block=0,T=p.temp
- function frame(){
-  return {step,stats:{...model.observe(),...(thermal(p)||p.mode==='grain'?{accept:block?accepted/block:0}:{}),...(thermal(p)?{T}:{})},...model.snapshot()}
+ function frame(observed){
+  return {step,stats:{...(observed??model.observe()),...(thermal(p)||p.mode==='grain'?{accept:block?accepted/block:0}:{}),...(thermal(p)?{T}:{})},...model.snapshot()}
  }
  function advance(){
-  let f
+  let observed
   const batch=p.mode==='perc'&&step===start?1:stride
   for(let i=0;i<batch&&step<start+p.steps;i++){
    step++
    T=ramp?p.temp+(p.end-p.temp)*(step-start)/p.steps:p.temp
    const v=model.step(T);accepted+=v;block++
-   if(thermal(p)&&!ramp&&step-start>burn&&(step-start)%measure===0)samples.push({...model.observe(),accept:v})
+   if(thermal(p)&&!ramp&&step-start>burn&&(step-start)%measure===0){
+    observed=model.observe()
+    samples.push({...observed,accept:v})
+   }else observed=null
   }
-  f=frame();accepted=0;block=0
+  const f=frame(observed);accepted=0;block=0
   return f
  }
  function finish(last){

@@ -1,6 +1,6 @@
 import {demagFFT} from './field-fft.mjs'
 // SI convention H_d = -N M. Newell primitives for equal, axis-aligned cells in a single layer.
-const {abs,sqrt,hypot,atan,asinh,PI,log,exp}=Math
+const {sqrt,hypot,atan,asinh,PI,log,exp}=Math
 export const mu0=4*PI*1e-7
 function f(x,y,z){
  const r=hypot(x,y,z)
@@ -85,18 +85,23 @@ export function solver(p,forceFFT=false){
  const n=cells.length,m=initial,axis='xyz'.indexOf(p.axis)
  const fast=p.n>32||forceFFT
  const convolve=fast?demagFFT(nx,ny,cells,(x,y)=>tensor(dx,dy,p.t,x,y).map(v=>-mu0*Ms*v)):null
- const kernels=new Map(),D=fast?null:new Float64Array(4*n*n)
- const adj=cells.map(({i,j},a)=>{
+ // Store the translation-invariant tensor by signed displacement.
+ // Start each row at its target offset and subtract the source offset.
+ const width=2*nx-1,center=nx-1+width*(ny-1)
+ const D=fast?null:new Float64Array(4*width*(2*ny-1))
+ const offsets=fast?null:Int32Array.from(cells,({i,j})=>4*(i+j*width))
+ if(!fast)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
+  const k=tensor(dx,dy,p.t,x,y).map(v=>-mu0*Ms*v)
+  for(const u of [x,-x])for(const v of [y,-y]){
+   const q=4*(center+u+v*width)
+   D[q]=k[0];D[q+1]=k[1];D[q+2]=k[2];D[q+3]=u*v<0?-k[3]:k[3]
+  }
+ }
+ const adj=cells.map(({i,j})=>{
   const neighbors=[]
   for(const [x,y] of [[i-1,j],[i+1,j],[i,j-1],[i,j+1]]){
    const b=index.get(x+y*nx)
    if(x>=0&&x<nx&&b!=null)neighbors.push([3*b,ex/(x===i?dy:dx)**2])
-  }
-  if(!fast)for(let b=0;b<=a;b++){
-   const u=i-cells[b].i,v=j-cells[b].j,key=abs(u)+abs(v)*nx
-   if(!kernels.has(key))kernels.set(key,tensor(dx,dy,p.t,abs(u),abs(v)).map(x=>-mu0*Ms*x))
-   const k=kernels.get(key)
-   for(let c=0;c<4;c++)D[4*(a*n+b)+c]=D[4*(b*n+a)+c]=c===3&&u*v<0?-k[c]:k[c]
   }
   return neighbors
  })
@@ -108,7 +113,8 @@ export function solver(p,forceFFT=false){
   for(let a=0;a<n;a++){
    let X=0,Y=0,Z=0
    if(B){X=B[3*a];Y=B[3*a+1];Z=B[3*a+2]}
-   else for(let b=0,q=4*a*n;b<v.length;b+=3,q+=4){
+   else for(let b=0,j=0,base=4*center+offsets[a];b<v.length;b+=3,j++){
+    const q=base-offsets[j]
     X+=D[q]*v[b]+D[q+3]*v[b+1]
     Y+=D[q+3]*v[b]+D[q+1]*v[b+1]
     Z+=D[q+2]*v[b+2]

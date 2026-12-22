@@ -30,9 +30,32 @@ function solve(A,B,r,s,bw){
   r[i]=(x*a+y*b)/det;s[i]=(y*a-x*b)/det
  }
 }
+// Static systems have real coefficients and excitation. Keep the complex
+// solver's operation order (including the squared pivots) for identical rounding.
+function solveReal(A,r,bw){
+ const N=r.length
+ for(let i=0;i<N;i++){
+  const start=i*bw,ar=A[start],den=ar**2
+  if(!(den>0))throw Error('境界条件と材料定数を確認してください。')
+  const stop=Math.min(bw,N-i)
+  for(let d=1;d<stop;d++){
+   const x=A[start+d]
+   if(!x)continue
+   const u=(ar*x)/den,j=i+d
+   r[j]-=u*r[i]
+   for(let k=start+d,l=j*bw;k<start+stop;k++,l++)A[l]-=u*A[k]
+  }
+ }
+ for(let i=N-1;i>=0;i--){
+  const start=i*bw,a=A[start],det=a*a
+  let x=r[i]
+  for(let d=1;d<Math.min(bw,N-i);d++)x-=A[start+d]*r[i+d]
+  r[i]=(x*a)/det
+ }
+}
 function assemble(p,g){
  const {n,h,mag,axis,ac,fixed}=g,N=fixed.length,bw=n+2,d=g.dx*.001
- const A=new Float64Array(N*bw),B=new Float64Array(N*bw),r=new Float64Array(N),s=new Float64Array(N)
+ const A=new Float64Array(N*bw),B=ac?new Float64Array(N*bw):null,r=new Float64Array(N),s=new Float64Array(N)
  for(let i=0;i<N;i++)if(Number.isFinite(fixed[i])){A[i*bw]=1;r[i]=fixed[i]}
  // Right-angle vertex followed by its horizontal and vertical neighbors.
  const gx=[-1,1,0],gy=[1,0,-1],sign=axis?-1:1
@@ -56,7 +79,8 @@ function assemble(p,g){
    }
   }
  }
- solve(A,B,r,s,bw)
+ if(ac)solve(A,B,r,s,bw)
+ else solveReal(A,r,bw)
  return [r,s]
 }
 function derive(p,g,[real,imag]){

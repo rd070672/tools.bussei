@@ -67,13 +67,20 @@ export function grainModel(p,[l,r,u,d],rng){
   const force=elastic(q),ids=field(n),boundary=field(n),sizes=field(n),areas=Array(total+1).fill(0)
   let energy=0,strain=0,rx=0,area=0
   for(let i=0;i<size;i++){
+   // Include both forward neighbours: a zero local field can still
+   // contribute gradient energy. Visit surviving IDs in ascending order.
    let max=0,fourth=0
-   for(let j=0;j<total;j++){
-    const v=eta[stride*i+j]
-    if(v>max){ids[i]=j+1;max=v}
-    fourth+=v**4
-    if(j<count)energy+=stored*h(v)
-    energy+=k/2*((eta[stride*r[i]+j]-v)**2+(eta[stride*d[i]+j]-v)**2)
+   for(let g=0;g<groups;g++){
+    let bits=active[groups*i+g]|active[groups*r[i]+g]|active[groups*d[i]+g]
+    while(bits){
+     const bit=bits&-bits,j=32*g+31-Math.clz32(bit)
+     bits^=bit
+     const v=eta[stride*i+j]
+     if(v>max){ids[i]=j+1;max=v}
+     fourth+=v**4
+     if(j<count)energy+=stored*h(v)
+     energy+=k/2*((eta[stride*r[i]+j]-v)**2+(eta[stride*d[i]+j]-v)**2)
+    }
    }
    if(pinned[i])continue
    energy+=W*((1-sum[i])**2/4+(sum[i]**2-fourth)/2)

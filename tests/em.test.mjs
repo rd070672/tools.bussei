@@ -177,3 +177,19 @@ test('AC input power equals integrated loss, even when the current varies within
  close(result.power,(sheet.external*.001/(4e-7*Math.PI))**2*sheet.width*sheet.depth*1e-6/(sheet.sigma*result.skin*.001))
  close(result.power,fem({...sheet,n:128}).metrics.power)
 })
+
+test('uniform lossless spans reproduce the 1D plane wave through the absorbing strips',()=>{
+ for(const pol of ['TE','TM']){
+  const common={n:120,steps:320,edge:'periodic',eps:1,mu:1,sigma:0,mat:'air',pol,signal:'pulse'}
+  const flat=propagate({...waveDefault('layers'),...common})
+  const plane=propagate({...waveDefault(),...common})
+  assert.ok(plane.metrics.probePeak>0)
+  assert.deepEqual(plane.trace,flat.trace)
+  for(let i=0;i<plane.frames.length;i++){
+   const at=common.n*Math.floor(.35*common.n)
+   for(const key of ['main','x','y']){
+    assert.deepEqual(plane.frames[i][key].subarray(at,at+common.n),flat.frames[i][key])
+   }
+  }
+ }
+})

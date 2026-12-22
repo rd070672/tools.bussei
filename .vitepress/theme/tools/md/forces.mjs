@@ -1,14 +1,16 @@
 import {materials} from './presets.mjs'
 
 // U and dU/dr. Morse uses the same reference minimum r0 as unshifted LJ.
-function radial(r,pair){
+function radial(r,pair,out=[0,0]){
  const {sigma,eps,alpha,r0}=pair
  if(alpha){
   const z=Math.exp(-alpha*(r-r0))
-  return [eps*z*(z-2),2*eps*alpha*z*(1-z)]
+  out[0]=eps*z*(z-2);out[1]=2*eps*alpha*z*(1-z)
+  return out
  }
  const q=sigma*sigma/(r*r),t=q*q*q
- return [4*eps*t*(t-1),24*eps*t*(1-2*t)/r]
+ out[0]=4*eps*t*(t-1);out[1]=24*eps*t*(1-2*t)/r
+ return out
 }
 export function pairParameters(p){
  const m=materials[p.material]
@@ -32,14 +34,37 @@ export function forces(p,types,periodic,side=null){
  const pairs=pairParameters(p),m=materials[p.material],sc=p.potential==='sc'
  const cutoff=Math.max(...pairs.map(a=>a.cut)),skin=.4*pairs[0].sigma
  const n=types.length,ref=new Float64Array(3*n)
- let list=[],previous=0,bonds
+ const radialPair=[0,0],previous=new Float64Array(3)
+ let list=[],bonds,images=false,shift=new Float64Array(0)
  function nearby(r,L){
-  let rebuild=!previous||previous!==L[0]
+  let rebuild=false
+  for(let k=0;k<p.dim;k++)if(previous[k]!==L[k])rebuild=true
   for(let i=0;!rebuild&&i<r.length;i+=3)
    rebuild=(r[i]-ref[i])**2+(r[i+1]-ref[i+1])**2+(r[i+2]-ref[i+2])**2>=skin*skin/4
   if(!rebuild)return
-  list=[];previous=L[0];ref.set(r)
-  for(let i=0;i<n;i++)for(let j=0;j<i;j++){
+  list=[];ref.set(r)
+  for(let k=0;k<p.dim;k++)previous[k]=L[k]
+  // Every pair entering the cutoff before the next rebuild must have
+  // been within cutoff+skin in this image. Require a unique such image
+  // with extra clearance; small cells retain per-step minimum imaging.
+  images=periodic&&p.dim===3&&L.every(len=>len>2*(cutoff+skin)*1.000001)
+  if(images){
+   const radius2=(cutoff+skin)**2,l0=L[0],l1=L[1],l2=L[2]
+   let pos=0
+   for(let i=0;i<n;i++)for(let j=0;j<i;j++){
+    const x=r[3*i]-r[3*j],sx=l0*Math.round(x/l0),a=(x-sx)**2
+    if(a>=radius2)continue
+    const y=r[3*i+1]-r[3*j+1],sy=l1*Math.round(y/l1),b=a+(y-sy)**2
+    if(b>=radius2)continue
+    const z=r[3*i+2]-r[3*j+2],sz=l2*Math.round(z/l2)
+    if(b+(z-sz)**2>=radius2)continue
+    list.push(i,j)
+    if(pos+3>shift.length){
+     const buf=new Float64Array(Math.max(3*n*32,shift.length*2));buf.set(shift);shift=buf
+    }
+    shift[pos++]=sx;shift[pos++]=sy;shift[pos++]=sz
+   }
+  }else for(let i=0;i<n;i++)for(let j=0;j<i;j++){
    let d=0
    for(let k=0;k<p.dim;k++){
     let t=r[3*i+k]-r[3*j+k]
@@ -66,7 +91,10 @@ export function forces(p,types,periodic,side=null){
   for(let t=0;t<list.length;t+=2){
    const i=list[t],j=list[t+1],pair=pairs[types[i]+types[j]]
    let x=r[i*3]-r[j*3],y=r[i*3+1]-r[j*3+1],z=r[i*3+2]-r[j*3+2]
-   if(periodic){
+   if(images){
+    const offset=t*1.5
+    x-=shift[offset];y-=shift[offset+1];z-=shift[offset+2]
+   }else if(periodic){
     x-=L[0]*Math.round(x/L[0]);y-=L[1]*Math.round(y/L[1])
     if(p.dim===3)z-=L[2]*Math.round(z/L[2])
    }
@@ -75,9 +103,10 @@ export function forces(p,types,periodic,side=null){
    if(!(dist>pair.sigma*.48))throw Error('原子が接近しすぎました。時間刻みや負荷を小さくしてください。')
    if(dist<1.38*pairs[0].sigma){total++;if(types[i]===types[j])like++}
    if(!sc){
-    const [u,g]=pairValue(dist,pair)
+    radial(dist,pair,radialPair)
+    const u=radialPair[0]-pair.energy-(dist-pair.cut)*pair.grad,g=radialPair[1]-pair.grad
     const factor=side&&side[i]!==side[j]?p.cohesion:1
-    atomEnergy[i]+=factor*u/2;atomEnergy[j]+=factor*u/2
+    const half=factor*u/2;atomEnergy[i]+=half;atomEnergy[j]+=half
     add(i,j,x,y,z,-factor*g/dist)
    }else{
     // Sutton–Chen 9-6 with a smooth cutoff on both repulsion and density.

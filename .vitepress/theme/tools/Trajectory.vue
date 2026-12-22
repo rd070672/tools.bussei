@@ -54,7 +54,13 @@ const stats=computed(()=>{
   const L=box.value
   if(L&&(L.length!==3||!L.every(x=>Number.isFinite(x)&&x>0)))throw Error('セルの3辺を正の数で入力してください。')
   const {cut,a,b}=f.value
-  return analyze(frame.value.atoms,L,cut,a,b,dim.value)
+  let cnaAdj
+  if(!f.value.adaptive&&f.value.cnaCut!==''&&f.value.cnaCut!==cut){
+   const rc=f.value.cnaCut
+   if(!(rc>0)||!Number.isFinite(rc)||L&&rc>=Math.min(...L)/2)throw Error('CNA 専用距離を正の値かつ周期セルの最短辺の半分未満にしてください。')
+   cnaAdj=analyze(frame.value.atoms,L,rc).adj
+  }
+  return {...analyze(frame.value.atoms,L,cut,a,b,dim.value),cnaAdj}
  }catch(e){return {error:e.message}}
 })
 let generation=0,timer,worker,drag,hits=[],exportId=0
@@ -74,11 +80,11 @@ function use(data){
  f.value={t:data.position??0,dim:d,cut:+cut.toPrecision(5),box:'',index:0,az:d===2?0:24,el:d===2?90:21,zoom:1,radius:1,cell:true,
   near:false,trail:false,bonds:false,color:data.te?teMode:'元素',teLimit:.12,gray:.28,element:'',ids:'',slice:false,axis:2,position:50,width:35,
   a:'',b:'',ref:0,dt:'',start:0,end:rows.length-1,msdEl:'',fps:10,angle:10,min:3,limit:.12,sq:false,vor:false,
-  demo:data.demo,panel:'基本表示',format:video.value?'WebM':'GIF',lo:'',hi:'',filter:'',avg:0,adaptive:false,species:'',
-  left:first.sample?'Te':'',center:first.sample?'Ge':'',right:first.sample?'Te':'',n:12,target:first.sample?6:12,
+  demo:data.demo,panel:'基本表示',format:video.value?'WebM':'GIF',lo:'',hi:'',filter:'',avg:0,adaptive:false,species:'',cnaCut:'',
+  left:first.sample?'Te':'',center:first.sample?'Ge':'',right:first.sample?'Te':'',n:first.sample?6:12,target:first.sample?6:12,
   size:4,maxRing:8,focus:0,only:false,alt:false,clusterMin:3,res:8,depth:false,kind:'原子密度',mapEl:first.atoms[0].el}
  if(data.demo==='au147')Object.assign(f.value,{panel:'CNA',color:'CNA',adaptive:true})
- if(data.demo==='fa-rotation')f.value.bonds=true
+ if(data.demo==='fa-rotation')Object.assign(f.value,{bonds:true,radius:.65})
  frames.value=rows;source.value=data.source;issue.value=data.warning||'';pasted.value=''
 }
 async function load(task){
@@ -160,7 +166,7 @@ const sq=computed(()=>{
 const cells=shallowRef(),tracks=shallowRef()
 const examples=[
  {id:'au147',name:'Au₁₄₇ · 金ナノ粒子の融解',cut:3.5,info:'加熱中の局所秩序を比較します。フレーム140と220で適応CNAのHCP数を確認してください。'},
- {id:'fa-rotation',name:'FAPbI₃ · FA⁺ の回転',cut:1.6,info:'FA⁺ 1分子を炭素中心で表示します。最初と最後で C–N 結合の向きを比較してください。'}
+ {id:'fa-rotation',name:'FAPbI₃ · FA⁺ の回転',cut:1.6,info:'FA⁺ 1分子を炭素中心で表示します。フレーム0と96で C #1 から N #2 への向きを比較してください。'}
 ]
 const demo=computed(()=>examples.find(d=>d.id===f.value.demo))
 function example(d){
@@ -170,7 +176,13 @@ function example(d){
   return {frames:parse(await res.text()),source:d.name,cut:d.cut,demo:d.id}
  })
 }
-const panels=computed(()=>['基本表示','原子の抽出','結合角分布',...(dim.value===3?['配位多面体','CNA','リング統計','ボロノイ解析','欠陥・CSP','結晶核追跡','空間分布']:['リング統計']),...(last.value&&!variable.value?['時間平均']:[])])
+const panels=computed(()=>[
+ '基本表示','原子の抽出','結合角分布',
+ ...(dim.value===3?['配位多面体','CNA','リング統計','ボロノイ解析','欠陥・CSP']:['リング統計']),
+ ...(last.value&&!variable.value?['時間平均']:[]),
+ ...(dim.value===3&&last.value?['結晶核追跡']:[]),
+ ...(dim.value===3?['空間分布']:[])
+])
 function panel(name){
  const v=f.value
  v.panel=name
@@ -184,13 +196,20 @@ function panel(name){
 function changeMode(m){
  if(['CNA','リング','CSP','配位異常','サイト占有','クラスター','ボロノイ体積'].includes(m))
   panel(({リング:'リング統計',CSP:'欠陥・CSP',配位異常:'欠陥・CSP',サイト占有:'欠陥・CSP',クラスター:'結晶核追跡',ボロノイ体積:'ボロノイ解析'})[m]||m)
+ else if(['CNA','リング統計','欠陥・CSP','結晶核追跡','ボロノイ解析'].includes(f.value.panel))panel('基本表示')
  f.value.color=m
 }
-const cna=computed(()=>commonNeighbors(frame.value.atoms,box.value,stats.value.adj,f.value.cut,f.value.species,f.value.adaptive))
+const cnaRadius=computed(()=>f.value.cnaCut===''?f.value.cut:f.value.cnaCut)
+const cna=computed(()=>{
+ const {adaptive,species}=f.value
+ const rc=cnaRadius.value
+ const adj=stats.value.cnaAdj||stats.value.adj
+ return commonNeighbors(frame.value.atoms,box.value,adj,rc,species,adaptive)
+})
 const detail=computed(()=>cna.value[f.value.index])
 function tePreset(){
  const v=f.value
- v.species='Te';v.cut=5.2;v.adaptive=false;v.color='CNA'
+ v.species='Te';v.cnaCut=5.2;v.adaptive=false;v.color='CNA'
  if(atom.value.el!=='Te')v.index=frame.value.atoms.findIndex(a=>a.el==='Te')
 }
 const poly=computed(()=>f.value.panel==='配位多面体'?hullFaces(shell(frame.value.atoms,box.value,f.value.index,stats.value.adj[f.value.index])):[])
@@ -322,7 +341,7 @@ const trail=computed(()=>{
  return motion.value.slice(0,t+1).map(row=>sub(cloud.value.xyz[index],sub(end,row.delta[index])))
 })
 const atom=computed(()=>frame.value.atoms[f.value.index])
-const caption=computed(()=>[f.value.t+' / '+last.value,times.value?fmt(times.value[f.value.t])+' ps':'',sample.value?'GST225':''].filter(Boolean).join('   ·   '))
+const caption=computed(()=>[f.value.t+' / '+last.value,times.value?fmt(times.value[f.value.t])+' ps':'',sample.value?'GST225':'',f.value.avg?'avg ±'+f.value.avg:''].filter(Boolean).join('   ·   '))
 function redraw(){
  if(!canvas.value||!frame.value||stats.value.error)return
  hits=draw(canvas.value,{f:f.value,atoms:frame.value.atoms,cloud:cloud.value,box:box.value,dim:dim.value,
@@ -366,12 +385,12 @@ function csv(name,rows){
 }
 function atomsCSV(){
  const k=f.value.t
- csv('atoms',[['step','id','species','x_A','y_A','z_A','coordination','CNA','Q4','Q6','displacement_A','shear','Dmin2_A2','Exx','Eyy','Ezz','Exy','Exz','Eyz','PTM','RMSD','grain','average_radius','CNA_species','CNA_method','CNA_cut_A','CNA_neighbors','CNA_421','CSP_A2','CSP_N','cluster_id','ring_size','rings_shown',...(hasTe.value&&!f.value.avg?['Te_structure','Te_cluster_atoms','Te_cut_A','Te_rmsd_limit']:[])],
+ csv('atoms',[['step','id','species','x_A','y_A','z_A','coordination','CNA','Q4','Q6','displacement_A','shear','Dmin2_A2','Exx','Eyy','Ezz','Exy','Exz','Eyz','PTM','RMSD','grain','average_radius','CNA_species','CNA_method','CNA_cut_A','CNA_neighbors','CNA_421','CSP_A2','CSP_N','neighbor_cut_A','cluster_id','ring_size','rings_shown',...(hasTe.value&&!f.value.avg?['Te_structure','Te_cluster_atoms','Te_cut_A','Te_rmsd_limit']:[])],
  ...visible.value.map(i=>{
   const {key,el,r}=frame.value.atoms[i],v=sample.value?null:local.value?.[i],E=v?.E,m=pt.value?.matches[i]
   return [frame.value.step,key,el,...r,stats.value.coord[i],dim.value===3?cna.value[i].label:null,...(dim.value===3?orders.value[i]:[null,null]),
    sample.value?null:Math.sqrt(motion.value[k].sq[i]),v?.shear,v?.d2,E?.[0][0],E?.[1][1],E?.[2][2],E?.[0][1],E?.[0][2],E?.[1][2],m?.label,m?.rms,pt.value?.ids[i],f.value.avg,
-   f.value.species||'all',f.value.adaptive?'adaptive12':'fixed',...(dim.value===3?[cna.value[i].cut,cna.value[i].ids.length,cna.value[i].n421,csps.value[i],f.value.n]:Array(5).fill(null)),
+   f.value.species||'all',f.value.adaptive?'adaptive12':'fixed',...(dim.value===3?[cna.value[i].cut,cna.value[i].ids.length,cna.value[i].n421,csps.value[i],f.value.n]:Array(5).fill(null)),f.value.cut,
    !f.value.avg?track.value?.labels[i]:null,...(mode.value==='リング'?[f.value.size,ring.value.counts[i]]:[null,null]),...(hasTe.value&&!f.value.avg?[region.value.labels[i],region.value.size[i],teCut,f.value.teLimit]:[])]
  })])
 }
@@ -433,6 +452,7 @@ async function record(){
     <p class="info" v-if="sample">結晶化の記録から250フレームごとに抽出。セル長と時間間隔が不確かなため非周期で表示し、変位・ひずみ・拡散の評価を除外しています。<a :href="sampleURL" download>XYZ を保存</a> · <a href="#gst225">出典と条件</a></p>
     <p class="info" v-else-if="variable">可変セルです。MSDにはセルの伸縮も含まれるため、拡散係数の回帰を行いません。</p>
     <p v-if="demo" class="info">{{demo.info}} <a :href="'/tools/'+demo.id+'.xyz'" download>XYZ を保存</a> · <a href="#examples">出典と条件</a></p>
+    <div v-if="demo" class="checks compare" :inert="recording"><button v-for="j in (f.demo==='au147'?[140,220]:[0,96])" :key="j" class="action" @click="jump(j)">フレーム {{j}}</button></div>
     <div class="checks panels" :inert="recording" aria-label="解析項目">
      <button v-for="name in panels" :key="name" class="action" :aria-pressed="f.panel===name" @click="panel(name)">{{name}}</button>
     </div>
@@ -445,13 +465,14 @@ async function record(){
       </div>
       <label v-if="!frame.L&&!sample">周期セルの3辺 (Å)　空欄で非周期<input v-model="f.box" placeholder="12 12 12" :disabled="recording"></label>
       <p v-if="frame.L" class="minor">周期セル　{{frame.L.slice(0,dim).map(fmt).join(' × ')}} Å</p>
-      <p v-if="stats.error" role="alert">{{stats.error}}</p>
+      <p v-if="stats.error" role="alert">{{stats.error}} <button class="link" v-if="f.cnaCut!==''" @click="f.cnaCut=''">CNA 専用距離を解除</button></p>
       <template v-else>
        <div v-if="f.panel==='CNA'" class="analysis-card">
         <div class="pair">
          <label>判定対象<select v-model="f.species"><option value="">全元素</option><option v-for="el in elements" :key="el">{{el}}</option></select></label>
          <label>近傍の決め方<select v-model="f.adaptive"><option :value="false">固定距離</option><option :value="true">適応・12近傍</option></select></label>
         </div>
+        <label v-if="!f.adaptive">CNA 専用距離 (Å)　空欄で近接距離を使用<input type="number" min="0" step="any" v-model.number="f.cnaCut" :placeholder="String(f.cut)"></label>
         <button v-if="elements.includes('Te')" class="action" @click="tePreset">Te 副格子を 5.2 Å で判定</button>
         <p class="minor">CNA は共通近接原子の結合を調べます。FCC には近傍12個と、全12対で 421（共通原子4個・結合2本・最長鎖1本）が必要です。灰色の Other は未分類、濃い灰色の Excluded は対象外です。</p>
         <p v-if="f.adaptive" class="minor">近い順に12個を取り、平均距離の約1.207倍で近傍間を結びます。FCC・HCP・ICO に対応します。上の近接距離は配位数などに適用します。</p>
@@ -589,7 +610,7 @@ async function record(){
         </template>
        </dl>
        <label v-if="!sample">基準フレーム (0–{{last}})<input type="number" min="0" :max="last" v-model.number="f.ref" @change="f.ref=refIndex"></label>
-       <label v-if="dim===3"><input type="checkbox" v-model="f.vor"> ボロノイ多面体</label>
+       <h3 v-if="f.vor">ボロノイ多面体</h3>
        <template v-if="f.vor">
         <div v-if="solid" class="pair"><svg viewBox="-85 -85 170 170"><polygon v-for="(face,j) in shape" :key="j" :points="face.xy" fill="#8373df" stroke="#958aff" :fill-opacity="face.depth>0?.68:.12"/></svg><p>{{fmt(solid.volume)}} Å³<br>{{fmt(solid.area)}} Å²<br><span v-for="(n,k) in solid.counts" :key="k">{{k}}角形 × {{n}}　</span></p></div>
         <p v-else>閉じた領域を取得できません。</p>
@@ -634,6 +655,7 @@ async function record(){
        <p class="minor">同じ構造の Te を 5.2 Å 以内で結び、最大の集まりの原子数を示します。連結だけでは安定核と判定できません。</p>
        <button class="link" @click="growthCSV">局所構造の推移をCSVで保存</button>
       </div>
+      <p v-if="f.near" class="minor">近傍を強調中です。選択原子と近傍以外は薄く表示します。</p>
       <p class="minor">ドラッグで回転、クリックで原子を選択</p>
       <div class="checks">
        <button class="action" @click="canvas.toBlob(b=>save('atoms.png',b))">PNG 保存</button>
@@ -730,7 +752,7 @@ p,label,details{font-size:14px;line-height:1.7}section p,label,details{margin:11
 .drop,.checks,.player,.legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}
 .drop{padding:15px;border:1px dashed var(--vp-c-brand-2);border-radius:12px;background:var(--vp-c-bg-soft)}
 .drop.over,.over{background:var(--vp-c-brand-soft)}.drop .link:first-of-type{margin-left:auto}
-.panels{margin:0 0 16px;gap:6px}.panels .action{margin:0;font-size:14px;padding:7px 13px}
+.compare,.panels{margin:0 0 16px;gap:6px}.panels .action{margin:0;font-size:14px;padding:7px 13px}
 .panels button[aria-pressed=true]{background:var(--vp-c-brand-3);color:white}
 .analysis-card{border-block:1px solid var(--line);padding:10px 0;margin-bottom:10px}
 .analysis-card .link[aria-pressed=true]{text-decoration:underline;text-underline-offset:4px;font-weight:700}

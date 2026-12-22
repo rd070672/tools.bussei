@@ -139,3 +139,13 @@ test('plasma energy diagnostics include steps between saved frames and sheath wi
  const width=n=>computePlasma({...q,n}).metrics.width
  close(width(64),width(1024),.0001)
 })
+
+test('Ising lookup preserves the full chain and RNG stream of the direct update',()=>{
+ for(const model of ['ferro','anti'])for(const method of ['metro','bath']){
+  const p={...mcDefaults('spin',model),n:16,h:16,steps:90,method,field:.13,j:model==='anti'?-.7:.7}
+  // A zero-slope ramp uses the general local-field path at the same temperature.
+  const fixed=computeMC(p),ramp=computeMC({...p,schedule:'ramp',end:p.temp})
+  assert.deepEqual(fixed.checkpoint,ramp.checkpoint)
+  assert.deepEqual(fixed.frames,ramp.frames)
+ }
+})

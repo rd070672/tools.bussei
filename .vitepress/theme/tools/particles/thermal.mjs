@@ -30,6 +30,31 @@ export function spin(p,rng,s){
  if(s){a.set(s.a);x.set(s.x);y.set(s.y)}
  const cluster=new Int32Array(N)
  const dot=(i,j)=>a[i]*a[j]+x[i]*x[j]+y[i]*y[j]
+ // Index by central spin and the ordered four neighbours to preserve the sum.
+ const fast=p.lattice==='square'&&p.bc==='periodic'&&!next&&['ferro','anti'].includes(m)&&p.method!=='wolff'&&p.schedule==='fixed'
+  &&(!s||a.every(v=>Math.abs(v)===1))
+ const bath=p.method==='bath',probability=new Float64Array(32)
+ if(fast)for(let code=0;code<32;code++){
+  let ha=p.field
+  for(let k=0;k<4;k++)ha+=p.j*((code>>k)&1?1:-1)
+  const d=2*(code&16?1:-1)*ha/p.temp
+  probability[code]=bath?1/(1+Math.exp(d)):d<=0?-1:Math.exp(-d)
+ }
+ // The negative sentinel bypasses the RNG only for downhill/neutral
+ // Metropolis trials. Even a rounded probability of one still draws otherwise.
+ function fastStep(T){
+  if(T!==p.temp)return step(T)
+  let moves=0
+  for(let q=0;q<N;q++){
+   const i=Math.floor(rng()*N),k=i*4
+   // Map -1/+1 to bit 0/1, with the central spin in the high bit.
+   const index=((a[i]+1)<<3)|((a[near[k]]+1)>>1)|(a[near[k+1]]+1)
+    |((a[near[k+2]]+1)<<1)|((a[near[k+3]]+1)<<2)
+   const prob=probability[index]
+   if(prob<0||rng()<prob){a[i]*=-1;moves++}
+  }
+  return moves/N
+ }
  function wolff(T){
   const prob=-Math.expm1(-2*p.j/T)
   let count=1
@@ -85,7 +110,7 @@ export function spin(p,rng,s){
   }
   return {M:Math.hypot(ma,mx,my)/N,signed:ma/N,stagger:Math.abs(l)/N,energy:e/N}
  }
- return {step,observe,snapshot:()=>({data:Float32Array.from(a),...(vec?{x:Float32Array.from(x),y:Float32Array.from(y)}:{})}),save:()=>({a,x,y})}
+ return {step:fast?fastStep:step,observe,snapshot:()=>({data:Float32Array.from(a),...(vec?{x:Float32Array.from(x),y:Float32Array.from(y)}:{})}),save:()=>({a,x,y})}
 }
 
 export function alloy(p,rng,s){
@@ -130,6 +155,22 @@ export function alloy(p,rng,s){
   }
   return count/N
  }
+ // On a periodic binary square lattice each unlike bond has one A end
+ // and one B end. Count it once, keeping the original order of energy sums.
+ const simple=p.model==='binary'&&p.lattice==='square'&&p.bc==='periodic'&&!next
+ function observeBinary(){
+  let e=0,b=0,ab=0,l=0
+  for(let i=0;i<N;i++){
+   const u=a[i]
+   b+=u;l+=parity[i]*u
+   for(let k=4*i;k<4*i+4;k++){
+    const j=near[k]
+    if(j>i&&a[j]!==u){ab++;e+=p.ab}
+   }
+  }
+  const ends=4*(N-b)
+  return {alpha:b&&ends?1-ab*N/(ends*b):0,order:2*Math.abs(l)/N,energy:e/N,fraction:b/N}
+ }
  function observe(){
   let e=0,b=0,ab=0,ends=0,l=0,on=0,total=0
   for(let i=0;i<N;i++){
@@ -144,7 +185,7 @@ export function alloy(p,rng,s){
   }
   return {alpha:b&&ends?1-ab*N/(ends*b):0,order:2*Math.abs(l)/N,energy:e/N,fraction:b/N,...(total?{local:on/total}:{})}
  }
- return {step,observe,snapshot:()=>({data:a.slice()}),save:()=>({a})}
+ return {step,observe:simple?observeBinary:observe,snapshot:()=>({data:a.slice()}),save:()=>({a})}
 }
 
 export function summarize(p,rows,N){

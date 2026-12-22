@@ -55,10 +55,13 @@ function pic(p,progress,brief){
  if(beam)for(let i=0;i<N;i++)if(rng()<p.beam/100)v[i]=p.drift+.15*rng.normal()
  const drift=mean(v)
  for(let i=0;i<N;i++)v[i]-=drift
+ const cell=new Int32Array(N),frac=new Float64Array(N),dv=new Float64Array(N)
+ const sine=Float64Array.from(field,(_,j)=>Math.sin(K*j*h))
  function solve(){
   density.fill(0)
   for(let i=0;i<N;i++){
    const a=x[i]/h,j=Math.floor(a)%n,b=a-Math.floor(a)
+   cell[i]=j;frac[i]=b
    density[j]+=1-b;density[j+1===n?0:j+1]+=b
   }
   let face=0,avg=0
@@ -69,25 +72,28 @@ function pic(p,progress,brief){
   }
   for(let j=0;j<n;j++)field[j]-=avg/n
  }
- function kick(){
+ // The two kicks bordering a saved state use the same field and positions.
+ // Cache the increment, but subtract it twice to retain the original rounding.
+ function prepareKick(){
   for(let i=0;i<N;i++){
-   const a=x[i]/h,j=Math.floor(a)%n,b=a-Math.floor(a)
-   v[i]-=.5*dt*((1-b)*field[j]+b*field[j+1===n?0:j+1])
+   const j=cell[i],b=frac[i]
+   dv[i]=.5*dt*((1-b)*field[j]+b*field[j+1===n?0:j+1])
   }
  }
  let initial=0,maxError=0,maxField=0,peakSpeed=0
- solve()
+ solve();prepareKick()
  for(let step=0;step<=p.steps;step++){
   if(step){
-   kick()
    for(let i=0;i<N;i++){
+    v[i]-=dv[i]
     x[i]+=dt*v[i]
     if(x[i]>=L||x[i]<0)x[i]-=L*Math.floor(x[i]/L)
    }
-   solve();kick()
+   solve();prepareKick()
+   for(let i=0;i<N;i++)v[i]-=dv[i]
   }
   let e2=0,sig=0
-  for(let j=0;j<n;j++){e2+=field[j]**2;sig+=field[j]*Math.sin(K*j*h)}
+  for(let j=0;j<n;j++){e2+=field[j]**2;sig+=field[j]*sine[j]}
   history.push([step*dt,2*sig/n])
   let kin=0
   for(let i=0;i<N;i++){kin+=v[i]*v[i];peakSpeed=Math.max(peakSpeed,Math.abs(v[i]))}

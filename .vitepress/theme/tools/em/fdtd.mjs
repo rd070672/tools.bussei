@@ -60,23 +60,84 @@ export function propagate(p,progress=()=>{},summary=false){
   }
   frames.push({step:t,main,x,y})
  }
+ // Longest interior span per row matching a common lossless medium.
+ // Equality is exact, so only multiplications by one and repeated loads
+ // disappear. The threshold affects cost only, never the field equations.
+ const lo=new Int32Array(h),hi=new Int32Array(h)
+ const center=Math.floor(h/2)*n+Math.floor(n/2)
+ const cu=bu[center],cv=bv[center],cx=bx[center],cy=by[center]
+ let interior=0
+ for(let j=0;j<h;j++){
+  lo[j]=hi[j]=j*n+1
+  if(j===0||j===h-1)continue
+  let start=j*n+1
+  for(let k=start;k<(j+1)*n-1;k++){
+   if(ax[k]!==1||ay[k]!==1||au[k]!==1||av[k]!==1||bu[k]!==cu||bv[k]!==cv||bx[k]!==cx||by[k]!==cy)start=k+1
+   else if(k+1-start>hi[j]-lo[j]){lo[j]=start;hi[j]=k+1}
+  }
+  interior+=hi[j]-lo[j]
+ }
+ const useSpans=interior>count/3
  if(!summary)snap(0)
  for(let t=0;t<steps;t++){
-  for(let j=0,k=0;j<h;j++){
-   const next=j===h-1?n*(1-h):n
-   for(let i=0;i<n;i++,k++){
-    u[k]=au[k]*u[k]+bu[k]*(i===n-1?0:f[k+1]-f[k])
-    if(!flat)v[k]=av[k]*v[k]+bv[k]*(f[k+next]-f[k])
-   }
-  }
   let local=0
-  for(let j=0,k=0;j<h;j++){
-   const prev=j===0?count-n:-n
-   for(let i=0;i<n;i++,k++){
-    fx[k]=ax[k]*fx[k]+bx[k]*(u[k]-(i?u[k-1]:0))
-    if(!flat)fy[k]=ay[k]*fy[k]+by[k]*(v[k]-(j||periodic?v[k+prev]:0))
-    f[k]=fx[k]+fy[k]
-    local=Math.max(local,Math.abs(f[k]))
+  if(useSpans){
+   // The interior has no attenuation. Leave the absorbing strips, last
+   // column and wraparound in the general update.
+   for(let j=0,k=0;j<h;j++){
+    const next=j===h-1?n*(1-h):n,stop=k+n
+    const begin=lo[j],end=hi[j]
+    for(;k<begin;k++){
+     u[k]=au[k]*u[k]+bu[k]*(f[k+1]-f[k])
+     v[k]=av[k]*v[k]+bv[k]*(f[k+next]-f[k])
+    }
+    for(;k<end;k++){
+     u[k]+=cu*(f[k+1]-f[k])
+     v[k]+=cv*(f[k+n]-f[k])
+    }
+    for(;k<stop;k++){
+     u[k]=au[k]*u[k]+bu[k]*(k===stop-1?0:f[k+1]-f[k])
+     v[k]=av[k]*v[k]+bv[k]*(f[k+next]-f[k])
+    }
+   }
+   for(let j=0,k=0;j<h;j++){
+    const prev=j===0?count-n:-n,stop=k+n
+    const begin=lo[j],end=hi[j]
+    for(;k<begin;k++){
+     fx[k]=ax[k]*fx[k]+bx[k]*(u[k]-(k>stop-n?u[k-1]:0))
+     fy[k]=ay[k]*fy[k]+by[k]*(v[k]-(j||periodic?v[k+prev]:0))
+     f[k]=fx[k]+fy[k]
+     local=Math.max(local,Math.abs(f[k]))
+    }
+    for(;k<end;k++){
+     fx[k]+=cx*(u[k]-u[k-1])
+     fy[k]+=cy*(v[k]-v[k-n])
+     f[k]=fx[k]+fy[k]
+     local=Math.max(local,Math.abs(f[k]))
+    }
+    for(;k<stop;k++){
+     fx[k]=ax[k]*fx[k]+bx[k]*(u[k]-u[k-1])
+     fy[k]=ay[k]*fy[k]+by[k]*(v[k]-(j||periodic?v[k+prev]:0))
+     f[k]=fx[k]+fy[k]
+     local=Math.max(local,Math.abs(f[k]))
+    }
+   }
+  }else{
+   for(let j=0,k=0;j<h;j++){
+    const next=j===h-1?n*(1-h):n
+    for(let i=0;i<n;i++,k++){
+     u[k]=au[k]*u[k]+bu[k]*(i===n-1?0:f[k+1]-f[k])
+     if(!flat)v[k]=av[k]*v[k]+bv[k]*(f[k+next]-f[k])
+    }
+   }
+   for(let j=0,k=0;j<h;j++){
+    const prev=j===0?count-n:-n
+    for(let i=0;i<n;i++,k++){
+     fx[k]=ax[k]*fx[k]+bx[k]*(u[k]-(i?u[k-1]:0))
+     if(!flat)fy[k]=ay[k]*fy[k]+by[k]*(v[k]-(j||periodic?v[k+prev]:0))
+     f[k]=fx[k]+fy[k]
+     local=Math.max(local,Math.abs(f[k]))
+    }
    }
   }
   for(const [k,scale,delay] of source){

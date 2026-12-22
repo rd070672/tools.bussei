@@ -192,12 +192,15 @@ function advance(p,g,sites,owner,time){
   // The nearest periodic image in Euclidean distance need not arrive first.
   // For a rotated ellipse, minimize the quadratic form along one lattice
   // direction analytically, enumerating only feasible shifts on the other.
+  const extents=p.habit==='ellipse'?sites.map(({cos:c,sin:t})=>[
+    Math.hypot(p.ratio*c,t),Math.hypot(p.ratio*t,c)
+  ]):null
   function ellipse(rx,ry,s){
     const {cos:c,sin:t}=s,R=p.ratio
     const norm=(x,y)=>Math.hypot((x*c+y*t)/R,y*c-x*t)
     let best=norm(rx,ry)
     if((!px&&!py)||R===1)return best
-    const sx=Math.hypot(R*c,t),sy=Math.hypot(R*t,c)
+    const [sx,sy]=extents[s.id-1]
     if((!px||best*sx<=g.w/2)&&(!py||best*sy<=g.h/2))return best
     const cross=(R*R-1)*c*t
     if(!px||py&&sx/g.w<=sy/g.h){
@@ -226,13 +229,18 @@ function advance(p,g,sites,owner,time){
     for(let i=x0;i<=x1;i++)for(let j=y0;j<=y1;j++)if(i||j)best=Math.min(best,norm(rx+i*g.w,ry+j*g.h))
     return best
   }
+  // Tabulate the exact wrapped distances for the integer pixel offsets.
+  const axis=(n,periodic,scale)=>Float64Array.from({length:2*n-1},(_,k)=>delta(k-n+1,n,periodic)*scale)
+  const distX=axis(nx,px,dx),distY=axis(ny,py,dy)
+  // Heap times never decrease. For the same nucleus and target pixel,
+  // a later predecessor cannot improve max(predecessor time, arrival).
   while(size){
     const i=take(),s=sites[owner[i]-1],x=i%nx,y=(i/nx)|0
     for(let v=y-1;v<=y+1;v++)for(let u=x-1;u<=x+1;u++){
       if(!px&&(u<0||u>=nx)||!py&&(v<0||v>=ny))continue
-      const a=px?wrap(u,nx):u,b=py?wrap(v,ny):v,j=b*nx+a
-      if(pos[j]===-2||owner[j]<0||time[j]<=time[i])continue
-      const rx=delta(a-s.x,nx,px)*dx,ry=delta(b-s.y,ny,py)*dy
+      const a=u<0?nx-1:u===nx?0:u,b=v<0?ny-1:v===ny?0:v,j=b*nx+a
+      if(pos[j]===-2||owner[j]<0||owner[j]===s.id||time[j]<=time[i])continue
+      const rx=distX[a-s.x+nx-1],ry=distY[b-s.y+ny-1]
       const d=p.habit==='ellipse'?ellipse(rx,ry,s):folds?faceted(rx,ry,s):Math.sqrt(rx*rx+ry*ry)
       offer(j,Math.max(time[i],s.birth+(d-p.radius)/s.v),s.id)
     }

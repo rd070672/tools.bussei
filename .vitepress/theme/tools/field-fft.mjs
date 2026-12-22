@@ -26,9 +26,11 @@ export function plan(n,stride){
 export function demagFFT(nx,ny,cells,kernel){
  const w=2**Math.ceil(Math.log2(nx*2)),h=2**Math.ceil(Math.log2(ny*2)),n=w*h
  const row=plan(w,1),col=plan(h,w)
- const fft=(r,i,back=false)=>{
-  for(let y=0;y<h;y++)row(r,i,y*w,back)
-  for(let x=0;x<w;x++)col(r,i,x,back)
+ // Forward transforms may omit zero-padded rows. Inverse transforms
+ // still need every row, but only columns containing physical cells.
+ const fft=(r,i,back,rows,cols)=>{
+  for(let y=0;y<rows;y++)row(r,i,y*w,back)
+  for(let x=0;x<cols;x++)col(r,i,x,back)
  }
  const make=()=>new Float64Array(n)
  const D=[make(),make(),make(),make()]
@@ -39,7 +41,7 @@ export function demagFFT(nx,ny,cells,kernel){
    for(let k=0;k<4;k++)D[k][at]=t[k]*(k===3?u*v:1)/n
   }
  }
- D.forEach(r=>fft(r,make()))
+ D.forEach(r=>fft(r,make(),false,h,w))
  const addr=cells.map(p=>p.i+w*p.j)
  const values=Array.from({length:3},()=>[make(),make()])
  const out=new Float64Array(3*addr.length)
@@ -47,7 +49,7 @@ export function demagFFT(nx,ny,cells,kernel){
   values.forEach(([r,i],k)=>{
    r.fill(0);i.fill(0)
    for(let a=0;a<addr.length;a++)r[addr[a]]=m[3*a+k]
-   fft(r,i)
+   fft(r,i,false,ny,w)
   })
   for(const k of [0,1]){
    const x=values[0][k],y=values[1][k],z=values[2][k]
@@ -59,7 +61,7 @@ export function demagFFT(nx,ny,cells,kernel){
    }
   }
   values.forEach(([r,i],k)=>{
-   fft(r,i,true)
+   fft(r,i,true,h,nx)
    for(let a=0;a<addr.length;a++)out[3*a+k]=r[addr[a]]
   })
   return out
