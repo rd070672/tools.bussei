@@ -1,11 +1,11 @@
-import {cell,symmetry,transform} from './crystal.mjs'
+import {cell,symmetry,transform,reciprocalOps} from './crystal.mjs'
 
-export const extent=p=>cell(p).type==='sc' ? .5:1
+export const extent=p=>['fcc','bcc'].includes(cell(p).type)?1:.5
 const wrap=(x,n)=>(x%n+n)%n
 // Conventional Cartesian k in units 2π/a. Use octahedral symmetry of
 // the supported crystals and periodicity of the primitive k mesh.
-export function interpolator(r){
-  const c=cell(r.p),ops=symmetry(c),n=r.p.mesh
+export function interpolator(r,reduced=false){
+  const c=cell(r.p),ops=reciprocalOps(symmetry(c)),n=r.p.mesh
   if(n<2)return null
   const offset=c.type==='sc'&&r.p.shift&&!(n%2) ? .5 : 0
   const id=(i,j,k)=>(wrap(i,n)*n+wrap(j,n))*n+wrap(k,n)
@@ -18,16 +18,18 @@ export function interpolator(r){
     }
   }
   if(data.some(x=>!Number.isFinite(x)))throw Error('Incomplete k mesh')
+  const primitive=reduced||Array.isArray(c.A[0])
+  const signs=primitive?[[1,1]]:[[1,1],[-1,1],[1,-1],[-1,-1]]
   return (x,y,z)=>{
     const out=new Float64Array(count)
     // A primitive trilinear cell is skewed. Average the four distinct
     // sign orientations to restore cubic symmetry (permutations are exact).
-    for(const [sx,sy] of [[1,1],[-1,1],[1,-1],[-1,-1]]){
-      const v=transform(c.A,[sx*x,sy*y,z],n).map(t=>t-offset)
+    for(const [sx,sy] of signs){
+      const v=(primitive?[x*n,y*n,z*n]:transform(c.A,[sx*x,sy*y,z],n)).map(t=>t-offset)
       const lo=v.map(Math.floor),f=v.map((a,i)=>a-lo[i])
       for(let i=0;i<8;i++){
         const a=i&1,b=i>>1&1,d=i>>2&1
-        const w=.25*(a?f[0]:1-f[0])*(b?f[1]:1-f[1])*(d?f[2]:1-f[2])
+        const w=1/signs.length*(a?f[0]:1-f[0])*(b?f[1]:1-f[1])*(d?f[2]:1-f[2])
         if(w<1e-14)continue
         const start=id(lo[0]+a,lo[1]+b,lo[2]+d)*count
         for(let j=0;j<count;j++)out[j]+=w*data[start+j]
@@ -39,6 +41,10 @@ export function interpolator(r){
 
 export function wedge(p,kz,divisions){
   const c=cell(p),step=extent(p)/divisions,route=[]
+  if(Array.isArray(c.A[0])){
+    for(let j=-divisions;j<=divisions;j++)for(let i=-divisions;i<=divisions;i++)route.push({k:[i*step,j*step,kz],i,j})
+    return route
+  }
   for(let i=0;i<=divisions;i++)for(let j=0;j<=i;j++){
     const k=transform(c.A,[i*step,j*step,kz]).map(t=>t-Math.round(t))
     route.push({k,i,j})
@@ -51,6 +57,7 @@ export function plane(r,kz,divisions,precise,preview){
   const triangle=precise?.dispersion.map(pt=>Float64Array.from(pt.energies.flat(),e=>e-r.step.mu))
   if(!triangle&&!preview)return null
   const wedgeValues=triangle||wedge(r.p,kz,half).map(({i,j})=>preview(i*limit/half,j*limit/half,kz))
+  if(Array.isArray(cell(r.p).A[0]))return {size,limit,kz,values:wedgeValues,precise:!!precise,reduced:true}
   for(let j=-half;j<=half;j++)for(let i=-half;i<=half;i++){
     const a=Math.max(Math.abs(i),Math.abs(j)),b=Math.min(Math.abs(i),Math.abs(j))
     values.push(wedgeValues[a*(a+1)/2+b])
@@ -67,7 +74,7 @@ export function boundary(type,kz){
 }
 export function planeCSV(grid,nb){
   const {values,size,limit,kz}=grid
-  const rows=['kx_2pi_a,ky_2pi_a,kz_2pi_a,spin,band,E_minus_mu_eV,method']
+  const rows=[(grid.reduced?'k1,k2,k3':'kx_2pi_a,ky_2pi_a,kz_2pi_a')+',spin,band,E_minus_mu_eV,method']
   const coord=i=>limit*(2*i/(size-1)-1)
   values.forEach((bands,i)=>bands.forEach((e,b)=>{
     rows.push([coord(i%size),coord(Math.floor(i/size)),kz,bands.length===nb?'both':b<nb?'up':'down',b%nb+1,e,grid.precise?'fixed_density':'mesh_interpolation'].join(','))

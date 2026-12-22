@@ -8,7 +8,8 @@ const status=ref(''),busy=ref(false),probe=ref(''),crossing=ref(false)
 const limit=computed(()=>extent(props.r.p))
 const preview=computed(()=>interpolator(props.r))
 const grid=computed(()=>plane(props.r,kz.value,div.value,precise.value,preview.value))
-const count=computed(()=>(div.value+1)*(div.value+2)/2)
+const reduced=computed(()=>Array.isArray(cell(props.r.p).A[0]))
+const count=computed(()=>reduced.value?(2*div.value+1)**2:(div.value+1)*(div.value+2)/2)
 let worker,theme,resize
 function cancel(){
   worker?.terminate();worker=null;busy.value=false;status.value=''
@@ -57,8 +58,8 @@ function draw(){
   ctx.scale(2,2);ctx.fillStyle=css.getPropertyValue('--vp-c-bg');ctx.fillRect(0,0,W,H)
   ctx.fillStyle=css.color;ctx.font='12px system-ui';ctx.textAlign='center'
   const r=props.r
-  ctx.fillText(r.p.material+' · '+r.p.xc+'    kz = '+kz.value.toFixed(2)+'    E − μ = '+offset.value.toFixed(2)+' eV',W/2,17)
-  ctx.fillText((g.precise?'NSCF':'SCF · '+r.p.mesh+'³')+'    '+n+' × '+n+'    [2π/a]',W/2,36)
+  ctx.fillText(r.p.material+' · '+r.p.xc+(g.reduced?'    k₃ = ':'    kz = ')+kz.value.toFixed(2)+'    E − μ = '+offset.value.toFixed(2)+' eV',W/2,17)
+  ctx.fillText((g.precise?'NSCF':'SCF · '+r.p.mesh+'³')+'    '+n+' × '+n+(g.reduced?'    [b₁,b₂,b₃]':'    [2π/a]'),W/2,36)
   ctx.save();ctx.beginPath();ctx.rect(x0,y0,side,side);ctx.clip()
   const raster=document.createElement('canvas')
   raster.width=raster.height=n
@@ -74,7 +75,7 @@ function draw(){
   ctx.strokeStyle='#ffffff40';ctx.lineWidth=1;ctx.beginPath()
   ctx.moveTo(x0,y0+side/2);ctx.lineTo(x0+side,y0+side/2)
   ctx.moveTo(x0+side/2,y0);ctx.lineTo(x0+side/2,y0+side);ctx.stroke()
-  const poly=boundary(cell(r.p).type,kz.value)
+  const poly=g.reduced?[]:boundary(cell(r.p).type,kz.value)
   ctx.beginPath()
   for(const [x,y] of poly)ctx.lineTo(x0+side*(1+x/l)/2,y0+side*(1-y/l)/2)
   ctx.closePath();ctx.setLineDash([5,4]);ctx.strokeStyle='#e9eef8bb';ctx.lineWidth=1.8;ctx.stroke();ctx.setLineDash([])
@@ -96,7 +97,7 @@ function draw(){
     ctx.textAlign='center';ctx.fillText(t,x0+side*i/4,y0+side+17)
     ctx.textAlign='right';ctx.fillText(t,x0-6,y0+side-side*i/4+4)
   }
-  ctx.textAlign='center';ctx.fillText('kₓ',x0+side/2,H-14);ctx.fillText('kᵧ',x0-22,y0-6)
+  ctx.textAlign='center';ctx.fillText(g.reduced?'k₁':'kₓ',x0+side/2,H-14);ctx.fillText(g.reduced?'k₂':'kᵧ',x0-22,y0-6)
   locate=(x,y)=>{
     const i=Math.round((x-x0)/step),j=Math.round((y0+side-y)/step)
     if(i<0||i>=n||j<0||j>=n)return ''
@@ -127,12 +128,12 @@ defineExpose({save,download,hasGrid:computed(()=>!!grid.value)})
 <template>
   <div class="plane">
     <div class="settings">
-      <label>kz = {{kz.toFixed(2)}} × 2π/a<input type="range" :min="-limit" :max="limit" step="0.01" v-model.number="kz"></label>
+      <label>{{reduced?'k₃':'kz'}} = {{kz.toFixed(2)}} {{reduced?'':'× 2π/a'}}<input type="range" :min="-limit" :max="limit" step="0.01" v-model.number="kz"></label>
       <label>E − μ = {{offset.toFixed(2)}} eV<input type="range" min="-3" max="3" step=".01" v-model.number="offset"></label>
       <label v-if="r.p.spin">スピン<select v-model="spin"><option :value="-1">↑ + ↓</option><option :value="0">↑</option><option :value="1">↓</option></select></label>
     </div>
     <div class="buttons">
-      <button class="action" @click="kz=0">kz = 0</button>
+      <button class="action" @click="kz=0">{{reduced?'k₃':'kz'}} = 0</button>
       <button class="action" @click="offset=0">E = μ</button>
       <select aria-label="kx × ky" v-model="div"><option v-for="v in [4,6,10,16]" :key="v" :value="v">{{2*v+1}} × {{2*v+1}}</option></select>
       <button class="action" :disabled="busy" @click="refine">断面の固有値を計算</button>
@@ -144,7 +145,8 @@ defineExpose({save,download,hasGrid:computed(()=>!!grid.value)})
     <canvas v-show="grid" ref="canvas" role="img" aria-label="kx – ky" @pointermove="probe=locate?.($event.offsetX,$event.offsetY)" @pointerdown="probe=locate?.($event.offsetX,$event.offsetY)"/>
     <div v-if="grid" class="legend"><span v-if="r.p.spin"><b>● ↑</b>　<strong>● ↓</strong>　</span>{{probe}}</div>
     <p v-if="grid&&!crossing" class="hint">この断面とエネルギーでは、標本点の間に交差が見つかりません。</p>
-    <p class="hint">実線は指定エネルギーの等高線、破線は第一ブリルアンゾーンの境界です。明るい部分ほど近くに固有値があります。kz を動かすと補間表示に戻ります。</p>
+    <p v-if="reduced" class="hint">逆格子の分率座標で表示します。実線は指定エネルギーの等高線です。</p>
+    <p v-else class="hint">実線は指定エネルギーの等高線、破線は第一ブリルアンゾーンの境界です。明るい部分ほど近くに固有値があります。kz を動かすと補間表示に戻ります。</p>
     <p class="hint">粗い格子では交差を見落とす場合があります。断面の再計算では電子密度と化学ポテンシャルを固定します。磁性材料や高密度の格子では数分以上かかることがあります。</p>
   </div>
 </template>

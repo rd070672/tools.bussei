@@ -3,12 +3,14 @@ import gth from './gth.json' with { type: 'json' }
 export const bohr = .529177210903, ha = 27.211386246
 const {PI:pi, sqrt, exp, cos, sin} = Math
 const tau=2*pi
+export const elements=Object.keys(gth.PBE).sort()
 export const materials = {
   Si: ['fcc',5.431,16,0], C: ['fcc',3.567,36,0], Ge: ['fcc',5.658,20,0],
-  Al: ['fcc',4.05,16,0], Na: ['bcc',4.23,12,0],
+  Al: ['fcc',4.05,16,0], Cu:['fcc',3.615,48,0], Na: ['bcc',4.23,12,0],
   NaCl: ['fcc',5.64,24,0], MgO: ['fcc',4.212,40,0],
   Fe: ['bcc',2.866,100,2.2], Ni: ['fcc',3.524,100,.6], Co: ['fcc',3.544,100,1.6],
-  Fe4N: ['sc',3.795,60,9]
+  Fe4N: ['sc',3.795,60,9],
+  Co2MnGa:['fcc',5.77,48,4],Co2MnSi:['fcc',5.65,48,5],Fe3GeTe2:['hex',4.0129,20,10]
 }
 const lattices = {
   fcc: [[0,.5,.5],[-1,1,1],4],
@@ -16,35 +18,68 @@ const lattices = {
   sc: [[1,0,0],[1,0,0],1]
 }
 const zero=[0,0,0], half=[.5,.5,.5]
+const heusler=z=>[['Mn',zero],[z,half],['Co',[.25,.25,.25]],['Co',[-.25,-.25,-.25]]]
 const bases={
+  Co2MnGa:heusler('Ga'),Co2MnSi:heusler('Si'),
   NaCl:[['Na',zero],['Cl',half]], MgO:[['Mg',zero],['O',half]],
   Fe4N:[['Fe',zero],['Fe',[0,.5,.5]],['Fe',[.5,0,.5]],['Fe',[.5,.5,0]],['N',half]]
 }
-export function lattice(material){
+function general(type,A,sites){
+  const cross=([x,y,z],[a,b,c])=>[y*c-z*b,z*a-x*c,x*b-y*a]
+  const normals=A.map((_,i)=>cross(A[(i+1)%3],A[(i+2)%3]))
+  const volume=dot(A[0],normals[0])
+  return {type,A,B:normals.map(v=>v.map(t=>t/volume)),m:1/Math.abs(volume),sites}
+}
+export function lattice(material,structure){
+  if(structure)return general('custom',structure.A,structure.sites)
+  if(material==='Fe3GeTe2'){
+    // Mayoh et al., Table 2. Idealize the partially occupied 2c site to Fe3GeTe2.
+    const sites=[]
+    function pair(s,x,y,z){sites.push([s,[x,y,z]],[s,[-x,-y,-z]])}
+    pair('Fe',0,0,.6703);pair('Fe',0,0,.1703)
+    pair('Fe',-1/3,1/3,-.25);pair('Ge',1/3,-1/3,-.25)
+    pair('Te',-1/3,1/3,.58992);pair('Te',1/3,-1/3,.08992)
+    return general('hex',[[1,0,0],[-.5,Math.sqrt(.75),0],[0,0,16.3428/4.0129]],sites)
+  }
   const [type]=materials[material], [A,B,m]=lattices[type]
   const diamond=['Si','C','Ge'].includes(material)
   const sites=diamond ? [1,-1].map(s=>[material,half.map(t=>t*s/4)]) : bases[material]||[[material,zero]]
   return {type,A,B,m,sites}
 }
-export function cell({material,xc,a}){
-  const {type,A,B,m,sites}=lattice(material)
+const moduloZero=x=>Math.abs(x-Math.round(x))<1e-9
+export function cell({material,xc,a,structure}){
+  const {type,A,B,m,sites}=lattice(material,structure)
   const atoms=sites.map(([symbol,p])=>({symbol,p,...gth[xc][symbol]}))
   const length=a/bohr
-  return {type,A,B,length,volume:length**3/m,atoms,ne:atoms.reduce((s,x)=>s+x.q,0)}
+  const pairs=atoms.map(a=>atoms.findIndex(b=>a.symbol===b.symbol&&a.p.every((t,i)=>moduloZero(t+b.p[i]))))
+  const complex=pairs.includes(-1)
+  return {type,A,B,length,pairs,complex,volume:length**3/m,atoms,ne:atoms.reduce((s,x)=>s+x.q,0)}
 }
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
 const norm2=a=>dot(a,a)
-export function transform([d,b],v,f=1){
+export function transform(matrix,v,f=1){
+  const [d,b]=matrix
+  if(Array.isArray(d))return [0,1,2].map(i=>f*(v[0]*d[i]+v[1]*b[i]+v[2]*matrix[2][i]))
   const off=b*(v[0]+v[1]+v[2])
   return v.map(x=>f*((d-b)*x+off))
 }
 const wrap=(x,n)=>(x%n+n)%n
 const signed=(x,n)=>x>=n/2?x-n:x
-const index=([x,y,z],n)=>(wrap(x,n)*n+wrap(y,n))*n+wrap(z,n)
+export const dimensions=n=>Array.isArray(n)?n:[n,n,n]
+export const gridCount=n=>dimensions(n).reduce((a,b)=>a*b,1)
+function index([x,y,z],n){
+  const [a,b,c]=dimensions(n)
+  return (wrap(x,a)*b+wrap(y,b))*c+wrap(z,c)
+}
+export function waveIndex(i,n){
+  const [x,y,z]=dimensions(n)
+  return [signed(Math.floor(i/y/z),x),signed(Math.floor(i/z)%y,y),signed(i%z,z)]
+}
 const axes=[[1,0,0],[0,1,0],[0,0,1]]
 // Real-space operations may exchange diamond sublattices. Translations
 // affect the density, but drop out of the star of a k point.
 export function symmetry({A,B,atoms}){
+  if(Array.isArray(A[0]))return [{rows:axes,shift:zero,reciprocal:v=>v,permutation:[0,1,2]}]
   const group=[]
   for(const p of [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,1,0],[2,0,1]]){
     for(let signs=0;signs<8;signs++){
@@ -66,6 +101,11 @@ export function symmetry({A,B,atoms}){
     }
   }
   return group
+}
+// A real scalar potential in each spin channel relates k to -k even
+// without spatial inversion. This conjugation does not rotate real space.
+export function reciprocalOps(ops){
+  return ops.length===1?[...ops,{...ops[0],reciprocal:k=>k.map(t=>-t)}]:ops
 }
 function orbits(n,ops,real,offset=0){
   const seen=new Uint8Array(n**3), groups=[]
@@ -90,6 +130,7 @@ export function mesh(n,ops,shifted=false){
   })
 }
 export function symmetrizer(n,ops){
+  if(ops.length===1)return ()=>{}
   const groups=orbits(n,ops,true)
   return rho=>{
     for(const ids of groups){
@@ -99,7 +140,23 @@ export function symmetrizer(n,ops){
     }
   }
 }
-export function path({type,A},segments){
+export function path({type,A,B},segments){
+  if(Array.isArray(A[0])){
+    const hex=type==='hex'
+    const v=hex?[zero,[.5,0,0],[1/3,1/3,0],zero,[0,0,.5],[.5,0,.5],[1/3,1/3,.5],[0,0,.5]]:
+      [zero,[.5,0,0],zero,[0,.5,0],zero,[0,0,.5]]
+    const labels=hex?'ΓMKΓALHA':'Γ1Γ2Γ3'
+    const points=[]
+    let distance=0
+    for(let i=0;i<v.length-1;i++){
+      const step=v[i+1].map((t,j)=>(t-v[i][j])/segments)
+      for(let u=0;u<segments;u++){
+        points.push({k:v[i].map((t,j)=>t+u*step[j]),label:u?'':labels[i],distance})
+        distance+=sqrt(norm2(transform(B,step)))
+      }
+    }
+    return [...points,{k:v.at(-1),label:labels.at(-1),distance}]
+  }
   const vertices={
     fcc:{Γ:zero,X:[0,1,0],W:[.5,1,0],K:[.75,.75,0],L:half},
     bcc:{Γ:zero,H:[0,1,0],N:[.5,.5,0],P:half},
@@ -134,7 +191,11 @@ export function ewald({A,B,length,volume,atoms,ne}){
   const eta=3/Math.cbrt(volume)
   let e=-pi*ne**2/(2*eta**2*volume)
   for(const a of atoms)e-=a.q*a.q*eta/sqrt(pi)
-  for(let i=-7;i<=7;i++)for(let j=-7;j<=7;j++)for(let k=-7;k<=7;k++){
+  // Include all terms up to eta*r=6 and |G|/(2 eta)=6 for skew cells.
+  const bounds=Array.isArray(A[0])?A.map((v,i)=>Math.ceil(Math.max(
+    6*sqrt(norm2(B[i]))/(eta*length)+2,12*eta*length*sqrt(norm2(v))/tau))):[7,7,7]
+  const [u,v,w]=bounds
+  for(let i=-u;i<=u;i++)for(let j=-v;j<=v;j++)for(let k=-w;k<=w;k++){
     const h=[i,j,k], g2=norm2(transform(B,h,tau/length))
     let re=0,im=0
     for(const a of atoms){
@@ -151,23 +212,33 @@ export function ewald({A,B,length,volume,atoms,ne}){
 }
 export function gridSize({length,A},cut){
   // The largest reduced component of a product G-G' is bounded by 2|a_i| K / 2π.
+  if(Array.isArray(A[0])){
+    const dims=A.map(a=>[8,12,16,18,24,32,36,48,54,64,72,96,108,128].find(n=>n>4*length*sqrt(norm2(a)*cut)/tau))
+    return dims.every(Boolean)?dims:undefined
+  }
   return [8,12,16,24,32,36,48,64,72,96].find(n=>n>4*length*sqrt(norm2(A)*cut)/tau)
 }
-export function fields({atoms,volume,B,length},n){
-  const m=n**3,xyz=new Float64Array(m*3),ionic=new Float64Array(m),initial=new Float64Array(m)
+export function fields({atoms,volume,B,length,complex},n){
+  const m=gridCount(n),xyz=new Float64Array(m*3),ionic=new Float64Array(m),initial=new Float64Array(m)
+  const ionIm=complex?new Float64Array(m):null,initIm=complex?new Float64Array(m):null
   for(let i=0;i<m;i++){
-    const h=[Math.floor(i/n/n),Math.floor(i/n)%n,i%n].map(t=>signed(t,n))
+    const h=waveIndex(i,n)
     const g=transform(B,h,tau/length),g2=norm2(g)
     for(let j=0;j<3;j++)xyz[m*j+i]=g[j]
     for(const {q,r,c:[a=0,b=0,c=0,d=0],p} of atoms){
       const s=cos(tau*dot(h,p))/volume,t=g2*r*r
       const poly=a+b*(3-t)+c*(15-10*t+t*t)+d*(105-105*t+21*t*t-t**3)
-      ionic[i]+=s*exp(-t/2)*((g2?-2*tau*q/g2:tau*q*r*r)+tau**1.5*r**3*poly)
+      const local=exp(-t/2)*((g2?-2*tau*q/g2:tau*q*r*r)+tau**1.5*r**3*poly)
       const core=q>=16?8:0
-      initial[i]+=s*(core*exp(-.08*g2)+(q-core)*exp(-.45*g2))
+      const seed=core*exp(-.08*g2)+(q-core)*exp(-.45*g2)
+      ionic[i]+=s*local;initial[i]+=s*seed
+      if(complex){
+        const im=-sin(tau*dot(h,p))/volume
+        ionIm[i]+=im*local;initIm[i]+=im*seed
+      }
     }
   }
-  return {xyz,ionic,initial}
+  return {xyz,ionic,initial,ionIm,initIm}
 }
 function solid(l,[x,y,z]){
   if(l===0)return [1/sqrt(4*pi)]
@@ -179,40 +250,47 @@ function gammaHalf(i){
   for(let j=0;j<i;j++)f*=j+.5
   return f
 }
-export function basis({A,B,length,volume,atoms},k,cut,n){
-  const waves=[], bound=Math.ceil(length*sqrt(norm2(A)*cut)/tau+Math.max(...k.map(Math.abs)))
-  for(let i=-bound;i<=bound;i++)for(let j=-bound;j<=bound;j++)for(let l=-bound;l<=bound;l++){
+export function basis({A,B,length,volume,atoms,pairs,complex},k,cut,n){
+  const bound=[0,1,2].map(i=>Math.ceil(length*sqrt(norm2(Array.isArray(A[0])?A[i]:A)*cut)/tau+Math.abs(k[i])))
+  const waves=[]
+  for(let i=-bound[0];i<=bound[0];i++)for(let j=-bound[1];j<=bound[1];j++)for(let l=-bound[2];l<=bound[2];l++){
     const h=[i,j,l],q=transform(B,h.map((v,d)=>v+k[d]),tau/length)
     const g2=norm2(q)
     if(g2<=cut+1e-10)waves.push({h,q,kin:g2/2,id:index(h,n)})
   }
   waves.sort((a,b)=>a.kin-b.kin)
+  return {waves,...projectors({volume,atoms,complex,pairs},waves),indices:waves.map(w=>w.id),kin:waves.map(w=>w.kin)}
+}
+export function projectors({volume,atoms,complex,pairs},waves,onlyBeta=false){
   const size=waves.length
   // Inversion-paired sites contribute cos(G·r)cos(G'·r)+sin(G·r)sin(G'·r).
-  const paired=atoms[0].p[0]!==0
-  const centers=paired?[atoms[0]]:atoms
-  const count=centers.reduce((s,a)=>s+a.channels.reduce((v,[,h],l)=>v+(2*l+1)*h.length,0),0)*(paired?2:1)
-  const beta=new Float64Array(count*size), betaH=new Float64Array(count*size)
+  const count=atoms.reduce((s,a)=>s+a.channels.reduce((v,[,h],l)=>v+(2*l+1)*h.length,0),0)
+  const size2=complex?2*size:size
+  const beta=new Float64Array(count*size2),betaH=onlyBeta?null:new Float64Array(count*size2)
   let col=0
-  for(const {p,channels} of centers)for(const phase of paired?[cos,sin]:[cos]){
-    const factors=waves.map(w=>phase(tau*dot(w.h,p))*sqrt(paired?2:1))
+  for(const [site,{p,channels}] of atoms.entries()){
+    const paired=!complex&&pairs[site]!==site
+    const factors=waves.map(w=>{
+      const t=tau*dot(w.h,p)
+      return complex?[cos(t),-sin(t)]:[paired?sqrt(2)*(site<pairs[site]?cos(t):sin(t)):cos(t)]
+    })
     channels.forEach(([r,h],l)=>{
       if(!h.length)return
       const norm=h.map((_,j)=>(tau*r)**1.5*sqrt(2/(volume*gammaHalf(l+2*j+1))))
       waves.forEach(({q,kin},i)=>{
-        const t=2*kin*r*r, f=factors[i]*exp(-t/2)
+        const t=2*kin*r*r, f=exp(-t/2)
         const poly=[1,2*l+3-t,(2*l+3)*(2*l+5)-2*(2*l+5)*t+t*t]
         solid(l,q.map(x=>x*r)).forEach((y,m)=>{
-          const start=i+size*(col+m*h.length)
-          for(let j=0;j<h.length;j++){
-            const v=f*y*norm[j]*poly[j]
-            beta[start+j*size]=v
-            for(let u=0;u<h.length;u++)betaH[start+u*size]+=v*h[j][u]
+          for(let part=0;part<factors[i].length;part++)for(let j=0;j<h.length;j++){
+            const start=i+size*part+size2*(col+m*h.length)
+            const v=factors[i][part]*f*y*norm[j]*poly[j]
+            beta[start+j*size2]=v
+            if(betaH)for(let u=0;u<h.length;u++)betaH[start+u*size2]+=v*h[j][u]
           }
         })
       })
       col+=(2*l+1)*h.length
     })
   }
-  return {size,count,beta,betaH,indices:waves.map(w=>w.id),kin:waves.map(w=>w.kin)}
+  return {size,count,beta,betaH}
 }

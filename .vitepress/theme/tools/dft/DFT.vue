@@ -8,15 +8,41 @@ import Structure from './Structure.vue'
 import Fermi from './Fermi.vue'
 import Orbitals from './Orbitals.vue'
 const Phonons=defineAsyncComponent(()=>import('./Phonons.vue'))
-import {materials,cell} from './crystal.mjs'
+import Surface from './Surface.vue'
+import Response from './Response.vue'
+import {dimensions,elements,cell} from './crystal.mjs'
 import {defaults,plan,equilibrium} from './scf.mjs'
 import {edges,csv,densityText,problem} from './analysis.mjs'
 
 const tasks={scf:'電子状態',band:'バンド構造',volume:'格子定数の探索',phonon:'フォノン分散',compare:'LDA・PBE比較'}
-const labels={structure:'原子構造',fermi:'フェルミ面',residual:'密度残差',energy:'自由エネルギー',band:'バンド構造',fat:'軌道別バンド',dos:'状態密度',pdos:'部分状態密度（PDOS）',density:'電子密度',volume:'体積と自由エネルギー'}
-const names={Si:'Si · diamond',C:'C · diamond',Ge:'Ge · diamond',Al:'Al · fcc',Na:'Na · bcc',MgO:'MgO · NaCl',NaCl:'NaCl · NaCl',Fe:'Fe · bcc',Ni:'Ni · fcc',Co:'Co · fcc',Fe4N:'Fe₄N · cubic'}
+const labels={structure:'原子構造',fermi:'フェルミ面（2D）',surface:'フェルミ面（3D）',transport:'電子輸送',optics:'光学特性',total:'全エネルギー',residual:'密度残差',energy:'自由エネルギー',band:'バンド構造',fat:'軌道別バンド',dos:'状態密度',pdos:'部分状態密度（PDOS）',density:'電子密度',volume:'体積と自由エネルギー'}
+const names={Si:'Si · diamond',C:'C · diamond',Ge:'Ge · diamond',Al:'Al · fcc',Cu:'Cu · fcc',Na:'Na · bcc',MgO:'MgO · NaCl',NaCl:'NaCl · NaCl',Fe:'Fe · bcc',Ni:'Ni · fcc',Co:'Co · fcc',Fe4N:'Fe₄N · cubic',Fe3GeTe2:'Fe₃GeTe₂ · P6₃/mmc',Co2MnGa:'Co₂MnGa · L2₁',Co2MnSi:'Co₂MnSi · L2₁'}
 const en=ref(false)
-const plotTitles={residual:'Density residual',energy:'Free energy',band:'Band structure',dos:'Density of states',density:'Electron density',volume:'Volume and free energy'}
+const reading=ref(false),fileError=ref(''),reduce=ref(true),filename=ref('')
+const importErrors={
+  size:'1 MB 以下、展開後256原子以内、計算セル16原子以内の構造を選択してください。',
+  format:'構造を読み込めません。CIF の空間群・分率座標または POSCAR の元素行・座標を確認してください。',
+  element:'擬ポテンシャル未対応の元素',
+  occupancy:'部分占有には対応していません。全占有の規則構造を用意してください。',
+  shape:'格子の長さ・傾き、近接しすぎた原子を確認してください。'
+}
+async function readFile(event){
+  const input=event.target,file=input.files[0]
+  input.value=''
+  if(!file)return
+  reading.value=true;fileError.value=''
+  try{
+    if(file.size>1e6)throw Error('size')
+    const {fromText}=await import('./import.mjs')
+    p.value={...fromText(await file.text(),reduce.value),task:p.value.task}
+    filename.value=file.name
+    clear()
+  }catch(e){
+    const [key,symbols]=e.message.split(':')
+    fileError.value=(importErrors[key]||importErrors.format)+(key==='element'?' · '+symbols:'')
+  }finally{reading.value=false}
+}
+const plotTitles={total:'Total energy',residual:'Density residual',energy:'Free energy',band:'Band structure',dos:'Density of states',density:'Electron density',volume:'Volume and free energy'}
 const plotTitle=computed(()=>{
   const k=kind.value
   const title=k==='density'&&magnetic.value?(en.value?'Spin density':'スピン密度'):(en.value?plotTitles:labels)[k]
@@ -37,6 +63,8 @@ const p=ref(defaults()),rows=shallowRef([]),selected=ref(0),status=ref(''),error
 const live=ref([]),active=ref(null),progress=ref(null),running=ref(false)
 const axis=ref(2),position=ref(.125),magnetic=ref(false),sigma=ref(.2),kind=ref('dos'),plot=ref()
 const invalid=computed(()=>problem(p.value))
+const isResponse=computed(()=>['transport','optics'].includes(kind.value))
+const densityN=computed(()=>dimensions(result.value.n)[axis.value])
 const preview=computed(()=>invalid.value?null:plan(p.value))
 const result=computed(()=>rows.value[selected.value])
 const energyRange=ref([-8,8])
@@ -55,7 +83,7 @@ const bandLegend=computed(()=>bandDos.value.tracks.filter(t=>!t.s).map(t=>({...t
 const edge=computed(()=>result.value&&edges(result.value))
 const fit=computed(()=>p.value.task==='volume'&&rows.value.length===p.value.points?equilibrium(rows.value):null)
 const tabs=computed(()=>Object.keys(labels).filter(k=>
-  (k==='fermi'||k==='pdos')?result.value?.converged:k==='volume'?p.value.task==='volume'&&rows.value.length>1:!['band','fat'].includes(k)||result.value?.dispersion.length))
+  ['fermi','surface','transport','optics','pdos'].includes(k)?result.value?.converged:k==='volume'?p.value.task==='volume'&&rows.value.length>1:!['band','fat'].includes(k)||result.value?.dispersion.length))
 const fmt=(x,d=4)=>Number.isFinite(x)?x.toFixed(d):'—'
 function potentials(p){
   return [...new Set(cell(p).atoms.map(x=>x.symbol+' '+x.name))].join(' · ')
@@ -71,8 +99,8 @@ function clear(){
   rows.value=[];selected.value=0;live.value=[];status.value='';error.value=''
   magnetic.value=false;position.value=.125;axis.value=2;sigma.value=.2;energyRange.value=[-8,8];progress.value=null
 }
-function reset(){if(phonon.value){phonon.value.reset();return}stop();p.value=defaults();clear()}
-function materialChanged(e){p.value={...defaults(e.target.value),task:p.value.task};clear()}
+function reset(){if(reading.value)return;fileError.value='';if(phonon.value){phonon.value.reset();return}stop();p.value=defaults();clear()}
+function materialChanged(e){fileError.value='';p.value={...defaults(e.target.value),task:p.value.task};clear()}
 function selectResult(i){
   selected.value=i
   if(!tabs.value.includes(kind.value))kind.value='residual'
@@ -102,14 +130,14 @@ function start(){
       if(d.stage==='result'){
         rows.value=[...rows.value,d.result]
         selected.value=rows.value.length-1
-        kind.value=d.result.dispersion.length?'band':tabs.value.includes('volume')?'volume':d.result.converged?'dos':'residual'
+        kind.value=d.result.dispersion.length?'band':tabs.value.includes('volume')?'volume':d.result.converged?'dos':'total'
       }
       if(d.stage==='end'){
         stop()
         status.value=rows.value.every(x=>x.converged)?'計算完了':'未収束の条件があります。'
       }
     }
-    w.postMessage({...p.value})
+    w.postMessage(JSON.parse(JSON.stringify(p.value)))
   }catch{fail('wasm')}
 }
 function save(key){
@@ -135,15 +163,23 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
   <main class="tool-wrap tool-body">
     <ToolGuide @reset="reset"/>
     <div class="modes">
-      <button v-for="(title,id) in tasks" :key="id" :aria-pressed="p.task===id" :disabled="running" @click="taskChanged(id)">{{title}}</button>
+      <button v-for="(title,id) in tasks" :key="id" :aria-pressed="p.task===id" :disabled="running||reading" @click="taskChanged(id)">{{title}}</button>
     </div>
     <Phonons v-if="p.task==='phonon'" ref="phonon" :en="en" :initial="p.material"/>
     <template v-else>
     <div class="workbench">
-      <fieldset class="editor" :disabled="running" @input="clear" @change="clear">
+      <fieldset class="editor" :disabled="running||reading" @input="clear" @change="clear">
         <div class="bar"><h2>結晶と計算条件</h2></div>
+        <details class="reader" :open="!!p.structure">
+          <summary>CIF / POSCAR</summary>
+          <label><input type="checkbox" v-model="reduce" @change.stop @input.stop> 読込時に原始胞へ変換</label>
+          <input type="file" aria-label="CIF / POSCAR" @input.stop @change.stop="readFile">
+          <p class="hint">全占有の結晶を16原子まで計算できます。ファイルは端末内で処理します。</p>
+          <p class="hint">{{elements.join(' · ')}}</p>
+          <p v-if="fileError" class="problem" role="alert">{{fileError}}</p>
+        </details>
         <div class="fields">
-          <label>材料・結晶構造<select :value="p.material" @change="materialChanged"><option v-for="(name,id) in names" :key="id" :value="id">{{name}}</option></select></label>
+          <label>材料・結晶構造<select :value="p.material" @change="materialChanged"><option v-if="p.structure" value="Custom">{{filename}}</option><option v-for="(name,id) in names" :key="id" :value="id">{{name}}</option></select></label>
           <label>格子定数 a (Å)<input type="number" v-model.number="p.a" step="0.01"></label>
           <label v-if="p.task!=='compare'">交換相関汎関数<select v-model="p.xc"><option>PBE</option><option>LDA</option></select></label>
           <label>スピン<select v-model="p.spin"><option :value="false">非分極</option><option :value="true">スピン分極</option></select></label>
@@ -154,6 +190,8 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
             <label>格子定数の点数<select v-model="p.points"><option v-for="x in [5,7,9]" :key="x" :value="x">{{x}}</option></select></label>
           </template>
         </div>
+        <p v-if="p.structure" class="hint">{{filename}} · {{p.structure.original}} → {{p.structure.sites.length}} <br>格子定数 a を変えると全軸が同じ比率で伸縮します。バンド経路の 1・2・3 は各逆格子ベクトルの中点です。</p>
+        <p v-if="p.material==='Fe3GeTe2'" class="hint">Fe サイトを全占有とした理想組成です。格子定数比 c/a を固定します。スピン軌道相互作用は含みません。<br>c = {{fmt(p.a*16.3428/4.0129)}} Å</p>
         <p class="pseudo"><b>擬ポテンシャル</b><br>
           <template v-if="p.task==='compare'">{{potentials({...p,xc:'LDA'})}}<br>{{potentials({...p,xc:'PBE'})}}</template>
           <template v-else>{{potentials(p)}}</template>
@@ -175,7 +213,7 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
           <dl>
             <div><dt>原子数 / 価電子数</dt><dd>{{preview.c.atoms.length}} / {{preview.c.ne}}</dd></div>
             <div><dt>既約k点数 / バンド数</dt><dd>{{preview.points.length}} / {{preview.nb}}</dd></div>
-            <div><dt>平面波数の目安 / FFT</dt><dd>≈ {{preview.pw}} / {{preview.n}}³</dd></div>
+            <div><dt>平面波数の目安 / FFT</dt><dd>≈ {{preview.pw}} / {{dimensions(preview.n).join(' × ')}}</dd></div>
             <div><dt>計算用メモリの目安</dt><dd>≈ {{preview.mb}} MB</dd></div>
           </dl>
           <p class="hint">端末のブラウザで計算します。初期条件は試算用です。カットオフとk点分割を増やし、結果の変化を確認してください。</p>
@@ -187,15 +225,19 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
         </template>
         <p v-if="invalid||error" role="alert" class="problem">{{errors[invalid]||error}}</p>
         <div class="actions">
-          <button class="run" @click="start" :disabled="running||!!invalid">計算開始</button>
+          <button class="run" @click="start" :disabled="running||reading||!!invalid">計算開始</button>
           <button class="action" @click="stop" :disabled="!running">停止</button>
         </div>
         <p role="status" class="state">{{status}}</p>
         <template v-if="running&&active">
           <p>{{active.i+1}} / {{active.count}} · {{active.p.xc}} · {{fmt(active.p.a)}} Å</p>
           <p v-if="progress">{{progress.stage==='scf'?'SCF '+progress.it+' / '+p.iterations+' · ':''}}{{progress.stage==='scf'&&p.spin?'k × spin':'k'}} {{progress.index}} / {{progress.count}}</p>
-          <Plot v-if="live.length" kind="residual" :history="live" :title="en?plotTitles.residual:labels.residual"/>
-          <p v-if="live.length">F = {{fmt(live.at(-1).free,6)}} eV · R = {{live.at(-1).residual.toExponential(2)}}</p>
+          <Plot v-if="live.length" kind="total" :history="live" :title="en?plotTitles.total:labels.total"/>
+          <p v-if="live.length" class="energy-readout">
+            <span>SCF {{live.at(-1).it}}</span>
+            <span>E = {{fmt(live.at(-1).energy,6)}} eV</span>
+            <span v-if="live.length>1">ΔE = {{(live.at(-1).energy-live.at(-2).energy).toExponential(3)}} eV</span>
+          </p>
         </template>
         <dl v-else-if="result">
           <div class="primary"><dt>自由エネルギー F (eV)</dt><dd>{{fmt(result.step.free,6)}}</dd></div>
@@ -227,7 +269,7 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
       <div class="modes"><button v-for="id in tabs" :key="id" :aria-pressed="kind===id" @click="kind=id">{{labels[id]}}</button></div>
       <div v-if="kind==='density'" class="inline">
         <label>固定する分率座標<select v-model="axis"><option v-for="(x,i) in ['u','v','w']" :key="x" :value="i">{{x}}</option></select></label>
-        <label>断面位置<input type="range" min="0" :max="1-1/result.n" :step="1/result.n" v-model.number="position"></label>
+        <label>断面位置<input type="range" min="0" :max="1-1/densityN" :step="1/densityN" v-model.number="position"></label>
         <label v-if="p.spin">表示量<select v-model="magnetic"><option :value="false">電子密度</option><option :value="true">スピン密度</option></select></label>
       </div>
       <div v-if="['band','dos','fat','pdos'].includes(kind)" class="spectrum">
@@ -250,6 +292,8 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
       </div>
       <Structure v-if="kind==='structure'" ref="plot" :p="result.p"/>
       <Fermi v-else-if="kind==='fermi'" ref="plot" :r="result" :en="en"/>
+      <Surface v-else-if="kind==='surface'" ref="plot" :r="result"/>
+      <Response v-else-if="isResponse" ref="plot" :r="result" :kind="kind"/>
       <Orbitals v-else-if="kind==='pdos'||kind==='fat'" ref="plot" :kind="kind" :r="result" :range="energyRange" :sigma="sigma"/>
       <Plot v-else ref="plot" :kind="kind" :r="result" :rows="rows" :history="result.history" :graph="kind==='dos'?totalDos:null"
         :side="kind==='band'?bandDos:null" :legend="kind==='band'?bandLegend:null" :range="kind==='band'?energyRange:null"
@@ -259,7 +303,9 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
       <p class="hint" v-if="kind==='band'||kind==='fat'">max ‖Hψ − εψ‖ = {{result.pathError.toExponential(2)}} eV</p>
       <h3>図・数値・計算条件を保存</h3>
       <div class="actions">
-        <button v-if="kind!=='fermi'||plot?.hasGrid" class="action" @click="plot.save()">表示図 PNG</button>
+        <button v-if="kind==='fermi'?plot?.hasGrid:kind==='surface'?plot?.hasSurface:isResponse?plot?.ready:true" class="action" @click="plot.save()">表示図 PNG</button>
+        <button v-if="kind==='surface'&&plot?.hasSurface" class="action" @click="plot.save(true)">3D 等値面 CSV</button>
+        <button v-if="isResponse&&plot?.ready" class="action" @click="plot.download()">{{labels[kind]}} CSV</button>
         <button v-if="kind==='fermi'&&plot?.hasGrid" class="action" @click="plot.download()">断面 CSV</button>
         <template v-if="kind==='pdos'||kind==='fat'">
           <button class="action" @click="plot.download(false)">PDOS CSV</button>
@@ -293,10 +339,17 @@ label input,label select{margin:5px 0 1px}
 .pseudo{font-size:14px;color:var(--muted);background:var(--vp-c-bg-soft);padding:12px 16px;border-radius:9px;margin:16px 0}
 .state,.fit{color:var(--accent);font-weight:600}
 .warning{font-size:14px;line-height:1.8;border-left:3px solid var(--vp-c-warning-1);background:var(--vp-c-warning-soft);padding:9px 12px;margin:15px 0}
+.energy-readout{display:flex;gap:5px 16px;flex-wrap:wrap;font-variant-numeric:tabular-nums;font-size:14px}
+.energy-readout span{white-space:nowrap}
 .answers dl{margin:12px 0}
 .answers dd{font-size:17px}
 .results{padding:24px;border:1px solid var(--line);border-radius:15px;margin-top:22px;min-width:0}
 .inline label{min-width:110px}
+.reader{margin:12px 0;min-width:0;overflow-wrap:anywhere}
+.reader summary{cursor:pointer;color:var(--accent);font-weight:600}
+.reader label{display:flex;align-items:center;gap:6px;margin:8px 0}
+.reader input[type=checkbox]{width:auto}
+.reader input[type=file]{max-width:100%;padding:6px}
 .bounds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5%;font-variant-numeric:tabular-nums}
 .bounds label span{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap}
 .bounds output{color:var(--accent);font-weight:600}

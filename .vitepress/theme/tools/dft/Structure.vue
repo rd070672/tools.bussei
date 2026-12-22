@@ -4,7 +4,7 @@ import {geometry} from './geometry.mjs'
 const props=defineProps({p:Object})
 const canvas=ref(),primitive=ref(false),links=ref(true),labels=ref(false)
 const shape=computed(()=>geometry(props.p,primitive.value))
-const colors={Si:'#4673cf',Ge:'#507d86',C:'#46516b',Na:'#7958d8',Cl:'#239b74',Mg:'#2187b9',O:'#d74456',Fe:'#c45c37',N:'#3168dc',Al:'#7085a4',Ni:'#148684',Co:'#684cb6'}
+const colors={Cu:'#bd6936',Mn:'#b16593',Ga:'#28819c',Te:'#bf923a',Si:'#4673cf',Ge:'#507d86',C:'#46516b',Na:'#7958d8',Cl:'#239b74',Mg:'#2187b9',O:'#d74456',Fe:'#c45c37',N:'#3168dc',Al:'#7085a4',Ni:'#148684',Co:'#684cb6'}
 let az=-.62,el=.44,drag,resize,theme
 function release(){drag=null}
 const elements=computed(()=>[...new Set(shape.value.sites.map(x=>x.symbol))])
@@ -51,7 +51,7 @@ function draw(){
   ctx.lineCap='round';ctx.textAlign='center'
   for(const {a:[x,y],b,atom,wire} of strokes.sort((a,b)=>depth(a)-depth(b))){
     if(atom){
-      const color=colors[atom.symbol]
+      const color=colors[atom.symbol]||'hsl('+(elements.value.indexOf(atom.symbol)*137%360)+' 48% 46%)'
       const g=ctx.createRadialGradient(x-radius*.34,y-radius*.42,0,x,y,radius)
       g.addColorStop(0,'#ffffff');g.addColorStop(.46,color);g.addColorStop(1,'#1c3042')
       ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill()
@@ -91,8 +91,8 @@ defineExpose({save})
 <template>
   <div class="crystal">
     <div class="buttons">
-      <button class="action" :aria-pressed="!primitive" @click="primitive=false">慣用胞</button>
-      <button class="action" :aria-pressed="primitive" @click="primitive=true">基本胞</button>
+      <button v-if="!p.structure&&p.material!=='Fe3GeTe2'" class="action" :aria-pressed="!primitive" @click="primitive=false">慣用胞</button>
+      <button v-if="!p.structure&&p.material!=='Fe3GeTe2'" class="action" :aria-pressed="primitive" @click="primitive=true">基本胞</button>
       <button class="action" @click="view()">視点を戻す</button>
       <button class="action" @click="view(0,Math.PI/2)">[001]</button>
       <button class="action" @click="view(-3*Math.PI/4,Math.asin(1/Math.sqrt(3)))">[111]</button>
@@ -101,7 +101,7 @@ defineExpose({save})
     </div>
     <canvas ref="canvas" role="img" :aria-label="p.material+' · '+p.a+' Å'" @pointerdown="down" @pointermove="move" @lostpointercapture="release"/>
     <div class="legend">
-      <span v-for="e in elements" :key="e"><i :style="{background:colors[e]}"/>{{e}}</span>
+      <span v-for="e in elements" :key="e"><i :style="{background:colors[e]||'hsl('+(elements.indexOf(e)*137%360)+' 48% 46%)'}"/>{{e}}</span>
       <span>原子数　{{shape.count}}</span>
     </div>
     <p class="hint">ドラッグで回転します。表示では最初の原子をセルの頂点に置いています。境界の原子は隣のセルとの共有分を差し引いて数えます。近接線は表示範囲内の最短距離の原子対を結びます。</p>

@@ -1,8 +1,8 @@
-import {materials,cell} from './crystal.mjs'
+import {materials,cell,dimensions,gridCount} from './crystal.mjs'
 import {plan,series} from './scf.mjs'
 
 export function problem(p){
-  const [,a]=materials[p.material]
+  const a=p.structure?.a??materials[p.material]?.[1]
   const integer=(v,l,h)=>Number.isInteger(v)&&v>=l&&v<=h
   if(!(p.a>=a*.75&&p.a<=a*1.25))return 'a'
   if(!(integer(p.cut,8,160)&&integer(p.mesh,1,8)&&integer(p.bands,2,12)&&
@@ -34,15 +34,16 @@ export function dos(r,sigma){
 // Density is stored on a primitive fractional grid. Rows in the plot have
 // increasing fractional coordinate from the bottom upwards.
 export function slice(r,axis,fraction,spin){
-  const {n,density}=r,m=n**3,plane=Math.round(fraction*n)%n
-  const px=new Float64Array(n*n)
-  for(let x=0;x<n;x++)for(let y=0;y<n;y++){
+  const {density}=r,m=gridCount(r.n),dims=dimensions(r.n),n=dims[axis],plane=Math.round(fraction*n)%n
+  const [nx,ny]=dims.filter((_,i)=>i!==axis)
+  const px=new Float64Array(nx*ny)
+  for(let x=0;x<nx;x++)for(let y=0;y<ny;y++){
     const pos=[x,y]
     pos.splice(axis,0,plane)
-    const [a,b,c]=pos,i=(a*n+b)*n+c
-    px[y*n+x]=density[i]+(spin?-1:1)*(density[m+i]??0)
+    const [a,b,c]=pos,i=(a*dims[1]+b)*dims[2]+c
+    px[y*nx+x]=density[i]+(spin?-1:1)*(density[m+i]??0)
   }
-  return {px,plane,axes:'uvw'.replace('uvw'[axis],'')}
+  return {px,plane,n,nx,ny,axes:'uvw'.replace('uvw'[axis],'')}
 }
 export function edges(r){
   if(r.p.spin||r.ne%2)return null
@@ -61,11 +62,11 @@ export function csv(kind,r,rows,sigma){
   }
 }
 export function densityText(r){
-  const {n,density:d}=r,m=n**3
+  const {n,density:d}=r,m=gridCount(n),[x,y,z]=dimensions(n)
   const lines=['u,v,w,density_per_A3,spin_per_A3']
   for(let i=0;i<m;i++){
     const down=d[i+m]??0
-    lines.push([Math.floor(i/n/n)/n,Math.floor(i/n)%n/n,(i%n)/n,d[i]+down,r.p.spin?d[i]-down:0].join(','))
+    lines.push([Math.floor(i/y/z)/x,Math.floor(i/z)%y/y,(i%z)/z,d[i]+down,r.p.spin?d[i]-down:0].join(','))
   }
   return lines.join('\n')
 }

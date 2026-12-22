@@ -13,13 +13,13 @@ test('Weights of shared atoms and nearest neighbors of conventional and primitiv
     const p=defaults(m),c=cell(p)
     for(const primitive of [true,false]){
       const g=geometry(p,primitive)
-      const mult=primitive?1:{fcc:4,bcc:2,sc:1}[c.type]
+      const mult=primitive?1:{fcc:4,bcc:2,sc:1,hex:1}[c.type]
       for(const symbol of new Set(c.atoms.map(a=>a.symbol))){
         close(g.sites.filter(t=>t.symbol===symbol).reduce((s,t)=>s+t.weight,0),c.atoms.filter(t=>t.symbol===symbol).length*mult)
       }
       assert.ok(g.sites.every(t=>t.frac.every(x=>x>=0&&x<=1)))
       assert.equal(g.lines.length,12)
-      const distance=['Si','C','Ge'].includes(m)?Math.sqrt(3)/4:c.type==='bcc'?Math.sqrt(3)/2:c.atoms.length===1?Math.SQRT1_2:.5
+      const distance=c.type==='hex'?1/Math.sqrt(3):['Si','C','Ge','Co2MnGa','Co2MnSi'].includes(m)?Math.sqrt(3)/4:c.type==='bcc'?Math.sqrt(3)/2:c.atoms.length===1?Math.SQRT1_2:.5
       close(g.bonds[0].length,distance)
     }
   }

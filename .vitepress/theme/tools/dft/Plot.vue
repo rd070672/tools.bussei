@@ -33,17 +33,17 @@ function draw(){
   ctx.fillText(props.title,8,18,W-16-((kind==='band'||kind==='dos')&&r.p.spin?58:0))
   readout.value=''
   if(kind==='density'){
-    const {px,plane,axes}=slice(r,props.axis,props.position,props.magnetic)
-    const n=r.n,side=Math.min(W-43,H-108),L=(W-side)/2,T=38
+    const {px,plane,axes,n,nx,ny}=slice(r,props.axis,props.position,props.magnetic)
+    const side=Math.min(W-43,H-108),L=(W-side)/2,T=38
     const max=Math.max(1e-15,...px.map(Math.abs))
     const color=t=>{
       const u=Math.sqrt(Math.abs(t))
       const rgb=props.magnetic?(t<0?[41,87,193]:[202,51,21]):u<.5?[18,23+335*u,70+225*u]:[18+454*(u-.5),191+90*(u-.5),183-236*(u-.5)]
       return 'rgb('+rgb.map(x=>props.magnetic?245+(x-245)*u:x).join(',')+')'
     }
-    for(let i=0;i<n*n;i++){
+    for(let i=0;i<nx*ny;i++){
       ctx.fillStyle=color(px[i]/max)
-      ctx.fillRect(L+(i%n)*side/n,T+(n-1-Math.floor(i/n))*side/n,side/n+.4,side/n+.4)
+      ctx.fillRect(L+(i%nx)*side/nx,T+(ny-1-Math.floor(i/nx))*side/ny,side/nx+.4,side/ny+.4)
     }
     text(axes[0]+' →',W/2,T+side+17)
     text(axes[1]+' ↑',L-3,T+side/2,'right')
@@ -56,8 +56,8 @@ function draw(){
     text('e/Å³',W/2,H-6)
     text(fmt(max),L+side,H-6,'right')
     probe=(x,y)=>{
-      const a=Math.floor((x-L)/side*n),b=n-1-Math.floor((y-T)/side*n)
-      return a<0||b<0||a>=n||b>=n?'':axes[0]+' = '+fmt(a/n)+'　'+axes[1]+' = '+fmt(b/n)+'　'+fmt(px[b*n+a])+' e/Å³'
+      const a=Math.floor((x-L)/side*nx),b=ny-1-Math.floor((y-T)/side*ny)
+      return a<0||b<0||a>=nx||b>=ny?'':axes[0]+' = '+fmt(a/nx)+'　'+axes[1]+' = '+fmt(b/ny)+'　'+fmt(px[b*nx+a])+' e/Å³'
     }
     return
   }
@@ -83,12 +83,12 @@ function draw(){
     tracks=[{s:0,points:rows.map(x=>[x.volume,x.step.free-min])}]
     xlabel='V (Å³)';ylabel='ΔF (eV)'
   }else{
-    const residual=kind==='residual'
+    const residual=kind==='residual',total=kind==='total'
     const min=Math.min(...history.map(x=>x.free))
-    tracks=[{s:0,points:history.map(x=>[x.it,residual?Math.log10(Math.max(1e-15,x.residual)):x.free-min])}]
-    xlabel='SCF';ylabel=residual?'log₁₀ R':'ΔF (eV)'
+    tracks=[{s:0,points:history.map(x=>[x.it,total?x.energy:residual?Math.log10(Math.max(1e-15,x.residual)):x.free-min])}]
+    xlabel='SCF';ylabel=total?'E (eV/cell)':residual?'log₁₀ R':'ΔF (eV)'
   }
-  const L=W<460?43:61,end=W-(side?12:24),T=50,B=H-42,U=tracks.flatMap(t=>t.points)
+  const L=kind==='total'?Math.min(102,W*.32):W<460?43:61,end=W-(side?12:24),T=50,B=H-42,U=tracks.flatMap(t=>t.points)
   const D=end-Math.max(64,(end-L)*.27),R=side?D-(W<460?10:18):end
   const xs=U.map(x=>x[0]),ys=U.map(x=>x[1])
   const lo=Math.min(...xs),hi=Math.max(...xs)===lo?lo+1:Math.max(...xs)
@@ -105,12 +105,14 @@ function draw(){
   const X=x=>L+(x-lo)/(hi-lo)*(R-L),Y=y=>B-(B-T)*(y-min+pad)/(max-min+2*pad)
   const tick=(v,span)=>span<1?Number(v.toFixed(3)):fmt(v)
   text(ylabel,9,T-11,'left')
+  const energyDigits=min===max?6:Math.max(2,Math.min(9,Math.ceil(-Math.log10((max-min)/4))+1))
   for(let i=0;i<=4;i++){
     const v=min+(max-min)*i/4
-    segment(L,Y(v),R,Y(v));text(range?tick(v,max-min):fmt(v),L-6,Y(v)+4,'right')
+    segment(L,Y(v),R,Y(v));text(kind==='total'?v.toFixed(energyDigits):range?tick(v,max-min):fmt(v),L-6,Y(v)+4,'right')
     if(side)segment(D,Y(v),end,Y(v))
     if(min===max)break
   }
+  if(xlabel==='SCF'&&history.length===1)xticks.push([lo,lo])
   if(!xticks.length){
     for(let i=0;i<=4;i++){
       const t=lo+i*(hi-lo)/4
@@ -156,7 +158,7 @@ function draw(){
         }
       }
     }
-    if(['volume','residual','energy'].includes(kind))for(const [x,y] of points){
+    if(['volume','residual','energy','total'].includes(kind))for(const [x,y] of points){
       ctx.beginPath();ctx.arc(X(x),Y(y),3,0,Math.PI*2);ctx.fill()
     }
   }
@@ -222,7 +224,7 @@ function draw(){
           label=prefix+(xlabel||'k')+' = '+fmt(a)+'　'+ylabel+' = '+fmt(b)+(w===undefined?'':'　'+fmt(w*100)+'%')
           continue
         }
-        best=d;label=(kind==='phonon'?'':tracks.some(t=>t.s===1)?(s?'↓ ':'↑ '):'')+(xlabel||(kind==='phonon'?'q':'k'))+' = '+fmt(a)+'　'+ylabel+' = '+fmt(b)
+        best=d;label=(kind==='phonon'?'':tracks.some(t=>t.s===1)?(s?'↓ ':'↑ '):'')+(xlabel||(kind==='phonon'?'q':'k'))+' = '+fmt(a)+'　'+ylabel+' = '+(kind==='total'?b.toFixed(6):fmt(b))
       }
     }
     return label

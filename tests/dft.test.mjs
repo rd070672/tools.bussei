@@ -52,11 +52,11 @@ test('Every preset has two compatible pseudopotential sets and normalized stars'
     const p={...defaults(material),xc}
     assert.equal(problem(p),'')
     const {c,n}=plan(p),ops=symmetry(c)
-    assert.equal(ops.length,48)
+    assert.equal(ops.length,c.type==='hex'?1:48)
     assert.ok(c.atoms.every(x=>x.name.startsWith(xc==='LDA'?'GTH-PADE':'GTH-PBE')))
     for(const k of [2,3,4,6])close(mesh(k,ops).reduce((x,t)=>x+t.weight,0),1)
-    assert.ok(ops.every(o=>o.shift.every(t=>Number.isInteger(t*n))))
-    assert.equal(path(c,4).length,21)
+    assert.ok(ops.every(o=>o.shift.every((t,i)=>Number.isInteger(t*(Array.isArray(n)?n[i]:n)))))
+    assert.equal(path(c,4).length,c.type==='hex'?29:21)
   }
   const nitride={...defaults('Fe4N'),mesh:2,shift:true}
   assert.deepEqual(plan(nitride).points,[{k:[.25,.25,.25],weight:1}])

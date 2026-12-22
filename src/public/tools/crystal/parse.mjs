@@ -14,7 +14,7 @@ function tokens(text) {
     for(const match of line.matchAll(re)){
       if(match[0].startsWith('#'))break
       const v=match[1]??match[2]??match[0]
-      const key=match[1]!=null||match[2]!=null?'':v.toLowerCase().replaceAll('.','_')
+      const key=match[1]!=null||match[2]!=null?'':v.startsWith('_')?v.toLowerCase().replaceAll('.','_'):v.toLowerCase()
       if(key.startsWith('data_')&&out.some(t=>t.key.startsWith('data_')))throw Error('複数ブロックの CIF は1構造ずつ読み込んでください。')
       out.push({v,key})
       if(out.length>400000)throw Error('CIF のデータ項目が多すぎます。')

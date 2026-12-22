@@ -1,4 +1,4 @@
-import {bohr, transform} from './crystal.mjs'
+import {bohr, transform,waveIndex} from './crystal.mjs'
 
 // Real harmonics in conventional Cartesian axes. The extra components used
 // internally are cyclic permutations of the eg pair, needed for star averages.
@@ -8,10 +8,14 @@ export function siteOptions(material,c){
   const all=c.atoms.map((_,i)=>i)
   const result=[{label:material,ids:all}]
   if(material==='Fe4N')result.push({label:'Fe',ids:[0,1,2,3]},{label:'Fe II × 3',ids:[1,2,3]})
+  if(material!=='Fe4N')for(const label of new Set(c.atoms.map(a=>a.symbol))){
+    const ids=all.filter(i=>c.atoms[i].symbol===label)
+    if(ids.length>1&&ids.length<all.length)result.push({label,ids})
+  }
   if(all.length>1)for(const i of all){
     let label=c.atoms[i].symbol
     if(material==='Fe4N'&&i<4)label=['Fe I','Fe II (100)','Fe II (010)','Fe II (001)'][i]
-    else if(material!=='Fe4N'&&c.atoms[0].symbol===c.atoms[1].symbol)label+=' '+(i+1)
+    else if(material!=='Fe4N'&&c.atoms.filter(a=>a.symbol===label).length>1)label+=' '+(i+1)
     result.push({label,ids:[i]})
   }
   return result
@@ -69,7 +73,7 @@ function harmonics([x,y,z]){
 // signed permutations preserve squared Cartesian components up to permutations.
 // Squaring each rotated eg pair before averaging retains its cross terms.
 function maps(c,ops){
-  if(!ops)return [{sites:c.atoms.map((_,i)=>i),indices:channels.map((_,i)=>i)}]
+  if(!ops||ops.length===1)return [{sites:c.atoms.map((_,i)=>i),indices:channels.map((_,i)=>i)}]
   return ops.map(({rows,shift,permutation:p})=>{
     const sites=c.atoms.map(a=>{
       const v=shift.map((s,i)=>s+rows.reduce((sum,row,j)=>sum+row[i]*a.p[j],0))
@@ -90,7 +94,7 @@ export function projector(c,cut,ops){
     const sites=c.atoms.map(({p})=>({p,re:new Float64Array(size),im:new Float64Array(size),complex:false}))
     for(let j=0;j<size;j++){
       const id=indices[j]
-      const h=[Math.floor(id/n/n),Math.floor(id/n)%n,id%n].map(t=>t>=n/2?t-n:t)
+      const h=waveIndex(id,n)
       const q=transform(c.B,h.map((t,i)=>t+k[i]),2*Math.PI/c.length)
       const length=Math.hypot(...q), y=harmonics(q.map(x=>x/(length||1)))
       for(const s of sites){
@@ -110,8 +114,10 @@ export function projector(c,cut,ops){
       sites.forEach((s,i)=>{
         const norm=new Float64Array(components)
         for(let j=0;j<size;j++){
-          re[j]=states[band*size+j]*s.re[j]
-          im[j]=states[band*size+j]*s.im[j]
+          const at=band*size*(c.complex?2:1)+j
+          const a=states[at],b=c.complex?states[at+size]:0
+          re[j]=a*s.re[j]-b*s.im[j]
+          im[j]=a*s.im[j]+b*s.re[j]
         }
         for(let t=0;t<grid.length;t++){
           const f=radial[t],scale=4*Math.PI*grid[t].weight/c.volume
@@ -119,7 +125,7 @@ export function projector(c,cut,ops){
             let a=0,b=0
             const at=m*size
             for(let j=0;j<size;j++)a+=f[at+j]*re[j]
-            if(s.complex)for(let j=0;j<size;j++)b+=f[at+j]*im[j]
+            if(c.complex||s.complex)for(let j=0;j<size;j++)b+=f[at+j]*im[j]
             norm[m]+=scale*(a*a+b*b)
           }
         }

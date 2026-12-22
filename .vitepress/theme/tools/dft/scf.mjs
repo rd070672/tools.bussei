@@ -1,20 +1,21 @@
-import {cell,materials,symmetry,mesh,symmetrizer,path,gridSize,fields,ewald,basis,ha,bohr} from './crystal.mjs'
+import {cell,materials,gridCount,dimensions,symmetry,reciprocalOps,mesh,symmetrizer,path,gridSize,fields,ewald,basis,ha,bohr} from './crystal.mjs'
 
+import {velocity} from './response.mjs'
 import {projector,siteOptions} from './projection.mjs'
 
 export function defaults(material='Si'){
   const [,a,cut,moment]=materials[material]
-  const large=material==='Fe4N'
+  const large=moment>=4,layered=material==='Fe3GeTe2'
   return {material,a,cut,spin:!!moment,moment,xc:'PBE',mesh:large?1:moment?3:4,shift:false,
-    bands:large?9:4,smear:large ? .15 : moment ? .2 : .05,
-    mix:large ? .28 : moment ? .35 : .5,iterations:moment?55:32,tolerance:1e-4,segments:4,task:'scf',range:5,points:5}
+    bands:layered?12:large?9:4,smear:layered||material==='Cu' ? .12 : large ? .15 : moment ? .2 : .05,
+    mix:large ? .28 : moment ? .35 : .5,iterations:layered?80:moment?55:32,tolerance:1e-4,segments:4,task:'scf',range:5,points:5}
 }
 export function plan(p){
-  const c=cell(p),ops=symmetry(c),points=mesh(p.mesh,ops,c.type==='sc'&&p.shift&&p.mesh%2===0),spin=p.spin?2:1
+  const c=cell(p),ops=symmetry(c),points=mesh(p.mesh,reciprocalOps(ops),c.type==='sc'&&p.shift&&p.mesh%2===0),spin=p.spin?2:1
   const n=gridSize(c,p.cut),nb=Math.ceil((c.ne+(p.spin?Math.abs(p.moment):0))/2)+p.bands
   const pw=Math.ceil(c.volume*p.cut**1.5/(6*Math.PI**2))
   const proj=c.atoms.reduce((s,a)=>s+a.channels.reduce((t,[,h],l)=>t+h.length*(2*l+1),0),0)
-  const bytes=8*((20+24*spin)*n**3+pw*((2*proj+spin*nb)*points.length+10*nb))
+  const bytes=n?8*((22+24*spin)*gridCount(n)+(c.complex?2:1)*(pw*((2*proj+spin*nb)*points.length+10*(nb+2))+48*(nb+2)**2)):Infinity
   return {c,ops,points,n,nb,spin,pw,mb:Math.ceil(bytes/1e6)}
 }
 function normalize(a,total){
@@ -81,20 +82,22 @@ export function occupations(levels,ne,smear){
   return {mu,entropy,sum,moment,err,tail}
 }
 export function calculate(wasm,p,emit=()=>{},fixed=null){
-  if(!materials[p.material]||!['LDA','PBE'].includes(p.xc))throw Error('input')
+  if((!materials[p.material]&&!p.structure)||!['LDA','PBE'].includes(p.xc))throw Error('input')
   const {c,n,spin,ops,points,nb,pw,mb}=plan(p)
   if(!n||mb>300)throw Error('memory')
   if(pw<nb*1.4)throw Error('basis')
   const w=new WebAssembly.Instance(wasm,{env:Math}).exports
   w.reset()
+  const solve=c.complex?w.solveZ:w.solve,parts=c.complex?2:1
   // A memory.grow detaches all previous typed-array views.
   const view=(ptr,len)=>new Float64Array(w.memory.buffer,ptr,len)
   function put(a){const ptr=w.buffer(a.length);view(ptr,a.length).set(a);return ptr}
-  const m=n**3,total=c.ne*m/c.volume, mix=mixer(), sym=symmetrizer(n,ops)
-  const {xyz,ionic,initial}=fields(c,n)
+  const m=gridCount(n),total=c.ne*m/c.volume, mix=mixer(), sym=symmetrizer(n,ops)
+  const {xyz,ionic,initial,ionIm,initIm}=fields(c,n)
   const input=w.buffer(m*spin),output=w.buffer(m*spin),stats=w.buffer(2),init=put(initial)
-  w.grid(n,c.volume,spin,put(xyz),put(ionic),input,output)
-  w.realSpace(init)
+  const [nx,ny,nz]=dimensions(n)
+  w.grid(nx,c.volume,spin,put(xyz),put(ionic),input,output,ny,nz,ionIm?put(ionIm):0)
+  w.realSpace(init,initIm?put(initIm):0)
   for(let s=0;s<spin;s++){
     const a=view(input,m*spin).subarray(m*s,(s+1)*m)
     a.set(view(init,m));sym(a)
@@ -107,19 +110,20 @@ export function calculate(wasm,p,emit=()=>{},fixed=null){
   }
   const nuclei=ewald(c)
   function blocks({k,weight},bands=nb){
-    const {size,count,indices,kin,beta,betaH}=basis(c,k,p.cut,n)
+    const {size,count,indices,kin,beta,betaH,waves}=basis(c,k,p.cut,n)
     if(size<bands+1)throw Error('basis')
     const ids=w.buffer(Math.ceil(size/2))
     new Int32Array(w.memory.buffer,ids,size).set(indices)
     const common=[size,bands,count,ids,put(kin),put(beta),put(betaH)]
     return Array.from({length:spin},(_,s)=>{
       const eig=w.buffer(bands),err=w.buffer(bands),occ=w.buffer(bands)
-      const states=w.buffer(size*bands),ptr=w.create(...common,states,eig,err)
-      return {s,ptr,eig,err,occ,k,weight,size,states,indices}
+      const states=w.buffer(parts*size*bands),ptr=w.create(...common,states,eig,err)
+      return {s,ptr,eig,err,occ,k,weight,size,states,indices,waves,D:common[6],count}
     })
   }
   function eigenvalues(route){
     const result={pathError:0,dispersion:[]}
+    if(fixed?.response)Object.assign(result,{levels:[],transitions:[],volumeBohr:c.volume,volume:c.volume*bohr**3})
     w.potential(+(p.xc==='PBE'),stats)
     const cache=new Map(),local=fixed?null:projector(c,p.cut)
     for(const [j,x] of route.entries()){
@@ -129,12 +133,19 @@ export function calculate(wasm,p,emit=()=>{},fixed=null){
         const saved=w.mark()
         const weights=[]
         const energies=blocks(x,nb+2).map(b=>{
-          if(w.solve(b.ptr,b.s,1,1e-5,50)<0)throw Error('numeric')
+          if(solve(b.ptr,b.s,1,1e-5,50)<0)throw Error('numeric')
           const err=Math.max(...view(b.err,nb))*ha
           if(!Number.isFinite(err))throw Error('numeric')
           result.pathError=Math.max(result.pathError,err)
-          if(local)weights.push(local.project(b.k,b.indices,n,view(b.states,b.size*nb),nb))
-          return Array.from(view(b.eig,nb),e=>e*ha)
+          if(local)weights.push(local.project(b.k,b.indices,n,view(b.states,parts*b.size*nb),nb))
+          const values=Array.from(view(b.eig,nb),e=>e*ha)
+          if(fixed?.response){
+            const levels=values.map(e=>({e,w:2*b.weight/spin,occ:1/(1+Math.exp((e-fixed.mu)/p.smear))}))
+            velocity(c,b.waves,view(b.D,b.count*parts*b.size),view(b.states,parts*b.size*nb),
+              levels,result.transitions)
+            result.levels.push(...levels)
+          }
+          return values
         })
         cache.set(key,{energies,weights})
         w.rewindTo(saved)
@@ -153,7 +164,7 @@ export function calculate(wasm,p,emit=()=>{},fixed=null){
     levels=[]
     for(const [j,b] of jobs.entries()){
       emit({stage:'scf',it,index:j+1,count:jobs.length})
-      if(w.solve(b.ptr,b.s,+(it===1),tol,it===1?30:12)<0)throw Error('numeric')
+      if(solve(b.ptr,b.s,+(it===1),tol,it===1?30:12)<0)throw Error('numeric')
       for(let i=0;i<nb;i++)levels.push({k:b.k,s:b.s,band:i+1,w:2*b.weight/spin,
         e:view(b.eig,nb)[i]*ha,err:view(b.err,nb)[i]*ha,last:i===nb-1})
     }
@@ -165,7 +176,7 @@ export function calculate(wasm,p,emit=()=>{},fixed=null){
         const x=levels[j*nb+i]
         f[i]=x.occ*x.w
       }
-      w.density(b.ptr,b.s,b.occ)
+      w.density(b.ptr,b.s,b.occ,+c.complex)
     })
     const rho=view(output,spin*m)
     for(let i=0;i<spin;i++)sym(rho.subarray(i*m,(i+1)*m))
@@ -186,9 +197,13 @@ export function calculate(wasm,p,emit=()=>{},fixed=null){
     const local=projector(c,p.cut,ops)
     result.sites=siteOptions(p.material,c)
     result.radius=local.radius
+    result.transitions=[]
+    result.volumeBohr=c.volume
     jobs.forEach((b,j)=>{
-      const weights=local.project(b.k,b.indices,n,view(b.states,b.size*nb),nb)
+      const weights=local.project(b.k,b.indices,n,view(b.states,parts*b.size*nb),nb)
       weights.forEach((w,i)=>levels[j*nb+i].weights=w)
+      velocity(c,b.waves,view(b.D,b.count*parts*b.size),view(b.states,parts*b.size*nb),
+        levels.slice(j*nb,(j+1)*nb),result.transitions)
     })
   }
   if(p.task==='band'&&converged){
