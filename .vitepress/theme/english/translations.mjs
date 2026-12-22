@@ -1,4 +1,7 @@
 export default {
+ "GSAS-II の装置関数の教材": "GSAS-II instrument profile tutorial",
+ "Cui ほかの論文": "the paper by Cui et al.",
+ "AutoFP の実測ファイル・構造モデル": "AutoFP measurements and structural models",
  "点": "points",
  "残差変化が微小": "Small change",
  "線形項のみ": "Linear fit",
