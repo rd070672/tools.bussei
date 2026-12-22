@@ -1,4 +1,6 @@
 export default {
+ "Fe₄N の磁気モーメントは、粗いk点分割では配置によって大きく変わります。": "On coarse meshes the Fe₄N moment is highly sensitive to k-point placement.",
+ "収束表示は電子密度の反復に対する判定です。": "Convergence refers to the self-consistent density iterations.",
  "GTH 擬ポテンシャル": "GTH pseudopotentials",
  "CP2K の GTH_POTENTIALS": "CP2K GTH_POTENTIALS",
  "Γ 点のみの試算です。": "This is a Γ-only preview.",
