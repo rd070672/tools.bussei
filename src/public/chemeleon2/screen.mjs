@@ -69,7 +69,7 @@ export function proposals(screen,options){
   const rng=random(seed)
   const {ratios,elements}=screen.meta
   const pool=allowed.filter(z=>elements[z-1]>0)
-  const min=Math.max(required.length,pool.length>1?2:1)
+  const min=Math.max(required.length,pool.length>1&&maximum>1?2:1)
   const patterns=ratios.filter(([r])=>r.length>=min&&r.length<=pool.length&&r.reduce((a,b)=>a+b)<=maximum)
   if(!patterns.length||!required.every(z=>pool.includes(z)))return []
   function weighted(items,weight){
@@ -92,7 +92,7 @@ export function proposals(screen,options){
     const hash=atom.join(',')
     if(choices.has(hash))continue
     const prediction=screen.composition(composition(atom))
-    choices.set(hash,{atom,prediction,score:difference(prediction,targets)})
+    choices.set(hash,{atom,score:difference(prediction,targets)})
   }
   return [...choices.values()].sort((a,b)=>a.score-b.score).slice(0,count)
 }

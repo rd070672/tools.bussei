@@ -117,10 +117,10 @@ export function relax(p,evaluate){
   if(plan.isotropic||!limit||!['full','ions'].includes(plan.mode))throw Error('input')
   const x=variables.map(v=>v.value)
   const report={...plan,initial:cellMetrics(p),scans:[],calls:0,reason:'',final:x}
-  function run(q,axis,round){
+  function run(q,axis,round,retainBelow=Infinity){
     const candidate=withCoordinates(p,q)
     checkGeometry(candidate)
-    return evaluate(candidate,{i:report.calls++,count:limit,axis,round})
+    return evaluate(candidate,{i:report.calls++,count:limit,axis,round},retainBelow)
   }
   let best=run(x,'',1)
   const done=reason=>({result:best,report:{...report,reason,geometry:cellMetrics(best.p)}})
@@ -136,7 +136,7 @@ export function relax(p,evaluate){
       const initial=best
       function sample(t){
         const q=[...x];q[j]=t
-        const r=t===center?initial:run(q,key,round)
+        const r=t===center?initial:run(q,key,round,best.step.free)
         scan.points.push({x:t,free:r.step.free,converged:r.converged,volume:r.volume})
         if(!r.converged)return false
         if(r.step.free<best.step.free){best=r;x[j]=t}

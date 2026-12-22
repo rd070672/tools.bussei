@@ -63,20 +63,28 @@ function normalize(a,total){
 }
 // Pulay mixing. Minimize the residual norm subject to sum of coefficients = 1.
 function mixer(){
-  const history=[]
+  const history=[],products=[]
   return (a,b,alpha,total)=>{
     const r=new Float64Array(a.length),trial=a.slice()
     let l1=0
     for(let i=0;i<a.length;i++){
       r[i]=b[i]-a[i]; trial[i]+=alpha*r[i]; l1+=Math.abs(r[i])
     }
+    // Previous residuals are immutable. Only the newest row and column
+    // need dot products; eliminate on a copy to leave the cache intact.
+    if(history.length===6){
+      history.shift();products.shift()
+      for(const row of products)row.shift()
+    }
     history.push({r,trial})
-    if(history.length>6)history.shift()
-    const gram=history.map(x=>history.map(y=>{
+    const next=history.map(x=>{
       let v=0
-      for(let j=0;j<r.length;j++)v+=x.r[j]*y.r[j]
+      for(let j=0;j<r.length;j++)v+=x.r[j]*r[j]
       return v
-    }))
+    })
+    products.forEach((row,i)=>row.push(next[i]))
+    products.push(next)
+    const gram=products.map(row=>row.slice())
     const n=gram.length, reg=1e-10*Math.max(...gram.map((row,i)=>row[i]))+1e-25
     for(let i=0;i<n;i++){gram[i][i]+=reg;gram[i].push(1)}
     for(let j=0;j<n;j++){
@@ -130,7 +138,7 @@ function seededOccupations(levels,ne,smear,moment){
   return {sum:up.sum+down.sum,entropy:up.entropy+down.entropy,mu:null,muUp:up.mu,muDown:down.mu,
     moment:up.moment+down.moment,err:Math.max(up.err,down.err),tail:Math.max(up.tail,down.tail)}
 }
-export function calculate(wasm,p,emit=()=>{},fixed=null){
+export function calculate(wasm,p,emit=()=>{},fixed=null,retainBelow=Infinity){
   if((!materials[p.material]&&!p.structure)||!['LDA','PBE'].includes(p.xc))throw Error('input')
   const {c,n,spin,ops,points,nb,pw,mb}=plan(p)
   if(!n||mb>300)throw Error('memory')
@@ -146,17 +154,17 @@ export function calculate(wasm,p,emit=()=>{},fixed=null){
   const input=w.buffer(m*spin),output=w.buffer(m*spin),stats=w.buffer(2),init=put(initial)
   const [nx,ny,nz]=dimensions(n)
   w.grid(nx,c.volume,spin,put(xyz),put(ionic),input,output,ny,nz,ionIm?put(ionIm):0)
-  w.realSpace(init,initIm?put(initIm):0)
-  for(let s=0;s<spin;s++){
-    const a=view(input,m*spin).subarray(m*s,(s+1)*m)
-    a.set(view(init,m));sym(a)
-    normalize(a,total*(1+(spin===2?(s?-1:1)*p.moment/c.ne:0))/spin)
-  }
   if(fixed){
     if(fixed.density.length!==m*spin)throw Error('input')
     view(input,m*spin).set(fixed.density.map(x=>x*bohr**3))
     if(fixed.band&&(!Number.isInteger(p.segments)||p.segments<2||p.segments>16))throw Error('input')
     return eigenvalues(fixed.band?path(c,p.segments):fixed.route)
+  }
+  w.realSpace(init,initIm?put(initIm):0)
+  for(let s=0;s<spin;s++){
+    const a=view(input,m*spin).subarray(m*s,(s+1)*m)
+    a.set(view(init,m));sym(a)
+    normalize(a,total*(1+(spin===2?(s?-1:1)*p.moment/c.ne:0))/spin)
   }
   const nuclei=ewald(c)
   function blocks({k,weight},bands=nb){
@@ -240,7 +248,7 @@ export function calculate(wasm,p,emit=()=>{},fixed=null){
     const trial=view(input,spin*m),previous=trial.slice()
     trial.set(rho)
     const correction=w.correction()
-    w.potential(+(p.xc==='PBE'),stats)
+    w.energies(+(p.xc==='PBE'),stats)
     const [hartree,exc]=view(stats,2)
     trial.set(previous)
     const residual=mix(trial,rho,p.mix,total)
@@ -254,7 +262,10 @@ export function calculate(wasm,p,emit=()=>{},fixed=null){
     converged=it>=seedSteps+2&&residual<p.tolerance&&delta<p.tolerance*c.atoms.length&&o.err<Math.max(.0001,5*p.tolerance)&&o.tail<1e-4
     if(converged)break
   }
-  const density=view(output,spin*m).slice().map(x=>x/bohr**3)
+  // Only coordinate-search trials that can replace the best structure need
+  // density transfer, PDOS projections and transport matrix elements.
+  if(step.free>=retainBelow)return {p,volume:c.volume*bohr**3,step,converged}
+  const density=view(output,spin*m).map(x=>x/bohr**3)
   const result={p,n,volume:c.volume*bohr**3,ne:c.ne,nb,history,step,converged,levels,density,
     sizes:jobs.map(x=>x.size),kCount:points.length,dispersion:[],pathError:0}
   if(converged){

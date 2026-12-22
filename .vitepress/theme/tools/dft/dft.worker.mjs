@@ -13,9 +13,9 @@ self.onmessage=async ({data})=>{
       return
     }
     if(data.task==='volume'&&!relaxationPlan(data).isotropic){
-      const {result,report}=relax(data,(p,progress)=>{
+      const {result,report}=relax(data,(p,progress,retainBelow)=>{
         self.postMessage({stage:'start',...progress,p})
-        return calculate(wasm,p,d=>self.postMessage(d))
+        return calculate(wasm,p,d=>self.postMessage(d),null,retainBelow)
       })
       self.postMessage({stage:'result',result,report},[result.density.buffer])
       self.postMessage({stage:'end'})
