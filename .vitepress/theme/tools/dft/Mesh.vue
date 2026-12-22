@@ -1,11 +1,11 @@
 <script setup>
 import {computed,ref,shallowRef,watch,onMounted,onBeforeUnmount} from 'vue'
 import {cell,mesh,symmetry,reciprocalOps} from './crystal.mjs'
-const props=defineProps({r:Object,response:Boolean})
+const props=defineProps({r:Object,response:Boolean,surface:Boolean})
 const emit=defineEmits(['change'])
 const ops=computed(()=>reciprocalOps(symmetry(cell(props.r.p))))
 const meshes=computed(()=>[2,3,4,6,8,10,12,16].filter(n=>props.response?n>=3:n<=12)
-  .map(v=>[v,mesh(v,ops.value).length]).filter(([,count])=>count<=512&&(!props.response||count*props.r.nb**2*(props.r.p.spin?2:1)<800000)))
+  .map(v=>[v,mesh(v,ops.value).length]).filter(([,count])=>count<=512&&(!(props.response||props.surface)||count*props.r.nb**2*(props.r.p.spin?2:1)<800000)))
 const resolution=ref(4),route=computed(()=>mesh(resolution.value,ops.value))
 const refined=shallowRef(null),progress=ref(''),failed=ref(false),busy=ref(false)
 let worker
@@ -21,7 +21,7 @@ function refine(){
     if(d.stage==='band'){progress.value=d.index+' / '+d.count;return}
     if(d.stage==='plane'){
       const result=d.result
-      if(!props.response){
+      if(!props.response&&!props.surface){
         result.levels=[]
         for(const {k,energies} of result.dispersion)energies.forEach((es,s)=>es.forEach((e,i)=>result.levels.push({k,s,band:i+1,e})))
       }
@@ -30,7 +30,7 @@ function refine(){
     }else failed.value=true
     stop()
   }
-  w.postMessage({p:r.p,fixed:{density:r.density,route:route.value,response:props.response,mu:r.step.mu}})
+  w.postMessage({p:r.p,fixed:{density:r.density,route:route.value,response:props.response||props.surface,mu:r.step.mu}})
 }
 function reset(){stop();refined.value=null;emit('change',null);failed.value=false}
 

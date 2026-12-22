@@ -2,6 +2,7 @@
 import {computed,ref,shallowRef,onBeforeUnmount,onMounted} from 'vue'
 import {datasets,units} from './phonons.mjs'
 import {R,thermalAt,phononDOS} from './thermal.mjs'
+import Results from './Results.vue'
 import Plot from './Plot.vue'
 import Structure from './Structure.vue'
 
@@ -100,7 +101,7 @@ defineExpose({reset})
       <div class="bar"><h2>フォノン分散</h2><button class="action" @click="restore">質量と補正を戻す</button></div>
       <div class="grid">
         <label>材料・結晶構造<select v-model="material" @change="restore">
-          <option value="Si">Si · diamond</option><option value="MgO">MgO · NaCl</option><option value="NaCl">NaCl · NaCl</option>
+          <option value="Si">Si · diamond</option><option value="MgO">MgO · rock salt</option>
         </select></label>
         <label>対称点間の分割数<input type="number" v-model.number="steps" min="2" max="100" @input="clear"></label>
         <label v-for="(el,i) in data.symbols" :key="material+i">{{el}} ({{i+1}}) · u<input type="number" min="1" max="300" step="any" v-model.number="mass[i]" @input="clear"></label>
@@ -125,18 +126,19 @@ defineExpose({reset})
         <div><dt>スーパーセル</dt><dd>2 × 2 × 2 · 64</dd></div>
         <div><dt>q</dt><dd>Γ–X–W–K–Γ–L</dd></div>
       </dl>
-      <p class="hint">Si・MgO・NaCl の公開された変位と各原子に働く力のデータから求めた力定数を使用します。このモードでは参照構造を固定し、各波数で動力学行列を対角化します。電子状態モードの格子定数や汎関数は引き継ぎません。</p>
+      <p class="hint">Si・MgO の公開された変位と各原子に働く力のデータから求めた力定数を使用します。このモードでは参照構造を固定し、各波数で動力学行列を対角化します。電子状態モードの格子定数や汎関数は引き継ぎません。</p>
       <a :href="data.source" target="_blank" rel="noopener">PhononDB · {{material}} ↗</a>
     </section>
   </div>
   <section v-if="result" class="results">
     <div class="bar"><h2>計算結果</h2><span>{{material}} · {{5*steps+1}} q · {{n}}³ ({{result.irreducible}})</span></div>
-    <div class="choices">
+    <Results>
+    <template #views><div class="choices">
       <button class="action" :aria-pressed="kind==='phonon'" @click="kind='phonon'">フォノン分散</button>
       <button class="action" :aria-pressed="kind==='phdos'" @click="kind='phdos'">フォノンDOS</button>
       <button class="action" :aria-pressed="kind==='thermo'" @click="kind='thermo'">熱力学物性</button>
       <button class="action" :aria-pressed="kind==='structure'" @click="kind='structure'">原子構造</button>
-    </div>
+    </div></template>
     <div v-if="kind==='phdos'||kind==='phonon'" class="choices">
       <label>DOS σ (THz)<select v-model="width"><option v-for="v in [.05,.1,.2,.3,.5,1]" :key="v" :value="v">{{v}}</option></select></label>
       <label>周波数の単位<select v-model="unit"><option v-for="(_,u) in units" :key="u">{{u}}</option></select></label>
@@ -174,13 +176,14 @@ defineExpose({reset})
       <thead><tr><th>q</th><th v-for="i in 6" :key="i">ν{{i}}</th></tr></thead>
       <tbody><tr v-for="x in special" :key="x.distance"><th>{{x.label}}</th><td v-for="(f,i) in x.frequencies" :key="i">{{(f*units[unit]).toFixed(3)}}</td></tr></tbody>
     </table></div>
-    <h3>図・数値を保存</h3>
+    <template #save>
     <div class="choices">
       <button class="action" @click="figure.save()">表示図 PNG</button>
       <button class="action" @click="csv">フォノン CSV</button>
       <button class="action" @click="saveThermal(true)">フォノンDOS CSV</button>
       <button class="action" @click="saveThermal(false)">熱物性 CSV</button>
-    </div>
+    </div></template>
+    </Results>
   </section>
 </template>
 <style scoped src="../tools.css"></style>

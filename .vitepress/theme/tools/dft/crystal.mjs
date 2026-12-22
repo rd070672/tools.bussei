@@ -5,7 +5,7 @@ const {PI:pi, sqrt, exp, cos, sin} = Math
 const tau=2*pi
 export const elements=Object.keys(gth.PBE).sort()
 export const materials = {
-  Si: ['fcc',5.431,16,0], C: ['fcc',3.567,36,0], Ge: ['fcc',5.658,20,0],
+  Si: ['fcc',5.431,16,0], C: ['hex',2.46,36,0], PdCoO2:['rhombo',2.83,40,0], FeCo:['bcc',2.866,100,2.2], Ge: ['fcc',5.658,20,0],
   Al: ['fcc',4.05,16,0], Cu:['fcc',3.615,96,0], Na: ['bcc',4.23,12,0],
   NaCl: ['fcc',5.64,24,0], MgO: ['fcc',4.212,40,0],
   Fe: ['bcc',2.866,100,2.2], Ni: ['fcc',3.524,100,.6], Co: ['fcc',3.544,100,1.6],
@@ -32,6 +32,14 @@ function general(type,A,sites){
 }
 export function lattice(material,structure){
   if(structure)return general('custom',structure.A,structure.sites)
+  if(material==='C')return general('hex',[[1,0,0],[-.5,Math.sqrt(.75),0],[0,0,12/2.46]],
+    [['C',[1/6,-1/6,0]],['C',[-1/6,1/6,0]]])
+  if(material==='PdCoO2'){
+    // R-3m. Sum of the primitive translations is the hexagonal c axis.
+    const z=17.743/(3*2.83),s=Math.sqrt(3)/6,u=.1112
+    return general('rhombo',[[.5,s,z],[-.5,s,z],[0,-2*s,z]],
+      [['Pd',zero],['Co',half],['O',[u,u,u]],['O',[-u,-u,-u]]])
+  }
   if(material==='Fe3GeTe2'){
     // Mayoh et al., Table 2. Idealize the partially occupied 2c site to Fe3GeTe2.
     const sites=[]
@@ -42,14 +50,21 @@ export function lattice(material,structure){
     return general('hex',[[1,0,0],[-.5,Math.sqrt(.75),0],[0,0,16.3428/4.0129]],sites)
   }
   const [type]=materials[material], [A,B,m]=lattices[type]
-  const diamond=['Si','C','Ge'].includes(material)
+  const diamond=['Si','Ge'].includes(material)
   const sites=diamond ? [1,-1].map(s=>[material,half.map(t=>t*s/4)]) : bases[material]||[[material,zero]]
   return {type,A,B,m,sites}
 }
 const moduloZero=x=>Math.abs(x-Math.round(x))<1e-9
-export function cell({material,xc,a,structure}){
+export function cell({material,xc,a,structure,co=0}){
   const {type,A,B,m,sites}=lattice(material,structure)
   const atoms=sites.map(([symbol,p])=>({symbol,p,...gth[xc][symbol]}))
+  if(material==='FeCo'){
+    const parts=[['Fe',1-co/100],['Co',co/100]].filter(([,w])=>w>0)
+      .map(([el,w])=>({...gth[xc][el],w,p:zero}))
+    // Mix ionic operators. Ewald sees one site with a fractional charge.
+    atoms[0]={symbol:'FeCo',p:zero,q:16+co/100,parts,name:parts.map(x=>x.name).join(' + '),
+      channels:parts.flatMap(x=>x.channels.map(([r,h],l)=>[r,h.map(row=>row.map(v=>v*x.w)),l]))}
+  }
   const length=a/bohr
   const pairs=atoms.map(a=>atoms.findIndex(b=>a.symbol===b.symbol&&a.p.every((t,i)=>moduloZero(t+b.p[i]))))
   const complex=pairs.includes(-1)
@@ -78,7 +93,15 @@ export function waveIndex(i,n){
 const axes=[[1,0,0],[0,1,0],[0,0,1]]
 // Real-space operations may exchange diamond sublattices. Translations
 // affect the density, but drop out of the star of a k point.
-export function symmetry({A,B,atoms}){
+export function symmetry({A,B,atoms,type}){
+  if(type==='rhombo'){
+    const ops=[]
+    for(const p of [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]])for(const s of [1,-1]){
+      const rotate=v=>p.map(j=>s*v[j])
+      ops.push({rows:axes.map(rotate),shift:zero,reciprocal:rotate,permutation:p})
+    }
+    return ops
+  }
   if(Array.isArray(A[0]))return [{rows:axes,shift:zero,reciprocal:v=>v,permutation:[0,1,2]}]
   const group=[]
   for(const p of [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,1,0],[2,0,1]]){
@@ -131,7 +154,7 @@ export function mesh(n,ops,shifted=false){
 }
 export function symmetrizer(n,ops){
   if(ops.length===1)return ()=>{}
-  const groups=orbits(n,ops,true)
+  const groups=orbits(dimensions(n)[0],ops,true)
   return rho=>{
     for(const ids of groups){
       let t=0
@@ -143,9 +166,10 @@ export function symmetrizer(n,ops){
 export function path({type,A,B},segments){
   if(Array.isArray(A[0])){
     const hex=type==='hex'
-    const v=hex?[zero,[.5,0,0],[1/3,1/3,0],zero,[0,0,.5],[.5,0,.5],[1/3,1/3,.5],[0,0,.5]]:
+    const rhombo=type==='rhombo'
+    const v=rhombo?[zero,[0,.5,.5],half,zero,[.5,0,0],half]:hex?[zero,[.5,0,0],[1/3,1/3,0],zero,[0,0,.5],[.5,0,.5],[1/3,1/3,.5],[0,0,.5]]:
       [zero,[.5,0,0],zero,[0,.5,0],zero,[0,0,.5]]
-    const labels=hex?'ΓMKΓALHA':'Γ1Γ2Γ3'
+    const labels=rhombo?'ΓFZΓLZ':hex?'ΓMKΓALHA':'Γ1Γ2Γ3'
     const points=[]
     let distance=0
     for(let i=0;i<v.length-1;i++){
@@ -221,19 +245,20 @@ export function gridSize({length,A},cut){
 export function fields({atoms,volume,B,length,complex},n){
   const m=gridCount(n),xyz=new Float64Array(m*3),ionic=new Float64Array(m),initial=new Float64Array(m)
   const ionIm=complex?new Float64Array(m):null,initIm=complex?new Float64Array(m):null
+  const ions=atoms.flatMap(a=>a.parts||[a])
   for(let i=0;i<m;i++){
     const h=waveIndex(i,n)
     const g=transform(B,h,tau/length),g2=norm2(g)
     for(let j=0;j<3;j++)xyz[m*j+i]=g[j]
-    for(const {q,r,c:[a=0,b=0,c=0,d=0],p} of atoms){
-      const s=cos(tau*dot(h,p))/volume,t=g2*r*r
+    for(const {q,r,c:[a=0,b=0,c=0,d=0],p,w=1} of ions){
+      const s=w*cos(tau*dot(h,p))/volume,t=g2*r*r
       const poly=a+b*(3-t)+c*(15-10*t+t*t)+d*(105-105*t+21*t*t-t**3)
       const local=exp(-t/2)*((g2?-2*tau*q/g2:tau*q*r*r)+tau**1.5*r**3*poly)
       const core=q>=16?8:0
       const seed=core*exp(-.08*g2)+(q-core)*exp(-.45*g2)
       ionic[i]+=s*local;initial[i]+=s*seed
       if(complex){
-        const im=-sin(tau*dot(h,p))/volume
+        const im=-w*sin(tau*dot(h,p))/volume
         ionIm[i]+=im*local;initIm[i]+=im*seed
       }
     }
@@ -264,7 +289,7 @@ export function basis({A,B,length,volume,atoms,pairs,complex},k,cut,n){
 export function projectors({volume,atoms,complex,pairs},waves,onlyBeta=false){
   const size=waves.length
   // Inversion-paired sites contribute cos(G·r)cos(G'·r)+sin(G·r)sin(G'·r).
-  const count=atoms.reduce((s,a)=>s+a.channels.reduce((v,[,h],l)=>v+(2*l+1)*h.length,0),0)
+  const count=atoms.reduce((s,a)=>s+a.channels.reduce((v,[,h,order],l)=>v+(2*(order??l)+1)*h.length,0),0)
   const size2=complex?2*size:size
   const beta=new Float64Array(count*size2),betaH=onlyBeta?null:new Float64Array(count*size2)
   let col=0
@@ -274,7 +299,8 @@ export function projectors({volume,atoms,complex,pairs},waves,onlyBeta=false){
       const t=tau*dot(w.h,p)
       return complex?[cos(t),-sin(t)]:[paired?sqrt(2)*(site<pairs[site]?cos(t):sin(t)):cos(t)]
     })
-    channels.forEach(([r,h],l)=>{
+    channels.forEach(([r,h,order],index)=>{
+      const l=order??index
       if(!h.length)return
       const norm=h.map((_,j)=>(tau*r)**1.5*sqrt(2/(volume*gammaHalf(l+2*j+1))))
       waves.forEach(({q,kin},i)=>{

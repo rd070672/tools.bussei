@@ -8,7 +8,15 @@ const canvas=ref(),offset=ref(0),band=ref(-1)
 const refined=shallowRef(null)
 const source=computed(()=>refined.value||props.r)
 const grid=computed(()=>sample(source.value))
-const first=ref(true)
+const first=ref(true),rainbow=ref(false)
+const edgesNear=computed(()=>{
+  const bands=grid.value?.bands||[]
+  const low=bands.filter(t=>t.max<=0&&t.min<t.max).sort((a,b)=>b.max-a.max)[0]
+  const high=bands.filter(t=>t.min>=0&&t.min<t.max).sort((a,b)=>a.min-b.min)[0]
+  return [low&&Math.max(low.min*.5+low.max*.5,low.max-.6),high&&Math.min(high.min*.5+high.max*.5,high.min+.6)]
+})
+const maxE=computed(()=>Math.ceil(Math.max(3,...edgesNear.value.filter(Number.isFinite).map(Math.abs))))
+function restore(){az=.68;el=.52;drag=null;draw()}
 const zone=computed(()=>frame(props.r.p,first.value))
 const triangles=computed(()=>fold(surface(grid.value,offset.value,band.value),zone.value.planes))
 const hue=b=>props.r.p.spin?(b>=props.r.nb?22:208):(199+b*137)%360
@@ -48,16 +56,19 @@ function draw(){
     ctx.stroke();ctx.globalAlpha=1
   }
   edges(false)
-  const faces=triangles.value.map(({b,v})=>{
+  let min=Infinity,max=-Infinity
+  const faces=triangles.value.map(({b,v,speed})=>{
+    min=Math.min(min,speed);max=Math.max(max,speed)
     const pts=v.map(project)
-    return {b,pts,z:pts[0][2]+pts[1][2]+pts[2][2]}
+    return {b,pts,speed,z:pts[0][2]+pts[1][2]+pts[2][2]}
   }).sort((a,b)=>a.z-b.z)
   ctx.lineWidth=.65
-  for(const {b,pts:[a,u,v]} of faces){
+  for(const {b,speed,pts:[a,u,v]} of faces){
     const [x,y,z]=u.map((t,i)=>t-a[i]),[l,m,n]=v.map((t,i)=>t-a[i])
     const i=y*n-z*m,j=z*l-x*n,k=x*m-y*l
     const light=Math.abs((-.35*i-.5*j+.79*k)/(Math.hypot(i,j,k)||1))
-    ctx.fillStyle=ctx.strokeStyle='hsl('+hue(b)+' 71% '+(28+46*light)+'%)'
+    const ratio=max>min?(speed-min)/(max-min):.5
+    ctx.fillStyle=ctx.strokeStyle=rainbow.value?'hsl('+(240*(1-ratio))+' 90% '+(40+14*light)+'%)':'hsl('+hue(b)+' 71% '+(28+46*light)+'%)'
     ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(u[0],u[1]);ctx.lineTo(v[0],v[1]);ctx.closePath();ctx.fill();ctx.stroke()
   }
   edges(true)
@@ -68,14 +79,21 @@ function draw(){
     const p=box[1<<i]
     ctx.fillText(['b₁','b₂','b₃'][i],p[0],p[1]-6)
   }
-  ctx.fillText((r.p.spin?'↑ blue   ↓ orange    ':'')+(band.value<0?active.value.map(t=>label(t.b)).join('  '):label(band.value)),W/2,H-10,W-10)
+  if(rainbow.value&&faces.length){
+    const x=W/2-58,y=H-21,g=ctx.createLinearGradient(x,0,x+116,0)
+    for(let i=0;i<=6;i++)g.addColorStop(i/6,'hsl('+(240-40*i)+' 90% 49%)')
+    ctx.fillText('|v| (10⁶ m/s)',W/2,y-5)
+    ctx.fillText((min/1e6).toFixed(3),x-27,y+9)
+    ctx.fillText((max/1e6).toFixed(3),x+143,y+9)
+    ctx.fillStyle=g;ctx.fillRect(x,y,116,10)
+  }else ctx.fillText((r.p.spin?'↑ blue   ↓ orange    ':'')+(band.value<0?active.value.map(t=>label(t.b)).join('  '):label(band.value)),W/2,H-10,W-10)
 }
 function save(csv=false){
   const a=document.createElement('a')
-  a.download=props.r.p.material+'-surface-'+offset.value+(csv?'.csv':'.png')
+  a.download=props.r.p.material+'-surface-'+offset.value.toFixed(4)+(csv?'.csv':'.png')
   if(csv){
-    const rows=['spin,band,E_minus_mu_eV,'+[1,2,3].flatMap(i=>['x','y','z'].map(k=>'k'+k+i+'_inv_A')).join(',')]
-    for(const {b,v} of triangles.value)rows.push([props.r.p.spin?(b<props.r.nb?'up':'down'):'both',b%props.r.nb+1,offset.value,...v.flat()].join(','))
+    const rows=['spin,band,E_minus_mu_eV,speed_m_s,'+[1,2,3].flatMap(i=>['x','y','z'].map(k=>'k'+k+i+'_inv_A')).join(',')]
+    for(const {b,v,speed} of triangles.value)rows.push([props.r.p.spin?(b<props.r.nb?'up':'down'):'both',b%props.r.nb+1,offset.value,speed,...v.flat()].join(','))
     a.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'}))
     setTimeout(()=>URL.revokeObjectURL(a.href),3000)
   }else a.href=canvas.value.toDataURL()
@@ -83,7 +101,7 @@ function save(csv=false){
 }
 watch(()=>props.r,()=>{offset.value=0})
 watch(offset,()=>{if(!active.value.some(t=>t.b===band.value))band.value=-1})
-watch(triangles,draw,{flush:'post'})
+watch([triangles,rainbow],draw,{flush:'post'})
 onMounted(()=>{
   observer=new ResizeObserver(draw);observer.observe(canvas.value.parentElement)
   theme=new MutationObserver(draw);theme.observe(document.documentElement,{attributes:true,attributeFilter:['class']})
@@ -95,23 +113,32 @@ defineExpose({save,hasSurface:computed(()=>!!triangles.value.length)})
 <template>
   <div class="surface">
     <div class="controls">
-      <label>E − μ = {{offset.toFixed(2)}} eV<input type="range" v-model.number="offset" min="-3" max="3" step=".01"></label>
+      <label>E − μ = {{offset.toFixed(2)}} eV<input type="range" v-model.number="offset" :min="-maxE" :max="maxE" step=".01"></label>
       <button class="action" @click="offset=0">E = μ</button>
       <select v-model="first" aria-label="Reciprocal cell"><option :value="true">第一ブリルアンゾーン</option><option :value="false">逆格子の原始胞</option></select>
       <select v-model="band" aria-label="Band"><option :value="-1">全バンド</option><option v-for="t in active" :value="t.b" :key="t.b">{{label(t.b)}}</option></select>
+      <select v-model="rainbow" aria-label="Surface color"><option :value="false">バンド別</option><option :value="true">速度 |v| · Rainbow</option></select>
+      <button class="action" @click="restore">向きを戻す</button>
     </div>
-    <canvas v-show="triangles.length" ref="canvas" @pointerdown="down" @pointermove="move" @lostpointercapture="drag=null" aria-label="3D Fermi surface"/>
+    <canvas ref="canvas" @pointerdown="down" @pointermove="move" @lostpointercapture="drag=null" aria-label="3D Fermi surface"/>
     <p v-if="!grid" class="hint">Γ 点だけでは面を生成できません。下のボタンで立体格子の固有値を計算してください。</p>
-    <p v-else-if="!triangles.length" class="hint">このエネルギーでは等値面が見つかりません。エネルギーまたは格子分割を変えてください。</p>
+    <template v-else-if="!triangles.length">
+      <p class="hint" v-if="!offset&&edgesNear.every(Number.isFinite)">この格子では化学ポテンシャルを横切る面がありません。半導体のギャップ内にはフェルミ面がありません。粗い格子では交差を見落とす場合もあります。</p>
+      <p v-else class="hint">このエネルギーでは等値面が見つかりません。エネルギーまたは格子分割を変えてください。</p>
+    </template>
+    <div v-if="grid&&!grid.bands.some(t=>t.min<0&&t.max>0)" class="controls">
+      <button v-for="(v,i) in edgesNear" :key="i" v-show="Number.isFinite(v)" class="action" @click="offset=v;band=-1">{{i?'伝導帯側の等エネルギー面':'価電子帯側の等エネルギー面'}}</button>
+    </div>
+    <p v-if="rainbow" class="hint">各頂点で群速度の大きさを補間し、三角形ごとの平均値を青から赤で表示します。色の範囲は表示中の面に合わせます。</p>
     <div v-if="triangles.length" class="controls">
       <button v-for="t in active" :key="t.b" class="action" :aria-pressed="band===t.b" @click="band=band===t.b?-1:t.b">
-        <i :style="{background:'hsl('+hue(t.b)+' 71% 53%)'}"/>{{label(t.b)}}
+        <i v-if="!rainbow" :style="{background:'hsl('+hue(t.b)+' 71% 53%)'}"/>{{label(t.b)}}
       </button>
       <span>番号は各波数でエネルギーの低い順に数えたバンド番号です。</span>
     </div>
     <p v-if="!zone.planes.length" class="hint">枠は逆格子の基本ベクトルが張る原始胞です。軸は必ずしも直交しません。</p>
     <p class="hint">ドラッグで回転できます。粗い格子の補間では小さなポケットを見落とす場合があります。</p>
-    <Mesh :r="r" @change="refined=$event;band=-1"/>
+    <Mesh surface :r="r" @change="refined=$event;band=-1"/>
   </div>
 </template>
 <style scoped src="../tools.css"></style>

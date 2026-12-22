@@ -39,7 +39,7 @@ export function frame(p,first){
 export function fold(triangles,planes){
   if(!planes.length)return triangles
   const output=[]
-  for(const {b,v} of triangles){
+  for(const {b,v,speed} of triangles){
     const stack=[v]
     while(stack.length){
       const polygon=stack.pop()
@@ -47,7 +47,7 @@ export function fold(triangles,planes){
       if(!plane){
         for(let i=2;i<polygon.length;i++){
           const a=polygon[0],u=polygon[i-1],w=polygon[i]
-          if(norm(cross(sub(u,a),sub(w,a)))>1e-14)output.push({b,v:[a,u,w]})
+          if(norm(cross(sub(u,a),sub(w,a)))>1e-14)output.push({b,v:[a,u,w],speed})
         }
         continue
       }

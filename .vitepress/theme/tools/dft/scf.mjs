@@ -6,15 +6,16 @@ import {projector,siteOptions} from './projection.mjs'
 export function defaults(material='Si'){
   const [,a,cut,moment]=materials[material]
   const large=moment>=4,layered=material==='Fe3GeTe2'
-  return {material,a,cut,spin:!!moment,moment,xc:'PBE',mesh:large?1:moment?3:4,shift:false,
-    bands:layered?12:large?9:4,smear:layered||material==='Cu' ? .12 : large ? .15 : moment ? .2 : .05,
-    mix:large ? .28 : moment ? .35 : .5,iterations:layered?80:moment?55:32,tolerance:1e-4,segments:4,task:'scf',range:5,points:5}
+  const pd=material==='PdCoO2'
+  return {material,a,cut,...(material==='FeCo'?{co:0,endCo:100,stepCo:5}:{}),spin:!!moment,moment,xc:'PBE',mesh:pd||material==='C'?3:large?1:moment?3:4,shift:false,
+    bands:layered?12:large?9:4,smear:pd||layered||material==='Cu' ? .12 : large ? .15 : moment ? .2 : .05,
+    mix:pd ? .18 : large ? .28 : moment ? .35 : .5,iterations:pd||layered?80:moment?55:32,tolerance:1e-4,segments:4,task:'scf',range:5,points:5}
 }
 export function plan(p){
   const c=cell(p),ops=symmetry(c),points=mesh(p.mesh,reciprocalOps(ops),c.type==='sc'&&p.shift&&p.mesh%2===0),spin=p.spin?2:1
   const n=gridSize(c,p.cut),nb=Math.ceil((c.ne+(p.spin?Math.abs(p.moment):0))/2)+p.bands
   const pw=Math.ceil(c.volume*p.cut**1.5/(6*Math.PI**2))
-  const proj=c.atoms.reduce((s,a)=>s+a.channels.reduce((t,[,h],l)=>t+h.length*(2*l+1),0),0)
+  const proj=c.atoms.reduce((s,a)=>s+a.channels.reduce((t,[,h,order],l)=>t+h.length*(2*(order??l)+1),0),0)
   const bytes=n?8*((22+24*spin)*gridCount(n)+(c.complex?2:1)*(pw*((2*proj+spin*nb)*points.length+10*(nb+2))+48*(nb+2)**2)):Infinity
   return {c,ops,points,n,nb,spin,pw,mb:Math.ceil(bytes/1e6)}
 }
@@ -140,7 +141,7 @@ export function calculate(wasm,p,emit=()=>{},fixed=null){
           if(local)weights.push(local.project(b.k,b.indices,n,view(b.states,parts*b.size*nb),nb))
           const values=Array.from(view(b.eig,nb),e=>e*ha)
           if(fixed?.response){
-            const levels=values.map(e=>({e,w:2*b.weight/spin,occ:1/(1+Math.exp((e-fixed.mu)/p.smear))}))
+            const levels=values.map((e,i)=>({e,k:b.k,s:b.s,band:i+1,w:2*b.weight/spin,occ:1/(1+Math.exp((e-fixed.mu)/p.smear))}))
             velocity(c,b.waves,view(b.D,b.count*parts*b.size),view(b.states,parts*b.size*nb),
               levels,result.transitions)
             result.levels.push(...levels)
@@ -159,7 +160,6 @@ export function calculate(wasm,p,emit=()=>{},fixed=null){
   let levels,step,converged=false
   for(let it=1;it<=p.iterations;it++){
     w.potential(+(p.xc==='PBE'),stats)
-    const [hartree,exc]=view(stats,2), correction=w.correction()
     const tol=Math.max(1e-7,Math.min(.002,(step?.residual??1)*.02))
     levels=[]
     for(const [j,b] of jobs.entries()){
@@ -180,7 +180,16 @@ export function calculate(wasm,p,emit=()=>{},fixed=null){
     })
     const rho=view(output,spin*m)
     for(let i=0;i<spin;i++)sym(rho.subarray(i*m,(i+1)*m))
-    const residual=mix(view(input,spin*m),rho,p.mix,total)
+    // Evaluate E[psi_out], not the Harris estimate at the input density.
+    // The eigenvalue sum contains the input Hxc potential integrated
+    // against rho_out. Subtract exactly that before rebuilding Hxc.
+    const trial=view(input,spin*m),previous=trial.slice()
+    trial.set(rho)
+    const correction=w.correction()
+    w.potential(+(p.xc==='PBE'),stats)
+    const [hartree,exc]=view(stats,2)
+    trial.set(previous)
+    const residual=mix(trial,rho,p.mix,total)
     const energy=o.sum+(nuclei+hartree+exc-correction)*ha
     const free=energy+o.entropy, delta=step?Math.abs(free-step.free):null
     step={it,energy,free,delta,residual,mu:o.mu,moment:spin===2?o.moment:0,err:o.err,tail:o.tail}
@@ -212,6 +221,12 @@ export function calculate(wasm,p,emit=()=>{},fixed=null){
   return result
 }
 export function series(p){
+  if(p.task==='alloy'){
+    if(!Number.isInteger(p.stepCo)||p.stepCo<1||p.stepCo>5||!Number.isInteger(p.co)||!Number.isInteger(p.endCo)||p.co<0||p.endCo>100||p.endCo<p.co)throw Error('input')
+    const rows=[]
+    for(let co=p.co;co<p.endCo;co+=p.stepCo)rows.push({...p,co})
+    return [...rows,{...p,co:p.endCo}]
+  }
   if(p.task==='compare')return ['LDA','PBE'].map(xc=>({...p,xc}))
   if(p.task==='volume')return Array.from({length:p.points},(_,i)=>({...p,a:p.a*(1+p.range/100*(2*i/(p.points-1)-1))}))
   return [p]
