@@ -1,0 +1,314 @@
+<script setup>
+import {computed, onMounted, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
+import ToolGuide from './ToolGuide.vue'
+import ToolFooter from './ToolFooter.vue'
+import RietveldPlot from './RietveldPlot.vue'
+import {samples,sourceUrl,fetchExample,verifyExample} from './rietveld-data.mjs'
+
+const index=ref(0), sample=computed(()=>samples[index.value])
+const config=ref(), data=shallowRef(null), result=shallowRef(null), plot=ref()
+const message=ref(''), problem=ref(''), loading=ref(false), running=ref(false)
+const cache=new Map(), en=ref(false)
+let worker, controller, generation=0
+const labels={a:'a (Å)',b:'b (Å)',c:'c (Å)',B:'B (Å²)',zero:'ゼロ点 (°)',U:'U (°²)',V:'V (°²)',W:'W (°²)',eta:'混合率 η'}
+const name=k=>en.value?({zero:'Zero (°)',eta:'Mixing η',pos:['B site x','Y2 site x','Dy/Sr y'][index.value]}[k]??labels[k]):k==='pos'?sample.value.coord:labels[k]
+const busy=computed(()=>loading.value||running.value)
+const fmt=v=>+v.toFixed(6)
+const keys=computed(()=>Object.keys(sample.value.initial))
+const strongest=computed(()=>[...(result.value?.ticks??[])].sort((a,b)=>b.area-a.area).slice(0,15))
+const signature=computed(()=>JSON.stringify(config.value))
+const changed=computed(()=>result.value&&result.value.signature!==signature.value)
+function defaults(){
+  const {range,initial}=sample.value
+  config.value={low:range[0],high:range[1],degree:6,steps:30,ratio:.5,weight:'counts',
+    params:{...initial},free:keys.value.filter(k=>!['pos','B'].includes(k))}
+}
+defaults()
+function stop(){
+  generation++
+  controller?.abort();controller=null
+  worker?.terminate();worker=null
+  running.value=loading.value=false
+  message.value=''
+}
+function cancel(){stop();message.value='中止しました。'}
+function fit(linear=false){
+  if(!data.value||busy.value)return
+  const args=JSON.parse(signature.value)
+  if(linear)args.steps=0
+  const token=++generation, stamp=signature.value
+  running.value=true
+  problem.value=''
+  message.value='構造因子を計算中…'
+  const fail=error=>{if(token===generation){stop();problem.value=error}}
+  try{
+    const url='/tools/crystal/rietveld.worker.mjs?v='+__TOOLS_VERSION__
+    worker=new Worker(url,{type:'module'})
+    worker.onerror=()=>fail('計算処理を読み込めません。最新のブラウザでページを再読み込みしてください。')
+    worker.onmessage=({data:reply})=>{
+      if(generation!==token)return
+      if(reply.update){
+        message.value='反復 '+reply.update.iteration+' 回　Rwp '+reply.update.rwp.toFixed(2)+'%'
+        return
+      }
+      if(reply.error)return fail(reply.error)
+      result.value={...reply.result,signature:stamp,args}
+      stop()
+    }
+    worker.postMessage({...args,sample:sample.value,data:data.value})
+  }catch(e){fail(e.message)}
+}
+async function select(i,force=false){
+  stop()
+  index.value=i
+  defaults()
+  data.value=result.value=null
+  problem.value=''
+  const s=sample.value, token=generation
+  loading.value=true
+  message.value='GitHub から実測データを取得中…'
+  controller=new AbortController()
+  try{
+    const loaded=!force&&cache.has(s.id)?cache.get(s.id):await fetchExample(s,controller.signal)
+    if(token!==generation)return
+    cache.set(s.id,loaded)
+    data.value=loaded
+    loading.value=false
+    fit()
+  }catch(e){if(token===generation){stop();problem.value=e.message}}
+}
+async function local(e){
+  const file=e.target.files?.[0]
+  if(!file)return
+  e.target.value=''
+  stop()
+  const token=generation
+  problem.value=''
+  try{
+    if(file.size>2_000_000)throw Error('ファイルは 2 MB 以下にしてください。')
+    loading.value=true
+    message.value='測定点を確認中…'
+    const bytes=new Uint8Array(await file.arrayBuffer())
+    if(token!==generation)return
+    let xy
+    if(/\.raw$/i.test(file.name)){
+      if(sample.value.id!=='lab6')throw Error('RAW は LaB₆ の原本専用です。')
+      xy=await verifyExample(sample.value,bytes)
+      if(token!==generation)return
+    }else{
+      const x=[],y=[]
+      for(const line of new TextDecoder().decode(bytes).split(/\r?\n/)){
+        const row=line.trim()
+        if(!row||/^[#!;]/.test(row))continue
+        const fields=row.split(/[,\s]+/)
+        if(!x.length&&/^(2theta|two_theta|angle|2θ|回折角)/i.test(row))continue
+        const [a,v]=fields.map(Number)
+        if(fields.length<2||!Number.isFinite(a)||!Number.isFinite(v)||v<0||a<0||a>180||(x.length&&a<=x.at(-1)))
+          throw Error('2θ（昇順、度）と非負の強度を空白かカンマで区切ってください。')
+        x.push(a);y.push(v)
+      }
+      if(x.length<100||x.length>30000)throw Error('100〜30,000 点の測定データを選んでください。')
+      xy={x,y}
+    }
+    const low=Math.max(3,xy.x[0]),high=Math.min(150,xy.x.at(-1))
+    if(high-low<10)throw Error('3〜150° の範囲で 10° 以上のデータが必要です。')
+    defaults()
+    Object.assign(config.value,{low,high})
+    result.value=null
+    data.value={...xy,via:'ローカル',file:file.name}
+    loading.value=false
+    fit()
+  }catch(e){if(token===generation){stop();problem.value=e.message}}
+}
+function download(kind){
+  const r=result.value,s=sample.value
+  let body
+  if(kind==='json'){
+    body=JSON.stringify({model:s.id,crystal:s.group,sites:s.sites,
+      source:data.value.file??sourceUrl(s),via:data.value.via,sha256:data.value.file?undefined:s.hash,
+      wave1:s.wave,wave2:1.54439,settings:r.args,values:r.p,backgroundChebyshev:r.coeff.slice(0,-1),
+      scale:r.coeff.at(-1),RpPercent:r.rp,RwpPercent:r.history,status:r.status,limits:r.atLimit},null,2)
+  }else if(kind==='hkl'){
+    body=['h,k,l,two_theta_Ka1_deg,d_A,FWHM_deg,relative_area_Ka1',
+      ...r.ticks.map(t=>[...t.hkl.split(' '),t.angle,t.d,t.H,t.area/strongest.value[0].area*100].join(','))].join('\n')
+  }else{
+    body=['two_theta_deg,observed,calculated,background,observed_minus_calculated',
+      ...r.x.map((v,i)=>[v,r.y[i],r.calc[i],r.background[i],r.diff[i]].join(','))].join('\n')
+  }
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([body],{type:kind==='json'?'application/json':'text/csv'}))
+  a.download='rietveld-'+s.id+(kind==='hkl'?'-hkl.csv':'.'+kind)
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+function useValues(){config.value.params={...result.value.p}}
+watch(signature,()=>{if(!busy.value)problem.value=''})
+onMounted(()=>{en.value=document.documentElement.lang==='en';select(0)})
+onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
+</script>
+
+<template>
+<div class="physics-tool">
+  <header class="tool-hero"><div class="tool-wrap">
+    <p class="tool-label">Tools</p>
+    <h1>粉末XRDのリートベルト解析</h1>
+    <p class="tool-desc">実測した回折図から格子定数とピーク形状を精密化し、計算で説明できない部分を差曲線で調べます。</p>
+  </div></header>
+  <main class="tool-wrap tool-body">
+    <ToolGuide @reset="select(index)"/>
+    <div class="choices" aria-label="実測データの選択">
+      <button v-for="(s,i) in samples" :key="s.id" :aria-pressed="index===i" @click="select(i)">
+        <strong>{{s.name}}</strong><span>{{s.label}}</span><small>{{en?(s.id==='dsmo'?'Orthorhombic':'Cubic'):s.system}} · {{s.group}}</small>
+      </button>
+    </div>
+    <div class="source">
+      <div><b><span>{{data?.file?'手元のデータ':'公開実測データ'}}</span>　<span>{{data?.file||sample.instrument}}</span></b>
+        <div v-if="!data?.file"><a :href="sample.paper">{{sample.credit}}</a> ・ <a :href="sourceUrl(sample)">測定ファイル</a>
+          <span v-if="data">　{{data.via}} <span>で取得・原本照合済み</span></span>
+        </div>
+        <div v-else>選択中の構造と Cu Kα の波長を適用。ファイルは送信しません。</div>
+      </div>
+      <button class="action" @click="select(index,true)">実測例を再取得</button>
+    </div>
+    <div class="workbench">
+      <div class="editor">
+        <div class="bar"><h2>精密化の条件</h2><button class="action" :disabled="busy" @click="defaults">初期値に戻す</button></div>
+        <fieldset :disabled="busy">
+          <div class="fields">
+            <label>開始 2θ (°)<input type="number" step="any" v-model.number="config.low"></label>
+            <label>終了 2θ (°)<input type="number" step="any" v-model.number="config.high"></label>
+            <label>波長成分<select v-model="config.ratio"><option :value=".5">Kα₁ ＋ Kα₂</option><option :value="0">Kα₁ のみ</option></select></label>
+            <label>重み<select v-model="config.weight"><option value="counts">強度の逆数</option><option value="equal">等重み</option></select></label>
+            <label>背景の次数<input type="number" min="0" max="8" step="1" v-model.number="config.degree"></label>
+            <label>反復上限<input type="number" min="1" max="80" step="1" v-model.number="config.steps"></label>
+          </div>
+          <p class="hint">Cu Kα₁ {{sample.wave.toFixed(5)}} Å<span v-if="config.ratio">、Kα₂ 1.54439 Å（強度比 0.5）</span></p>
+          <p class="hint" v-if="data">{{en?'Range':'取得範囲'}} {{fmt(data.x[0])}}–{{fmt(data.x.at(-1))}}° ・ {{data.x.length.toLocaleString()}} {{en?'points':'点'}}</p>
+          <div class="head"><span>変化させる量</span><span>初期値</span><span>計算結果</span></div>
+          <div class="param" v-for="k in keys" :key="k">
+            <label><input type="checkbox" :value="k" v-model="config.free">{{name(k)}}</label>
+            <input type="number" :aria-label="name(k)+' の初期値'" step="any" v-model.number="config.params[k]">
+            <output>{{result?fmt(result.p[k]):'—'}}</output>
+          </div>
+        </fieldset>
+        <p class="hint">チェックした量を精密化します。背景とスケール因子は毎回計算します。</p>
+        <div class="controls">
+          <button v-if="busy" class="run" @click="cancel">中止</button>
+          <template v-else>
+            <button class="run" :disabled="!data" @click="fit()">精密化を実行</button>
+            <button class="action" :disabled="!data" @click="fit(true)">背景・スケールのみ</button>
+            <button class="action" :disabled="!result" @click="useValues">結果を初期値に</button>
+          </template>
+        </div>
+        <details>
+          <summary>手元の測定データを読み込む</summary>
+          <p class="hint">上で選択した結晶相の Cu Kα 測定に限ります。先頭2列が 2θ（度・昇順）と強度の XY・CSV・DAT・TXT、または上記 LaB₆ の原本 RAW に対応します。100〜30,000 点、2 MB 以下です。</p>
+          <input type="file" aria-label="測定ファイルを選択" accept=".xy,.csv,.txt,.dat,.raw" :disabled="busy" @change="local">
+        </details>
+      </div>
+      <section class="answers">
+        <div class="bar"><h2>回折図と差曲線</h2><span>{{sample.name}} ・ {{sample.group}}</span></div>
+        <p v-if="message" role="status">{{message}}</p>
+        <p v-if="problem" class="problem" role="alert">{{problem}}</p>
+        <p v-if="!data&&!busy">実測例の再取得、または手元のファイルの読み込みをお試しください。</p>
+        <p v-if="changed||result&&busy||result&&problem" class="problem">前回の計算結果を表示しています。</p>
+        <template v-if="result">
+          <div class="metrics">
+            <div><small>初期 Rwp</small><b>{{result.history[0].toFixed(2)}}%</b></div>
+            <div><small>結果 Rwp</small><b>{{result.history.at(-1).toFixed(2)}}%</b></div>
+            <div><small>Rp</small><b>{{result.rp.toFixed(2)}}%</b></div>
+            <div><small>更新回数</small><b>{{result.history.length-1}}</b></div>
+          </div>
+          <p class="hint">{{en?({'残差変化が微小':'Small change','線形項のみ':'Linear fit','反復上限':'Iteration limit','改善停止':'No improvement'}[result.status]):result.status}} ・ {{result.x.length.toLocaleString()}} {{en?'points · Scale':'点 ・ スケール'}} {{result.coeff.at(-1).toExponential(4)}}</p>
+          <p v-if="result.atLimit.length" class="problem">設定範囲の端に達した量　{{result.atLimit.map(name).join('、')}}</p>
+          <RietveldPlot ref="plot" :title="sample.name+' ・ '+(en?(data.file?'Local data':'Measured example'):(data.file?'手元の測定':'公開実測例'))" :result="result"/>
+          <p v-if="!data.file">{{sample.tip}}</p>
+          <details open>
+            <summary>主な反射を拡大（Kα₁）</summary>
+            <div class="peaks"><button v-for="t in strongest.slice(0,6)" :key="t.hkl" @click="plot.range(t.angle)">({{t.hkl}})　{{t.angle.toFixed(2)}}°</button></div>
+          </details>
+          <details>
+            <summary>反射位置と半値全幅</summary>
+            <div class="scroll"><table>
+              <thead><tr><th>h k l</th><th>2θ (°)</th><th>d (Å)</th><th>幅 (°)</th><th>面積比</th></tr></thead>
+              <tbody><tr v-for="t in result.ticks" :key="t.hkl">
+                <td><button @click="plot.range(t.angle)">{{t.hkl}}</button></td><td>{{t.angle.toFixed(3)}}</td>
+                <td>{{t.d.toFixed(4)}}</td><td>{{t.H.toFixed(4)}}</td><td>{{(100*t.area/strongest[0].area).toFixed(2)}}</td>
+              </tr></tbody>
+            </table></div>
+          </details>
+          <h3>表示中の結果を保存</h3>
+          <div class="controls">
+            <button class="action" @click="plot.png()">回折図 PNG</button>
+            <button class="action" @click="download('csv')">実測・計算・差 CSV</button>
+            <button class="action" @click="download('hkl')">反射 CSV</button>
+            <button class="action" @click="download('json')">条件・結果 JSON</button>
+          </div>
+        </template>
+        <details>
+          <summary>構造モデルと占有率</summary>
+          <div class="scroll"><table>
+            <thead><tr><th>元素</th><th>x</th><th>y</th><th>z</th><th>占有率</th></tr></thead>
+            <tbody><tr v-for="(site,i) in sample.sites" :key="i">
+              <td v-for="(v,j) in site.slice(0,4)" :key="j">{{v==='pos'?fmt(result?.p.pos??Number(config.params.pos)):v}}</td><td>{{site[4]??1}}</td>
+            </tr></tbody>
+          </table></div>
+          <p class="hint">非対称単位の分率座標です。計算後は結果の座標を表示します。</p>
+        </details>
+      </section>
+    </div>
+    <div class="vp-doc notes"><slot/></div>
+    <ToolFooter/>
+  </main>
+</div>
+</template>
+
+<style scoped src="./tools.css"></style>
+<style scoped>
+.choices,.metrics,.fields,.peaks{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.choices button{display:grid;text-align:left;border-radius:12px;padding:12px 18px;line-height:1.6;border:1px solid var(--line);background:var(--vp-c-bg);font-size:14px}
+.choices strong{font-size:21px;color:var(--accent)}
+.choices [aria-pressed=true]{background:var(--vp-c-brand-soft);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.source,.controls{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:14px 0}
+.source{justify-content:space-between;font-size:14px;line-height:1.8;overflow-wrap:anywhere}
+.source a,td button{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.workbench{grid-template-columns:minmax(360px,38%) minmax(0,1fr)}
+.editor,.answers{padding:22px}
+.fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+fieldset{min-width:0;border:0;margin:0;padding:0}
+.head,.param{display:grid;align-items:center;grid-template-columns:1.35fr minmax(0,1fr) 1fr;gap:5px;font-size:13px;margin:5px 0;text-align:right;font-variant-numeric:tabular-nums}
+.head{border-top:1px solid var(--line);padding-top:14px;margin-top:16px;color:var(--muted)}
+.head span:first-child{text-align:left}
+.param label{display:flex;align-items:center;gap:6px;text-align:left;font-size:13px;margin:0}
+.param input{padding:0 4px;height:37px}.param output{overflow-wrap:anywhere}.param input[type=number]{appearance:textfield}.param input::-webkit-inner-spin-button{appearance:none}
+input[type=checkbox]{width:17px;height:17px;flex:none;appearance:auto;accent-color:var(--accent)}
+input[type=file]{padding:6px;margin-top:8px;font-size:13px}
+.run{padding:9px 16px;border-radius:20px;font-weight:650;background:var(--vp-button-brand-bg);color:var(--vp-button-brand-text);font-size:14px}
+.metrics{grid-template-columns:repeat(4,1fr);gap:6px}
+.metrics div{background:var(--vp-c-bg);padding:9px;border-radius:9px;text-align:center}
+.metrics b{display:block;color:var(--accent);font-size:20px;overflow-wrap:anywhere}.metrics div,.param>*{min-width:0}
+small{font-size:12px;color:var(--muted)}
+.answers{font-size:14px;line-height:1.7}
+.answers p{margin:8px 0}
+details,h3{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+summary,h3{font-weight:600;font-size:14px}
+summary{cursor:pointer}
+.peaks{margin-top:8px;grid-template-columns:repeat(auto-fit,minmax(134px,1fr));gap:6px}
+.peaks button{background:var(--vp-c-bg);padding:7px;border-radius:6px;color:var(--accent);font-size:13px}
+.scroll{overflow:auto;max-height:240px}
+table{width:100%;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13px}
+td,th{text-align:right;border-bottom:1px solid var(--line);padding:6px}
+@media(max-width:970px){.editor,.answers{padding:14px}.metrics b{font-size:16px}.metrics div{padding:6px 2px}}
+@media(max-width:840px){
+  .workbench{grid-template-columns:minmax(0,1fr)}
+  .answers{grid-row:1;border-left:0;border-bottom:1px solid var(--line)}
+  .choices{gap:5px}.choices button{padding:9px}.choices strong{font-size:17px}
+}
+@media(max-width:560px){
+  .choices{grid-template-columns:minmax(0,1fr)}
+  .choices button{display:flex;justify-content:space-between;flex-wrap:wrap;align-items:center;gap:4px;padding:9px 12px}
+  .choices span{order:3;width:100%;font-size:12px}
+  .editor,.answers{padding:12px}.param label{font-size:12px}.source{font-size:13px}
+  .metrics b{font-size:15px}.metrics small{font-size:11px}
+}
+</style>

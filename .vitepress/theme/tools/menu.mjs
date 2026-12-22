@@ -28,6 +28,7 @@ export const groups = [
       { text: '逆格子とブリルアンゾーン', link: '/tools/brillouin', keywords: 'バンド構造 kパス 第一BZ 高対称点', summary: '逆格子点と第一ブリルアンゾーンを立体表示し、バンド計算に使う高対称点を結ぶ経路をたどります。' },
       { text: '結晶方位と極点図', link: '/tools/pole-figure', keywords: '結晶方位・極点図計算', summary: '結晶面や結晶方位を極点図に示し、面間隔、面同士の角度、方位間の角度を求めます。' },
       { text: '粉末X線回折（XRD）', link: '/tools/xrd', keywords: '粉末XRDシミュレーション 粉末回折 X線回折 シミュレーション', summary: '結晶構造とX線の波長から粉末回折パターンを計算し、各ピークの面指数と面間隔を調べます。' },
+      { text: '粉末XRDのリートベルト解析', link: '/tools/rietveld', keywords: 'Rietveld リードベルト X線回折 結晶構造 精密化 格子定数 ペロブスカイト', summary: '3種類の実測回折図を使い、格子定数や原子座標を精密化して差曲線と反射位置を調べます。' },
       { text: 'TEM像と電子回折図形', link: '/tools/tem', keywords: 'TEM像・電子回折 電子線回折 ePDF', summary: '原子空孔の有無による透過電子顕微鏡（TEM）像と電子回折図形の違いを比較します。' }
     ]
   },

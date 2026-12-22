@@ -1,0 +1,185 @@
+import { groups } from './groups.mjs'
+import { cell } from './cell.mjs'
+import { formFactor } from './powder.mjs'
+
+const rad=Math.PI/180
+const dot=(a,b)=>{let v=0;for(let i=0;i<a.length;i++)v+=a[i]*b[i];return v}
+const array=n=>new Float64Array(n)
+const lower=(x,t)=>{
+  let lo=0,hi=x.length
+  while(lo<hi){const m=(lo+hi)>>1;if(x[m]<t)lo=m+1;else hi=m}
+  return lo
+}
+// Small diagonally scaled normal system. Linear coefficients are profiled out
+// at every nonlinear trial, including the finite difference evaluations.
+function solve(columns,target,lambda=0){
+  const norms=columns.map(c=>Math.sqrt(dot(c,c))||1)
+  const m=columns.map((a,i)=>[...columns.map((b,j)=>dot(a,b)/norms[i]/norms[j]+(i===j?lambda:0)),dot(a,target)/norms[i]])
+  for(let i=0;i<m.length;i++){
+    const pivot=m[i][i]
+    if(!(pivot>1e-12))return null
+    for(let k=i;k<=m.length;k++)m[i][k]/=pivot
+    for(let j=0;j<m.length;j++)if(i!==j){
+      const f=m[j][i]
+      for(let k=i;k<=m.length;k++)m[j][k]-=f*m[i][k]
+    }
+  }
+  return m.map((r,i)=>r.at(-1)/norms[i])
+}
+
+const identity=[[1,0,0],[0,1,0],[0,0,1]]
+export function sitesOf(sample,pos){
+  const ops=groups.find(g=>g.hm===sample.group).ops
+  // Expand each asymmetric site separately to allow coincident Dy and Sr.
+  return sample.sites.map(([s,...coords])=>{
+    const p=coords.slice(0,3).map(t=>t==='pos'?pos:t)
+    const atoms=cell(identity,[{s,p}],ops).atoms
+    return {s,occ:coords[3]??1,points:atoms.map(a=>a.p)}
+  })
+}
+function reflections(sample,hi){
+  const {initial,wave}=sample
+  const qmax=2*Math.sin((hi+5)*rad/2)/wave
+  const limits=['a','b','c'].map(k=>Math.floor((initial[k]??initial.a)*1.03*qmax))
+  const out=[]
+  // These three centrosymmetric Laue groups contain all sign changes.
+  // Enumerate permutations explicitly, even for the cubic m-3 group.
+  for(let h=0;h<=limits[0];h++)for(let k=0;k<=limits[1];k++)for(let l=0;l<=limits[2];l++){
+    if(h+k+l)out.push({h,k,l,m:(h?2:1)*(k?2:1)*(l?2:1)})
+  }
+  return out
+}
+function structure(sample,refs,pos){
+  const sites=sitesOf(sample,pos)
+  return refs.map(({h,k,l,m})=>{
+    const sums=sites.map(({s,points,occ})=>[s,occ*points.reduce((v,[x,y,z])=>v+Math.cos(2*Math.PI*(h*x+k*y+l*z)),0)])
+    return {h,k,l,m,sums}
+  }).filter(r=>r.sums.some(([,v])=>Math.abs(v)>1e-7))
+}
+const gauss=Math.sqrt(4*Math.LN2/Math.PI)
+function pattern(s,p,x,lines,ratio){
+  const profile=array(x.length), ticks=[]
+  const {a,b=a,c=a,zero,U,V,W,eta,B}=p
+  for(const {h,k,l,m,sums} of lines){
+    const q2=(h/a)**2+(k/b)**2+(l/c)**2
+    const t=q2/4, sin=Math.sqrt(t)*s.wave
+    if(sin>=1)continue
+    const center=2*Math.asin(sin)/rad+zero
+    if(center>x.at(-1)+5||center<x[0]-6)continue
+    const f=sums.reduce((v,[el,sf])=>v+sf*formFactor(el,t),0)
+    const intensity=m*f*f*Math.exp(-2*B*t)
+    if(intensity<1e-9)continue
+    for(let j=0;j<=(ratio?1:0);j++){
+      const sn=j?Math.sqrt(t)*1.54439:sin
+      if(sn>=1)continue
+      const angle=j?2*Math.asin(sn)/rad+zero:center
+      const cs=Math.sqrt(1-sn*sn), tan=sn/cs
+      const H=Math.sqrt(W+V*tan+U*tan*tan)
+      if(!(H>=.02 && H<=2))return null
+      const area=intensity*(j?ratio:1)*(1+(1-2*sn*sn)**2)/(sn*sn*cs)
+      if(!j&&angle>=x[0]&&angle<=x.at(-1))ticks.push({h,k,l,angle,H,area,d:1/Math.sqrt(q2)})
+      const span=Math.min(5,30*H)
+      const stop=lower(x,angle+span)
+      for(let i=lower(x,angle-span);i<stop;i++){
+        const u2=4*((x[i]-angle)/H)**2
+        profile[i]+=area/H*((1-eta)*gauss*Math.exp(-Math.LN2*u2)+eta*2/Math.PI/(1+u2))
+      }
+    }
+  }
+  return {profile,ticks}
+}
+function packTicks(ticks,group){
+  const map=new Map()
+  for(const r of ticks){
+    const hkl=[r.h,r.k,r.l]
+    if(group==='Pm-3m')hkl.sort((a,b)=>b-a)
+    // Ia-3 has cyclic permutations, not arbitrary swaps of h, k and l.
+    const key=(group==='Ia-3'?[hkl,[r.k,r.l,r.h],[r.l,r.h,r.k]].sort(([a,b],[c,d])=>c-a||d-b)[0]:hkl).join(' ')
+    if(!map.has(key))map.set(key,{...r,hkl:key});else map.get(key).area+=r.area
+  }
+  return [...map.values()].sort((a,b)=>a.angle-b.angle)
+}
+const limits={zero:[-.6,.6],eta:[0,1],B:[0,4],W:[.0004,1],V:[-1,1],U:[0,1]}
+function bounds(s,k){
+  const v=s.initial[k]
+  if(k==='pos')return [v-.03,v+.03]
+  return limits[k]??[v*.98,v*1.02]
+}
+const delta={zero:.0001,eta:.0001,B:.0001,pos:.00001,W:.000001,V:.000001,U:.000001}
+export function refine({sample:s,data,low,high,degree,ratio,params,free,steps,weight},progress=()=>{}){
+  const {x:allX,y:allY}=data
+  if(!(low>=3&&high<=150&&high-low>=10&&low>=allX[0]-1e-6&&high<=allX.at(-1)+1e-6))
+    throw Error('測定範囲内で 10° 以上の解析区間を指定してください。')
+  if(!Number.isInteger(degree)||degree<0||degree>8||!Number.isInteger(steps)||steps<0||steps>80||![0,.5].includes(ratio))
+    throw Error('背景次数、反復回数、線源の設定を確認してください。')
+  const first=lower(allX,low-1e-8),end=lower(allX,high+1e-8)
+  const x=allX.slice(first,end), y=allY.slice(first,end),n=x.length
+  if(n<100)throw Error('区間内に100点以上必要です。')
+  const w=Float64Array.from(y,v=>weight==='equal'?1:1/Math.sqrt(Math.max(1,v)))
+  const wy=w.map((v,i)=>y[i]*v)
+  const bg=[w],z=Float64Array.from(x,t=>2*(t-x[0])/(x.at(-1)-x[0])-1)
+  if(degree)bg.push(w.map((v,i)=>v*z[i]))
+  for(let j=2;j<=degree;j++)bg.push(bg[j-1].map((v,i)=>2*z[i]*v-bg[j-2][i]))
+  const refs=reflections(s,high)
+  let cachedPos,cachedLines
+  function fit(p){
+    if(p.pos!==cachedPos){
+      cachedLines=structure(s,refs,p.pos)
+      cachedPos=p.pos
+    }
+    const model=pattern(s,p,x,cachedLines,ratio)
+    if(!model||!model.ticks.length)return null
+    const columns=[...bg,model.profile.map((v,i)=>v*w[i])]
+    const coeff=solve(columns,wy)
+    if(!coeff||!(coeff.at(-1)>0))return null
+    const error=wy.slice()
+    for(let j=0;j<columns.length;j++)for(let i=0;i<n;i++)error[i]-=coeff[j]*columns[j][i]
+    return {error,ss:dot(error,error),coeff,ticks:model.ticks}
+  }
+  let p={...params}
+  for(const k of Object.keys(s.initial)){
+    const [min,max]=bounds(s,k)
+    if(!Number.isFinite(p[k])||p[k]<min||p[k]>max)throw Error(k+' の入力範囲は '+(+min.toFixed(6))+' 〜 '+(+max.toFixed(6))+' です。')
+  }
+  let best=fit(p)
+  if(!best)throw Error('半値幅が 0.02〜2° を外れたか、正のスケールを求められません。解析範囲と初期値を見直してください。')
+  const total=dot(wy,wy)
+  const rwp=()=>100*Math.sqrt(best.ss/total)
+  const history=[rwp()]
+  let lambda=.01, status=free.length&&steps?'反復上限':'線形項のみ'
+  for(let iteration=0;iteration<steps&&free.length;iteration++){
+    const jac=free.map(k=>{
+      let d=delta[k]??.000005
+      if(p[k]+d>bounds(s,k)[1])d=-d
+      let trial=fit({...p,[k]:p[k]+d})
+      if(!trial){d=-d;trial=fit({...p,[k]:p[k]+d})}
+      return trial?best.error.map((v,i)=>(v-trial.error[i])/d):array(n)
+    })
+    const previous=best.ss
+    for(let attempt=0;attempt<10;attempt++){
+      const change=solve(jac,best.error,lambda)
+      if(!change)break
+      const next={...p}
+      free.forEach((k,j)=>{
+        const [min,max]=bounds(s,k)
+        next[k]=Math.max(min,Math.min(max,p[k]+change[j]))
+      })
+      const trial=fit(next)
+      if(trial&&trial.ss<best.ss){
+        best=trial;p=next;lambda=Math.max(1e-8,lambda/3)
+        break
+      }
+      lambda*=5
+    }
+    if(best.ss===previous){status='改善停止';break}
+    history.push(rwp())
+    progress({iteration:iteration+1,rwp:rwp()})
+    if(previous-best.ss<1e-7*previous){status='残差変化が微小';break}
+  }
+  const diff=Array.from(best.error,(v,i)=>v/w[i])
+  const calc=y.map((v,i)=>v-diff[i])
+  const background=y.map((_,i)=>bg.reduce((v,c,j)=>v+c[i]*best.coeff[j],0)/w[i])
+  const rp=100*diff.reduce((v,t)=>v+Math.abs(t),0)/y.reduce((v,t)=>v+Math.abs(t),0)
+  const atLimit=free.filter(k=>bounds(s,k).some(v=>Math.abs(p[k]-v)<1e-9))
+  return {x,y,calc,diff,background,history,p,atLimit,status,rp,coeff:best.coeff,ticks:packTicks(best.ticks,s.group)}
+}
