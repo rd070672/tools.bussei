@@ -139,8 +139,10 @@ function network(alpha,std,tensors,linear){
         const clean=(z[i]-Math.sqrt(1-a)*e[i])/Math.sqrt(a)
         z[i]=Math.sqrt(prev)*clean+Math.sqrt(1-prev-sigma*sigma)*e[i]+sigma*normal()
       }
-      if(t%5===0||t===49)frames.push({...decode(z),step:50-t})
-      onStep(50-t)
+      const step=50-t
+      const snapshot=t%5===0||t===49?{...decode(z),step}:undefined
+      if(snapshot)frames.push(snapshot)
+      onStep(step,snapshot)
     }
     return frames
   }

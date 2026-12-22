@@ -113,41 +113,76 @@ export function displacement(frames,L,reference=0,element=''){
  })
 }
 // Recognize the exact bond graphs of the standard CNA signatures.
-function phase(adj,i,atoms,L,cut){
- const ni=adj[i]
- if(![12,14].includes(ni.size))return 'Other'
- // Rebuild the central shell without links through a different periodic image.
- if(L&&3*cut>=Math.min(...L)){
-  const shell=[],r=[]
-  for(const j of ni){
-   shell[j]=new Set()
-   r[j]=diff(atoms[j].r,atoms[i].r,L)
-   for(const k of ni)if(k<j&&norm(sub(r[j],r[k]))<cut){
-    shell[j].add(k);shell[k].add(j)
-   }
-  }
-  adj=shell
+function signature(common,adj){
+ if(common.length<4||common.length>6)return 'other'
+ const degree=common.map(k=>common.filter(l=>adj[k].has(l)).length).sort().join('')
+ if(degree==='1111')return '421'
+ if(degree==='0112')return '422'
+ if(/^2+$/.test(degree)){
+  const connected=new Set([common[0]])
+  for(const v of connected)for(const u of common)if(adj[v].has(u))connected.add(u)
+  if(connected.size===common.length)return String(common.length).repeat(3)
  }
- const counts={}
- for(const j of ni){
-  const common=[...ni].filter(k=>adj[j].has(k))
-  if(common.length<4||common.length>6)return 'Other'
-  const degree=common.map(k=>common.filter(l=>adj[k].has(l)).length).sort().join('')
-  let key
-  if(degree==='1111')key='421'
-  else if(degree==='0112')key='422'
-  else if(/^2+$/.test(degree)){
-   const connected=new Set([common[0]])
-   for(const v of connected)for(const u of common)if(adj[v].has(u))connected.add(u)
-   if(connected.size!==common.length)return 'Other'
-   key=String(common.length).repeat(3)
-  }else return 'Other'
-  counts[key]=(counts[key]||0)+1
- }
- if(ni.size===14)return counts[666]===8&&counts[444]===6?'BCC':'Other'
- return counts[421]===12?'FCC':counts[421]===6&&counts[422]===6?'HCP':counts[555]===12?'ICO':'Other'
+ return 'other'
 }
 
+function classify(ids,adj,cut){
+ const counts={}
+ if(ids.length<=24)for(const j of ids){
+  const key=signature(ids.filter(k=>adj[j].has(k)),adj)
+  counts[key]=(counts[key]||0)+1
+ }
+ let label='Other'
+ if(ids.length===14&&counts[666]===8&&counts[444]===6)label='BCC'
+ if(ids.length===12){
+  if(counts[421]===12)label='FCC'
+  if(counts[421]===6&&counts[422]===6)label='HCP'
+  if(counts[555]===12)label='ICO'
+ }
+ return {label,cut,ids,n421:ids.length<=24?counts[421]||0:null,counts}
+}
+
+// Keep the neighbors in the same periodic image relative to the center.
+function localGraph(atoms,L,i,ids,cut){
+ const adj=[],r=[]
+ for(const j of ids){
+  adj[j]=new Set()
+  r[j]=diff(atoms[j].r,atoms[i].r,L)
+  for(const k of ids)if(adj[k]&&k!==j&&norm(sub(r[j],r[k]))<cut){
+   adj[j].add(k);adj[k].add(j)
+  }
+ }
+ return adj
+}
+function fixed(atoms,L,i,adj,cut,element){
+ const ids=[...adj[i]].filter(j=>!element||atoms[j].el===element)
+ const graph=ids.length<=24&&L&&3*cut>=Math.min(...L)?localGraph(atoms,L,i,ids,cut):adj
+ return classify(ids,graph,cut)
+}
+
+// Adaptive close-packed test (Stukowski, Eq. 6). The first 12 neighbors
+// define the shell. The local cutoff determines bonds *within* that shell.
+export function commonNeighbors(atoms,L,adj,cut,element='',adaptive=false){
+ const sites=atoms.flatMap((a,i)=>!element||a.el===element?[i]:[])
+ return atoms.map((a,i)=>{
+  if(element&&a.el!==element)return {label:'Excluded',ids:[],cut:null,n421:null}
+  if(!adaptive)return fixed(atoms,L,i,adj,cut,element)
+  const nearest=[]
+  for(const j of sites)if(i!==j){
+   const d=norm(diff(atoms[j].r,a.r,L))
+   if(L&&2*d>=Math.min(...L))continue
+   if(nearest.length===12&&d>=nearest[11].d)continue
+   let k=nearest.length
+   while(k&&nearest[k-1].d>d)k--
+   nearest.splice(k,0,{d,j})
+   if(nearest.length>12)nearest.pop()
+  }
+  const ids=nearest.map(v=>v.j)
+  if(ids.length<12)return {label:'Other',ids,cut:null,n421:null}
+  const rc=(1+Math.SQRT2)*nearest.reduce((s,v)=>s+v.d,0)/24
+  return classify(ids,localGraph(atoms,L,i,ids,rc),rc)
+ })
+}
 export function analyze(atoms,L,cut,a='',b='',dim=3){
  check(cut>0&&Number.isFinite(+cut),'カットオフは正の値を入力してください。')
  check(!L||cut<Math.min(...L.slice(0,dim))/2,'カットオフを最短辺の半分未満に下げてください。')
@@ -178,7 +213,7 @@ export function analyze(atoms,L,cut,a='',b='',dim=3){
  }
  const volume=L?.slice(0,dim).reduce((x,y)=>x*y,1)
  const rdf=hist.map((count,i)=>[(i+.5)*dr,L&&pairs?count*volume/(pairs*(dim===2?Math.PI:4*Math.PI/3)*dr**dim*((i+1)**dim-i**dim)):count])
- const labels=atoms.map((_,i)=>dim===2?"Other":phase(adj,i,atoms,L,cut)),coord=adj.map(s=>s.size)
+ const labels=atoms.map((_,i)=>dim===2||![12,14].includes(adj[i].size)?"Other":fixed(atoms,L,i,adj,cut).label),coord=adj.map(s=>s.size)
  return {adj,labels,coord,pairs,rdf}
 }
 export function cellAt(atoms,L,index){

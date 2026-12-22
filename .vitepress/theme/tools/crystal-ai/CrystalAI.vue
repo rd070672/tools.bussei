@@ -14,6 +14,7 @@ import gth from '../dft/gth.json'
 
 import ElementPicker from './ElementPicker.vue'
 import {parseFormula,properties,newTargets,validateTargets} from './formula.mjs'
+import {cspSteps} from '../../../../src/public/chemeleon2/csp.mjs'
 import {difference} from '../../../../src/public/chemeleon2/screen.mjs'
 import metadata from '../../../../src/public/chemeleon2/screen-v1/manifest.json'
 const modes={live:'自由生成',formula:'化学式から生成',target:'物性から探索',examples:'組成別の例'}
@@ -26,6 +27,9 @@ const {frontmatter,isDark}=useData()
 const mode=ref('live'), material=ref('Fe3GeTe2'), count=ref(2), n=ref(6), seed=ref(43)
 const index=ref(1), frame=ref(10), playing=ref(false), repeat=ref(true), compare=ref(0)
 const canvas=ref(), colors=ref([]), busy=ref(false), progress=ref(0), message=ref(''), error=ref('')
+const snapshot=shallowRef(null), follow=ref(true)
+const watching=computed(()=>busy.value&&follow.value)
+const totalSteps=computed(()=>mode.value==='live'?50:steps.value)
 const live=shallowRef(demo.map((f,i)=>candidate(f,42+i))), initial=live.value
 const stored=computed(()=>examples[material.value].map((info,i)=>{
   const model=build(info)
@@ -38,6 +42,10 @@ const known=computed(()=>reference(mode.value==='examples'?material.value:select
 const last=computed(()=>(selected.value?.frames?.length??1)-1)
 const pending=computed(()=>last.value!==frame.value)
 const shown=computed(()=>{
+  if(watching.value){
+    if(!snapshot.value)return null
+    try{return decoded(snapshot.value)}catch{return null}
+  }
   if(!selected.value)return null
   if(!pending.value)return selected.value.model
   try{return decoded(selected.value.frames[frame.value])}catch{return null}
@@ -58,7 +66,9 @@ function redraw(){
   if(!view)return
   if(!shown.value){colors.value=[];return}
   const current=repeat.value?supercell(shown.value,[2,2,2]):shown.value
-  const scene=view.set(current,{dark:isDark.value,edges:true,bonds:true,boundary:false,size:1.42,labels:false})
+  // A nearly coincident pair in an early diffusion step can shrink every atom.
+  const minRadiusPx=watching.value||pending.value?Math.min(9,54/Math.sqrt(current.atoms.length)):undefined
+  const scene=view.set(current,{dark:isDark.value,edges:true,bonds:true,boundary:false,size:1.42,labels:false,minRadiusPx})
   colors.value=Array.from(scene.colors)
 }
 watch(canvas,el=>{view=el?new Viewer(el):null;redraw()},{flush:'post'})
@@ -76,7 +86,7 @@ function choose(i){
   frame.value=last.value
   compare.value=known.value?-1:rows.value.length===1?null:i===0?1:0
   error.value=''
-  view?.reset()
+  if(!watching.value)view?.reset()
 }
 function switchMode(key){
   mode.value=key
@@ -86,6 +96,7 @@ function switchMode(key){
 function terminate(){
   worker?.terminate()
   worker=null
+  snapshot.value=null
   busy.value=false
 }
 function reset(){
@@ -135,6 +146,7 @@ function run(){
   if(backend!==script)terminate()
   backend=script
   stopPlay();frame.value=last.value
+  snapshot.value=null;follow.value=true
   busy.value=true;progress.value=0;error.value=''
   message.value=worker?'生成を開始します':'モデルを読み込んでいます'
   const results=[]
@@ -162,6 +174,7 @@ function run(){
         progress.value=0.2*data.fraction
         message.value='モデルの読み込み '+Math.round(100*data.fraction)+'%'
       }else if(data.step){
+        if(data.snapshot)snapshot.value={...data.snapshot,i:data.i}
         progress.value=.2+.8*(data.i+data.step/job.steps)/job.count
         const name=data.atoms?subscript(formula({atoms:data.atoms.map(k=>({s:symbols[k-1]}))})):'DDIM'
         message.value='生成中 '+(data.i+1)+' / '+job.count+'　'+name+' '+data.step+' / '+job.steps
@@ -183,6 +196,7 @@ function run(){
         if(results.length===1)choose(0)
         if(results.length===2&&!known.value)compare.value=1
       }else if(data.done){
+        snapshot.value=null
         busy.value=false
         if(kind==='target'&&results.length){
           results.sort((a,b)=>Number(b.match)-Number(a.match)||a.score-b.score)
@@ -267,10 +281,10 @@ function save(type){
             <div class="fields">
               <label v-if="mode==='live'">原子数（1～20）<input v-model.number="n" type="number" min="1" max="20" step="1"></label>
               <label v-else-if="!fixedFormula">原子数の上限<input v-model.number="limit" type="number" min="1" max="20" step="1"></label>
-              <label v-else>拡散ステップ<select v-model="steps"><option :value="64">64</option><option :value="256">256</option></select></label>
+              <label v-else>拡散ステップ<select v-model="steps"><option v-for="k in cspSteps" :key="k" :value="k">{{k}}</option></select></label>
               <label>生成数<select v-model="count"><option v-for="k in [1,2,4,8]" :key="k" :value="k">{{k}}</option></select></label>
             </div>
-            <label v-if="mode==='target'&&!fixedFormula">拡散ステップ<select v-model="steps"><option :value="64">64</option><option :value="256">256</option></select></label>
+            <label v-if="mode==='target'&&!fixedFormula">拡散ステップ<select v-model="steps"><option v-for="k in cspSteps" :key="k" :value="k">{{k}}</option></select></label>
             <label for="aiSeed">乱数シード</label>
             <div class="seed"><input id="aiSeed" aria-label="乱数シード" type="number" v-model.number="seed" min="0" max="4294967295">
               <button class="minor" @click="seed=Math.floor(Math.random()*1e9)">変更</button>
@@ -282,7 +296,7 @@ function save(type){
           <p role="status" class="status">{{message}}</p>
           <p v-if="error" class="problem">{{error}}</p>
           <p v-if="mode==='live'" class="hint">初回生成時に約 123 MB のモデルを読み込みます。計算はこの端末内で行います。</p>
-          <p v-else class="hint">初回は約 13 MB を読み込みます。64 ステップは短縮版です。原子数が増えると計算時間が長くなります。</p>
+          <p v-else class="hint">初回は約 13 MB を読み込みます。64・128 ステップは短縮版です。原子数が増えると計算時間が長くなります。</p>
         </template>
         <template v-else>
           <div class="bar"><h2>Chemeleon-DNG</h2><span class="unit">CSP</span></div>
@@ -296,17 +310,18 @@ function save(type){
           <button class="action" @click="save('csv')">CSV 保存</button>
         </div>
         <div class="picks">
-          <button v-for="(r,i) in rows" :key="i" :aria-pressed="index===i" @click="choose(i)">
+          <button v-if="busy" :aria-pressed="watching" @click="stopPlay();frame=last;follow=true">生成中の構造</button>
+          <button v-for="(r,i) in rows" :key="i" :aria-pressed="!watching && index===i" @click="follow=false;choose(i)">
             <small>{{i+1}}</small> {{title(r)}} <span>{{r.info?.dim??('Seed '+r.seed)}} {{r.match===undefined?'':r.match?'範囲内':'範囲外'}}</span>
           </button>
         </div>
         </template>
       </section>
-      <section v-if="!selected && mode==='live'" class="answers intro">
+      <section v-if="!watching && !selected && mode==='live'" class="answers intro">
         <h2>Chemeleon2</h2>
         <p>原子数を指定すると、AI が元素、格子、原子位置をまとめて生成します。</p>
       </section>
-      <section v-else-if="!selected" class="answers intro">
+      <section v-else-if="!watching && !selected" class="answers intro">
         <h2>{{mode==='formula'?'化学式から結晶をつくる':'目標物性に近い結晶を探す'}}</h2>
         <p v-if="mode==='formula'">例えば TiO₂ で Z を 2 にすると、Ti が 2 個、O が 4 個のセルを生成します。同じ組成でもシードを変えると別の構造が得られます。</p>
         <p v-else>目標値に近い組成を機械学習で選び、結晶構造を生成します。生成後に物性を再評価し、許容範囲内の候補から順に表示します。化学式を固定した場合は生成後の比較のみ行います。</p>
@@ -315,19 +330,31 @@ function save(type){
         <div v-for="(prop,i) in properties.slice(0,3)" :key="i" class="property-row">
           <span>{{prop.label}}</span><strong>{{fixed(metadata.structure.mae[i],i===1?4:2)}} {{prop.unit}}</strong>
         </div>
-        <p class="hint">学習組成と重ならない既知の結晶で検証した値です。新しく生成した構造での精度は未確認です。</p>
+        <p class="hint">学習組成と重ならない既知の結晶で検証した値です。新しく生成した構造での精度は未確認です。 <a href="#property-models">学習データと出典</a></p>
       </section>
       <section v-else class="answers">
         <div class="bar">
-          <h2>候補 {{index+1}}　{{title(selected)}}</h2>
+          <h2 v-if="watching" class="live-heading"><span>生成中</span> {{(snapshot?.i??0)+1}} / {{count}}　{{shown?subscript(formula(shown)):''}}</h2>
+          <h2 v-else>候補 {{index+1}}　{{title(selected)}}</h2>
           <div class="buttons"><button class="action" @click="repeat=!repeat" :aria-pressed="repeat">{{repeat?'1 × 1 × 1 に戻す':'2 × 2 × 2 で表示'}}</button>
           <button class="action" @click="view?.reset()">視点を戻す</button></div>
         </div>
         <div class="stage">
           <canvas ref="canvas" v-show="shown" aria-label="結晶構造の3D表示。ドラッグで回転、ホイールで拡大縮小"></canvas>
-          <p v-if="!shown">この段階の格子を表示できません。</p>
+          <p v-if="watching && !snapshot" class="loading">{{message}}</p>
+          <p v-else-if="!shown" class="loading">この段階の格子を表示できません。</p>
           <div class="legend"><span v-for="[s,c] in colors" :key="s"><i :style="{background:c}"></i>{{s}}</span></div>
         </div>
+        <div v-if="watching" class="stream">
+          <div class="bar">
+            <strong>拡散ステップ</strong>
+            <span>{{snapshot?.step??0}} / {{totalSteps}}　·　Seed {{seed+(snapshot?.i??0)}}</span>
+          </div>
+          <progress :value="snapshot?.step??0" :max="totalSteps" aria-label="表示中の拡散ステップ"></progress>
+          <p class="hint">計算途中の構造です。拡散ステップは結晶成長の時間を表しません。</p>
+          <p v-if="mode==='live'" class="hint">自由生成では途中で元素が変わることがあります。</p>
+        </div>
+        <template v-else>
         <div v-if="selected.frames" class="player">
           <button class="minor" @click="play">{{playing?'停止':'▶ 再生'}}</button>
           <input type="range" aria-label="生成ステップ" min="0" :max="last" step="1" v-model.number="frame" @input="stopPlay">
@@ -356,16 +383,17 @@ function save(type){
             </div>
             <strong>{{fixed(selected.values[k],prop.precision)}}</strong>
           </div>
-          <p class="hint">密度は生成セルの計算値です。他の 3 項目は未緩和構造に対する機械学習の推定値です。</p>
+          <p class="hint">密度は生成セルの計算値です。他の 3 項目は未緩和構造に対する機械学習の推定値です。 <a href="#property-models">学習データと出典</a></p>
         </div>
         <p v-else-if="selected.input" class="hint">物性の学習対象外の元素を含むため、推定値は表示しません。</p>
         <div class="buttons files"><strong><span>未緩和</span>・{{selected.model.atoms.length}} <span>原子</span></strong>
           <button class="minor" :disabled="pending" @click="save('cif')">CIF 保存</button>
           <button class="minor" :disabled="pending" @click="save('vasp')">POSCAR 保存</button>
         </div>
+        </template>
       </section>
     </div>
-    <template v-if="selected">
+    <template v-if="selected && !watching">
     <section class="box">
       <div class="bar"><h2>選択した構造を開く</h2><span class="unit">候補 {{index+1}}　{{title(selected)}}　・　1 × 1 × 1</span></div>
       <div class="links">
@@ -453,7 +481,13 @@ progress{width:100%;accent-color:var(--accent)}
 .picks button span{margin-left:auto;color:var(--muted);font-size:12px}
 .picks small{font-weight:400}
 .hint{margin:10px 0 0}
+.hint a{color:var(--vp-c-brand-1);text-decoration:underline;text-underline-offset:3px}
 .bar{margin-bottom:12px}
+.loading{height:100%;display:grid;place-items:center;text-align:center;color:var(--muted)}
+.live-heading span{font-size:14px;background:var(--vp-c-brand-soft);color:var(--vp-c-brand-1);padding:4px 10px;border-radius:20px;vertical-align:middle}
+.stream{margin-top:16px}
+.stream .bar{font-size:14px;margin:0;gap:4px;font-variant-numeric:tabular-nums}
+.stream progress{display:block;width:100%;accent-color:var(--accent);height:8px;margin:8px 0 14px}
 .stage{position:relative;height:clamp(300px,35vw,410px);background:var(--vp-c-bg);border-radius:12px;overflow:hidden}
 canvas{width:100%;height:100%;touch-action:none;cursor:grab}
 .legend{position:absolute;right:10px;bottom:8px;font-size:13px;justify-content:flex-end;max-width:70%;pointer-events:none}

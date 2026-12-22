@@ -32,7 +32,19 @@ test('CSP agrees with quantized PyTorch and generates a transferable NaCl cell',
   for(const key of ['coords','lattice'])close(result[key],ref[key],.005)
   for(const a of [[],[0],[100],Array(21).fill(8)])assert.throws(()=>net.sample(a,43,64))
   assert.throws(()=>net.sample([11,17],43,32))
-  const frames=net.sample([11,17],43,64)
+  let progress=0
+  const medium=net.sample([11,17],43,128,step=>assert.equal(step,++progress))
+  assert.equal(progress,128)
+  assert.deepEqual(medium.map(f=>f.step),[1,16,32,48,64,80,96,112,128])
+  assert.equal(formula(candidate(medium,43).model),'NaCl')
+  const updates=[]
+  const frames=net.sample([11,17],43,64,(step,snapshot)=>{
+    assert.equal(snapshot.step,step)
+    updates.push(structuredClone(snapshot))
+  })
+  assert.equal(updates.length,64)
+  assert.deepEqual(frames.map(f=>updates[f.step-1]),frames)
+  assert.notDeepEqual(updates[0].coords,updates.at(-1).coords)
   assert.deepEqual(frames.map(f=>f.step),[1,8,16,24,32,40,48,56,64])
   for(const f of frames)assert.deepEqual(f.atom,[11,17])
   const {model,stats}=candidate(frames,43)

@@ -16,3 +16,8 @@ All source lattice lengths equal the coordinate range plus 10 angstroms,
 inconsistent with apparent boundary crossings. Cell metadata omitted and
 pbc set to F F F for finite-window structural analysis. Boundary neighbors
 are excluded. Do not use for transport, strain or quantitative bulk RDF.
+
+The accompanying Te-site labels are derived from this excerpt by Bussei
+Tools under CC BY-SA 4.0. The simplified template match uses Te neighbors
+within 5.2 angstroms, no periodic images and adjustable normalized RMSD.
+Labels describe local geometry, not a bulk phase or crystalline fraction.

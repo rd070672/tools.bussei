@@ -8,7 +8,7 @@ self.onmessage=async({data:{n,seed,count}})=>{
       return res.arrayBuffer()
     },fraction=>postMessage({fraction}))
     for(let i=0;i<count;i++){
-      const frames=model.sample(n,seed+i,step=>postMessage({step,i}))
+      const frames=model.sample(n,seed+i,(step,snapshot)=>postMessage({step,i,snapshot}))
       postMessage({frames,seed:seed+i,i})
     }
     postMessage({done:true})

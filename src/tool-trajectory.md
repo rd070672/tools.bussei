@@ -2,7 +2,7 @@
 layout: page
 sidebar: false
 aside: false
-title: MD軌跡解析
+title: 原子構造・軌跡データ解析
 description: 記録済みの原子配置を再生し、局所構造や結晶粒、原子の移動を解析します。
 toolPath: /tools/trajectory
 ---
@@ -14,7 +14,13 @@ import Trajectory from '../.vitepress/theme/tools/Trajectory.vue'
 
 ## GST225 の結晶化 {#gst225}
 
-Ge₂Sb₂Te₅ の結晶化を記録した GAP-MD の軌跡です。Ge 70個、Sb 70個、Te 175個を含みます。「全フレームを解析」を押し、近接距離 3.5 Å で初期と終盤の平均 Q₄ を比較してください。元素を Te に絞り、スライス表示で配列の変化を観察できます。配位数や表面の影響も受けるため、Q₄ の大きさだけでは相を特定できません。
+Ge₂Sb₂Te₅ の結晶化を記録した GAP-MD の軌跡です。Ge 70個、Sb 70個、Te 175個を含みます。「結晶化（Te）」で再生すると、BCC は青、FCC は緑、HCP は橙、それ以外は灰色で表示します。「灰色の濃さ」を 0% にすると、分類された Te だけが残ります。
+
+[準安定な岩塩型 GST225](https://pmc.ncbi.nlm.nih.gov/articles/PMC5765150/) では、Te が一方の FCC 副格子を占め、もう一方に Ge・Sb と空孔が分布します。そこで、Te から 5.2 Å 以内の Te だけを使い、簡易 PTM で局所配列を判定しました。灰色にはアモルファス状の配列のほか、境界で近傍が不足した Te や判定対象外の Ge・Sb も含まれます。色の付いた割合は結晶化率ではありません。
+
+初期設定の RMSD 上限 0.12 では、抜粋フレーム 119 で FCC 型の Te が初めて 3 原子つながり、120 では 1 原子に戻ります。180、200、220 で最大連結原子数がどう変わるかを比較してください。判定はフレームごとに独立で、同じ核の追跡や臨界核サイズの決定は行いません。
+
+「全フレームを解析」では、近接距離 3.5 Å で全元素の平均 Q₄ を初期と終盤で比較できます。配位数や表面の影響も受けるため、Q₄ の大きさだけでは相を特定できません。
 
 F. C. Mocanu, K. Konstantinou (2018), [University of Cambridge, CAM.26412](https://doi.org/10.17863/CAM.26412) の 4_crystallization.zip 内の crystallization.xyz を使用しました。[原論文](https://doi.org/10.1021/acs.jpcb.8b06476) と [加工データの説明](/tools/gst225.txt) を参照してください。配布する抜粋にも [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) を適用します。
 

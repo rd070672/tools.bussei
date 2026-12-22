@@ -22,7 +22,13 @@ test('MP-20 browser denoiser and decoder agree with quantized PyTorch reference'
     result[key].forEach((v,i)=>assert.ok(Math.abs(v-pytorch[key][i])<.001,key+' '+i))
   }
   assert.throws(()=>net.sample(21,42))
-  const frames=net.sample(3,83)
+  const updates=[]
+  const frames=net.sample(3,83,(step,snapshot)=>{
+    if(!snapshot)return
+    assert.equal(snapshot.step,step)
+    updates.push(structuredClone(snapshot))
+  })
+  assert.deepEqual(updates,frames)
   assert.deepEqual(frames.map(f=>f.step),[1,5,10,15,20,25,30,35,40,45,50])
   assert.equal(candidate(frames,83).model.atoms.length,3)
 })

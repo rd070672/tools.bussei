@@ -16,7 +16,13 @@ self.onmessage=async({data})=>{
     model??=await loadCSP(read,fraction=>postMessage({fraction}))
     for(let i=0;i<count;i++){
       const plan=plans[i%plans.length],atoms=plan.atom
-      const frames=model.sample(atoms,seed+i,steps,step=>postMessage({step,i,atoms}))
+      let nextPreview=0
+      const frames=model.sample(atoms,seed+i,steps,(step,snapshot)=>{
+        const now=performance.now()
+        const show=now>=nextPreview||step===steps
+        if(show)nextPreview=now+100
+        postMessage({step,i,atoms,snapshot:show?snapshot:undefined})
+      })
       const {base,coords}=frames.at(-1)
       const prediction=atoms.every(z=>screen.meta.elements[z-1])?
         screen.structure(descriptor(atoms,base,coords)):null

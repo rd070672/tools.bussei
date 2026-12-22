@@ -234,6 +234,6 @@ $$
 
 </section>
 
-計算結果は [MD軌跡解析](/tools/trajectory) に直接渡せます。保存済みの XYZ や LAMMPS dump も解析できます。
+計算結果は [原子構造・軌跡データ解析](/tools/trajectory) に直接渡せます。保存済みの XYZ や LAMMPS dump も解析できます。
 
 </MolecularDynamics>

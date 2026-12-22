@@ -162,7 +162,7 @@ function retain(){
 }
 async function inspect(){
  const content=inspection(p.value,meta.value,frames.value,pos.value)
- try{await openTrajectory(content)}catch{error.value='軌跡を渡せませんでした。XYZを保存し、MD軌跡解析で開いてください。'}
+ try{await openTrajectory(content)}catch{error.value='軌跡を渡せませんでした。XYZを保存し、原子構造・軌跡データ解析で開いてください。'}
 }
 function exportStats(){
  const keys=metrics.value
@@ -185,7 +185,7 @@ function save(kind){
   </div></header>
   <main class="tool-wrap tool-body">
    <ToolGuide @reset="reset" hide-sources/>
-   <p class="transfer">記録済みの XYZ・LAMMPS dump は <a href="/tools/trajectory">MD軌跡解析 →</a> で開けます。</p>
+   <p class="transfer">記録済みの XYZ・LAMMPS dump は <a href="/tools/trajectory">原子構造・軌跡データ解析 →</a> で開けます。</p>
    <p v-if="incoming==='error'" role="alert">構造を読み込めませんでした。結晶構造ビューアからもう一度送ってください。</p>
    <div data-conditions data-settings-version="2">
     <select class="hidden" tabindex="-1" aria-hidden="true" aria-label="現象" :value="active" @change="change($event.target.value)">
@@ -200,7 +200,7 @@ function save(kind){
        <p class="intro">{{hints[p.mode]}}</p>
        <details v-if="active==='motion'" class="structure-reader" :open="!!readError||!!p.viewerCell">
         <summary>CIF / POSCAR / CONTCAR / XYZ</summary>
-        <p class="hint">Cu・Ni・Ar・Kr の単元素直交セルは運動を計算できます。その他の結晶は座標を解析します。複数フレームは「MD軌跡解析」で開いてください。</p>
+        <p class="hint">Cu・Ni・Ar・Kr の単元素直交セルは運動を計算できます。その他の結晶は座標を解析します。複数フレームは「原子構造・軌跡データ解析」で開いてください。</p>
         <input type="file" aria-label="CIF / POSCAR / CONTCAR / XYZ" :disabled="busy||loading" @change="chooseFile">
         <XYZCell v-if="pendingXYZ" :file="pendingXYZ" @apply="readStructure"/>
         <p v-if="readError" class="problem" role="alert">{{readError}} <button class="link" @click="cancelFile">前の構造に戻す</button></p>

@@ -21,10 +21,10 @@ test('Tools の順序と分野',()=>{
   assert.deepEqual(groups.map(g=>g.items.map(t=>t.link.slice(7))),[
     ['magnetic-units','fmr','magnetostriction','demag','domain-wall','skin-depth'],
     ['xray','xafs','xps','clebsch-gordan'],
-    ['crystal/','crystal-ai','sqs','brillouin','pole-figure','xrd','rietveld','tem'],
+    ['crystal/','sqs','brillouin','pole-figure','xrd','rietveld','tem'],
     ['interface','film-stress','mean-free-path'],
     ['elements','composition','mixing','kinetics','ellingham'],
-    ['dft','md','trajectory','monte-carlo','nano','micromagnetics','phase-field','fdtd','plasma','electromagnetics']
+    ['crystal-ai','dft','md','trajectory','monte-carlo','nano','micromagnetics','phase-field','fdtd','plasma','electromagnetics']
   ])
   assert.equal(new Set(tools.map(t=>t.link)).size,36)
 })

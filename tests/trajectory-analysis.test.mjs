@@ -1,4 +1,7 @@
 import {test} from 'node:test'
+import {createHash} from 'node:crypto'
+import {growth,matchTe,teCut,teFrame} from '../.vitepress/theme/tools/trajectory-gst.mjs'
+import cache from '../.vitepress/theme/tools/gst225-ptm.json' with {type:'json'}
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {demo,examples,parse,analyze,displacement} from '../.vitepress/theme/tools/trajectory.mjs'
@@ -24,6 +27,32 @@ test('GST225 excerpt retains ordering and the change in mean Q4',()=>{
  }
  close(q(first),.58077413)
  close(q(frames.at(-1).atoms),.68288467)
+})
+test('GST225 Te template cache follows the supplied nonperiodic XYZ and its original atom order',()=>{
+ const text=readFileSync(new URL('../src/public/tools/gst225.xyz',import.meta.url),'utf8').replaceAll('\r\n','\n')
+ const frames=parse(text)
+ assert.equal(cache.sha256,createHash('sha256').update(text).digest('hex'))
+ assert.equal(cache.teCut,teCut)
+ assert.equal(cache.rows.length,frames.length)
+ const {data,first,peak}=growth(frames,cache.rows,.12)
+ for(const t of [0,62,119,120,180,200,220,240])assert.deepEqual(matchTe(frames[t].atoms,ptm),cache.rows[t])
+ for(const [t,row] of data.entries()){
+  assert.equal(row.classified+row.counts.Other,175)
+  assert.ok(row.largest<=row.classified)
+  for(const [i,a] of frames[t].atoms.entries())assert.equal(row.labels[i]==='Excluded',a.el!=='Te')
+ }
+ assert.equal(first,119)
+ assert.equal(peak,220)
+ assert.deepEqual([0,119,120,180,200,220].map(i=>data[i].largest),[0,3,1,6,15,24])
+ assert.deepEqual(data[240].counts,{BCC:0,FCC:24,HCP:2,Other:149})
+ assert.equal(growth(frames,cache.rows,.15).first,91)
+})
+test('Connected regions require the same type and proximity, including indirect links',()=>{
+ const atoms=[0,8,4,9,20].map(x=>({el:'Te',r:[x,0,0]}))
+ const types=['FCC','FCC','FCC','HCP','BCC']
+ const row=teFrame(atoms,types.map((k,i)=>[i,k,.12]),.12)
+ assert.deepEqual([...row.size],[3,3,3,1,1])
+ assert.equal(row.largest,3)
 })
 test('Extended XYZ columns, changing cell, reordered IDs, MSD reference and ps',()=>{
  const block=(L,t,rows)=>'2\nLattice="'+L+' 0 0 0 10 0 0 0 10" Properties=id:I:1:species:S:1:pos:R:3 time_ps='+t+'\n'+rows
@@ -58,6 +87,7 @@ for(const [i,type] of ['FCC','BCC','HCP'].entries())test('PTM and grain symmetry
   close(q4,.19094065);close(q6,.57452426)
  }
  assert.equal(ptm(vectors.map(v=>rotate(v,33,71)).reverse()).label,type)
+ assert.equal(ptm(vectors,.12,false).label,type)
 })
 test('Affine strain, nonaffine residual, rank and rigid rotation',()=>{
  const x=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]

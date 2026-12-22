@@ -1,5 +1,6 @@
 // Chemeleon-DNG CSP Alex-MP-20 v0.0.2. A single periodic, fully connected graph.
 import {loadWeights,gaussian,random} from './chemeleon.mjs'
+export const cspSteps=[64,128,256]
 const array=n=>new Float32Array(n)
 function silu(x){
   for(let i=0;i<x.length;i++)x[i]/=1+Math.exp(-x[i])
@@ -68,7 +69,7 @@ export async function loadCSP(read,progress=()=>{}){
   }
   function sample(atom,seed,steps,onStep=()=>{}){
     if(!Array.isArray(atom)||!atom.length||atom.length>20||atom.some(k=>!Number.isInteger(k)||k<1||k>99)||
-       ![64,256].includes(steps)||!Number.isInteger(seed))throw Error('input')
+       !cspSteps.includes(steps)||!Number.isInteger(seed))throw Error('input')
     const normal=gaussian(seed),frames=[]
     const L=array(9).map(normal),p=array(atom.length*3).map(random(seed^0x492ffb))
     // Preserve the high-noise end of the cosine schedule. On skipped steps
@@ -90,9 +91,10 @@ export async function loadCSP(read,progress=()=>{}){
       step(out.coords,ds,sigma[u]*Math.sqrt(ds)/sigma[t])
       const lr=1e-5*(sigma[t]/sigma[1])**2
       step(predict(atom,t,p,L).coords,lr,Math.sqrt(2*lr))
-      if(i===0||(i+1)%(steps/8)===0)
-        frames.push({atom,base:[0,3,6].map(k=>Array.from(L.subarray(k,k+3))),coords:Array.from(p),step:i+1})
-      onStep(i+1)
+      // Copy the current cell before the next denoising step modifies L and p.
+      const snapshot={atom,base:[0,3,6].map(k=>Array.from(L.subarray(k,k+3))),coords:Array.from(p),step:i+1}
+      if(i===0||(i+1)%(steps/8)===0)frames.push(snapshot)
+      onStep(i+1,snapshot)
     }
     return frames
   }

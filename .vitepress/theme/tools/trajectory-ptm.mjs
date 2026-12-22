@@ -91,10 +91,11 @@ const templates=[template('SC',sc),template('FCC',fcc),template('HCP',hcp),templ
 // The two alternating HCP layers have shell orientations 60 degrees apart.
 const hex=templates.find(t=>t.label==='HCP')
 hex.sym.push(...hex.sym.map(R=>mul(R,[[.5,-Math.sqrt(.75),0],[Math.sqrt(.75),.5,0],[0,0,1]])))
-export function ptm(vectors,limit=.12){
+export function ptm(vectors,limit=.12,includeSC=true){
  const sorted=vectors.map(v=>({v,d:norm(v)})).sort((a,b)=>a.d-b.d)
  let best={label:'Other',rms:null}
  for(const T of templates){
+  if(!includeSC&&T.label==='SC')continue
   const n=T.v.length
   if(sorted.length<n)continue
   const shell=sorted.slice(0,n),factor=T.v.reduce((s,v)=>s+norm(v),0)/shell.reduce((s,p)=>s+p.d,0)

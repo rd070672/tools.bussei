@@ -195,7 +195,8 @@ export class Viewer {
       rasterizer.rod(vertices[i],vertices[i+shift],.76*ratio,dark?[166,184,215]:[90,110,145],true)
     }
     for(const [i,j] of bonds)rasterizer.rod(centers[i],centers[j],Math.max(.72*ratio,.044*k*near),gray)
-    for(const [i,a] of points.entries())rasterizer.sphere(centers[i],Math.max(.95*ratio,radius*k*(radii[a.s]||1)),a.c,a.occ)
+    const minRadius=(options.minRadiusPx??.95)*ratio
+    for(const [i,a] of points.entries())rasterizer.sphere(centers[i],Math.max(minRadius,radius*k*(radii[a.s]||1)),a.c,a.occ)
     rasterizer.show()
     ctx.save()
     ctx.scale(ratio,ratio)
