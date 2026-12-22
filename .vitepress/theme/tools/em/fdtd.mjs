@@ -33,22 +33,30 @@ export function propagate(p,progress=()=>{},summary=false){
  const trace=new Float64Array(steps),frames=[],stride=Math.ceil(steps/72)
  const probe=Math.floor(p.probeX*n/100)+Math.floor(p.probeY*h/100)*n
  let peak=0,tail=0
- const phase=p.angle*Math.PI/180
+ const phase=p.source==='point'||flat?0:p.angle*Math.PI/180
  const source=[]
  for(let j=0;j<h;j++){
   const y=j+.5-sourceY,k=j*n+src
+  if(pec&&!te&&(!j||j===h-1))continue
   if(tag[k]===255||p.source==='point'&&j!==Math.floor(sourceY))continue
   if((p.model==='plates'||p.model==='antenna'||p.model==='cavity')&&Math.abs(y)*dx>=p.aperture/2)continue
   const scale=p.source==='beam'?Math.exp(-((y*dx/p.waist)**2)):1
-  source.push([k,p.amp*scale,y*Math.sin(phase)/.65])
+  if(scale>0)source.push([k,p.amp*scale,y*Math.sin(phase)*Math.sqrt(mat[k]*mag[k])/.65])
  }
  if(!source.length)throw Error('波源が導体内にあります。寸法を変更してください。')
+ // Centre each transverse component in time as well as space. Predict its
+ // next half step without changing the fields that drive the simulation.
+ const uc=array(),vc=array()
  const snap=t=>{
   const main=Float32Array.from(f),x=new Float32Array(count),y=new Float32Array(count)
+  for(let j=0,k=0;j<h;j++)for(let i=0;i<n;i++,k++){
+   uc[k]=.5*((1+au[k])*u[k]+bu[k]*(i===n-1?0:f[k+1]-f[k]))
+   if(!flat)vc[k]=.5*((1+av[k])*v[k]+bv[k]*(f[k+(j===h-1?1-h:1)*n]-f[k]))
+  }
   const factor=(te?z0:-1/z0)*.5
   for(let k=0;k<count;k++){
-   x[k]=factor*(v[k]+(k>=n?v[k-n]:periodic?v[k+count-n]:0))
-   y[k]=-factor*(u[k]+(k%n?u[k-1]:0))
+   x[k]=factor*(vc[k]+(k>=n?vc[k-n]:periodic?vc[k+count-n]:0))
+   y[k]=-factor*(uc[k]+(k%n?uc[k-1]:0))
   }
   frames.push({step:t,main,x,y})
  }
@@ -75,7 +83,7 @@ export function propagate(p,progress=()=>{},summary=false){
    const a=(t-delay)/period
    const window=p.signal==='pulse'?Math.exp(-(((a-4)/1.35)**2)):Math.min(1,Math.max(0,a/2))
    const value=scale*window*Math.sin(2*Math.PI*a)
-   f[k]+=value;fx[k]+=value
+   f[k]+=value;fx[k]+=value;local=Math.max(local,Math.abs(f[k]))
   }
   trace[t]=f[probe];peak=Math.max(peak,local)
   if(t>.95*steps)tail=Math.max(tail,local)
@@ -87,9 +95,16 @@ export function propagate(p,progress=()=>{},summary=false){
  }
  if(p.signal==='pulse'&&tail>.02*peak)warnings.push('終了直前にも最大振幅の2%以上が残っています。共振や反射を調べ、時間を延ばして比較してください。')
  const spec=flat?spectrum(p):probeSpectrum(p,trace,dt)
- const metrics={peak,probePeak:trace.reduce((a,v)=>Math.max(a,Math.abs(v)),0),peakFrequency:spec.best.f}
+ const metrics={peak,probePeak:trace.reduce((a,v)=>Math.max(a,Math.abs(v)),0)}
+ if(spec.best)metrics.peakFrequency=spec.best.f
+ if(!metrics.probePeak)warnings.push('観測点で信号が検出されません。観測点の位置と計算時間を確認してください。')
+ else if(!flat&&!spec.best)warnings.push('観測帯域内に明確なピークがありません。周波数範囲を広げてください。')
  if(flat)Object.assign(metrics,{minRL:spec.best.RL,bandwidth:spec.span})
- else if(spec.Q&&['cavity','ring'].includes(p.model))metrics.Q=spec.Q
+ else if(spec.Q&&['cavity','ring'].includes(p.model)){
+  const windowWidth=1.5/(steps*dt*units(p))
+  if(spec.best.f/spec.Q>windowWidth)metrics.Q=spec.Q
+  else warnings.push('ピーク幅が観測時間による分解能に近いため、Q は表示しません。計算時間を延ばしてください。')
+ }
  if(p.signal==='pulse')metrics.tail=100*tail/(peak||1)
  return {frames,metrics,trace,spec:spec.rows,warnings,dt,steps}
 }

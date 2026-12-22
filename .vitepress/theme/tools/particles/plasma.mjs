@@ -89,12 +89,12 @@ function pic(p,progress,brief){
   let e2=0,sig=0
   for(let j=0;j<n;j++){e2+=field[j]**2;sig+=field[j]*Math.sin(K*j*h)}
   history.push([step*dt,2*sig/n])
-  if(step%stride&&step!==p.steps)continue
   let kin=0
   for(let i=0;i<N;i++){kin+=v[i]*v[i];peakSpeed=Math.max(peakSpeed,Math.abs(v[i]))}
   const electric=p.te*e2/(2*n),kinetic=p.te*kin/(2*N),total=electric+kinetic
   if(!step)initial=total
   maxError=Math.max(maxError,100*Math.abs(total/initial-1));maxField=Math.max(maxField,electric)
+  if(step%stride&&step!==p.steps)continue
   const stats={ns:step*dt/omega*1e9,electric,kinetic,total,modeE:2*sig/n}
   if(!brief){
    const points=[]
@@ -104,6 +104,7 @@ function pic(p,progress,brief){
   }
  }
  if(maxError>3||h>1||dt*peakSpeed>h)warnings.push('エネルギー変化、デバイ長の分割、粒子の移動幅を確認し、時間刻みを小さくして比較してください。')
+ if(peakSpeed*vt>.1*299792458)warnings.push('速度が光速の1割を超えます。非相対論近似に注意してください。')
  if(N/n<40)warnings.push('1セル40粒子未満です。粒子数を増やして数値雑音を確認してください。')
  const crossings=[]
  for(let i=1;i<history.length;i++)if(history[i-1][1]<0&&history[i][1]>=0)crossings.push((i-1-history[i-1][1]/(history[i][1]-history[i-1][1]))*dt)
@@ -121,15 +122,19 @@ export function sheath(p){
  if(linear&&eta>.2)warnings.push('電位が大きいため線形遮蔽近似には適しません。')
  // First integral of Poisson's equation, cold ion continuity and Boltzmann electrons.
  const slope=t=>Math.sqrt(Math.max(0,edge**2+2*(2*t/(Math.sqrt(1+2*t/(M*M))+1)+Math.expm1(-t))))
- let distance=0,prev=0
+ let distance=0
  for(let i=0;i<=p.n;i++){
   const t=linear?eta*Math.exp(-8*(1-i/p.n)):eta*(i/p.n)**3
   if(linear)distance=8*i/p.n
-  else distance+=(t-prev)/slope(.5*(t+prev))
+  else if(i){
+   // Integrate in the cubic coordinate to resolve the sheath edge at small fields.
+   const ds=1/p.n,mid=(i-.5)*ds,offset=ds/Math.sqrt(12)
+   const dxds=u=>3*eta*u*u/slope(eta*u**3)
+   distance+=.5*ds*(dxds(mid-offset)+dxds(mid+offset))
+  }
   const speed=cs*Math.sqrt(M*M+2*t)
   profile.push({distance:distance*lambda*1e3,potential:-p.te*t,ne:linear?1-t:Math.exp(-t),ni:linear?1:M*cs/speed,
    E:p.te*(linear?t:slope(t))/lambda,...(linear?{}:{speed,energy:.5*p.te*M*M+p.te*t})})
-  prev=t
  }
  const wall=profile.at(-1)
  const metrics={lambda:lambda*1e6,drop,width:wall.distance,wallE:wall.E,...(linear?{}:{bohm:cs,energy:wall.energy,ionFlux:p.density*M*cs})}

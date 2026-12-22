@@ -13,19 +13,19 @@ export function waveDefault(mode='wave',model=Object.keys(waves[mode][1])[0]){
  const layer=mode==='layers',guide=mode==='guide',pattern=mode==='pattern'
  const p={mode,model,band:'GHz',freq:10,width:150,n:layer?600:200,steps:0,pol:'TM',edge:layer||pattern?'periodic':'open',
   signal:guide?'pulse':'cw',source:guide?'beam':'plane',angle:0,waist:12,mat:'glass',eps:2.25,mu:1,sigma:0,amp:1,
-  diameter:26,gap:18,aperture:10,period:19,fill:9,rows:5,thick:5,sub:1,back:'air',repeat:1,
-  layers:[],measured:[],pieces:[],probeX:78,probeY:50,start:5,end:15,disp:'fixed',strength:3,pole:9,damp:1}
+  diameter:26,gap:18,aperture:10,period:pattern?21:19,fill:9,rows:5,thick:5,sub:1,back:'air',repeat:1,
+  layers:[],measured:[],pieces:[],probeX:pattern?85:78,probeY:50,start:5,end:15,disp:'fixed',strength:3,pole:9,damp:1}
  if(guide)Object.assign(p,{aperture:22,diameter:45,gap:4,waist:8,probeX:72})
  const overrides={
   plates:{signal:'cw'},vacuum:{mat:'air',eps:1},interface:{angle:25,source:'beam',waist:24},antenna:{aperture:22,source:'beam'},double:{gap:28},
   lens:{diameter:75},cavity:{diameter:50,aperture:41,probeX:57},ring:{aperture:6,probeY:72,waist:4},
-  bend:{probeY:27},branch:{probeY:29},split:{pol:'TE',gap:4},
+  bend:{probeY:27},branch:{probeY:29},defect:{source:'beam'},split:{pol:'TE',gap:4},
   coat:{sub:5.0625},mirror:{repeat:4,mat:'alumina',eps:9.6,thick:2.42},
   absorber:{mat:'lossy',eps:6,mu:1.5,sigma:2,back:'pec',thick:2.5,probeX:32},
   shield:{mat:'free',eps:1,sigma:12,thick:3},multi:{repeat:1}}
  Object.assign(p,overrides[model])
  if(model==='custom')p.pieces=[{shape:'ellipse',kind:'medium',x:50,y:50,w:30,h:30,value:3,angle:0}]
- if(model==='multi'||model==='mirror')p.layers.push({eps:2.25,mu:1,sigma:0,thick:5})
+ if(model==='multi'||model==='mirror')p.layers.push({eps:model==='multi'?2.1:2.25,mu:1,sigma:0,thick:5})
  return p
 }
 export const units=p=>p.band==='GHz'?1e9:1e12
@@ -43,9 +43,9 @@ export function waveGrid(p){
  if(flat&&thickness>.64*w)throw Error('膜が厚すぎます。領域幅を広げてください。')
  const D=p.diameter,a=p.aperture,g=p.gap,b=p.period,r=p.fill
  const sourceY=m==='ring'?.72*h:h/2
- const src=m==='cavity'?Math.round(n*.45):Math.round(n*.13)
+ const src=m==='cavity'?Math.max(Math.round(n*.45),Math.floor(n*(.5-D/(4*w)))):Math.round(n*.13)
  function medium(k,E=eps,M=mu,S=sigma,id=1){mat[k]=E;mag[k]=M;loss[k]=S;tag[k]=id}
- function metal(k){tag[k]=255}
+ function metal(k){tag[k]=255;mat[k]=1;mag[k]=1;loss[k]=0}
  for(let j=0;j<h;j++)for(let i=0;i<n;i++){
   const k=i+j*n,X=(i+.5)*dx,x=X-w/2,y=(j+.5-h/2)*dx,Y=Math.abs(y),u=Math.abs(x)
   if(flat){
@@ -84,20 +84,33 @@ export function waveGrid(p){
    }
   }
  }
- const maxN=Math.sqrt(Math.max(...mat)*Math.max(...mag)),f=p.freq*units(p)
+ let maxN=1
+ for(let k=0;k<mat.length;k++)maxN=Math.max(maxN,Math.sqrt(mat[k]*mag[k]))
+ const f=p.freq*units(p)
  const period=1/(f*dt),ppw=c/(dx*unit*f*maxN)
  const transit=n*maxN/.65
  const needed=Math.ceil((2*transit+(p.signal==='pulse'?20:10)*period)*(m==='cavity'||m==='ring'?2:1))
- const steps=p.steps||Math.min(50000,Math.max(3000,Math.ceil(needed/100)*100))
+ // Shorten automatic runs only. Keep the propagation estimate for convergence checks.
+ const steps=p.steps||Math.min(25000,Math.max(1500,Math.ceil(needed/100)*50))
  const warnings=[]
- if(p.end*units(p)>1/(2*dt))warnings.push('表示帯域が標本化周波数の半分を超えています。')
+ if(f*dt>=.5)throw Error('波源周波数がナイキスト限界以上です。格子数を増やすか領域幅を小さくしてください。')
+ if(!flat&&p.end*units(p)>1/(2*dt))throw Error('表示帯域が標本化周波数の半分を超えています。')
  if(steps<needed)warnings.push('計算時間が短い可能性があります。推奨ステップ数まで延ばして比較してください。')
- if(!flat&&Math.abs(p.angle)>0&&p.edge==='periodic')warnings.push('斜入射では上下の位相が連続になる条件を選ぶか、吸収境界を使ってください。')
+ if(!flat&&p.source!=='point'&&Math.abs(p.angle)>0&&p.edge==='periodic')warnings.push('斜入射では上下の位相が連続になる条件を選ぶか、吸収境界を使ってください。')
  if(steps*dt*units(p)*(p.end-p.start)<5&&!flat)warnings.push('観測時間に対して周波数範囲が狭すぎます。ステップ数を増やしてください。')
  if(ppw<12)warnings.push('媒質内の波長あたり12格子未満です。格子数を増やしてください。')
  if(flat&&layers.some(q=>q.thick<4*dx))warnings.push('4格子未満の膜があります。膜厚方向の分割を増やしてください。')
  if(flat&&p.disp!=='fixed')warnings.push('分散はスペクトル計算に適用します。時間波形は基準物性での比較です。')
- if(mode==='pattern'&&(r>=b||m!=='grating'&&p.rows*b>.7*w))warnings.push('構造の重なりと波源の位置を確認してください。')
+ const span=h*dx/b
+ if(mode==='pattern'&&p.edge==='periodic'&&Math.abs(span-Math.round(span))*b>dx/2)warnings.push('上下境界で周期がずれます。領域高さが格子周期の整数倍になるようにしてください。')
+ if(m==='double'&&(g<=a||g+a>h*dx))throw Error('二重スリットは中心間隔を開口幅より大きくし、両方の開口を領域内に収めてください。')
+ if(m==='split'&&g>=r)throw Error('分割リングの切れ目を直径より小さくしてください。')
+ if(m==='cavity'&&(D+2*dx>=w||a+2*dx>=h*dx||Math.min(D,a)<=3*dx))throw Error('空洞の幅と高さを格子幅の3倍より大きくし、壁を領域内に収めてください。')
+ if(mode==='pattern'&&(r>=b||m!=='grating'&&p.rows*b>.7*w+1e-9))warnings.push('構造の重なりと波源の位置を確認してください。')
+ const px=Math.floor(p.probeX*n/100),py=flat?0:Math.floor(p.probeY*h/100)
+ const pad=Math.min(18,Math.round(.09*n))
+ if(tag[py*n+px]===255)warnings.push('観測点が完全導体の内部です。位置を変更してください。')
+ else if(p.edge!=='pec'&&(Math.min(px,n-1-px)<pad||!flat&&p.edge==='open'&&Math.min(py,h-1-py)<pad))warnings.push('観測点が吸収境界の中です。領域の内側で測定してください。')
  if(!flat&&m!=='vacuum'&&!tag.some(Boolean))warnings.push('構造が格子上にありません。寸法や分割数を確認してください。')
  return {n,h,mat,mag,loss,tag,dx,dt,period,steps,needed,ppw,src,sourceY,warnings,flat}
 }

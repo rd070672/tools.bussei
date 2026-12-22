@@ -77,14 +77,18 @@ function derive(p,g,[real,imag]){
   if(mag){
    const sign=axis?-1:1,bx=sign*y/radius,by=-sign*x/radius,ix=sign*yi/radius,iy=-sign*xi/radius
    const B=Math.hypot(bx,by,ix,iy),A=v/radius,Ai=vi/radius
-   const loss=ac?.5*sigma[k]*w*w*(A*A+Ai*Ai):0
+   // Use the same nodal weights as the two P1 triangles in assemble().
+   // Squaring the cell average loses power where the current changes rapidly.
+   const avg=q=>(q[a]+2*q[b]+2*q[c]+q[e])/(6*radius)
+   const norm2=i=>real[i]**2+imag[i]**2
+   const loss=ac&&sigma[k]?.5*sigma[k]*w*w*(norm2(a)+2*norm2(b)+2*norm2(c)+norm2(e))/(6*radius**2):0
    put('B',k,B);put('Bx',k,bx,ix);put('By',k,by,iy);put('flux',k,v,vi);put('A',k,A,Ai)
    put('H',k,Math.hypot(bx-g.mx[k],by-g.my[k],ix,iy)/(mu0*mu[k]))
    put('J',k,J[k]+sigma[k]*w*Ai,-sigma[k]*w*A);put('loss',k,loss)
    energy+=.5*B*B/(mu0*mu[k])*dV
    power+=loss*dV
-   link+=J[k]*A*dV;linkI+=J[k]*Ai*dV
-   mutual+=sec[k]*A*dV;mutualI+=sec[k]*Ai*dV
+   if(J[k]){link+=J[k]*avg(real)*dV;linkI+=J[k]*avg(imag)*dV}
+   if(sec[k]){mutual+=sec[k]*avg(real)*dV;mutualI+=sec[k]*avg(imag)*dV}
    if(p.model==='pair'&&j===h/2)force+=(by*by-bx*bx)*d*p.depth*.001/(2*mu0)
   }else{
    const E=Math.hypot(x,y)
@@ -168,7 +172,13 @@ function sheet(p,g){
    values.J[k]=jr;quadrature.J[k]=ji;values.loss[k]=loss
    values.flux[k]=fr;quadrature.flux[k]=fi
   }
-  power+=loss*dx*p.width*p.depth*1e-9
+
+ }
+ // Integrate the two surface fluxes analytically, even for a subcell skin depth.
+ if(p.sigma>0){
+  const t=2*a/delta,z=Math.exp(-t)
+  const factor=t<.001?t**3/6:(1-z*z-2*z*Math.sin(t))/(1+z*z+2*z*Math.cos(t))
+  power=H*H*factor/(p.sigma*delta)*p.width*p.depth*1e-6*(p.model==='skin'?1:p.layers)
  }
  const metrics={power,maxB:Math.max(...values.B),center:values.B[n/2]}
  if(Number.isFinite(delta))metrics.skin=delta*1000

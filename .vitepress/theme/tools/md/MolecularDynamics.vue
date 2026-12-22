@@ -30,10 +30,10 @@ const frames=shallowRef([]),meta=shallowRef(null),pos=ref(0),busy=ref(false),pla
 const metric=ref('temperature'),which=ref(0),scene=ref(),viewer=ref(),reference=shallowRef()
 const frame=computed(()=>frames.value[pos.value])
 const metrics=computed(()=>Object.keys(frame.value?.stats||{}))
-const main=computed(()=>['temperature',bulk.value?'pressure':'potential','msd',metric.value].filter((s,i,a)=>a.indexOf(s)===i))
+const main=computed(()=>['temperature',...(p.value.mode==='film'?['substrate']:[]),bulk.value?'pressure':'potential','msd',metric.value].filter((s,i,a)=>a.indexOf(s)===i))
 const data=computed(()=>frames.value.map(row=>[row.time,row.stats[metric.value]]))
 const compare=computed(()=>reference.value?.dim===p.value.dim&&reference.value.rows[0].stats[metric.value]!=null?reference.value.rows.map(row=>[row.time,row.stats[metric.value]]):null)
-const overlay=computed(()=>compare.value||(metric.value==='temperature'&&frame.value.stats.target!=null?frames.value.map(row=>[row.time,row.stats.target]):null))
+const overlay=computed(()=>compare.value||(metric.value===(p.value.mode==='film'?'substrate':'temperature')&&frame.value.stats.target!=null?frames.value.map(row=>[row.time,row.stats.target]):null))
 const rdf=computed(()=>radial(frame.value,meta.value,p.value))
 const speeds=computed(()=>speedDistribution(frame.value,p.value,meta.value))
 const curve=computed(()=>potentialCurve(p.value,which.value))
@@ -61,7 +61,7 @@ function preview(){
   const model=simulation({...p.value})
   meta.value=model.meta
   frames.value=[model.frame()]
-  metric.value=({strain:'stress',crack:'advance',boundary:'potential',nano:'potential',film:'potential',friction:'force'})[p.value.mode]||'temperature'
+  metric.value=({strain:'stress',crack:'advance',boundary:'potential',nano:'potential',film:'substrate',friction:'force'})[p.value.mode]||'temperature'
  }catch(e){frames.value=[];meta.value=null;error.value=e.message}
 }
 watch(p,preview,{deep:true,immediate:true})

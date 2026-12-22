@@ -1,7 +1,7 @@
 import {kb,conversion} from './presets.mjs'
 import {pairParameters,pairValue} from './forces.mjs'
 export const names={
- temperature:'温度 (K)',target:'目標温度 (K)',
+ temperature:'温度 (K)',target:'目標温度 (K)',substrate:'基板温度 (K)',
  pressure:'圧力 (GPa)',volume:'体積 (Å³)',
  kinetic:'運動エネルギー (eV/原子)',potential:'位置エネルギー (eV/原子)',
  total:'全エネルギー (eV/原子)',msd:'平均二乗変位 (Å²)',
@@ -11,18 +11,20 @@ export const names={
 const plane={pressure:'面内圧力 (N/m)',volume:'面積 (Å²)',stress:'公称応力 (N/m)'}
 export function name(k,d){return d===2&&plane[k]||names[k]}
 export function speedDistribution(frame,p,meta){
- const count=24,top=Math.max(1,...frame.speed)*1.01,ds=top/count,rows=[],theory=[]
+ const moving=(_,i)=>meta.groups[i]!==1&&meta.groups[i]!==2
+ const speeds=frame.speed.filter(moving),masses=meta.masses.filter(moving)
+ const count=24,top=Math.max(1,...speeds)*1.01,ds=top/count,rows=[],theory=[]
  const bins=Array(count).fill(0)
- for(const v of frame.speed)bins[Math.floor(v/ds)]++
+ for(const v of speeds)bins[Math.floor(v/ds)]++
  for(let j=0;j<count;j++){
   const v=(j+.5)*ds
-  rows.push([v,100*bins[j]/frame.speed.length])
+  rows.push([v,100*bins[j]/speeds.length])
   let sum=0
-  if(frame.stats.temperature>0)for(const m of meta.masses){
+  if(frame.stats.temperature>0)for(const m of masses){
    const variance=conversion*kb*frame.stats.temperature/m*1e10
    sum+=(p.dim===3?Math.sqrt(2/Math.PI/variance)*v:1)*v/variance*Math.exp(-v*v/(2*variance))
   }
-  theory.push([v,100*ds*sum/frame.speed.length])
+  theory.push([v,100*ds*sum/speeds.length])
  }
  return {rows,theory}
 }

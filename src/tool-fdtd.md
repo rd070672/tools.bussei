@@ -87,7 +87,7 @@ $$
 f_c=\frac{c}{2a},\qquad Q\simeq\frac{f_{\rm peak}}{\Delta f_{\rm FWHM}}
 $$
 
-誘電体導波路では屈折率差による閉じ込めと曲がり部の放射を観察します。共振器ではパルス励振後の局所スペクトルを調べます。半電力幅が4区間以上で両側を読めるときだけ、見かけの Q を表示します。
+誘電体導波路では曲がり部からの放射と光の閉じ込めを観察します。共振器のパルス応答では、ピーク両側の半電力点を補間します。見かけの Q は半電力幅が周波数軸の4区間以上で、観測時間の逆数の1.5倍を超える場合に表示します。
 
 波源の帯域と有限の観測時間もピーク幅に影響します。無損失の閉じた空洞で得る有限幅は数値上の制限を含みます。ステップ数を倍にして比較してください。
 
@@ -114,10 +114,12 @@ $$
 \Delta f_{\rm obs}\simeq 1/(N_t\Delta t)
 $$
 
-正方格子の安定条件内で時間刻みを設定します。自動では領域往復時間と波源周期から計算時間を見積もり、3,000〜50,000ステップとします。格子数と観測時間を別々に増やし、結果が変わらないことを確認してください。
+エネルギー流とエネルギー密度は、半ステップ前後と隣接する格子位置の値を平均し、電場と磁場の時刻と位置を揃えて計算します。吸収境界の内部や完全導体内は観測点に適しません。
+
+正方格子の安定条件内で時間刻みを設定します。自動（0）では初回の確認用に、伝搬時間と波源周期から求めた目安の約半分を使います（1,500〜25,000ステップ）。手動では最大50,000ステップまで指定できます。共振や反射を詳しく調べるときは、格子数と観測時間を別々に増やして結果を比較してください。
 
 多層膜以外のスペクトルは観測点の時系列に Hann 窓をかけた振幅です。周波数軸の刻みを細かくしても観測時間による分解能の限界は残ります。
 
-[Meep · FDTD](https://meep.readthedocs.io/en/latest/Introduction/) · [Meep · Waveguides and spectra](https://meep.readthedocs.io/en/latest/Python_Tutorials/Basics/) · [電磁界シミュレーション](/tools/electromagnetics)
+[Meep · FDTD](https://meep.readthedocs.io/en/latest/Introduction/) · [Meep · Field synchronization](https://meep.readthedocs.io/en/latest/Synchronizing_the_Magnetic_and_Electric_Fields/) · [Meep · Waveguides and spectra](https://meep.readthedocs.io/en/latest/Python_Tutorials/Basics/) · [電磁界シミュレーション](/tools/electromagnetics)
 
 </Lab>

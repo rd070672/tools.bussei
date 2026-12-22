@@ -80,7 +80,7 @@ export function fieldGrid(p){
    if(p.mode==='electro'){
     if(m==='plates'||m==='dielectric'){eps[k]=m==='plates'||(y+w/2)<p.ratio*w?p.eps:1;tag[k]=eps[k]===1?0:2}
     else if(m==='coax'){eps[k]=p.eps;tag[k]=Math.hypot(x,y)<R||Math.hypot(x,y)>G?3:2}
-    else if(m==='tip'&&y>=0&&X<=dx+y*R/w)tag[k]=3
+    else if(m==='tip'){eps[k]=p.eps;if(y>=0&&X<=dx+y*R/w)tag[k]=3}
    }else{
     sigma[k]=p.sigma
     if(m==='joint'&&x>0){sigma[k]*=p.ratio;tag[k]=2}
@@ -112,6 +112,8 @@ export function fieldGrid(p){
   }
  }
  const fixed=new Float64Array((n+1)*(h+1)).fill(NaN)
+ if(['skin','laminate'].includes(m)&&T>w)throw Error('板厚は領域幅以下にしてください。')
+ if(m==='coax'&&G>w/2)throw Error('外半径は領域幅の半分以下にしてください。')
  if(m==='coax'&&G<=R+dx)throw Error('外半径を内半径より大きくしてください。')
  const four=[-1.5,-.5,.5,1.5].map(v=>Math.round(n/2+v*p.span/dx))
  if(m==='four'&&(four[0]<0||four[3]>n||new Set(four).size!==4))throw Error('端子間隔を調整してください。')

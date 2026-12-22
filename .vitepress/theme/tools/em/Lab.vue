@@ -39,13 +39,21 @@ const spectrum=computed(()=>r.value?.spec?.map(row=>[row.f,row[specKey.value]]))
 const trace=computed(()=>{
  const a=r.value?.trace
  if(!a)return []
- const rows=[],stride=Math.ceil(a.length/1400)
- for(let j=0;j<a.length;j+=stride)rows.push([(j+1)*duration.value,a[j]])
+ // Retain each interval's extrema so decimation cannot erase oscillations.
+ const rows=[],stride=a.length<=2800?1:Math.ceil(a.length/1400)
+ for(let j=0;j<a.length;j+=stride){
+  let lo=j,hi=j
+  for(let i=j+1;i<Math.min(j+stride,a.length);i++){
+   if(a[i]<a[lo])lo=i
+   if(a[i]>a[hi])hi=i
+  }
+  for(const i of lo===hi?[lo]:[Math.min(lo,hi),Math.max(lo,hi)])rows.push([(i+1)*duration.value,a[i]])
+ }
  return rows
 })
 const limit=computed(()=>high?r.value?.frames.length-1:359)
 const modelName=computed(()=>menu[p.value.mode][1][p.value.model])
-const keepKey=computed(()=>[p.value.mode,p.value.band,title.value,vertical.value,repr.value].join('/'))
+const keepKey=computed(()=>[p.value.mode,p.value.band,p.value.pol,title.value,vertical.value,repr.value].join('/'))
 const peak=computed(()=>r.value&&high?Math.min(r.value.metrics.peak,1e10):0)
 const placing=ref(-1)
 let worker,timer,mounted=false
@@ -143,11 +151,12 @@ function pick(e){
   placing.value=-1
   return
  }
- cross.value=[Math.floor((e.clientX-b.left)/b.width*g.n),Math.floor((e.clientY-b.top)/b.height*g.h)]
+ const cell=(x,n)=>Math.min(n-1,Math.max(0,Math.floor(x*n)))
+ cross.value=[cell((e.clientX-b.left)/b.width,g.n),cell((e.clientY-b.top)/b.height,g.h)]
 }
 function probe(){
  const [i,j]=cross.value,g=grid.value
- p.value.probeX=Math.min(99,(i+.5)*100/g.n);p.value.probeY=Math.min(99,(j+.5)*100/g.h)
+ p.value.probeX=(i+.5)*100/g.n;p.value.probeY=(j+.5)*100/g.h
  nextTick(()=>calculate())
 }
 function save(kind){
@@ -156,7 +165,7 @@ function save(kind){
  else if(kind==='trace')csv('waveform',[['time_'+timeUnit.value,te.value?'Hz':'Ez'],...Array.from(r.value.trace,(v,i)=>[(i+1)*duration.value,v])])
  else if(kind==='spec')csv('spectrum',[Object.keys(r.value.spec[0]),...r.value.spec.map(Object.values)])
  else if(kind==='png')saveImage(canvas.value,modelName.value+' · '+title.value,fmt(scale.value.lo)+' … '+fmt(scale.value.hi)+'    '+g.n+' × '+g.h)
- else if(kind==='json')download('conditions.json',JSON.stringify({settings:p.value,metrics:r.value.metrics,step:frame.value?.step,phase:pos.value,field:field.value,dx:g.dx,dt:g.dt},null,2))
+ else if(kind==='json')download('conditions.json',JSON.stringify({settings:p.value,metrics:r.value.metrics,step:frame.value?.step,steps:r.value.steps,phase:high?undefined:pos.value,field:field.value,dx:g.dx,dt:g.dt},null,2))
  else saveGrid(kind,g,d,field.value)
 }
 </script>
@@ -222,7 +231,7 @@ function save(kind){
      <section>
       <div class="bar"><h2>断面プロファイル</h2><button v-if="!layer" @click="vertical=!vertical">{{vertical?'↕':'↔'}}</button></div>
       <p>{{title}}</p>
-      <Plot :points="profile" :axis="(vertical?'↓ ':'→ ')+length" :reference="retained?.key===keepKey?retained.profile:null"/>
+      <Plot :precise="high" :points="profile" :axis="(vertical?'↓ ':'→ ')+length" :reference="retained?.key===keepKey?retained.profile:null"/>
       <button @click="retained={key:keepKey,profile,spectrum,specKey,model:modelName}">この結果を比較用に保持</button>
       <button v-if="retained" @click="retained=null">比較を解除</button>
       <p v-if="retained?.key===keepKey"><span>破線は保持した結果です。</span> {{retained.model}}</p>
@@ -231,12 +240,12 @@ function save(kind){
       <h2>{{layer?'多層膜スペクトル（伝達行列法）':'観測点のスペクトル'}}</h2>
       <select v-if="layer" v-model="specKey" name="spectrum"><option v-for="k in ['R','T','A','RL',...(p.back==='pec'?[]:['SE'])]" :key="k" :value="k">{{metricName(k,p)}}</option></select>
       <p v-else>{{te?'Hz (A/m)':'Ez (V/m)'}}</p>
-      <Plot :points="spectrum" :axis="p.band" :reference="retained?.specKey===specKey&&retained.key===keepKey?retained.spectrum:null"/>
+      <Plot :precise="high" :points="spectrum" :axis="p.band" :reference="retained?.specKey===specKey&&retained.key===keepKey?retained.spectrum:null"/>
      </section>
      <section v-if="high">
       <h2>観測点の時間波形</h2>
       <p>{{te?'Hz (A/m)':'Ez (V/m)'}} · {{fmt(p.probeX)}}% {{layer?'':' / '+fmt(p.probeY)+'%'}}</p>
-      <Plot :points="trace" :axis="timeUnit"/>
+      <Plot :precise="high" :points="trace" :axis="timeUnit"/>
      </section>
      <section class="save">
       <h2>計算結果を以下の形式で保存</h2>

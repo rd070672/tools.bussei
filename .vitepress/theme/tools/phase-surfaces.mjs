@@ -6,7 +6,8 @@ import {field,h,dh,clamp} from './phase-core.mjs'
 export function fractureModel(p,[l,r,u,d]){
  const {n,length,gc,load,steps,notch}=p,at1=p.law==='at1',factor=gc/(at1?8/3:2)
  const size=n*n,z=field(n),damage=field(n),g=field(n),psi=field(n),delta=field(n)
- const dt=.08
+ // Bound the explicit damage step for the largest eigenvalue of -laplacian (8).
+ const dt=Math.min(.08,1.8/(factor*(16*length+(at1?0:2/length))))
  let strain=0
  for(let i=0;i<size;i++){
   const y=Math.floor(i/n)
@@ -22,17 +23,19 @@ export function fractureModel(p,[l,r,u,d]){
   }
   for(let i=0;i<size;i++){
    const v=z[i]
-   psi[i]=strain**2*.25*((z[l[i]]-v)**2+(z[r[i]]-v)**2+(z[u[i]]-v)**2+(z[d[i]]-v)**2)
+   psi[i]=.25*((z[l[i]]-v)**2+(z[r[i]]-v)**2+(z[u[i]]-v)**2+(z[d[i]]-v)**2)
   }
  }
+ relax()
  function step(t){
   strain=load*Math.min(1,t/(steps*.7))
-  relax()
   for(let i=0;i<size;i++){
    const v=damage[i],lap=damage[l[i]]+damage[r[i]]+damage[u[i]]+damage[d[i]]-4*v
-   delta[i]=Math.max(0,2*(1-v)*psi[i]-factor*((at1?1:2*v)/length-2*length*lap))
+   delta[i]=Math.max(0,2*(1-v)*strain**2*psi[i]-factor*((at1?1:2*v)/length-2*length*lap))
   }
   for(let i=0;i<size;i++)damage[i]=clamp(damage[i]+dt*delta[i])
+  // Return displacement and energy for the updated damage, not the previous step.
+  relax()
  }
  function frame(){
   let tip=0,energy=0,elasticEnergy=0,mean=0
@@ -41,7 +44,7 @@ export function fractureModel(p,[l,r,u,d]){
    const v=damage[i]
    if(v>=.8)tip=Math.max(tip,i%n+1)
    mean+=v
-   local[i]=((1-v)**2+.0001)*psi[i];elasticEnergy+=local[i]
+   local[i]=((1-v)**2+.0001)*strain**2*psi[i];elasticEnergy+=local[i]
    energy+=factor*((at1?v:v*v)/length+length*((damage[r[i]]-v)**2+(damage[d[i]]-v)**2))
   }
   return {fields:[damage,z.map(v=>v*strain),local],metrics:{
@@ -61,7 +64,7 @@ export function corrosionModel(p,[l,r,u,d]){
   const x=i%n+.5-n/2,y=Math.floor(i/n)+.5-n*.23
   const depth=Math.max(0,pit*pit-x*x)**.5
   phi[i]=.5*(1+Math.tanh((y-depth)/1.2))
-  c[i]=h(phi[i]);initial+=c[i]
+  c[i]=i<n?0:h(phi[i]);initial+=h(phi[i])
  }
  function chemical(){
   for(let i=0;i<size;i++)mu[i]=A*(c[i]-sat-delta*h(phi[i]))

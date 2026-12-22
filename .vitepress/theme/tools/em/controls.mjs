@@ -28,7 +28,7 @@ const labels={
 const ranges={
  n:[32,128,2],width:[.001,1e5],steps:[0,50000,1],freq:[.0001,1e10],angle:[-360,360],amp:[.001,1000],
  eps:[1,1e4],mu:[1,1e5],sigma:[0,1e9],sub:[1,1e3],rows:[1,30,1],repeat:[1,20,1],
- start:[.0001,1e6],end:[.0001,1e6],strength:[.001,1e5],pole:[.0001,1e6],damp:[.0001,1e6],probeX:[0,99],probeY:[0,99],
+ start:[.0001,1e6],end:[.0001,1e6],strength:[.001,1e5],pole:[.0001,1e6],damp:[.0001,1e6],probeX:[0,99.99],probeY:[0,99.99],
  turns:[1,1e5,1],secondary:[1,1e5,1],current:[.000001,1e6],voltage:[1e-9,1e8],external:[1e-6,1e6],remanent:[0,5],layers:[1,40,1],ratio:[1e-6,1e6],maxIter:[1,120,1],tolerance:[1e-8,.1],x:[0,100],y:[0,100],value:[-1e9,1e9]
 }
 export const wave=p=>Object.hasOwn(waves,p.mode)
@@ -43,6 +43,7 @@ export function label(p,k){
  if(k==='n'&&isAxis(p))t='軸方向の分割数'
  if(k==='width'&&isAxis(p))t='軸方向の全長'
  if(k==='aperture'&&p.model==='cavity')t='空洞の高さ'
+ if(k==='gap'&&p.model==='double')t='スリット中心間隔'
  if(k==='gap'&&p.model==='coax')t='外半径'
  if(k==='diameter'&&['cavity','magnet','pair','halbach','screen'].includes(p.model))t='幅'
  if(k==='layers'&&p.model==='mix')t='一辺の周期数'

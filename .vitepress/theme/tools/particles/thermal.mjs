@@ -13,8 +13,11 @@ export function spin(p,rng,s){
    for(let t=j*z;t<j*z+z;t++)if(near[t]===i)J[t]=val
   }
  }
+ // Draw quenched disorder before spin initialization, so a change of
+ // initial state at fixed seed compares exactly the same specimen.
+ if(m==='dilute')for(let i=0;i<N;i++)if(rng()<p.prob)weight[i]=0
  for(let i=0;i<N;i++){
-  if(m==='dilute'&&rng()<p.prob){weight[i]=0;continue}
+  if(!weight[i])continue
   if(m==='ferri'&&parity[i]<0)weight[i]=p.moment
   const sign=p.init==='alternating'?parity[i]:p.init==='split'?(i%p.n<p.n/2?1:-1):1
   if(!vec||p.init!=='random')a[i]=p.init==='random'?(rng()<.5?1:-1):sign
@@ -75,7 +78,7 @@ export function spin(p,rng,s){
  function observe(){
   let ma=0,mx=0,my=0,l=0,e=0
   for(let i=0;i<N;i++){
-   ma+=a[i]*weight[i];mx+=x[i];my+=y[i];l+=a[i]*parity[i]
+   ma+=a[i]*weight[i];mx+=x[i];my+=y[i];l+=a[i]*weight[i]*parity[i]
    e-=p.field*a[i]*weight[i]+p.K*a[i]**2
    for(let k=i*z;k<i*z+z;k++)if(near[k]>i)e-=J[k]*dot(i,near[k])
    if(next)for(let k=i*4;k<i*4+4;k++)if(next[k]>i)e-=p.j2*dot(i,next[k])

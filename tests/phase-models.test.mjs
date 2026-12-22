@@ -140,8 +140,16 @@ test('mode III damage is irreversible and propagation depends on applied strain'
   assert.equal(advance(model('crack',{law,load:0}),200).metrics.tip,start.metrics.tip)
  }
 })
+test('fracture snapshots are independent of the output interval for a stiff interface',()=>{
+ const a=model('crack',{length:3,gc:1.5}),b=model('crack',{length:3,gc:1.5})
+ a.advance(80)
+ for(let j=0;j<8;j++){b.advance(10);b.frame()}
+ assert.deepEqual(a.frame(),b.frame())
+ assert.ok(a.frame().time<80*.08)
+})
 test('open corrosion bath loses metal and has a zero top concentration',()=>{
  const s=model('corrosion'),start=s.frame(),end=advance(s,900)
+ assert.ok(start.fields[1].slice(0,64).every(v=>v===0))
  assert.ok(end.metrics.loss>0&&end.metrics.depth>start.metrics.depth)
  assert.ok(end.fields[1].slice(0,64).every(v=>v===0))
  assert.ok(end.fields[0].every(v=>v>=0&&v<=1))

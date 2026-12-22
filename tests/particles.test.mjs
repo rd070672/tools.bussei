@@ -123,3 +123,19 @@ test('condition import keeps active fields only and rejects invalid Wolff states
   assert.deepEqual(restore(JSON.stringify({version:1,p:q}),true).p,q)
  }
 })
+test('quenched dilution is independent of the spin initialization at fixed seed',()=>{
+ const p=mcDefaults('spin','dilute')
+ const vacancies=init=>Array.from(monteCarlo({...p,init}).frame().data,x=>x===0)
+ assert.deepEqual(vacancies('random'),vacancies('aligned'))
+ const ferri={...mcDefaults('spin','ferri'),init:'alternating'}
+ const {M,stagger}=monteCarlo(ferri).frame().stats
+ close(M,(1-ferri.moment)/2);close(stagger,(1+ferri.moment)/2)
+})
+test('plasma energy diagnostics include steps between saved frames and sheath width converges',()=>{
+ const p={...plasmaDefaults('pic','cold'),steps:300,particles:3072}
+ const r=computePlasma(p),ref=computePlasma({...p,steps:301})
+ assert.ok(ref.metrics.maxError>=r.metrics.maxError)
+ const q={...plasmaDefaults('sheath'),edge:.001,mach:1}
+ const width=n=>computePlasma({...q,n}).metrics.width
+ close(width(64),width(1024),.0001)
+})

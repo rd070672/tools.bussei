@@ -189,6 +189,43 @@ function advance(p,g,sites,owner,time){
   }
   for(const s of sites)offer(s.y*nx+s.x,s.birth,s.id)
   const folds=p.habit==='four'?4:p.habit==='six'?6:0
+  // The nearest periodic image in Euclidean distance need not arrive first.
+  // For a rotated ellipse, minimize the quadratic form along one lattice
+  // direction analytically, enumerating only feasible shifts on the other.
+  function ellipse(rx,ry,s){
+    const {cos:c,sin:t}=s,R=p.ratio
+    const norm=(x,y)=>Math.hypot((x*c+y*t)/R,y*c-x*t)
+    let best=norm(rx,ry)
+    if((!px&&!py)||R===1)return best
+    const sx=Math.hypot(R*c,t),sy=Math.hypot(R*t,c)
+    if((!px||best*sx<=g.w/2)&&(!py||best*sy<=g.h/2))return best
+    const cross=(R*R-1)*c*t
+    if(!px||py&&sx/g.w<=sy/g.h){
+      const a=px?Math.ceil((-best*sx-rx)/g.w):0,b=px?Math.floor((best*sx-rx)/g.w):0
+      for(let i=a;i<=b;i++){
+        const x=rx+i*g.w,y=ry+g.h*Math.round((cross*x/(sx*sx)-ry)/g.h)
+        best=Math.min(best,norm(x,y))
+      }
+    }else{
+      const a=py?Math.ceil((-best*sy-ry)/g.h):0,b=py?Math.floor((best*sy-ry)/g.h):0
+      for(let j=a;j<=b;j++){
+        const y=ry+j*g.h,x=rx+g.w*Math.round((cross*y/(sy*sy)-rx)/g.w)
+        best=Math.min(best,norm(x,y))
+      }
+    }
+    return best
+  }
+  function faceted(rx,ry,s){
+    const amp=p.amplitude/100
+    const norm=(x,y)=>Math.hypot(x,y)/(1+amp*Math.cos(folds*(Math.atan2(y,x)-s.angle*Math.PI/180)))
+    let best=norm(rx,ry)
+    const r=best*(1+amp)
+    if((!px||r<=g.w/2)&&(!py||r<=g.h/2))return best
+    const x0=px?Math.ceil((-r-rx)/g.w):0,x1=px?Math.floor((r-rx)/g.w):0
+    const y0=py?Math.ceil((-r-ry)/g.h):0,y1=py?Math.floor((r-ry)/g.h):0
+    for(let i=x0;i<=x1;i++)for(let j=y0;j<=y1;j++)if(i||j)best=Math.min(best,norm(rx+i*g.w,ry+j*g.h))
+    return best
+  }
   while(size){
     const i=take(),s=sites[owner[i]-1],x=i%nx,y=(i/nx)|0
     for(let v=y-1;v<=y+1;v++)for(let u=x-1;u<=x+1;u++){
@@ -196,9 +233,7 @@ function advance(p,g,sites,owner,time){
       const a=px?wrap(u,nx):u,b=py?wrap(v,ny):v,j=b*nx+a
       if(pos[j]===-2||owner[j]<0||time[j]<=time[i])continue
       const rx=delta(a-s.x,nx,px)*dx,ry=delta(b-s.y,ny,py)*dy
-      let d=Math.sqrt(rx*rx+ry*ry)
-      if(p.habit==='ellipse')d=Math.hypot((rx*s.cos+ry*s.sin)/p.ratio,ry*s.cos-rx*s.sin)
-      if(folds)d/=1+p.amplitude/100*Math.cos(folds*(Math.atan2(ry,rx)-s.angle*Math.PI/180))
+      const d=p.habit==='ellipse'?ellipse(rx,ry,s):folds?faceted(rx,ry,s):Math.sqrt(rx*rx+ry*ry)
       offer(j,Math.max(time[i],s.birth+(d-p.radius)/s.v),s.id)
     }
   }

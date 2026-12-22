@@ -1,9 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {waves,waveDefault,waveGrid,c,eps0} from '../.vitepress/theme/tools/em/wave-models.mjs'
+import {waves,waveDefault,waveGrid,c,eps0,z0} from '../.vitepress/theme/tools/em/wave-models.mjs'
 import {fields,fieldDefault,fieldGrid} from '../.vitepress/theme/tools/em/field-models.mjs'
 import {controls,validate} from '../.vitepress/theme/tools/em/controls.mjs'
-import {rt,spectrum} from '../.vitepress/theme/tools/em/spectra.mjs'
+import {rt,spectrum,probeSpectrum} from '../.vitepress/theme/tools/em/spectra.mjs'
 import {propagate} from '../.vitepress/theme/tools/em/fdtd.mjs'
 import {fem} from '../.vitepress/theme/tools/em/fem.mjs'
 
@@ -28,6 +28,18 @@ test('four modes per tool, every default passes validation and builds a grid',()
  assert.throws(()=>validate({...waveDefault(),steps:1}))
  assert.throws(()=>validate({...fieldDefault(),n:47}))
  assert.throws(()=>validate({...fieldDefault('static','iron'),muModel:'bh',bh:[[0,0],[2,1],[1,3]]}))
+})
+test('FDTD halves automatic runs for all presets and preserves manual step counts',()=>{
+ const exceptions={film:2350,multi:2350,coat:3000,mirror:3800,absorber:3700,shield:1850,cavity:1850,ring:2200}
+ for(const mode in waves)for(const model of Object.keys(waves[mode][1])){
+  const p=waveDefault(mode,model),g=waveGrid(p)
+  assert.equal(p.steps,0)
+  assert.equal(g.steps,exceptions[model]??1500,model)
+  const manual=waveGrid({...p,steps:50000})
+  assert.equal(manual.steps,50000)
+  assert.equal(manual.needed,g.needed)
+ }
+ assert.equal(waveGrid({...waveDefault(),freq:.01}).steps,25000)
 })
 test('Fresnel power normalization, quarter-wave AR and passive losses',()=>{
  const p={...waveDefault('layers'),eps:1,sub:2.25}
@@ -70,6 +82,59 @@ test('2D Yee examples propagate in both polarizations without non-finite samples
   check(r);assert.ok(r.metrics.peak>0&&r.trace.every(Number.isFinite),model)
  }
 })
+test('both Yee polarizations give synchronous, forward energy flow in vacuum',()=>{
+ for(const pol of ['TE','TM']){
+  const p={...waveDefault('layers'),pol,eps:1,steps:1700}
+  const {frames}=propagate(p)
+  let err=0,total=0
+  for(const f of frames.slice(20))for(let j=200;j<400;j++){
+   const a=f.main[j],b=f.y[j]*(pol==='TE'?1/z0:-z0)
+   err+=(a-b)**2;total+=a*a
+   assert.ok(f.x[j]===0)
+  }
+  assert.ok(Math.sqrt(err/total)<.002)
+ }
+})
+test('probe spectrum uses the Hann coherent gain and omits unresolved peaks',()=>{
+ const p=waveDefault(),dt=1e-12
+ const signal=Float64Array.from({length:2001},(_,j)=>3*Math.sin(2*Math.PI*j/100))
+ const r=probeSpectrum({...p,signal:'pulse'},signal,dt)
+ close(r.best.f,10);close(r.best.amplitude,3)
+ close(r.Q,10/(1.44*.5),.02)
+ assert.equal(probeSpectrum(p,signal.fill(0),dt).best,null)
+ const blocked=propagate({...waveDefault('wave','slit'),n:80,steps:150,probeX:50,probeY:22})
+ assert.equal(blocked.metrics.probePeak,0)
+ assert.equal(blocked.metrics.peakFrequency,undefined)
+ assert.throws(()=>waveGrid({...p,freq:10000}))
+ assert.throws(()=>waveGrid({...p,end:500}))
+})
+test('passive, impedance-matched negative-index layers attenuate without reflection',()=>{
+ const a=[-2,.1,-2,.1]
+ const p={...waveDefault('layers'),disp:'measured',measured:[[5,...a],[15,...a]]}
+ const r=rt(p,10)
+ assert.ok(r.R<1e-20)
+ close(r.T,Math.exp(-2*.1*2*Math.PI*1e10*p.thick*.001/c))
+ close(r.A,1-r.T)
+ const q=waveDefault('layers','multi')
+ assert.notEqual(q.layers[0].eps,q.eps)
+})
+test('periodic presets fit the height and put probes downstream; reject invalid apertures',()=>{
+ for(const m in waves.pattern[1]){
+  const p=waveDefault('pattern',m),g=waveGrid(p)
+  close(g.h*g.dx/p.period,5)
+  const col=Math.floor(g.n*p.probeX/100)
+  assert.ok((col+.5)*g.dx-p.width/2>p.period*p.rows/2)
+  for(let j=0;j<g.h;j++)assert.equal(g.tag[j*g.n+col],0)
+  assert.ok(waveGrid({...p,period:19}).warnings.length>g.warnings.length)
+ }
+ assert.throws(()=>waveGrid({...waveDefault('wave','double'),gap:8}))
+ assert.throws(()=>waveGrid({...waveDefault('guide','cavity'),diameter:1}))
+ assert.throws(()=>waveGrid({...waveDefault('pattern','split'),gap:20}))
+ const point={...waveDefault('wave','interface'),source:'point',n:80,steps:200}
+ assert.deepEqual(propagate(point).trace,propagate({...point,angle:0}).trace)
+ const pec=propagate({...waveDefault(),edge:'pec',n:80,steps:100})
+ for(const f of pec.frames)assert.ok(f.main.slice(0,80).every(v=>v===0))
+})
 test('uniform capacitor, series dielectrics, Ohm law and power balance',()=>{
  const p=fieldDefault('electro'),v=fem(p)
  close(v.metrics.C,eps0*p.eps*p.depth*.001)
@@ -99,4 +164,16 @@ test('skin depth scaling and insulated sheets',()=>{
  close(fem({...p,freq:4*p.freq}).metrics.skin,s.metrics.skin/2)
  assert.ok(fem({...p,model:'laminate'}).metrics.power<s.metrics.power)
  assert.ok(s.values.J[40]*s.values.J[55]<0)
+})
+test('AC input power equals integrated loss, even when the current varies within cells',()=>{
+ for(const model of ['eddy','iron','transformer','heating']){
+  const p={...fieldDefault('ac',model),current:2.3,n:48},r=fem(p).metrics
+  close(r.power,.5*p.current**2*r.Rac,1e-8)
+ }
+ const tip=fieldDefault('electro','tip')
+ close(fem({...tip,eps:2*tip.eps}).metrics.C,2*fem(tip).metrics.C)
+ const sheet={...fieldDefault('ac','skin'),freq:1e6,n:32}
+ const result=fem(sheet).metrics
+ close(result.power,(sheet.external*.001/(4e-7*Math.PI))**2*sheet.width*sheet.depth*1e-6/(sheet.sigma*result.skin*.001))
+ close(result.power,fem({...sheet,n:128}).metrics.power)
 })

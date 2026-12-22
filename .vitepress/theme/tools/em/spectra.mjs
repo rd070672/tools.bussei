@@ -28,7 +28,9 @@ function optical(q,p,f){
   const shift=div([p.strength,0],d)
   if(p.disp==='magnetic')u=add(u,shift);else e=add(e,shift)
  }
- const index=root(mul(e,u)),Z=div(u,index),k=w*length(p)*q.thick/c
+ // Passive media for exp(+iωt) have Im(n) <= 0. Taking the root
+ // of the product directly would select gain in double-negative media.
+ const index=mul(root(e),root(u)),Z=div(u,index),k=w*length(p)*q.thick/c
  const amp=Math.exp(k*index[1])
  return {Z,P:[amp*Math.cos(k*index[0]),-amp*Math.sin(k*index[0])]}
 }
@@ -64,20 +66,32 @@ export function spectrum(p){
 
 // A small DFT of the local probe. No interpretation as power transmission.
 export function probeSpectrum(p,signal,dt){
- const rows=[]
+ const rows=[],windowed=new Float64Array(signal.length)
+ let sum=0
+ for(let j=0;j<signal.length;j++){
+  const w=.5-.5*Math.cos(2*Math.PI*j/(signal.length-1))
+  windowed[j]=signal[j]*w;sum+=w
+ }
  for(let i=0;i<=160;i++){
   const f=p.start+(p.end-p.start)*i/160,a=2*Math.PI*f*units(p)*dt
   let re=0,im=0
   for(let j=0;j<signal.length;j++){
-   const v=signal[j]*(.5-.5*Math.cos(2*Math.PI*j/(signal.length-1)))
+   const v=windowed[j]
    re+=v*Math.cos(a*j);im+=v*Math.sin(a*j)
   }
-  rows.push({f,amplitude:4*Math.hypot(re,im)/signal.length})
+  rows.push({f,amplitude:2*Math.hypot(re,im)/sum})
  }
  const best=rows.reduce((a,b)=>a.amplitude>b.amplitude?a:b)
  let i=rows.indexOf(best),j=i
- while(i>0&&rows[i].amplitude>best.amplitude/Math.SQRT2)i--
- while(j<rows.length-1&&rows[j].amplitude>best.amplitude/Math.SQRT2)j++
- const Q=i>0&&j<rows.length-1&&j-i>=4&&p.signal==='pulse'?best.f/(rows[j].f-rows[i].f):null
+ if(!best.amplitude||!i||i===rows.length-1)return {rows,best:null,Q:null}
+ const half=best.amplitude/Math.SQRT2
+ while(i>0&&rows[i].amplitude>half)i--
+ while(j<rows.length-1&&rows[j].amplitude>half)j++
+ let Q=null
+ if(p.signal==='pulse'&&rows[i].amplitude<=half&&rows[j].amplitude<=half){
+  const cross=(a,b)=>a.f+(b.f-a.f)*(half-a.amplitude)/(b.amplitude-a.amplitude)
+  const width=cross(rows[j],rows[j-1])-cross(rows[i],rows[i+1])
+  if(width>=4*(rows[1].f-rows[0].f))Q=best.f/width
+ }
  return {rows,best,Q}
 }

@@ -5,7 +5,8 @@ import {simulation} from '../.vitepress/theme/tools/md/engine.mjs'
 import {forces,pairParameters,pairValue} from '../.vitepress/theme/tools/md/forces.mjs'
 import {xyz,dump,inspection,lammps,canExportInput} from '../.vitepress/theme/tools/md/outputs.mjs'
 import {parse,analyze,displacement} from '../.vitepress/theme/tools/trajectory.mjs'
-import {radial} from '../.vitepress/theme/tools/md/observables.mjs'
+import {radial,speedDistribution} from '../.vitepress/theme/tools/md/observables.mjs'
+import {conversion} from '../.vitepress/theme/tools/md/presets.mjs'
 
 const close=(a,b,tol=1e-8)=>assert.ok(Math.abs(a-b)<tol,a+' vs '+b)
 test('7 MD presets, compatible materials and ensembles',()=>{
@@ -104,6 +105,20 @@ test('atom counts include both particles or grips, and film doses are independen
  assert.ok(s.meta.vacancies>0)
  assert.deepEqual(s.frame().r,simulation(p).frame().r)
  assert.equal(simulation(defaults()).meta.vacancies,0)
+})
+test('film temperature and normal incident energy are independent of the dose',()=>{
+ for(const dim of [2,3])for(const incident of [1,200]){
+  const p={...defaults('film'),dim,incident},s=simulation(p),f=s.frame()
+  close(f.stats.substrate,p.initial)
+  for(const [i,k] of s.meta.groups.entries())if(k===3){
+   close(f.velocities[3*i],0);close(f.velocities[3*i+2],0)
+   close(.5*s.meta.masses[i]*f.velocities[3*i+1]**2/conversion,p.impact)
+  }
+  const hist=speedDistribution(f,p,s.meta)
+  close(hist.rows.reduce((t,q)=>t+q[1],0),100)
+  s.meta.groups.forEach((k,i)=>{if(k===1)f.speed[i]=1e9})
+  assert.deepEqual(speedDistribution(f,p,s.meta),hist)
+ }
 })
 test('crack opens with tensile loading, remains bonded without loading',()=>{
  const p={...defaults('crack'),count:192,steps:1800}

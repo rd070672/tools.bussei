@@ -55,6 +55,17 @@ test('FFT and direct fields agree for finite rectangular, ellipse and annular sa
  big.tick();assert.equal(big.snapshot().m.length,3*64*64)
  assert.throws(()=>mesh({...p,n:65}))
 })
+test('the initial LLG torque has the correct precession sign and SI time scale',()=>{
+ const p={...standard,shape:'box',n:12,lx:96,ly:96,start:'uniform',hy:0,hz:500,dt:.0001}
+ const expected=.17608596*.5/(1+p.alpha**2)
+ for(const fast of [false,true]){
+  const s=solver(p,fast)
+  s.tick()
+  const {avg}=s.snapshot()
+  close(avg[1]/p.dt,expected,3e-6)
+  close(avg[2]/p.dt,p.alpha*expected,3e-6)
+ }
+})
 test('Random magnetization is isotropic, normalized and reproducible, 2 T example runs 600 steps',()=>{
  const a=mesh(standard),b=mesh({...standard,seed:43})
  assert.deepEqual(a.initial,mesh(standard).initial)

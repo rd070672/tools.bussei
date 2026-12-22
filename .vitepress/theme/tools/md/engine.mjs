@@ -37,6 +37,8 @@ export function simulation(p){
  const moving=Array.from(types,(_,i)=>i).filter(i=>groups[i]!==1&&groups[i]!==2)
  const volume=()=>L[0]*L[1]*(dim===3?L[2]:1)
  const mass=moving.reduce((s,i)=>s+masses[i],0)
+ const thermal=moving.filter(i=>groups[i]!==3)
+ const thermalMass=thermal.reduce((s,i)=>s+masses[i],0)
  const crack=mode==='crack',gripAxis=crack?1:0,driveAxis=crack||mode==='strain'&&p.loading==='shear'?1:0
  const advanceFront=crack?front(r,sys.midplane,spacing):null
  const gripCenter=id=>{
@@ -50,18 +52,18 @@ export function simulation(p){
  function removeDrift(){
   for(let k=0;k<dim;k++){
    let momentum=0
-   for(const i of moving)momentum+=v[3*i+k]*masses[i]
-   for(const i of moving)v[3*i+k]-=momentum/mass
+   for(const i of thermal)momentum+=v[3*i+k]*masses[i]
+   for(const i of thermal)v[3*i+k]-=momentum/thermalMass
   }
  }
  function kinetic(i){
   const j=3*i
   return .5*masses[i]*(v[j]**2+v[j+1]**2+v[j+2]**2)/conversion
  }
- for(const i of moving)for(let k=0;k<dim;k++)v[3*i+k]=normal()*Math.sqrt(conversion*kb*p.initial/masses[i])
+ for(const i of thermal)for(let k=0;k<dim;k++)v[3*i+k]=normal()*Math.sqrt(conversion*kb*p.initial/masses[i])
  removeDrift()
  if(p.initial>0){
-  const ratio=Math.sqrt((moving.length-1)*dim*kb*p.initial/(2*moving.reduce((s,i)=>s+kinetic(i),0)))
+  const ratio=Math.sqrt((thermal.length-1)*dim*kb*p.initial/(2*thermal.reduce((s,i)=>s+kinetic(i),0)))
   for(let j=0;j<v.length;j++)v[j]*=ratio
  }
  for(let i=0;i<n;i++){
@@ -139,6 +141,14 @@ export function simulation(p){
   }
   for(const i of moving)msd+=disp[i]**2
   const stats={temperature,kinetic:energy/n,potential:state.potential/n,total:(energy+state.potential)/n,msd:msd/moving.length}
+  if(mode==='film'){
+   let K=thermal.reduce((s,i)=>s+kineticByAtom[i],0)
+   for(let k=0;k<dim;k++){
+    const momentum=thermal.reduce((s,i)=>s+masses[i]*v[3*i+k],0)
+    K-=.5*momentum**2/(thermalMass*conversion)
+   }
+   stats.substrate=2*Math.max(0,K)/((thermal.length-1)*dim*kb)
+  }
   if(periodic){
    stats.pressure=(2*energy+state.virial)*units/(dim*volume())
    stats.volume=volume()

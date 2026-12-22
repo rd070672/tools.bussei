@@ -75,6 +75,7 @@ export function monteCarlo(p,checkpoint){
  function finish(last){
   const metrics=samples.length?summarize(p,samples,N):last.stats
   const warnings=[]
+  if(samples.length&&!metrics.err)warnings.push('測定量に変動がありません。統計誤差を判断するには初期状態やシードを変えて比較してください。')
   if(samples.length&&metrics.ess<50)warnings.push('有効サンプル数が50未満です。計算を延長し、別のシードでも比較してください。')
   if(samples.length&&p.mode==='alloy'&&(!metrics.fraction||metrics.fraction===1))warnings.push('単一成分では短範囲規則度を評価できません。')
   if(p.mode==='perc'&&last.stats.residual>1e-6)warnings.push('抵抗網の反復が未収束です。')

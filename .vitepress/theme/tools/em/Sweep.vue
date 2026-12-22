@@ -8,23 +8,24 @@ const props=defineProps({p:Object,r:Object,busy:Boolean,scan:Object})
 const emit=defineEmits(['run','clear'])
 const p=props.p,layer=p.mode==='layers'
 const keys=controls(p).flat().filter(k=>!opts[k]&&!(p.disp==='measured'&&['eps','mu','sigma'].includes(k))&&!['steps','n','probeX','probeY','start','end','maxIter','tolerance'].includes(k)&&(!layer||['freq','thick','eps','mu','sigma','sub','pole','damp','strength'].includes(k)))
-const metrics=(layer?['RL','A','R','T','SE']:Object.keys(props.r.metrics)).filter(k=>!['Q','iterations','residual'].includes(k))
+const metrics=(layer?['RL','A','R','T',...(p.back==='pec'?[]:['SE'])]:Object.keys(props.r.metrics)).filter(k=>!['Q','iterations','residual'].includes(k))
 const metric=ref(metrics[0]),map=ref(),selected=ref(null),issue=ref('')
 const make=k=>{
  if(!k)return {key:'',count:1}
  if(k==='freq'&&layer)return {key:k,a:p.start,b:p.end,count:25}
  const [l,h,step]=range(p,k),v=p[k]
- const lo=Math.max(l,Math.min(v*.65,v*1.35)),hi=Math.min(h,Math.max(v*.65,v*1.35))
- return {key:k,a:step?Math.floor(lo):lo,b:step?Math.ceil(hi):hi,count:layer?15:wave(p)?4:6}
+ const d=Math.abs(v)*.35||(k==='angle'?30:1)
+ const lo=Math.max(l,v-d),hi=Math.min(h,v+d)
+ return {key:k,a:step?l+Math.floor((lo-l)/step)*step:lo,b:step?l+Math.ceil((hi-l)/step)*step:hi,count:layer?15:wave(p)?4:6}
 }
 const x=ref(make(layer?'thick':keys[0])),y=ref(make(layer?'freq':''))
 function values(o){
  if(!o.key)return {key:'',values:[0]}
  if(![o.a,o.b,o.count].every(Number.isFinite)||!Number.isInteger(o.count)||o.count<2||o.count>60||o.a===o.b)throw Error()
- const s=range(p,o.key)[2]
+ const [lo,,s]=range(p,o.key)
  return {key:o.key,values:[...new Set(Array.from({length:o.count},(_,i)=>{
   const a=o.a+(o.b-o.a)*i/(o.count-1)
-  return s?Math.round(a):a
+  return s?lo+Math.round((a-lo)/s)*s:a
  }))]}
 }
 function run(){
@@ -74,7 +75,7 @@ function coordinates(row){return row.filter((_,i)=>i!==1||props.scan.y.key).map(
   <h3>{{metricName(scan.metric,p)}}</h3>
   <template v-if="scan.y.key">
    <canvas ref="map" width="800" height="380" @click="select"/>
-   <p>X → {{label(p,scan.x.key)}} {{fmt(scan.x.values[0])}} … {{fmt(scan.x.values.at(-1))}}　Y ↓ {{label(p,scan.y.key)}} {{fmt(scan.y.values[0])}} … {{fmt(scan.y.values.at(-1))}}</p>
+   <p>X → <span>{{label(p,scan.x.key)}}</span> {{fmt(scan.x.values[0])}} … {{fmt(scan.x.values.at(-1))}}　Y ↓ <span>{{label(p,scan.y.key)}}</span> {{fmt(scan.y.values[0])}} … {{fmt(scan.y.values.at(-1))}}</p>
   </template>
   <Plot v-else :points="plot" :axis="label(p,scan.x.key)"/>
   <p>Min　{{coordinates(extremes[0])}}　Max　{{coordinates(extremes[1])}}</p>

@@ -127,3 +127,15 @@ test('直線粒界の両側に指定幅の半分ずつを取り、試料外周�
     assert.notEqual(row[edge-1],row[edge+4])
   }
 })
+test('回転した楕円ではユークリッド距離でなく到達時間の短い周期像を採用する',()=>{
+  const m=run({width:128,count:1,distribution:'fixed',habit:'ellipse',alignment:'fixed',direction:45,ratio:4,rate:1,radius:0})
+  const {x,y}=m.sites[0]
+  for(let i=60;i<=70;i++){
+    const t=m.arrival[(y+60)%128*128+(x+i)%128]
+    let exact=Infinity
+    for(const u of [i-128,i])for(const v of [60-128,60]){
+      exact=Math.min(exact,Math.hypot((u+v)/4,v-u)/Math.sqrt(2))
+    }
+    assert.ok(Math.abs(t-exact)<1e-5)
+  }
+})
