@@ -85,15 +85,21 @@ export function cif(text) {
   const params=['length_a','length_b','length_c','angle_alpha','angle_beta','angle_gamma'].map(x=>get('_cell_'+x))
   if(!params.every(Boolean))throw Error('CIF の格子長と角度が不足しています。')
   if([...data.keys()].some(k=>k.startsWith('_space_group_symop_magn')))throw Error('磁気 CIF は通常の結晶 CIF に変換してから読み込んでください。')
-  const names=data.get('_atom_site_type_symbol')??data.get('_atom_site_label')
-  const coords=['x','y','z'].map(c=>data.get('_atom_site_fract_'+c))
-  if(!names?.length||coords.some(c=>c?.length!==names.length))throw Error('CIF の元素と分率座標 x, y, z が必要です。')
+  const base=basis(params)
+  const labels=data.get('_atom_site_label')
+  const names=data.get('_atom_site_type_symbol')??labels
+  const cartesian=!data.has('_atom_site_fract_x')&&data.has('_atom_site_cartn_x')
+  const coords=['x','y','z'].map(c=>data.get('_atom_site_'+(cartesian?'cartn_':'fract_')+c))
+  if(!names?.length||coords.some(c=>c?.length!==names.length))throw Error('CIF の元素と原子座標 x, y, z が必要です。')
+  if(cartesian&&[...data.keys()].some(k=>/^_atom_sites_(?:cartn|fract)_transf_/.test(k)))
+    throw Error('座標変換行列を含む CIF は分率座標に変換してください。')
   const occ=data.get('_atom_site_occupancy')
   const sites=names.map((name,i)=>{
     const occupancy=occ?numeric(occ[i]):1
     if(!(occupancy>0&&occupancy<=1))throw Error('CIF の占有率は 0 より大きく 1 以下で指定してください。')
-    const raw=name.match(/^[A-Za-z]{1,2}/)?.[0]??''
-    return {s:element(raw),occ:occupancy,p:coords.map(c=>numeric(c[i]))}
+    const raw=(['.','?'].includes(name)?labels?.[i]:name)?.match(/^[A-Za-z]{1,2}/)?.[0]??''
+    const p=coords.map(c=>numeric(c[i]))
+    return {s:element(raw),occ:occupancy,p:cartesian?fraction(base,p):p}
   })
   const explicit=data.get('_space_group_symop_operation_xyz')??data.get('_symmetry_equiv_pos_as_xyz')
   const group=identify(get)
@@ -101,7 +107,7 @@ export function cif(text) {
   if(explicit && (!explicit.length||explicit.length>384))throw Error('対称操作の数を確認してください。')
   const ops=explicit?explicit.map(parseOperation):group?.ops
   const info=explicit?'CIF に記載された対称操作を使用。':group?'空間群の表から等価位置を展開。':'対称性の指定がないため P1 として表示。'
-  return cell(basis(params),sites,ops,group?'CIF · '+groupName(group):'CIF',info)
+  return cell(base,sites,ops,group?'CIF · '+groupName(group):'CIF',info)
 }
 
 export function poscar(text) {
@@ -136,7 +142,58 @@ export function poscar(text) {
   if(result.atoms.length!==sites.length)throw Error('POSCAR に周期的に重なる原子があります。')
   return result
 }
-export function parse(text) {
+// XYZ positions are Cartesian (Å). Never infer a periodic box from their extrema.
+export function xyz(text,parameters=''){
+  const [count,comment='',...rows]=text.trim().split(/\r?\n/)
+  const n=Number(count)
+  if(!Number.isInteger(n)||n<1||n>limit)throw Error('XYZ は1～12,000原子の構造を指定してください。')
+  if(rows.length<n)throw Error('XYZ の原子数、2行目のコメント行と座標行を確認してください。')
+  if(rows.length>n)throw Error('結晶構造には1フレームを指定してください。複数フレームは MD の軌跡ファイル解析で開けます。')
+  const fields=new Map()
+  for(const m of comment.matchAll(/(?:^|\s)(Lattice|pbc|Properties)\s*=\s*(?:"([^"]*)"|'([^']*)'|(\S+))/gi))
+    fields.set(m[1].toLowerCase(),m[2]??m[3]??m[4])
+  const lattice=fields.get('lattice')??null,pbc=fields.get('pbc')??null,properties=fields.get('properties')??null
+  if(pbc!==null&&!/^(?:T|true|1)(?:\s+(?:T|true|1)\s+(?:T|true|1))?$/i.test(pbc.trim()))
+    throw Error('周期結晶には3方向の周期境界が必要です。非周期 XYZ は MD の軌跡ファイル解析で開けます。')
+  let base
+  if(lattice!==null){
+    const v=lattice.trim().split(/\s+/).map(numeric)
+    if(v.length!==9)throw Error('拡張 XYZ の Lattice に格子ベクトルの9成分を指定してください。')
+    base=[v.slice(0,3),v.slice(3,6),v.slice(6)]
+  }else if(parameters.trim()){
+    const v=parameters.trim().split(/[\s,，]+/)
+    if(v.length!==3&&v.length!==6)throw Error('格子定数は3個または6個の数値で入力してください。')
+    base=basis(v.length===3?[...v,90,90,90]:v)
+  }
+  let species=0,pos=1
+  if(properties!==null){
+    species=pos=-1
+    const spec=properties.split(':')
+    for(let j=0,col=0;j<spec.length;j+=3){
+      const width=Number(spec[j+2])
+      if(!Number.isSafeInteger(width)||width<1)throw Error('XYZ の Properties の列数を確認してください。')
+      if(spec[j]==='species'&&width===1)species=col
+      if(spec[j]==='pos'&&width===3)pos=col
+      col+=width
+    }
+    if(species<0||pos<0)throw Error('拡張 XYZ の Properties に species と pos が必要です。')
+  }
+  const sites=rows.map(line=>{
+    const v=line.trim().split(/\s+/)
+    const p=[0,1,2].map(i=>numeric(v[pos+i]))
+    return {s:element(v[species]??''),p:base?fraction(base,p):p}
+  })
+  if(!base)throw Object.assign(Error('XYZ に格子情報がありません。周期セルの格子定数を入力してください。'),{code:'xyz-cell'})
+  const model=cell(base,sites,null,'XYZ','XYZ の直交座標（Å）を分率座標に変換。')
+  if(model.atoms.length!==n)throw Error('XYZ の原子が周期的に重なります。格子定数を確認してください。')
+  return model
+}
+export function parse(text,parameters='') {
   if(text.includes('\0'))throw Error('テキスト形式の構造ファイルを選択してください。')
-  return /^\s*(?:data_|_cell_length_)/im.test(text)?cif(text):poscar(text)
+  text=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n')
+  if(/^\s*(?:data_|_cell_length_)/im.test(text))return cif(text)
+  if(/^\s*\d+[ \t]*\n(?:[^\n]*(?:Lattice|Properties)\s*=|[^\n]*\n[ \t]*[a-z])/i.test(text))return xyz(text,parameters)
+  // Keep a valid blank POSCAR title, but tolerate a blank line before a named title.
+  if(/^\s*\n\s*[a-z]/i.test(text))text=text.trimStart()
+  return poscar(text)
 }

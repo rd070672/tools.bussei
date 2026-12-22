@@ -57,7 +57,8 @@ test('MgO/Fe junction and both slabs retain cell and vacuum at the default cutof
     const p=fromText(exportPOSCAR(model[name]),false)
     assert.equal(p.structure.sites.length,model[name].atoms.length)
     assert.equal(problem(p),'')
-    assert.deepEqual(plan(p).n,[18,18,216])
+    assert.deepEqual(plan({...p,cut:24}).n,[18,18,216])
+    assert.ok(plan(p).n[2]>=216)
     close(p.structure.A[2][2]*p.a,34.79625)
   }
 })

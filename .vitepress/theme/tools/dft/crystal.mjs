@@ -7,13 +7,14 @@ export const bohr = .529177210903, ha = 27.211386246
 const {PI:pi, sqrt, exp, cos, sin} = Math
 const tau=2*pi
 export const elements=Object.keys(gth.PBE).sort()
+// Lattice, lattice constant in Å, and initial spin moment in μB/cell.
 export const materials = {
-  Si: ['fcc',5.431,16,0], C: ['hex',2.46,36,0], PdCoO2:['rhombo',2.83,40,0], FeCo:['bcc',2.866,100,2.2], Ge: ['fcc',5.658,20,0],
-  Al: ['fcc',4.05,16,0], Cu:['fcc',3.615,96,0], Na: ['bcc',4.23,12,0],
-  NaCl: ['fcc',5.64,24,0], MgO: ['fcc',4.212,40,0],
-  Fe: ['bcc',2.866,100,2.2], Ni: ['fcc',3.524,100,.6], Co: ['fcc',3.544,100,1.6],
-  Fe4N: ['sc',3.795,60,9],
-  Co2MnGeGa:['fcc',5.77,48,5],Co2MnGa:['fcc',5.77,48,4],Co2MnSi:['fcc',5.65,48,5],Fe3GeTe2:['hex',4.0129,20,10]
+  Si: ['fcc',5.431,0], C: ['hex',2.46,0], PdCoO2:['rhombo',2.83,0], FeCo:['bcc',2.866,2.2], Ge: ['fcc',5.658,0],
+  Al: ['fcc',4.05,0], Cu:['fcc',3.615,0], Na: ['bcc',4.23,0],
+  NaCl: ['fcc',5.64,0], MgO: ['fcc',4.212,0],
+  Fe: ['bcc',2.866,2.2], Ni: ['fcc',3.524,.6], Co: ['fcc',3.544,1.6],
+  Fe4N: ['sc',3.795,9],
+  Co2MnGeGa:['fcc',5.77,5],Co2MnGa:['fcc',5.77,4],Co2MnSi:['fcc',5.65,5],Fe3GeTe2:['hex',4.0129,10]
 }
 const lattices = {
   fcc: [[0,.5,.5],[-1,1,1],4],

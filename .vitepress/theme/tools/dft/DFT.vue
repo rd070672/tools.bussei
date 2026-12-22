@@ -16,8 +16,9 @@ const Phonons=defineAsyncComponent(()=>import('./Phonons.vue'))
 import Surface from './Surface.vue'
 import Response from './Response.vue'
 import Differences from './Differences.vue'
+import XYZCell from '../XYZCell.vue'
 import {dimensions,elements,cell} from './crystal.mjs'
-import {defaults,plan,equilibrium,spinSeedSteps} from './scf.mjs'
+import {defaults,plan,equilibrium,spinSeedSteps,referenceEV,maxCutoffEV,initialize} from './scf.mjs'
 import {cutoffEV,cutoffRy,edges,csv,densityText,problem} from './analysis.mjs'
 
 const Hall=defineAsyncComponent(()=>import('./Hall.vue'))
@@ -34,10 +35,12 @@ function jumpToSection(event){
   event.target.value=''
 }
 const reading=ref(false),fileError=ref(''),reduce=ref(true),filename=ref('')
+const pendingXYZ=shallowRef(null)
 const importErrors={
   size:'1 MB 以下、展開後256原子以内、計算セル24原子以内の構造を選択してください。',
-  format:'構造を読み込めません。CIF の空間群・分率座標または POSCAR の元素行・座標を確認してください。',
+  format:'構造を読み込めません。ファイル形式と原子座標を確認してください。',
   element:'擬ポテンシャル未対応の元素',
+  species:'POSCAR の原子数の直前に、原子数と同じ順で元素記号の行を追加してください。',
   occupancy:'部分占有には対応していません。全占有の規則構造を用意してください。',
   shape:'格子の長さ・傾き、近接しすぎた原子を確認してください。'
 }
@@ -46,17 +49,20 @@ async function readFile(event){
   input.value=''
   if(file)await importStructure(file)
 }
-async function importStructure(file){
+async function importStructure(file,parameters){
+  if(parameters===undefined)pendingXYZ.value=null
   reading.value=true;fileError.value=''
   try{
     if(file.size>1e6)throw Error('size')
     const {fromText}=await import('./import.mjs')
-    p.value={...fromText(await file.text(),reduce.value),task:p.value.task}
+    p.value={...fromText(await file.text(),reduce.value,parameters),task:p.value.task}
+    pendingXYZ.value=null
     filename.value=file.name
     clear()
   }catch(e){
     const [key,symbols]=e.message.split(':')
-    fileError.value=(importErrors[key]||importErrors.format)+(key==='element'?' · '+symbols:'')
+    if(e.cause?.code==='xyz-cell')pendingXYZ.value=file
+    fileError.value=e.cause?.message||((importErrors[key]||importErrors.format)+(key==='element'?' · '+symbols:''))
   }finally{reading.value=false}
 }
 const plotTitles={alloy:'Composition dependence',total:'Total energy',residual:'Density residual',energy:'Free energy',band:'Band structure',dos:'Density of states',density:'Electron density',volume:'Volume and free energy'}
@@ -81,6 +87,7 @@ const p=ref(defaults()),rows=shallowRef([]),selected=ref(0),status=ref(''),error
 const live=ref([]),active=ref(null),progress=ref(null),running=ref(false)
 const axis=ref(2),position=ref(.125),magnetic=ref(false),sigma=ref(.2),kind=ref('dos'),plot=ref()
 const cutoff=computed({get:()=>cutoffEV(p.value.cut),set:ev=>{p.value.cut=cutoffRy(ev)}})
+const referenceCut=computed(()=>referenceEV(p.value))
 const bandView=computed(()=>kind.value==='band'||kind.value==='fat')
 const waitingPath=computed(()=>bandView.value&&!result.value?.dispersion.length)
 function cacheBand(r){
@@ -136,8 +143,13 @@ function clear(){
   metric.value=p.value.spin?'moment':'energy';channel.value=p.value.spin?'both':'sum'
   magnetic.value=false;position.value=.125;axis.value=2;sigma.value=.2;energyRange.value=[-8,8];progress.value=null
 }
-function reset(){if(reading.value)return;fileError.value='';if(phonon.value){phonon.value.reset();return}stop();p.value=defaults();clear()}
-function materialChanged(e){fileError.value='';p.value={...defaults(e.target.value),task:p.value.task};clear()}
+function cancelImport(){fileError.value='';pendingXYZ.value=null}
+function fitMemory(){
+  p.value=initialize({...p.value},cutoff.value)
+  clear()
+}
+function reset(){if(reading.value)return;cancelImport();if(phonon.value){phonon.value.reset();return}stop();p.value=defaults();clear()}
+function materialChanged(e){cancelImport();p.value={...defaults(e.target.value),task:p.value.task};clear()}
 function selectResult(i){
   selected.value=i
   if(!tabs.value.includes(kind.value))kind.value='residual'
@@ -146,7 +158,7 @@ function taskChanged(task){
   if(running.value||p.value.task===task)return
   if(task==='alloy'){
     if(!spec.value)p.value=defaults(p.value.material==='Co2MnGa'?'Co2MnGeGa':'FeCo')
-    fileError.value=''
+    cancelImport()
   }
   p.value.task=task;clear()
 }
@@ -232,12 +244,13 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
       <fieldset class="editor" :disabled="running||reading" @input="clear" @change="clear">
         <div class="bar"><h2>結晶と計算条件</h2></div>
         <details v-if="p.task!=='alloy'" class="reader" :open="!!p.structure||!!fileError">
-          <summary>CIF / POSCAR</summary>
+          <summary>CIF / POSCAR / CONTCAR / XYZ</summary>
           <label><input type="checkbox" v-model="reduce" @change.stop @input.stop> 読込時に原始胞へ変換</label>
-          <input type="file" aria-label="CIF / POSCAR" @input.stop @change.stop="readFile">
+          <input type="file" aria-label="CIF / POSCAR / CONTCAR / XYZ" @input.stop @change.stop="readFile">
+          <XYZCell v-if="pendingXYZ" :file="pendingXYZ" @apply="importStructure"/>
           <p class="hint">全占有の結晶を24原子まで計算できます。ファイルは端末内で処理します。</p>
           <p class="hint">{{elements.join(' · ')}}</p>
-          <p v-if="fileError" class="problem" role="alert">{{fileError}} <button class="action" @click="fileError=''">前の構造に戻す</button></p>
+          <p v-if="fileError" class="problem" role="alert">{{fileError}} <button class="action" @click="cancelImport">前の構造に戻す</button></p>
         </details>
         <div class="fields">
           <label>材料・結晶構造<select :value="p.material" @change="materialChanged"><option v-if="p.structure" value="Custom">{{filename}}</option><option v-for="(name,id) in choices" :key="id" :value="id">{{name}}</option></select></label>
@@ -272,7 +285,7 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
           {{potentials(p)}}
         </p>
         <div class="fields">
-          <label>カットオフ (eV)<input type="number" v-model.number="cutoff" :min="cutoffEV(8)" :max="cutoffEV(160)" step="any"><span>{{cutoffEV(8)}} – {{cutoffEV(160)}} eV</span></label>
+          <label>カットオフ (eV)<input type="number" v-model.number="cutoff" :min="cutoffEV(8)" :max="maxCutoffEV" step="any"><span>{{cutoffEV(8)}} – {{maxCutoffEV}} eV</span></label>
           <label>k点分割<select v-model="p.mesh"><option v-for="x in 8" :key="x" :value="x">{{x}} × {{x}} × {{x}}</option></select><span>{{p.shift&&p.mesh%2===0?'Monkhorst–Pack':'Γ-centered'}}</span></label>
           <label v-if="p.material==='Fe4N'&&p.mesh%2===0">k点の配置<select v-model="p.shift"><option :value="true">Monkhorst–Pack</option><option :value="false">Γ-centered</option></select></label>
           <label>占有幅 kBT (eV)<input type="number" v-model.number="p.smear" min=".005" max="1" step=".005"><span>0.005 – 1 eV · フェルミ準位付近の占有を滑らかにします。</span></label>
@@ -292,12 +305,14 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
             <div><dt>計算用メモリの目安</dt><dd>≈ {{preview.mb}} MB</dd></div>
           </dl>
           <p class="hint">端末のブラウザで計算します。初期条件は試算用です。カットオフとk点分割を増やし、結果の変化を確認してください。</p>
+          <p class="warning" v-if="cutoff<referenceCut">元素別の試算値（{{referenceCut}} eV）を下回っています。大きいセルではメモリ制限に合わせて初期値を下げます。定量比較には収束試験が必要です。</p>
           <p v-if="p.material==='Fe4N'||preview.pw*preview.nb*preview.points.length*preview.spin>120000" class="warning">負荷の高い条件です。PCでも数分以上かかる場合があります。</p>
           <p v-if="p.mesh===1" class="warning">Γ 点のみの試算です。金属の磁性や状態密度を評価するにはk点を増やしてください。</p>
           <p v-if="p.spin" class="hint">スピン分極の初期値を変更すると別の解に収束する場合があります。</p>
           <p v-if="p.task==='volume'" class="hint">原子の分率座標を固定し、各体積で自由エネルギーを求めます。</p>
         </template>
         <p v-if="invalid||error" role="alert" class="problem">{{errors[invalid]||error}}</p>
+        <button v-if="invalid==='memory'" class="action" :disabled="running||reading" @click="fitMemory">メモリに合わせてk点、次にカットオフを下げる</button>
         <div class="actions">
           <button class="run" @click="start" :disabled="running||reading||!!invalid||!!fileError">計算開始</button>
           <button class="action" @click="stop" :disabled="!running">停止</button>

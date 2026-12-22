@@ -4,13 +4,41 @@ import {compositionDefaults,compositions} from './composition.mjs'
 import {velocity} from './response.mjs'
 import {projector,siteOptions} from './projection.mjs'
 
+// Trial wavefunction cutoffs for our GTH sets in eV, not certified ENMAX values.
+// A single reference is used across a composition sweep, including both end points.
+const trialEV={
+  Si:800,Ge:1400,Al:800,Na:800,Mg:900,Cl:1300,C:2250,N:2200,O:2500,F:2500,
+  Fe:3000,Co:2000,Mn:2000,Cr:2000,Ni:2200,Cu:3500,Zn:2200,Ga:2000,Pd:2000
+}
+export const maxCutoffEV=4000
+export function referenceEV(p){
+  const symbols=cell(p).atoms.map(a=>a.symbol)
+  if(p.material==='FeCo')symbols.push('Fe','Co')
+  if(p.material==='Co2MnGeGa')symbols.push('Ge','Ga')
+  return Math.max(...symbols.map(s=>trialEV[s]??1600))
+}
+export function initialize(p,target=referenceEV(p)){
+  const meshLimit=p.mesh
+  const count=p.task==='alloy'?compositions(p).length:0
+  // First reduce the k mesh. If even Γ won't fit, flag the lower cutoff in the UI.
+  for(let ev=target;ev>=150;ev-=50){
+    p.cut=2*ev/ha
+    for(p.mesh=meshLimit;p.mesh>=1;p.mesh--){
+      const {mb,n,spin}=plan(p.task==='volume'?{...p,a:p.a*(1+p.range/100)}:p)
+      if(n&&mb+count*8*gridCount(n)*spin/1e6<=300)return p
+      if(!n)break
+    }
+    p.mesh=1
+  }
+  return p
+}
 export function defaults(material='Si'){
-  const [,a,cut,moment]=materials[material]
+  const [,a,moment]=materials[material]
   const large=moment>=4,layered=material==='Fe3GeTe2'
   const pd=material==='PdCoO2',heuslerSweep=material==='Co2MnGeGa'
-  return {material,a,cut,...compositionDefaults(material),...(heuslerSweep?{seedMoment:false}:{}),spin:!!moment,moment,xc:'PBE',mesh:pd||material==='C'?3:heuslerSweep?2:large?1:moment?3:4,shift:false,
-    bands:layered?12:large?9:4,smear:pd||layered||material==='Cu' ? .12 : large ? .15 : moment ? .2 : .05,
-    mix:pd ? .18 : large ? .28 : moment ? .35 : .5,iterations:heuslerSweep?90:pd||layered?80:moment?55:32,tolerance:1e-4,segments:4,task:'scf',range:5,points:5}
+  return initialize({material,a,...compositionDefaults(material),...(heuslerSweep?{seedMoment:false}:{}),spin:!!moment,moment,xc:'PBE',mesh:pd||material==='C'?3:heuslerSweep?2:large?1:moment||material==='Cu'?3:4,shift:false,
+    bands:layered?12:large?9:moment||material==='Cu'||pd?6:4,smear:pd||layered||material==='Cu' ? .12 : moment ? .15 : .05,
+    mix:pd ? .18 : large ? .28 : moment ? .35 : .5,iterations:heuslerSweep?90:pd||layered||moment?80:60,tolerance:1e-5,segments:4,task:'scf',range:5,points:5})
 }
 export function plan(p){
   const c=cell(p),ops=symmetry(c),points=mesh(p.mesh,reciprocalOps(ops),c.type==='sc'&&p.shift&&p.mesh%2===0),spin=p.spin?2:1

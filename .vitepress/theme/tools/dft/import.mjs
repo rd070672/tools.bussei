@@ -1,14 +1,15 @@
 import {parse} from '../../../../src/public/tools/crystal/parse.mjs'
 import {norm,primitive,reciprocal,cart,det} from '../../../../src/public/tools/crystal/cell.mjs'
 import {elements} from './crystal.mjs'
-import {defaults} from './scf.mjs'
+import {defaults,initialize} from './scf.mjs'
 
-export function fromText(text,reduce=true){
+export function fromText(text,reduce=true,parameters){
   if(text.length>1_000_000)throw Error('size')
   let raw
-  try{raw=parse(text)}catch{throw Error('format')}
+  try{raw=parse(text,parameters)}catch(cause){throw Error('format',{cause})}
   if(raw.atoms.some(x=>x.occ!==undefined&&x.occ!==1))throw Error('occupancy')
   const missing=[...new Set(raw.atoms.map(x=>x.s).filter(s=>!elements.includes(s)))]
+  if(missing.some(s=>/^X\d+$/.test(s)))throw Error('species')
   if(missing.length)throw Error('element:'+missing.join(', '))
   if(raw.atoms.length>256)throw Error('size')
   const {base,atoms}=reduce?primitive(raw):raw
@@ -24,7 +25,12 @@ export function fromText(text,reduce=true){
   const structure={A:base.map(v=>v.map(x=>x/a)),a,sites,original:raw.atoms.length}
   const mag=atoms.filter(t=>['Fe','Co','Ni','Mn','Cr'].includes(t.s)).length
   const heavy=atoms.length>3||Math.abs(det(base))>85
-  const cut=heavy?24:mag?48:24
-  return {...defaults(),a,material:'Custom',structure,spin:!!mag,moment:mag*1.5,
-    mesh:heavy?1:2,cut,mix:.3,smear:mag ? .2 :.08,iterations:60,bands:mag?7:4}
+  const symbol=atoms[0].s
+  const single=atoms.every(t=>t.s===symbol)
+  const template=single&&['Si','Ge','Cu','C','Al','Na','Fe','Co','Ni'].includes(symbol)?symbol:null
+  const preset=defaults(template??'Si')
+  const settings=template?{...preset,moment:preset.moment*atoms.length}:
+    {...preset,spin:!!mag,moment:mag*1.5,mix:.25,smear:mag ? .15 : .08,iterations:80,
+      bands:Math.min(12,Math.max(mag?7:4,atoms.length))}
+  return initialize({...settings,a,material:'Custom',structure,mesh:heavy?1:2})
 }

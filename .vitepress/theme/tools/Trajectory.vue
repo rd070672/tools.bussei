@@ -17,6 +17,8 @@ function use(input,name,cut){
  stop()
  try{
   const parsed=parse(input)
+  const L=parsed[0].L
+  if(L&&cut>=Math.min(...L)/2)cut=Number((.49*Math.min(...L)).toPrecision(4))
   frames.value=parsed
   source.value=name;issue.value=''
   f.value={cut,t:0,index:0,az:28,el:22,mode:'局所構造',a:'',b:'',box:'',radius:1,near:false}
@@ -131,7 +133,8 @@ function atomsCSV(){
      <p class="name">{{source}}　{{frame.atoms.length}} 原子・{{frames.length}} フレーム</p>
      <label v-if="!frame.L">周期セルの3辺 (Å)　空欄で非周期<input v-model="f.box" placeholder="12 12 12"></label>
      <p v-if="box&&valid">周期境界　{{box.map(x=>+x.toFixed(3)).join(' × ')}} Å</p>
-     <label>近接原子のカットオフ (Å)<input type="number" v-model.number="f.cut" min="0" step=".05"></label>
+     <label>近接原子のカットオフ (Å)<input type="number" v-model.number="f.cut" min="0" step="any"></label>
+     <p v-if="frame.L&&Math.min(...frame.L)<=6.2" class="hint">小さな周期セルでは、近接距離を最短辺の半分未満に制限します。最近接原子が範囲外になる場合は、より大きなスーパーセルの軌跡を使ってください。</p>
      <p v-if="stats.error" role="alert">{{stats.error}}</p>
      <template v-else>
       <div class="pair"><label>色分け<select v-model="f.mode"><option v-for="m in ['局所構造','元素','配位数','変位']" :key="m">{{m}}</option></select></label>

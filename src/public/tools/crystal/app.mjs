@@ -290,6 +290,8 @@ $('restore').onclick=()=>{
 
 function load(model){
   version++
+  pendingXYZ=null
+  $('xyzCell').hidden=true
   showError('issue')
   original=model
   $('credit').hidden=!model.credit
@@ -346,16 +348,27 @@ function render(){
   if($('labels').checked&&scene.points.length>300)info.push('表示点が300を超えるため記号を省略。')
   $('notice').textContent=info.join(' ')
 }
-async function openFile(file){
+let pendingXYZ=null
+$('xyzApply').onclick=()=>openFile(pendingXYZ,$('xyzLengths').value)
+async function openFile(file,parameters){
   if(!file)return
   const id=++version
+  if(parameters===undefined){
+    pendingXYZ=null
+    $('xyzCell').hidden=true
+    $('xyzLengths').value=''
+  }
   $('file').value=''
   try{
     if(file.size>5*1024*1024)throw Error('ファイルサイズは 5 MB 以下にしてください。')
     const text=await file.text()
     if(id!==version)return
-    load(parse(text))
+    load(parse(text,parameters))
   }catch(e){
+    if(id===version&&e.code==='xyz-cell'){
+      pendingXYZ=file
+      $('xyzCell').hidden=false
+    }
     if(id===version)showError('issue',new Error('読み込みを中止しました。'+e.message+' 表示は変更していません。'))
   }
 }

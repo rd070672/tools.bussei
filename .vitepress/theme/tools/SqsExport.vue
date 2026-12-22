@@ -2,6 +2,8 @@
 import {ref,computed,shallowRef} from 'vue'
 import {norm} from './polytope.mjs'
 import {poscar} from './sqs.mjs'
+import XYZCell from './XYZCell.vue'
+const pendingXYZ=shallowRef(null)
 const props=defineProps({g:Object,atoms:Uint8Array,label:String})
 const format=ref('Direct'),repeat=ref([1,1,1]),other=ref(false),file=shallowRef(null),filename=ref(''),error=ref(''),busy=ref(false)
 const source=computed(()=>{
@@ -15,16 +17,24 @@ const count=computed(()=>source.value&&repeat.value.reduce((a,n)=>a*n,source.val
 const valid=computed(()=>source.value&&repeat.value.every(x=>Number.isInteger(x)&&x>=1&&x<=20)&&count.value<=12000)
 const lengths=computed(()=>source.value?.base.map((v,i)=>Number((norm(v)*repeat.value[i]).toPrecision(6))))
 const load=name=>import(/* @vite-ignore */ '/tools/crystal/'+name+'.mjs')
-async function read(e){
- const input=e.target.files[0];if(!input)return
+function read(e){
+ const input=e.target.files[0]
+ e.target.value=''
+ if(input)readFile(input)
+}
+async function readFile(input,parameters){
+ if(parameters===undefined)pendingXYZ.value=null
  file.value=null;filename.value='';error.value='';busy.value=true
  try{
-  if(input.size>2000000)throw Error('2 MB 以下の CIF または POSCAR を指定してください。')
+  if(input.size>2000000)throw Error('2 MB 以下の構造ファイルを指定してください。')
   const {parse}=await load('parse')
-  const model=parse(await input.text())
+  const model=parse(await input.text(),parameters)
   if(!model.atoms.length)throw Error('原子座標がありません。')
-  file.value=model;filename.value=input.name
- }catch(e){error.value=e.message}finally{busy.value=false;e.target.value=''}
+  file.value=model;filename.value=input.name;pendingXYZ.value=null
+ }catch(e){
+  if(e.code==='xyz-cell')pendingXYZ.value=input
+  error.value=e.message
+ }finally{busy.value=false}
 }
 async function save(){
  if(!valid.value||busy.value)return
@@ -50,10 +60,11 @@ async function save(){
   <h3>スーパーセルの作成と保存</h3>
   <label>繰り返す構造<select v-model="other" :disabled="busy" @change="error=''">
    <option :value="false">表示中の{{label}}（{{g.n}}原子）</option>
-   <option :value="true">別の単位胞を読み込む（CIF・POSCAR）</option>
+   <option :value="true">別の単位胞を読み込む（CIF・POSCAR・XYZ）</option>
   </select></label>
   <template v-if="other">
    <input type="file" aria-label="単位胞ファイル" @change="read" :disabled="busy">
+   <XYZCell v-if="pendingXYZ" :file="pendingXYZ" @apply="readFile"/>
    <p v-if="file">{{filename}}　{{file.atoms.length}} 原子</p>
    <p class="hint">ファイル内の配置をそのまま繰り返します。画面の配置と短範囲規則度は変わりません。</p>
   </template>

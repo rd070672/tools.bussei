@@ -67,7 +67,8 @@ test('Every preset has two compatible pseudopotential sets and normalized stars'
 })
 
 test('Si band path, density normalization, energy, occupations and DOS',()=>{
-  const r=calculate(wasm,{...defaults(),mesh:2,task:'band',segments:2})
+  // Fixed 16 Ry reference, independent of changes to the UI presets.
+  const r=calculate(wasm,{...defaults(),cut:16,mesh:2,task:'band',segments:2})
   assert.ok(r.converged)
   close(r.step.energy,-211.4482144,.0002)
   close(r.density.reduce((s,t)=>s+t,0)*r.volume/r.n**3,r.ne)

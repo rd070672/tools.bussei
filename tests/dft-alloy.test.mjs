@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {calculate,defaults,series,spinSeedSteps} from '../.vitepress/theme/tools/dft/scf.mjs'
+import {calculate,defaults,initialize,series,spinSeedSteps} from '../.vitepress/theme/tools/dft/scf.mjs'
 import {cell,fields,basis} from '../.vitepress/theme/tools/dft/crystal.mjs'
 import {problem,csv} from '../.vitepress/theme/tools/dft/analysis.mjs'
 import {increments,alloys} from '../.vitepress/theme/tools/dft/composition.mjs'
@@ -42,8 +42,9 @@ test('Both alloy series include the end point and accept the four step sizes',()
   assert.deepEqual(increments,[1,5,10,20,50])
   for(const [material,{key,end,step}] of Object.entries(alloys)){
     const q={...defaults(material),task:'alloy'}
+    assert.equal(problem(q),'')
     for(const n of increments){
-      const settings={...q,[step]:n}
+      const settings=initialize({...q,[step]:n})
       assert.equal(problem(settings),'')
       assert.equal(series(settings).length,100/n+1)
     }

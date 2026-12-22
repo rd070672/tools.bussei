@@ -3,9 +3,14 @@
 <h2>構造の入力</h2>
 <div class="switch" id="source"><button data-mode="file" aria-pressed="true">ファイル</button><button data-mode="manual" aria-pressed="false">手入力</button></div>
 <div id="upload">
-<label id="drop">CIF / POSCAR / CONTCAR
+<label id="drop">CIF / POSCAR / CONTCAR / XYZ
 <span>ここにドロップ、または</span><span class="pick">ファイルを選択</span>
 <input id="file" type="file" aria-label="構造ファイルを選択"></label>
+<div id="xyzCell" hidden>
+<label><span data-en="Periodic cell a b c (Å), optionally α β γ (°)">周期セル a b c (Å)・必要に応じて α β γ (°)</span>
+<input id="xyzLengths" type="text" placeholder="5.431 5.431 5.431"></label>
+<button id="xyzApply" data-en="Load with this cell">この格子で読み込む</button>
+</div>
 <p class="hint">テキスト形式・最大 5 MB。</p>
 </div>
 <div id="manual" hidden>

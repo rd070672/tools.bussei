@@ -3,6 +3,7 @@ import {computed,ref,markRaw,shallowRef,watch,onMounted,onBeforeUnmount,nextTick
 import ToolGuide from '../ToolGuide.vue'
 import ToolFooter from '../ToolFooter.vue'
 import Trajectory from '../Trajectory.vue'
+import XYZCell from '../XYZCell.vue'
 import Atoms from './Atoms.vue'
 import FilmRelax from './FilmRelax.vue'
 import Plot from './Plot.vue'
@@ -16,6 +17,8 @@ import {csv} from '../analysis.mjs'
 const p=ref(defaults()),keys=Object.keys(modes),active=ref('motion')
 const analysis=computed(()=>active.value==='analysis'),bulk=computed(()=>isBulk(p.value.mode))
 const incoming=ref('')
+const pendingXYZ=shallowRef(null),readError=ref(''),loading=ref(false)
+function cancelFile(){pendingXYZ.value=null;readError.value=''}
 const fields=computed(()=>controls(p.value).filter(k=>!p.value.viewerCell||!['dim','structure','count','spacing'].includes(k))),mat=computed(()=>materials[p.value.material])
 const countMin=computed(()=>minimumCount(p.value))
 const targetNames={NVE:'NVE',NVT:'NVT · Langevin',NPT:'NPT · Langevin + MC'}
@@ -69,7 +72,7 @@ function preview(){
 watch(p,preview,{deep:true,immediate:true})
 function change(key){
  if(key===active.value)return
- stop();incoming.value='';active.value=key
+ stop();cancelFile();incoming.value='';active.value=key
  if(key!=='analysis'&&p.value.mode!==key){p.value=defaults(key);reference.value=null}
  if(typeof window!=='undefined'&&urlMode()!==key){
   const url=new URL(location.href)
@@ -78,23 +81,46 @@ function change(key){
   window.history.replaceState(window.history.state,'',url)
  }
 }
+async function importCell(text,parameters,name){
+ const {viewerInput}=await import('./viewer.mjs')
+ const data=viewerInput(text,parameters)
+ cancelFile()
+ if(data.motion){
+  markRaw(data.motion.viewerCell)
+  p.value=data.motion
+  reference.value=null
+ }else{
+  change('analysis')
+  await nextTick()
+  if(name)data.source=name+' · '+data.source
+  viewer.value.inspect(data)
+  incoming.value=data.frames[0].L?'static':'open'
+ }
+}
+async function readStructure(file,parameters){
+ if(!file||loading.value)return
+ loading.value=true
+ if(parameters===undefined)cancelFile()
+ try{
+  if(file.size>5*1024*1024)throw Error('ファイルサイズは 5 MB 以下にしてください。')
+  await importCell(await file.text(),parameters,file.name)
+ }catch(e){
+  if(e.code==='xyz-cell')pendingXYZ.value=file
+  readError.value=e.message==='structure'?'全占有の構造を2,000原子以内で指定してください。':e.message
+ }finally{loading.value=false}
+}
+function chooseFile(e){
+ const file=e.target.files[0]
+ e.target.value=''
+ readStructure(file)
+}
 onMounted(async()=>{
  if(new URL(location.href).searchParams.get('from')==='crystal'){
   try{
    const text=sessionStorage.getItem('bussei:md:input')
    sessionStorage.removeItem('bussei:md:input')
    if(!text)throw Error()
-   const {viewerInput}=await import('./viewer.mjs')
-   const data=viewerInput(text)
-   if(data.motion){
-    markRaw(data.motion.viewerCell)
-    p.value=data.motion
-   }else{
-    change('analysis')
-    await nextTick()
-    viewer.value.inspect(data)
-    incoming.value=data.frames[0].L?'static':'open'
-   }
+   await importCell(text)
   }catch{incoming.value='error'}
   return
  }
@@ -108,6 +134,7 @@ onMounted(async()=>{
 })
 onBeforeUnmount(stop)
 function reset(){
+ cancelFile()
  incoming.value=''
  if(analysis.value)viewer.value?.reset()
  else {p.value=defaults(active.value);reference.value=null}
@@ -163,10 +190,10 @@ function save(kind){
    <ToolGuide @reset="reset" :hide-sources="!analysis"/>
    <div class="tabs">
     <button :aria-pressed="!analysis" @click="change(p.mode)">MDシミュレーション</button>
-    <button :aria-pressed="analysis" @click="change('analysis')">軌跡ファイル解析</button>
+    <button :aria-pressed="analysis" :disabled="loading" @click="change('analysis')">軌跡ファイル解析</button>
    </div>
    <p v-if="incoming==='error'" role="alert">構造を読み込めませんでした。結晶構造ビューアからもう一度送ってください。</p>
-   <p v-else-if="incoming&&analysis" class="intro">結晶構造ビューアの1フレームを解析します。運動の計算は Cu・Ni・Ar・Kr の単元素直交セルで、周期複製後1600原子までです。
+   <p v-else-if="incoming&&analysis" class="intro">入力構造を1フレームとして解析します。運動の計算は Cu・Ni・Ar・Kr の単元素直交セルで、周期複製後1600原子までです。
     <span v-if="incoming==='open'">斜交セルは周期境界を使わずに解析します。</span>
    </p>
    <div data-conditions data-settings-version="2">
@@ -176,16 +203,23 @@ function save(kind){
     </select>
     <template v-if="!analysis">
      <div class="modes">
-      <button v-for="k in keys" :key="k" :aria-pressed="active===k" @click="change(k)">{{modes[k][0]}}</button>
+      <button v-for="k in keys" :key="k" :aria-pressed="active===k" :disabled="loading" @click="change(k)">{{modes[k][0]}}</button>
      </div>
      <div class="workbench">
       <section class="editor">
        <div class="bar"><h2>{{modes[p.mode][0]}}</h2><button class="link" @click="reset">初期値に戻す</button></div>
        <p class="intro">{{hints[p.mode]}}</p>
-       <p v-if="p.viewerCell" class="intro">結晶構造ビューアの配置を周期複製しました。材料系の変更や初期化で通常の格子に戻ります。<br>{{p.viewerCell.repeats.join(' × ')}} · {{p.count}} atoms</p>
+       <details v-if="active==='motion'" class="structure-reader" :open="!!readError||!!p.viewerCell">
+        <summary>CIF / POSCAR / CONTCAR / XYZ</summary>
+        <p class="hint">Cu・Ni・Ar・Kr の単元素直交セルは運動を計算できます。その他の結晶は座標を解析します。複数フレームは「軌跡ファイル解析」で開いてください。</p>
+        <input type="file" aria-label="CIF / POSCAR / CONTCAR / XYZ" :disabled="busy||loading" @change="chooseFile">
+        <XYZCell v-if="pendingXYZ" :file="pendingXYZ" @apply="readStructure"/>
+        <p v-if="readError" class="problem" role="alert">{{readError}} <button class="link" @click="cancelFile">前の構造に戻す</button></p>
+       </details>
+       <p v-if="p.viewerCell" class="intro">入力構造を周期複製しました。材料系の変更や初期化で通常の格子に戻ります。<br>{{p.viewerCell.repeats.join(' × ')}} · {{p.count}} atoms</p>
        <div class="fields">
         <label class="wide">材料系
-         <select name="material" :value="p.material" @change="p=defaults(p.mode,$event.target.value)">
+         <select name="material" :value="p.material" @change="cancelFile();p=defaults(p.mode,$event.target.value)">
           <option v-for="id in modes[p.mode][1]" :key="id" :value="id">{{materials[id].name}}</option>
          </select>
         </label>
@@ -221,7 +255,7 @@ function save(kind){
        <div class="bar">
         <h2>原子配置</h2>
         <button class="action" v-if="busy" @click="stop">停止</button>
-        <button class="action" v-else :disabled="!frame" @click="run">計算開始</button>
+        <button class="action" v-else :disabled="!frame||loading||!!readError" @click="run">計算開始</button>
        </div>
        <p v-if="error" role="alert" class="problem">{{error}}</p>
        <template v-if="frame">
@@ -302,6 +336,9 @@ function save(kind){
 </template>
 <style scoped src="../tools.css"></style>
 <style scoped>
+.structure-reader{margin:12px 0;overflow-wrap:anywhere}
+.structure-reader summary{color:var(--accent);cursor:pointer;font-weight:600}
+.structure-reader input[type=file]{max-width:100%;padding:6px}
 .hidden{display:none}
 .tabs,.modes,.buttons,.timing{display:flex;align-items:stretch;flex-wrap:wrap;gap:7px;margin:10px 0}
 .tabs{border-bottom:1px solid var(--line);margin-bottom:16px}

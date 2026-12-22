@@ -1,9 +1,9 @@
 import {materials,cell,dimensions,gridCount,ha} from './crystal.mjs'
 import {comparisonCSV} from './alloy.mjs'
 import {validComposition} from './composition.mjs'
-import {plan,series,spinSeedSteps} from './scf.mjs'
+import {plan,series,spinSeedSteps,maxCutoffEV} from './scf.mjs'
 
-// Solver inputs are in Ry. Preserve exact integer-Ry presets on a UI round trip.
+// Solver inputs are in Ry. Preserve exact integer-Ry inputs on a UI round trip.
 export const cutoffEV=ry=>Number.isFinite(ry)?Number((ry*ha/2).toFixed(3)):''
 export function cutoffRy(ev){
   if(!Number.isFinite(ev))return NaN
@@ -15,7 +15,7 @@ export function problem(p){
   const a=p.structure?.a??materials[p.material]?.[1]
   const integer=(v,l,h)=>Number.isInteger(v)&&v>=l&&v<=h
   if(!(p.a>=a*.75&&p.a<=a*1.25))return 'a'
-  if(!(Number.isFinite(p.cut)&&p.cut>=8&&p.cut<=160&&integer(p.mesh,1,8)&&integer(p.bands,2,12)&&
+  if(!(Number.isFinite(p.cut)&&p.cut>=8&&p.cut<=2*maxCutoffEV/ha&&integer(p.mesh,1,8)&&integer(p.bands,2,12)&&
     integer(p.segments,2,16)&&integer(p.iterations,2,120)&&
     p.smear>=.005&&p.smear<=1&&p.mix>=.05&&p.mix<=.9&&
     [1e-3,1e-4,1e-5,1e-6].includes(p.tolerance)))return 'input'

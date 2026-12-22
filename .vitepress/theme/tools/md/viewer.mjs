@@ -5,8 +5,8 @@ import {pairParameters} from './forces.mjs'
 
 // The MD integrator implements orthogonal periodic boundaries. Never replace
 // species with a generic interaction or silently remove shear from a lattice.
-export function viewerInput(text){
-  const {base,atoms}=parse(text)
+export function viewerInput(text,parameters){
+  const {base,atoms}=parse(text,parameters)
   if(!atoms.length||atoms.length>2000||atoms.some(a=>(a.occ??1)!==1))throw Error('structure')
   const lengths=base.map(v=>norm(v))
   const orthogonal=base.every((v,i)=>base.slice(0,i).every((u,j)=>

@@ -10,7 +10,8 @@ test('eV cutoff preserves presets, precision and solver limits in Ry',()=>{
   assert.equal(cutoffEV(48),653.073)
   for(const ry of [8,16,24,48,100,160])assert.equal(cutoffRy(cutoffEV(ry)),ry)
   assert.equal(problem({...defaults(),cut:cutoffRy(500.15)}),'')
-  for(const ev of [0,108,2177,NaN,''])assert.equal(problem({...defaults(),cut:cutoffRy(ev)}),'input')
+  assert.equal(problem({...defaults('Cu'),cut:cutoffRy(4000)}),'')
+  for(const ev of [0,108,4001,NaN,''])assert.equal(problem({...defaults(),cut:cutoffRy(ev)}),'input')
 })
 
 test('Fixed-density band path preserves the SCF and recovers band and orbital data',()=>{
