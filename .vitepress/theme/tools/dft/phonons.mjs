@@ -88,8 +88,7 @@ export function dielectric(data,masses=data.mass){
   return {to,lo,high,ionic,epsilon,chi,volume,alpha,rows}
 }
 
-export function phonons(material,masses,nac,steps){
-  const data=datasets[material]
+export function phonons(material,masses,nac,steps,data=datasets[material]){
   if(masses.length!==data.mass.length||!masses.every(x=>x>=1&&x<=300)||!Number.isInteger(steps)||steps<2||steps>100)throw RangeError()
   const c=lattice(material,data.structure),route=routes[material]
   if(route){

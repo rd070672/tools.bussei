@@ -99,6 +99,10 @@
       "https://notes.bussei.jp/calc/thermodynamics-calc"
     ]
   ],
+  "/tools/crystal-ai": [
+    ["Notes", "X線回折（XRD）の基礎", "https://notes.bussei.jp/exp/xrd"],
+    ["Review", "結晶生成AIの安定性問題：MLIPの物理知識を生成モデルへ転移するCrystalREPA", "https://review.bussei.jp/topic/2605/2026-05-14_CrystalREPA"]
+  ],
   "/tools/crystal": [
     [
       "Notes",

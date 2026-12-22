@@ -1,9 +1,8 @@
 <script setup>
 import {ref, onMounted, onBeforeUnmount, watch} from 'vue'
 import {colors} from './spectra.mjs'
-import {slice} from './analysis.mjs'
 
-const props=defineProps({kind:String,r:Object,rows:Array,history:Array,range:Array,side:Object,axis:Number,position:Number,magnetic:Boolean,title:String,graph:Object,legend:Array})
+const props=defineProps({kind:String,r:Object,rows:Array,history:Array,range:Array,side:Object,title:String,graph:Object,legend:Array})
 const canvas=ref(),readout=ref('')
 let observer,theme,probe
 const palette=['#3081e5','#ec7945']
@@ -13,7 +12,7 @@ function draw(){
   if(!el||!el.clientWidth)return
   const {r,kind,history,rows,side}=props
   const energy=kind==='total'
-  const W=el.clientWidth,H=energy?Math.min(540,Math.max(415,W*.87)):kind==='density'?Math.min(W+58,440):side?Math.min(500,Math.max(340,W*.56)):Math.min(395,Math.max(280,W*.54))
+  const W=el.clientWidth,H=energy?Math.min(540,Math.max(415,W*.87)):side?Math.min(500,Math.max(340,W*.56)):Math.min(395,Math.max(280,W*.54))
   const scale=Math.max(2,window.devicePixelRatio||1)
   el.style.height=H+'px'
   el.width=W*scale;el.height=H*scale
@@ -33,35 +32,6 @@ function draw(){
   ctx.textAlign='left';ctx.fillStyle=ink
   ctx.fillText(props.title,8,18,W-16-((kind==='band'||kind==='dos')&&r.p.spin?58:0))
   readout.value=''
-  if(kind==='density'){
-    const {px,plane,axes,n,nx,ny}=slice(r,props.axis,props.position,props.magnetic)
-    const side=Math.min(W-43,H-108),L=(W-side)/2,T=38
-    const max=Math.max(1e-15,...px.map(Math.abs))
-    const color=t=>{
-      const u=Math.sqrt(Math.abs(t))
-      const rgb=props.magnetic?(t<0?[41,87,193]:[202,51,21]):u<.5?[18,23+335*u,70+225*u]:[18+454*(u-.5),191+90*(u-.5),183-236*(u-.5)]
-      return 'rgb('+rgb.map(x=>props.magnetic?245+(x-245)*u:x).join(',')+')'
-    }
-    for(let i=0;i<nx*ny;i++){
-      ctx.fillStyle=color(px[i]/max)
-      ctx.fillRect(L+(i%nx)*side/nx,T+(ny-1-Math.floor(i/nx))*side/ny,side/nx+.4,side/ny+.4)
-    }
-    text(axes[0]+' →',W/2,T+side+17)
-    text(axes[1]+' ↑',L-3,T+side/2,'right')
-    text('uvw'[props.axis]+' = '+fmt(plane/n),L+side,T-6,'right')
-    for(let i=0;i<180;i++){
-      ctx.fillStyle=color(props.magnetic?2*i/179-1:i/179)
-      ctx.fillRect(L+side*i/180,H-32,side/180+.5,9)
-    }
-    text(props.magnetic?-fmt(max):0,L,H-6,'left')
-    text('e/Å³',W/2,H-6)
-    text(fmt(max),L+side,H-6,'right')
-    probe=(x,y)=>{
-      const a=Math.floor((x-L)/side*nx),b=ny-1-Math.floor((y-T)/side*ny)
-      return a<0||b<0||a>=nx||b>=ny?'':axes[0]+' = '+fmt(a/nx)+'　'+axes[1]+' = '+fmt(b/ny)+'　'+fmt(px[b*nx+a])+' e/Å³'
-    }
-    return
-  }
   let tracks=[],xticks=[],xlabel='',ylabel='',reference=null,vertical=false
   const graph=props.graph
   if(graph){

@@ -16,7 +16,8 @@ export function settings(row){
     plane:plane&&{kz:plane.kz,division:plane.div,residual_eV:plane.result.pathError},view}
 }
 export function viewDefaults(){
- return {fermi:{kz:0,offset:0,spin:-1,div:6},surface:{offset:0,band:-1,first:true,rainbow:false,az:.68,el:.52},
+ return {density:{axis:2,position:0,magnetic:false,primitive:false,atoms:true,atoms3D:false,zoom:1,mode:'2D',percent:15,az:-.62,el:.44},
+  fermi:{kz:0,offset:0,spin:-1,div:6},surface:{offset:0,band:-1,first:true,rainbow:false,az:.68,el:.52},
   transport:{kg:false,column:0,temperature:300,tau:10,width:.05,pick:0,warp:.0107},
   pdos:{site:0,spin:-1,total:true,orbital:'split'},fat:{site:0,spin:-1,total:true,orbital:'split'},
   structure:{primitive:false,links:true,labels:false,az:-.62,el:.44}}

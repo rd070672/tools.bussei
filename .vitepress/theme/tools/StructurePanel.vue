@@ -1,6 +1,7 @@
 <script setup>
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useData } from 'vitepress'
+import { openStructure } from './structure-transfer.mjs'
 import ToolGuide from './ToolGuide.vue'
 import ToolFooter from './ToolFooter.vue'
 
@@ -21,7 +22,8 @@ function startFrame(){
   if(generation.value||!['/tools/crystal/','/tools/tem','/tools/xrd'].includes(frontmatter.value.toolPath))return
   const params=new URLSearchParams(location.search)
   const target=frontmatter.value.toolPath.split('/')[2]
-  if(params.get('from')==='crystal'&&['tem','xrd'].includes(target)){
+  if((params.get('from')==='crystal'&&['tem','xrd'].includes(target))||
+     (params.get('from')==='crystal-ai'&&['crystal','tem','xrd'].includes(target))){
     const key='bussei:'+target+':input'
     const structure=sessionStorage.getItem(key)
     sessionStorage.removeItem(key)
@@ -41,15 +43,9 @@ function fit(event) {
     const {target,structure}=event.data
     const source=frontmatter.value.toolPath==='/tools/interface'?'interface':'crystal'
     if(!['tem','xrd','dft','md'].includes(target)||(source==='interface'&&target!=='dft'))return
-    // Same-origin storage belongs to the destination tab only.
-    const next=window.open('about:blank','_blank')
     try{
-      if(!next||structure.length>1000000)throw Error()
-      next.opener=null
-      next.sessionStorage.setItem('bussei:'+target+':input',structure)
-      next.location.replace((document.documentElement.lang==='en'?'/en':'')+'/tools/'+target+'?from='+source)
+      openStructure(target,structure,source)
     }catch{
-      next?.close()
       panel.value.contentWindow.postMessage({transferError:true},'*')
     }
     return

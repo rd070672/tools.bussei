@@ -159,6 +159,6 @@ test('MD snapshot and trajectory exports agree with the existing analyzer',()=>{
  const {input,data:structure}=lammps(p,s.meta,first)
  assert.match(input,/lj\/smooth\/linear/);assert.match(structure,/256 atoms/)
  assert.equal(canExportInput({...p,ensemble:'NPT'},s.meta),false)
- assert.equal(inspection({...p,ensemble:'NPT'},s.meta,frames,1).frames.length,1)
+ assert.equal(inspection({...p,ensemble:'NPT'},s.meta,frames,1).frames.length,2)
  assert.ok(radial(first,s.meta,p).some(([,v])=>v>1))
 })

@@ -19,7 +19,7 @@ test('Weights of shared atoms and nearest neighbors of conventional and primitiv
       }
       assert.ok(g.sites.every(t=>t.frac.every(x=>x>=0&&x<=1)))
       assert.equal(g.lines.length,12)
-      const distance=m==='PdCoO2'?.1112*17.743/2.83:c.type==='hex'?1/Math.sqrt(3):['Si','Ge','Co2MnGeGa','Co2MnGa','Co2MnSi'].includes(m)?Math.sqrt(3)/4:c.type==='bcc'?Math.sqrt(3)/2:c.atoms.length===1?Math.SQRT1_2:.5
+      const distance=m==='PdCoO2'?(primitive ? .1112*17.743/2.83:Math.hypot(1/Math.sqrt(3),(1/6-.1112)*17.743/2.83)):c.type==='hex'?1/Math.sqrt(3):['Si','Ge','Co2MnGeGa','Co2MnGa','Co2MnSi'].includes(m)?Math.sqrt(3)/4:c.type==='bcc'?Math.sqrt(3)/2:c.atoms.length===1?Math.SQRT1_2:.5
       close(g.bonds[0].length,distance)
     }
   }

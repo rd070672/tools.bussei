@@ -1,8 +1,8 @@
 <script setup>
-import {computed,ref,markRaw,shallowRef,watch,onMounted,onBeforeUnmount,nextTick} from 'vue'
+import {computed,ref,markRaw,shallowRef,watch,onMounted,onBeforeUnmount} from 'vue'
 import ToolGuide from '../ToolGuide.vue'
 import ToolFooter from '../ToolFooter.vue'
-import Trajectory from '../Trajectory.vue'
+import {openTrajectory} from '../trajectory-transfer.mjs'
 import XYZCell from '../XYZCell.vue'
 import Atoms from './Atoms.vue'
 import FilmRelax from './FilmRelax.vue'
@@ -15,7 +15,7 @@ import {download,inspection,xyz,dump,canExportInput,lammps} from './outputs.mjs'
 import {csv} from '../analysis.mjs'
 
 const p=ref(defaults()),keys=Object.keys(modes),active=ref('motion')
-const analysis=computed(()=>active.value==='analysis'),bulk=computed(()=>isBulk(p.value.mode))
+const bulk=computed(()=>isBulk(p.value.mode))
 const incoming=ref('')
 const pendingXYZ=shallowRef(null),readError=ref(''),loading=ref(false)
 function cancelFile(){pendingXYZ.value=null;readError.value=''}
@@ -32,7 +32,7 @@ const hints={
  friction:'下端を固定して上端を横に動かします。接触部のすべりと駆動力を観察します。'
 }
 const frames=shallowRef([]),meta=shallowRef(null),pos=ref(0),busy=ref(false),playing=ref(false),error=ref('')
-const metric=ref('temperature'),which=ref(0),scene=ref(),viewer=ref(),reference=shallowRef()
+const metric=ref('temperature'),which=ref(0),scene=ref(),reference=shallowRef()
 const frame=computed(()=>frames.value[pos.value])
 const metrics=computed(()=>Object.keys(frame.value?.stats||{}))
 const main=computed(()=>['temperature',...(p.value.mode==='film'?['substrate']:[]),bulk.value?'pressure':'potential','msd',metric.value].filter((s,i,a)=>a.indexOf(s)===i))
@@ -73,7 +73,7 @@ watch(p,preview,{deep:true,immediate:true})
 function change(key){
  if(key===active.value)return
  stop();cancelFile();incoming.value='';active.value=key
- if(key!=='analysis'&&p.value.mode!==key){p.value=defaults(key);reference.value=null}
+ if(p.value.mode!==key){p.value=defaults(key);reference.value=null}
  if(typeof window!=='undefined'&&urlMode()!==key){
   const url=new URL(location.href)
   url.searchParams.set('mode',key)
@@ -90,11 +90,8 @@ async function importCell(text,parameters,name){
   p.value=data.motion
   reference.value=null
  }else{
-  change('analysis')
-  await nextTick()
   if(name)data.source=name+' · '+data.source
-  viewer.value.inspect(data)
-  incoming.value=data.frames[0].L?'static':'open'
+  await openTrajectory(data)
  }
 }
 async function readStructure(file,parameters){
@@ -115,7 +112,7 @@ function chooseFile(e){
  readStructure(file)
 }
 onMounted(async()=>{
- if(new URL(location.href).searchParams.get('from')==='crystal'){
+ if(['crystal','crystal-ai'].includes(new URL(location.href).searchParams.get('from'))){
   try{
    const text=sessionStorage.getItem('bussei:md:input')
    sessionStorage.removeItem('bussei:md:input')
@@ -125,7 +122,8 @@ onMounted(async()=>{
   return
  }
  const key=urlMode()
- if(key==='analysis'||Object.hasOwn(modes,key))change(key)
+ if(key==='analysis')return location.replace(location.pathname.replace(/md\/?$/, 'trajectory'))
+ if(Object.hasOwn(modes,key))change(key)
  else if(key==='melt'||key==='glass'){
   p.value=defaults('motion',key==='glass'?'KA':'Ar')
   p.value.schedule='ramp'
@@ -136,8 +134,7 @@ onBeforeUnmount(stop)
 function reset(){
  cancelFile()
  incoming.value=''
- if(analysis.value)viewer.value?.reset()
- else {p.value=defaults(active.value);reference.value=null}
+ p.value=defaults(active.value);reference.value=null
 }
 function run(){
  preview()
@@ -165,7 +162,7 @@ function retain(){
 }
 async function inspect(){
  const content=inspection(p.value,meta.value,frames.value,pos.value)
- change('analysis');await nextTick();viewer.value?.inspect(content)
+ try{await openTrajectory(content)}catch{error.value='軌跡を渡せませんでした。XYZを保存し、MD軌跡解析で開いてください。'}
 }
 function exportStats(){
  const keys=metrics.value
@@ -187,21 +184,13 @@ function save(kind){
    <p class="tool-desc">原子間力から運動を計算し、構造・温度・圧力の変化を追います。計算とファイルの解析はブラウザ内で行います。</p>
   </div></header>
   <main class="tool-wrap tool-body">
-   <ToolGuide @reset="reset" :hide-sources="!analysis"/>
-   <div class="tabs">
-    <button :aria-pressed="!analysis" @click="change(p.mode)">MDシミュレーション</button>
-    <button :aria-pressed="analysis" :disabled="loading" @click="change('analysis')">軌跡ファイル解析</button>
-   </div>
+   <ToolGuide @reset="reset" hide-sources/>
+   <p class="transfer">記録済みの XYZ・LAMMPS dump は <a href="/tools/trajectory">MD軌跡解析 →</a> で開けます。</p>
    <p v-if="incoming==='error'" role="alert">構造を読み込めませんでした。結晶構造ビューアからもう一度送ってください。</p>
-   <p v-else-if="incoming&&analysis" class="intro">入力構造を1フレームとして解析します。運動の計算は Cu・Ni・Ar・Kr の単元素直交セルで、周期複製後1600原子までです。
-    <span v-if="incoming==='open'">斜交セルは周期境界を使わずに解析します。</span>
-   </p>
    <div data-conditions data-settings-version="2">
     <select class="hidden" tabindex="-1" aria-hidden="true" aria-label="現象" :value="active" @change="change($event.target.value)">
      <option v-for="(item,k) in modes" :value="k" :key="k">{{item[0]}}</option>
-     <option value="analysis">軌跡ファイル解析</option>
     </select>
-    <template v-if="!analysis">
      <div class="modes">
       <button v-for="k in keys" :key="k" :aria-pressed="active===k" :disabled="loading" @click="change(k)">{{modes[k][0]}}</button>
      </div>
@@ -211,7 +200,7 @@ function save(kind){
        <p class="intro">{{hints[p.mode]}}</p>
        <details v-if="active==='motion'" class="structure-reader" :open="!!readError||!!p.viewerCell">
         <summary>CIF / POSCAR / CONTCAR / XYZ</summary>
-        <p class="hint">Cu・Ni・Ar・Kr の単元素直交セルは運動を計算できます。その他の結晶は座標を解析します。複数フレームは「軌跡ファイル解析」で開いてください。</p>
+        <p class="hint">Cu・Ni・Ar・Kr の単元素直交セルは運動を計算できます。その他の結晶は座標を解析します。複数フレームは「MD軌跡解析」で開いてください。</p>
         <input type="file" aria-label="CIF / POSCAR / CONTCAR / XYZ" :disabled="busy||loading" @change="chooseFile">
         <XYZCell v-if="pendingXYZ" :file="pendingXYZ" @apply="readStructure"/>
         <p v-if="readError" class="problem" role="alert">{{readError}} <button class="link" @click="cancelFile">前の構造に戻す</button></p>
@@ -274,9 +263,8 @@ function save(kind){
        </template>
       </section>
      </div>
-    </template>
    </div>
-   <template v-if="!analysis&&frame">
+   <template v-if="frame">
     <div class="graphs">
      <section>
       <label>時間変化<select v-model="metric" name="metric"><option v-for="k in metrics" :value="k" :key="k">{{name(k,p.dim)}}</option></select></label>
@@ -324,11 +312,9 @@ function save(kind){
       </template>
      </div>
      <p v-if="canExportInput(p,meta)" class="hint">LAMMPS では入力と初期構造の両方を保存し、EXTRA-PAIR を有効にしてください。熱浴の実装や乱数列は異なります。</p>
-     <button v-if="p.dim===3" class="inspect" @click="inspect">{{p.ensemble==='NPT'?'表示中の1フレームを構造解析':'計算結果を軌跡解析へ'}} →</button>
-     <p v-if="p.ensemble==='NPT'" class="hint">可変セルのため、軌跡解析には表示時刻の1フレームを渡します。</p>
+     <button class="inspect" :disabled="busy" @click="inspect">計算結果を軌跡解析へ →</button>
     </section>
    </template>
-   <Trajectory v-if="analysis" ref="viewer"/>
    <div class="notes vp-doc"><slot :mode="active" :p="p"/></div>
    <ToolFooter/>
   </main>
@@ -336,6 +322,7 @@ function save(kind){
 </template>
 <style scoped src="../tools.css"></style>
 <style scoped>
+.transfer{font-size:14px;margin-bottom:16px}.transfer a{color:var(--accent);font-weight:600}
 .structure-reader{margin:12px 0;overflow-wrap:anywhere}
 .structure-reader summary{color:var(--accent);cursor:pointer;font-weight:600}
 .structure-reader input[type=file]{max-width:100%;padding:6px}

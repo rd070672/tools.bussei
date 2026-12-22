@@ -11,6 +11,10 @@ let {az,el}=state,drag,resize,theme
 function release(){drag=null}
 const elements=computed(()=>[...new Set(shape.value.sites.map(x=>x.symbol))])
 function view(a=-.62,b=.44){az=state.az=a;el=state.el=b;draw()}
+function along(indices){
+  const [x,y,z]=[0,1,2].map(i=>shape.value.axes.reduce((s,a,j)=>s+indices[j]*a[i],0))
+  view(Math.atan2(x,y),Math.atan2(z,Math.hypot(x,y)))
+}
 function move(e){
   if(!drag)return
   view(drag.az+(e.clientX-drag.x)*.012,Math.max(-Math.PI/2,Math.min(Math.PI/2,drag.el+(e.clientY-drag.y)*.012)))
@@ -98,8 +102,8 @@ defineExpose({save})
       <button v-if="shape.alternate" class="action" :aria-pressed="!primitive" @click="primitive=false">慣用胞</button>
       <button v-if="shape.alternate" class="action" :aria-pressed="primitive" @click="primitive=true">原始胞</button>
       <button class="action" @click="view()">視点を戻す</button>
-      <button class="action" @click="view(0,Math.PI/2)">[001]</button>
-      <button class="action" @click="view(-3*Math.PI/4,Math.asin(1/Math.sqrt(3)))">[111]</button>
+      <button class="action" @click="along([0,0,1])">[001]</button>
+      <button class="action" @click="along([1,1,1])">[111]</button>
       <button class="action" :aria-pressed="links" @click="links=!links">近接線</button>
       <button class="action" :aria-pressed="labels" @click="labels=!labels">元素記号</button>
     </div>

@@ -3,11 +3,10 @@ import {pairParameters} from './forces.mjs'
 
 export function inspection(p,meta,frames,pos){
  const {species}=materials[p.material]
- // External analyzer accepts a fixed cell only. NPT is a single snapshot.
- const selected=p.ensemble==='NPT'?[frames[pos]]:frames
- const cut=Math.min(1.2*meta.spacing,...frames[pos].L.map(l=>l*.48))
- return {cut,frames:selected.map(({step,L,r})=>({
-  step,L:meta.periodic?L:null,unwrapped:true,
+ const span=Math.min(...frames.flatMap(f=>Array.from(f.L).slice(0,p.dim)))
+ const cut=meta.periodic?Math.min(1.2*meta.spacing,span*.48):1.2*meta.spacing
+ return {source:'MD · '+p.material+' · '+p.ensemble,dim:p.dim,cut,position:pos,frames:frames.map(({step,time,L,r})=>({
+  step,time,L:meta.periodic?Array.from(L):null,unwrapped:true,
   atoms:Array.from(meta.types,(t,i)=>({key:i+1,el:species[t],r:Array.from(r.slice(3*i,3*i+3))}))
  }))}
 }
@@ -15,8 +14,8 @@ export function xyz(p,meta,frames){
  const {species}=materials[p.material]
  return frames.map(({step,L,r})=>{
   const [x,y,z]=L
-  const cell=meta.periodic&&p.dim===3?'Lattice="'+[x,0,0,0,y,0,0,0,z].join(' ')+'" ':''
-  const lines=[meta.types.length,cell+'Properties=species:S:1:pos:R:3 step='+step+' dim='+p.dim+' periodic='+Number(meta.periodic)]
+  const cell=meta.periodic?'Lattice="'+[x,0,0,0,y,0,0,0,z].join(' ')+'" ':''
+  const lines=[meta.types.length,cell+'Properties=species:S:1:pos:R:3 step='+step+' time_ps='+step*p.dt/1000+' unwrapped=1 dim='+p.dim+' periodic='+Number(meta.periodic)]
   meta.types.forEach((t,i)=>lines.push([species[t],...r.slice(3*i,3*i+3)].join(' ')))
   return lines.join('\n')
  }).join('\n')+'\n'

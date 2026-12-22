@@ -24,7 +24,7 @@ export function parse(text){
  const dump=lines[0].trim()==='ITEM: TIMESTEP'
  while(cur<lines.length){
   if(!lines[cur].trim()){cur++;continue}
-  let step=frames.length,L=null,origin=[0,0,0],id=-1,type=0,col=[1,2,3],scaled=false,unwrapped=false
+  let step=frames.length,time,dim=3,sample=false,L=null,origin=[0,0,0],id=-1,type=0,col=[1,2,3],scaled=false,unwrapped=false
   if(dump){
    check(line()==='ITEM: TIMESTEP')
    step=Number(line());check(Number.isFinite(step)&&line()==='ITEM: NUMBER OF ATOMS')
@@ -55,7 +55,26 @@ export function parse(text){
     if(/pbc\s*=\s*"F\s+F\s+F"/i.test(meta))L=null
     else check(L&&/pbc\s*=\s*"T\s+T\s+T"/i.test(meta),'周期条件は Lattice 付きの T T T または F F F を指定してください。')
    }
-   if(/Properties\s*=/i.test(meta))check(/Properties\s*=\s*"?species:S:1:pos:R:3(?:[:\s"]|$)/i.test(meta),'拡張XYZの先頭4列は species x y z にしてください。')
+   const fields=meta.match(/Properties\s*=\s*"?([^"\s]+)/i)?.[1].split(':')
+   if(fields){
+    type=-1;col=[]
+    let offset=0
+    for(let j=0;j<fields.length;j+=3){
+     const name=fields[j],width=Number(fields[j+2])
+     check(Number.isInteger(width)&&width>0,'Properties の列数を確認してください。')
+     if(['species','element','type','Z'].includes(name)&&width===1&&(name!=='Z'||type<0))type=offset
+     if(name==='pos'&&width===3)col=axes.map(k=>offset+k)
+     if(name==='id'&&width===1)id=offset
+     offset+=width
+    }
+    check(type>=0&&col.length===3,'拡張XYZには species と pos の列が必要です。')
+   }
+   sample=/\bsample=GST225_CAM26412\b/.test(meta)
+   dim=/\bdim=2\b/.test(meta)?2:3
+   step=Number(meta.match(/\bstep=(\d+)\b/i)?.[1]??step)
+   const ps=meta.match(/\btime_ps=([^\s]+)/i)
+   if(ps&&Number.isFinite(+ps[1]))time=+ps[1]
+   unwrapped=/\bunwrapped=1\b/.test(meta)
   }
   if(L)check(L.every(x=>x>0&&Number.isFinite(x)),'セルの長さを確認してください。')
   const atoms=Array.from({length:n},(_,i)=>{
@@ -66,24 +85,27 @@ export function parse(text){
   }).sort((a,b)=>a.key-b.key)
   const first=frames[0]
   check(atoms.every((a,i)=>!i||atoms[i-1].key!==a.key),'同じ原子IDが複数あります。')
-  if(first)check(n===first.atoms.length&&String(first.L)===String(L)&&String(origin)===String(first.origin)&&first.unwrapped===unwrapped&&atoms.every((a,i)=>a.key===first.atoms[i].key&&a.el===first.atoms[i].el),'固定セルで原子数・ID・元素が共通のデータを指定してください。')
-  frames.push({atoms,L,origin,step,unwrapped})
+  if(first)check(n===first.atoms.length&&String(first.L)===String(L)&&String(origin)===String(first.origin)&&first.unwrapped===unwrapped&&atoms.every((a,i)=>a.key===first.atoms[i].key&&a.el===first.atoms[i].el),'周期条件・原子数・ID・元素が共通のデータを指定してください。')
+  frames.push({atoms,L,origin,step,unwrapped,time,dim,sample})
  }
  check(frames.length,'フレームがありません。')
  return frames
 }
-const diff=(a,b,L)=>L?a.map((v,i)=>v-b[i]-L[i]*Math.round((v-b[i])/L[i])):sub(a,b)
-export function displacement(frames,L){
+export const diff=(a,b,L)=>L?a.map((v,i)=>v-b[i]-L[i]*Math.round((v-b[i])/L[i])):sub(a,b)
+export function displacement(frames,L,reference=0,element=''){
  const dr=frames[0].atoms.map(()=>[0,0,0])
- return frames.map(({atoms,step,unwrapped},t)=>{
-  const sq=atoms.map(({r},i)=>{
-   if(t){
-    const d=diff(r,frames[t-1].atoms[i].r,unwrapped?null:L)
-    for(const k of axes)dr[i][k]+=d[k]
-   }
-   return dot(dr[i],dr[i])
+ const track=frames.map(({atoms,unwrapped,L:cell,origin},t)=>{
+  if(t)atoms.forEach(({r},i)=>{
+   const prev=frames[t-1],before=prev.atoms[i].r
+   const d=diff(r,before,unwrapped?null:cell||L)
+   for(const k of axes)dr[i][k]+=d[k]+((origin?.[k]||0)-(prev.origin?.[k]||0))
   })
-  return {step,sq,msd:sq.reduce((s,v)=>s+v,0)/sq.length}
+  return dr.map(v=>v.slice())
+ })
+ return frames.map(({atoms,step},t)=>{
+  const delta=track[t].map((v,i)=>sub(v,track[reference][i]))
+  const sq=delta.map(v=>dot(v,v)),sel=sq.filter((_,i)=>!element||atoms[i].el===element)
+  return {step,delta,sq,msd:sel.reduce((s,v)=>s+v,0)/sel.length}
  })
 }
 // Recognize the exact bond graphs of the standard CNA signatures.
@@ -122,11 +144,12 @@ function phase(adj,i,atoms,L,cut){
  return counts[421]===12?'FCC':counts[421]===6&&counts[422]===6?'HCP':counts[555]===12?'ICO':'Other'
 }
 
-export function analyze(atoms,L,cut,a='',b=''){
+export function analyze(atoms,L,cut,a='',b='',dim=3){
  check(cut>0&&Number.isFinite(+cut),'カットオフは正の値を入力してください。')
- check(!L||cut<Math.min(...L)/2,'カットオフを最短辺の半分未満に下げてください。')
+ check(!L||cut<Math.min(...L.slice(0,dim))/2,'カットオフを最短辺の半分未満に下げてください。')
+ const side=L?Math.min(...L.slice(0,dim)):0
  const n=atoms.length,adj=atoms.map(()=>new Set()),bins=120
- const max=L?Math.min(...L)/2:2*cut,dr=max/bins
+ const max=L?side/2:2*cut,dr=max/bins
  const hist=Array(bins).fill(0)
  let pairs=0
  const matches=(u,v)=>(!a||u===a)&&(!b||v===b)
@@ -149,9 +172,9 @@ export function analyze(atoms,L,cut,a='',b=''){
    if(r<max)hist[Math.min(bins-1,Math.floor(r/dr))]++
   }
  }
- const volume=L?.reduce((x,y)=>x*y,1)
- const rdf=hist.map((count,i)=>[(i+.5)*dr,L&&pairs?count*volume/(pairs*4*Math.PI/3*dr**3*((i+1)**3-i**3)):count])
- const labels=atoms.map((_,i)=>phase(adj,i,atoms,L,cut)),coord=adj.map(s=>s.size)
+ const volume=L?.slice(0,dim).reduce((x,y)=>x*y,1)
+ const rdf=hist.map((count,i)=>[(i+.5)*dr,L&&pairs?count*volume/(pairs*(dim===2?Math.PI:4*Math.PI/3)*dr**dim*((i+1)**dim-i**dim)):count])
+ const labels=atoms.map((_,i)=>dim===2?"Other":phase(adj,i,atoms,L,cut)),coord=adj.map(s=>s.size)
  return {adj,labels,coord,pairs,rdf}
 }
 export function cellAt(atoms,L,index){

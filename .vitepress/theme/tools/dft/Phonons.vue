@@ -7,7 +7,7 @@ import Results from './Results.vue'
 import Plot from './Plot.vue'
 import Structure from './Structure.vue'
 
-const props=defineProps({initial:String,en:Boolean})
+const props=defineProps({initial:String,en:Boolean,relaxed:Object})
 const material=ref(datasets[props.initial]?props.initial:'Si')
 const gst=computed(()=>material.value==='Ge2Sb2Te5')
 const large=computed(()=>!!routes[material.value])
@@ -15,7 +15,16 @@ const info={
   HfO2:{mass:[178.49,15.9994],symbols:['Hf','O'],a:5.204671,formula:4,source:'https://mdr.nims.go.jp/datasets/2a7adb0e-fbb2-4c58-9a88-1a1208d84044?locale=en'},
   Ge2Sb2Te5:{mass:[72.64,121.76,127.6],symbols:['Ge','Sb','Te'],a:6.02,formula:1,source:'https://github.com/ACEsuit/mace-foundations'}
 }
-const data=computed(()=>info[material.value]||datasets[material.value])
+const relaxedA=ref(null)
+const data=computed(()=>{
+ const base=info[material.value]||datasets[material.value]
+ return relaxedA.value==null?base:{...base,a:relaxedA.value}
+})
+function reuse(){
+ material.value=props.relaxed.material
+ restore()
+ relaxedA.value=props.relaxed.a
+}
 const count=computed(()=>gst.value?9:large.value?12:2)
 const branches=computed(()=>3*count.value)
 const massKeys=()=>mass.value.map((_,i)=>'m'+(i+1)+'_'+data.value.symbols[i]+'_u')
@@ -61,6 +70,7 @@ function stop(){
 }
 function clear(){stop();result.value=null;error.value=''}
 function restore(){
+  relaxedA.value=null
   mass.value=[...data.value.mass];nac.value=!gst.value;field.value=10;clear()
 }
 function reset(){
@@ -87,7 +97,7 @@ function calculate(){
       result.value=data.result
       kind.value='phonon'
     }
-    w.postMessage({material:material.value,speciesMass:large.value?Object.fromEntries(data.value.symbols.map((el,i)=>[el,mass.value[i]])):null,mass:[...mass.value],nac:nac.value,steps:steps.value,n:n.value,lo:gst.value?0:lo.value,hi:gst.value?1500:hi.value,step:gst.value?10:step.value})
+    w.postMessage({relaxedA:relaxedA.value,material:material.value,speciesMass:large.value?Object.fromEntries(data.value.symbols.map((el,i)=>[el,mass.value[i]])):null,mass:[...mass.value],nac:nac.value,steps:steps.value,n:n.value,lo:gst.value?0:lo.value,hi:gst.value?1500:hi.value,step:gst.value?10:step.value})
   }catch{fail()}
 }
 onMounted(()=>window.addEventListener('pagehide',stop))
@@ -143,6 +153,11 @@ defineExpose({reset})
   <div class="workbench">
     <section class="editor">
       <div class="bar"><h2>フォノン分散</h2><button class="action" @click="restore">質量と補正を戻す</button></div>
+      <div v-if="relaxed&&['Si','MgO'].includes(relaxed.material)">
+        <button class="action" :disabled="busy" @click="reuse">緩和構造を使う</button>
+        {{relaxed.material}} · a₀ = {{relaxed.a.toFixed(6)}} Å
+        <p class="hint">格子定数を構造表示・体積・長距離補正に反映します。力定数は参照値のままで、ひずみによる短距離力の変化は含みません。</p>
+      </div>
       <div class="grid">
         <label>材料・結晶構造<select v-model="material" @change="n=large?8:16;restore()">
           <option value="Si">Si · diamond</option><option value="MgO">MgO · rock salt</option>

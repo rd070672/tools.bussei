@@ -17,8 +17,8 @@ function firstZone(k,B){
   }
   return q
 }
-export function phononMesh(material,mass,nac,n){
-  const data=datasets[material],c=lattice(material,data?.structure)
+export function phononMesh(material,mass,nac,n,data=datasets[material]){
+  const c=lattice(material,data?.structure)
   if(!data||!Number.isInteger(n)||n<2||n>(data?.structure?12:48)||mass.length!==data.mass.length||!mass.every(x=>x>=1&&x<=300))throw RangeError()
   // In Pca21 the two mirror planes plus time reversal generate all sign flips.
   // For the relaxed vacancy cell only use time reversal.
@@ -89,10 +89,13 @@ export function phononDOS(modes,width,scale=1){
   const norm=1/(Math.sqrt(2*Math.PI)*width*scale)
   return Array.from(y,(value,i)=>[i*end/n*scale,value*norm])
 }
-export function vibrations({material,mass,nac,steps,n,lo,hi,step}){
-  const dispersion=phonons(material,mass,nac,steps)
-  const sampled=phononMesh(material,mass,nac,n)
+export function vibrations({material,mass,nac,steps,n,lo,hi,step,relaxedA}){
+  const source=datasets[material]
+  if(relaxedA!=null&&(!['Si','MgO'].includes(material)||!Number.isFinite(relaxedA)||relaxedA<=0))throw RangeError()
+  const data=relaxedA==null?source:{...source,a:relaxedA}
+  const dispersion=phonons(material,mass,nac,steps,data)
+  const sampled=phononMesh(material,mass,nac,n,data)
   const softPath=dispersion.some(x=>x.frequencies.some(v=>v<0))
   const rows=sampled.modes.some(x=>x.nu<=0)?null:thermalSeries(sampled.modes,lo,hi,step)
-  return {dispersion,softPath,...sampled,rows,p:{material,a:datasets[material].a,structure:datasets[material].structure,xc:material==='Ge2Sb2Te5'?'MACE-MP-0':'PBEsol'}}
+  return {dispersion,softPath,...sampled,rows,p:{material,a:data.a,referenceA:source.a,structure:data.structure,xc:material==='Ge2Sb2Te5'?'MACE-MP-0':'PBEsol'}}
 }
