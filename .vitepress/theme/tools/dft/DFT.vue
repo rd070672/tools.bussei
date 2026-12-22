@@ -1,0 +1,260 @@
+<script setup>
+import {ref, computed, shallowRef, onBeforeUnmount, onMounted} from 'vue'
+import ToolGuide from '../ToolGuide.vue'
+import ToolFooter from '../ToolFooter.vue'
+import Plot from './Plot.vue'
+import {materials,cell} from './crystal.mjs'
+import {defaults,plan,equilibrium} from './scf.mjs'
+import {edges,csv,densityText,problem} from './analysis.mjs'
+
+const tasks={scf:'電子状態',band:'バンド構造',volume:'格子定数の探索',compare:'LDA・PBE比較'}
+const labels={residual:'密度残差',energy:'自由エネルギー',band:'バンド構造',dos:'状態密度',density:'電子密度',volume:'体積と自由エネルギー'}
+const names={Si:'Si · diamond',C:'C · diamond',Ge:'Ge · diamond',Al:'Al · fcc',Na:'Na · bcc',MgO:'MgO · NaCl',NaCl:'NaCl · NaCl',Fe:'Fe · bcc',Ni:'Ni · fcc',Co:'Co · fcc',Fe4N:'Fe₄N · cubic'}
+const en=ref(false)
+const plotTitles={residual:'Density residual',energy:'Free energy',band:'Band structure',dos:'Density of states',density:'Electron density',volume:'Volume and free energy'}
+const plotTitle=computed(()=>{
+  const k=kind.value
+  const title=k==='density'&&magnetic.value?(en.value?'Spin density':'スピン密度'):(en.value?plotTitles:labels)[k]
+  return title+' · '+p.value.material+' · '+result.value.p.xc
+})
+const errors={
+ a:'格子定数は初期値の 75〜125% で指定してください。',
+ input:'設定範囲を確認してください。回数、バンド数、カットオフは整数で入力します。',
+ moment:'初期磁気モーメントの絶対値を価電子数より小さくしてください。',
+ range:'探索幅は 1〜12% で指定してください。',
+ memory:'計算に必要なメモリが大きすぎます。k点分割またはカットオフを下げてください。',
+ basis:'平面波が不足しています。カットオフを上げるか空バンドを減らしてください。',
+ numeric:'数値計算が不安定です。密度混合率を下げて再実行してください。',
+ wasm:'計算モジュールを読み込めません。ページを再読み込みしてください。'
+}
+const p=ref(defaults()),rows=shallowRef([]),selected=ref(0),status=ref(''),error=ref('')
+const live=ref([]),active=ref(null),progress=ref(null),running=ref(false)
+const axis=ref(2),position=ref(.125),magnetic=ref(false),sigma=ref(.2),kind=ref('dos'),plot=ref()
+const invalid=computed(()=>problem(p.value))
+const preview=computed(()=>invalid.value?null:plan(p.value))
+const result=computed(()=>rows.value[selected.value])
+const edge=computed(()=>result.value&&edges(result.value))
+const fit=computed(()=>p.value.task==='volume'&&rows.value.length===p.value.points?equilibrium(rows.value):null)
+const tabs=computed(()=>Object.keys(labels).filter(k=>
+  k==='volume'?p.value.task==='volume'&&rows.value.length>1:k!=='band'||result.value?.dispersion.length))
+const fmt=(x,d=4)=>Number.isFinite(x)?x.toFixed(d):'—'
+function potentials(p){
+  return [...new Set(cell(p).atoms.map(x=>x.symbol+' '+x.name))].join(' · ')
+}
+let worker
+function stop(){
+  worker?.terminate()
+  worker=null
+  if(running.value)status.value='計算を停止しました。'
+  running.value=false
+}
+function clear(){
+  rows.value=[];selected.value=0;live.value=[];status.value='';error.value=''
+  magnetic.value=false;position.value=.125;axis.value=2;sigma.value=.2;progress.value=null
+}
+function reset(){stop();p.value=defaults();clear()}
+function materialChanged(e){p.value={...defaults(e.target.value),task:p.value.task};clear()}
+function taskChanged(task){if(!running.value&&p.value.task!==task){p.value.task=task;clear()}}
+function start(){
+  if(running.value||invalid.value)return
+  clear();active.value=null
+  status.value='計算を準備中'
+  running.value=true
+  const fail=code=>{stop();status.value='';error.value=errors[code]||errors.wasm}
+  try{
+    const w=new Worker(new URL('./dft.worker.mjs',import.meta.url),{type:'module'})
+    worker=w
+    w.onerror=()=>{if(w===worker)fail('wasm')}
+    w.onmessage=({data:d})=>{
+      if(w!==worker)return
+      if(d.stage==='error')return fail(d.code)
+      if(d.stage==='start'){
+        active.value=d;live.value=[];progress.value=null;status.value='自己無撞着計算'
+      }
+      if(d.stage==='iteration')live.value.push(d.step)
+      if(d.stage==='band'||d.stage==='scf'){
+        progress.value=d
+        status.value=d.stage==='band'?'バンド経路を計算中':'自己無撞着計算'
+      }
+      if(d.stage==='result'){
+        rows.value=[...rows.value,d.result]
+        selected.value=rows.value.length-1
+        kind.value=d.result.dispersion.length?'band':tabs.value.includes('volume')?'volume':d.result.converged?'dos':'residual'
+      }
+      if(d.stage==='end'){
+        stop()
+        status.value=rows.value.every(x=>x.converged)?'計算完了':'未収束の条件があります。'
+      }
+    }
+    w.postMessage({...p.value})
+  }catch{fail('wasm')}
+}
+function save(key){
+  const r=result.value
+  const content=key==='json'?JSON.stringify({settings:r.p,atoms:cell(r.p).atoms,summary:r.step,converged:r.converged,
+    grid:r.n,meshPoints:r.kCount,dosSigma_eV:sigma.value,series:rows.value.map(x=>({p:x.p,step:x.step,converged:x.converged}))},null,2)
+    :key==='density'?densityText(r):csv(key,r,rows.value,sigma.value).map(row=>row.join(',')).join('\n')
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([content],{type:key==='json'?'application/json':'text/csv;charset=utf-8'}))
+  a.download=['DFT',r.p.material,r.p.xc,fmt(r.p.a),r.converged?'SCF':'unconverged',key].join('-')+(key==='json'?'.json':'.csv')
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+}
+onMounted(()=>{en.value=document.documentElement.lang==='en';window.addEventListener('pagehide',stop)})
+onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
+</script>
+<template>
+<div class="physics-tool">
+  <header class="tool-hero"><div class="tool-wrap">
+    <p class="tool-label">Tools</p>
+    <h1>第一原理計算（DFT）</h1>
+    <p class="tool-desc">結晶の電子状態を平面波基底で計算し、バンド構造、状態密度、電子密度と磁性を調べます。</p>
+  </div></header>
+  <main class="tool-wrap tool-body">
+    <ToolGuide @reset="reset"/>
+    <div class="modes">
+      <button v-for="(title,id) in tasks" :key="id" :aria-pressed="p.task===id" :disabled="running" @click="taskChanged(id)">{{title}}</button>
+    </div>
+    <div class="workbench">
+      <fieldset class="editor" :disabled="running" @input="clear" @change="clear">
+        <div class="bar"><h2>結晶と計算条件</h2></div>
+        <div class="fields">
+          <label>材料・結晶構造<select :value="p.material" @change="materialChanged"><option v-for="(name,id) in names" :key="id" :value="id">{{name}}</option></select></label>
+          <label>格子定数 a (Å)<input type="number" v-model.number="p.a" step="0.01"></label>
+          <label v-if="p.task!=='compare'">交換相関汎関数<select v-model="p.xc"><option>PBE</option><option>LDA</option></select></label>
+          <label>スピン<select v-model="p.spin"><option :value="false">非分極</option><option :value="true">スピン分極</option></select></label>
+          <label v-if="p.spin">初期磁気モーメント (μB)<input type="number" v-model.number="p.moment" step=".1"></label>
+          <label v-if="p.task==='band'">対称点間の分割数<input type="number" v-model.number="p.segments" min="2" max="16"></label>
+          <template v-if="p.task==='volume'">
+            <label>探索幅 ± (%)<input type="number" v-model.number="p.range" min="1" max="12" step=".5"></label>
+            <label>格子定数の点数<select v-model="p.points"><option v-for="x in [5,7,9]" :key="x" :value="x">{{x}}</option></select></label>
+          </template>
+        </div>
+        <p class="pseudo"><b>擬ポテンシャル</b><br>
+          <template v-if="p.task==='compare'">{{potentials({...p,xc:'LDA'})}}<br>{{potentials({...p,xc:'PBE'})}}</template>
+          <template v-else>{{potentials(p)}}</template>
+        </p>
+        <div class="fields">
+          <label>カットオフ (Ry)<input type="number" v-model.number="p.cut" min="8" max="160"><span>8 – 160 Ry</span></label>
+          <label>k点分割<select v-model="p.mesh"><option v-for="x in 8" :key="x" :value="x">{{x}} × {{x}} × {{x}}</option></select><span>{{p.shift&&p.mesh%2===0?'Monkhorst–Pack':'Γ-centered'}}</span></label>
+          <label v-if="p.material==='Fe4N'&&p.mesh%2===0">k点の配置<select v-model="p.shift"><option :value="true">Monkhorst–Pack</option><option :value="false">Γ-centered</option></select></label>
+          <label>占有幅 kBT (eV)<input type="number" v-model.number="p.smear" min=".005" max="1" step=".005"><span>0.005 – 1 eV</span></label>
+          <label>追加の空バンド数<input type="number" v-model.number="p.bands" min="2" max="12"><span>2 – 12</span></label>
+          <label>密度混合率<input type="number" v-model.number="p.mix" min=".05" max=".9" step=".01"><span>0.05 – 0.9</span></label>
+          <label>収束しきい値<select v-model="p.tolerance"><option v-for="i in [3,4,5,6]" :key="i" :value="Number('1e-'+i)">1e−{{i}}</option></select></label>
+          <label>SCF 最大反復数<input type="number" v-model.number="p.iterations" min="2" max="120"><span>2 – 120</span></label>
+        </div>
+      </fieldset>
+      <section class="answers">
+        <div class="bar"><h2>計算の実行</h2><strong>{{p.material}} · {{p.task==='compare'?'LDA / PBE':p.xc}}</strong></div>
+        <template v-if="preview">
+          <dl>
+            <div><dt>原子数 / 価電子数</dt><dd>{{preview.c.atoms.length}} / {{preview.c.ne}}</dd></div>
+            <div><dt>既約k点数 / バンド数</dt><dd>{{preview.points.length}} / {{preview.nb}}</dd></div>
+            <div><dt>平面波数の目安 / FFT</dt><dd>≈ {{preview.pw}} / {{preview.n}}³</dd></div>
+            <div><dt>計算用メモリの目安</dt><dd>≈ {{preview.mb}} MB</dd></div>
+          </dl>
+          <p class="hint">端末のブラウザで計算します。初期条件は試算用です。カットオフとk点分割を増やし、結果の変化を確認してください。</p>
+          <p v-if="p.material==='Fe4N'||preview.pw*preview.nb*preview.points.length*preview.spin>120000" class="warning">負荷の高い条件です。PCでも数分以上かかる場合があります。</p>
+          <p v-if="p.mesh===1" class="warning">Γ 点のみの試算です。金属の磁性や状態密度を評価するにはk点を増やしてください。</p>
+          <p v-if="p.spin" class="hint">スピン分極の初期値を変更すると別の解に収束する場合があります。</p>
+          <p v-if="p.task==='volume'" class="hint">原子の分率座標を固定し、各体積で自由エネルギーを求めます。</p>
+          <p v-if="p.task==='compare'" class="hint">汎関数別に擬ポテンシャルも切り替えます。全エネルギーの絶対値で優劣を判断できません。</p>
+        </template>
+        <p v-if="invalid||error" role="alert" class="problem">{{errors[invalid]||error}}</p>
+        <div class="actions">
+          <button class="run" @click="start" :disabled="running||!!invalid">計算開始</button>
+          <button class="action" @click="stop" :disabled="!running">停止</button>
+        </div>
+        <p role="status" class="state">{{status}}</p>
+        <template v-if="running&&active">
+          <p>{{active.i+1}} / {{active.count}} · {{active.p.xc}} · {{fmt(active.p.a)}} Å</p>
+          <p v-if="progress">{{progress.stage==='scf'?'SCF '+progress.it+' / '+p.iterations+' · ':''}}{{progress.stage==='scf'&&p.spin?'k × spin':'k'}} {{progress.index}} / {{progress.count}}</p>
+          <Plot v-if="live.length" kind="residual" :history="live" :title="en?plotTitles.residual:labels.residual"/>
+          <p v-if="live.length">F = {{fmt(live.at(-1).free,6)}} eV · R = {{live.at(-1).residual.toExponential(2)}}</p>
+        </template>
+        <dl v-else-if="result">
+          <div class="primary"><dt>自由エネルギー F (eV)</dt><dd>{{fmt(result.step.free,6)}}</dd></div>
+          <div><dt>全エネルギー E (eV)</dt><dd>{{fmt(result.step.energy,6)}}</dd></div>
+          <div><dt>化学ポテンシャル μ (eV)</dt><dd>{{fmt(result.step.mu)}}</dd></div>
+          <div v-if="result.p.spin"><dt>磁気モーメント (μB)</dt><dd>{{fmt(result.step.moment)}}</dd></div>
+          <div v-if="edge"><dt>標本k点でのギャップ (eV)</dt><dd>{{fmt(edge.gap)}}</dd></div>
+          <div v-if="edge"><dt>min ΔE(k) (eV)</dt><dd>{{fmt(edge.direct)}}</dd></div>
+          <div><dt>SCF / R</dt><dd>{{result.step.it}} / {{result.step.residual.toExponential(2)}}</dd></div>
+          <div><dt>|ΔF| (eV)</dt><dd>{{result.step.delta?.toExponential(2)}}</dd></div>
+          <div><dt>max ‖Hψ − εψ‖ (eV)</dt><dd>{{result.step.err.toExponential(2)}}</dd></div>
+        </dl>
+      </section>
+    </div>
+    <section v-if="result&&!running" class="results">
+      <div class="bar"><h2>計算結果</h2><strong>{{result.p.xc}} · {{fmt(result.p.a)}} Å · {{result.converged?'収束':'未収束'}}</strong></div>
+      <template v-if="rows.length>1">
+        <div class="tablewrap"><table>
+          <thead><tr><th>選択</th><th>a (Å)</th><th>V (Å³)</th><th>F (eV)</th><th>{{p.spin?'M (μB)':'μ (eV)'}}</th><th v-if="edge">ギャップ (eV)</th><th>SCF</th></tr></thead>
+          <tbody><tr v-for="(x,i) in rows" :key="i"><td><button class="action" :aria-pressed="selected===i" @click="selected=i">{{i+1}} · {{x.p.xc}}</button></td><td>{{fmt(x.p.a)}}</td><td>{{fmt(x.volume,2)}}</td><td>{{fmt(x.step.free,6)}}</td><td>{{fmt(p.spin?x.step.moment:x.step.mu)}}</td><td v-if="edge">{{fmt(edges(x).gap)}}</td><td>{{x.converged?x.step.it:'未収束'}}</td></tr></tbody>
+        </table></div>
+        <p v-if="fit" class="fit">a₀ ≈ {{fmt(fit.a)}} Å　 B ≈ {{fmt(fit.bulk,1)}} GPa</p>
+        <p v-else-if="p.task==='volume'" class="warning">全点が収束し、範囲の内側に極小がある場合に平衡格子定数を推定します。</p>
+      </template>
+      <p v-if="p.material==='Fe4N'" class="warning">Fe₄N の磁気モーメントは、粗いk点分割では配置によって大きく変わります。収束表示は電子密度の反復に対する判定です。</p>
+      <p v-if="!result.converged" class="warning">未収束です。表示値は最終反復の参考値です。反復数を増やすか混合率を下げてください。</p>
+      <p v-if="result.step.tail>=1e-4" class="warning">最高バンドに占有があります。空バンドを増やしてください。 <b>f = {{result.step.tail.toExponential(2)}}</b></p>
+      <p v-if="result.pathError>.001" class="warning">経路上の一部の固有値に大きな残差があります。</p>
+      <div class="modes"><button v-for="id in tabs" :key="id" :aria-pressed="kind===id" @click="kind=id">{{labels[id]}}</button></div>
+      <div v-if="kind==='density'" class="inline">
+        <label>固定する分率座標<select v-model="axis"><option v-for="(x,i) in ['u','v','w']" :key="x" :value="i">{{x}}</option></select></label>
+        <label>断面位置<input type="range" min="0" :max="1-1/result.n" :step="1/result.n" v-model.number="position"></label>
+        <label v-if="p.spin">表示量<select v-model="magnetic"><option :value="false">電子密度</option><option :value="true">スピン密度</option></select></label>
+      </div>
+      <div v-if="kind==='dos'" class="inline"><label>DOS σ (eV)<select v-model="sigma"><option v-for="s in [.05,.1,.2,.3,.5,1]" :key="s" :value="s">{{s}}</option></select></label><span v-if="p.spin">↑ 正側 / ↓ 負側</span></div>
+      <Plot ref="plot" :kind="kind" :r="result" :rows="rows" :history="result.history" :sigma="sigma" :axis="axis" :position="position" :magnetic="magnetic" :title="plotTitle"/>
+      <p class="hint" v-if="kind==='density'">基本格子の分率座標を正方形に展開しています。色の強さは密度の絶対値の平方根に比例します。</p>
+      <p class="hint" v-if="kind==='dos'">SCF の標本点をガウス関数で広げています。粗い分割ではピークやギャップが大きく変わります。</p>
+      <p class="hint" v-if="kind==='band'">max ‖Hψ − εψ‖ = {{result.pathError.toExponential(2)}} eV</p>
+      <h3>図・数値・計算条件を保存</h3>
+      <div class="actions">
+        <button class="action" @click="plot.save()">表示図 PNG</button>
+        <button class="action" @click="save('scf')">SCF CSV</button>
+        <button class="action" @click="save('levels')">固有値 CSV</button>
+        <button class="action" @click="save('dos')">DOS CSV</button>
+        <button v-if="result.dispersion.length" class="action" @click="save('band')">バンド CSV</button>
+        <button class="action" @click="save('density')">密度 CSV</button>
+        <button v-if="rows.length>1" class="action" @click="save('series')">比較表 CSV</button>
+        <button class="action" @click="save('json')">条件 JSON</button>
+      </div>
+    </section>
+    <div class="vp-doc notes"><slot/></div>
+    <ToolFooter/>
+  </main>
+</div>
+</template>
+<style scoped src="../tools.css"></style>
+<style scoped>
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+label{margin:0}
+label input,label select{margin:5px 0 1px}
+.editor{border:0;margin:0}
+.modes,.actions,.inline{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:18px 0}
+.modes button,.run{padding:10px 17px;border-radius:10px;font-weight:600;font-size:15px;color:var(--accent);background:var(--vp-c-brand-soft)}
+.modes button:hover,.physics-tool button[aria-pressed=true],.run{background:var(--accent);color:var(--vp-c-bg)}
+.run{flex:1}
+.pseudo{font-size:14px;color:var(--muted);background:var(--vp-c-bg-soft);padding:12px 16px;border-radius:9px;margin:16px 0}
+.state,.fit{color:var(--accent);font-weight:600}
+.warning{font-size:14px;line-height:1.8;border-left:3px solid var(--vp-c-warning-1);background:var(--vp-c-warning-soft);padding:9px 12px;margin:15px 0}
+.answers dl{margin:12px 0}
+.answers dd{font-size:17px}
+.results{padding:24px;border:1px solid var(--line);border-radius:15px;margin-top:22px;min-width:0}
+.inline label{min-width:110px}
+.tablewrap{overflow:auto;margin:15px 0}
+table{width:100%;text-align:right;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+th,td{padding:6px 9px;border-bottom:1px solid var(--line)}
+th{color:var(--muted)}
+h3{font-weight:600;margin-top:18px}
+@media(max-width:650px){
+ .editor,.answers{padding:16px}
+ .results{padding:14px 9px}
+ .modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .modes button{font-size:14px;padding:10px 5px;height:100%}
+ .fields{align-items:end}
+ label{font-size:13px}
+}
+</style>

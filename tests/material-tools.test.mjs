@@ -24,9 +24,9 @@ test('Tools の順序と分野',()=>{
     ['crystal/','sqs','brillouin','pole-figure','xrd','rietveld','tem'],
     ['interface','film-stress','mean-free-path'],
     ['elements','composition','mixing','kinetics','ellingham'],
-    ['nano','micromagnetics','phase-field','md','fdtd','electromagnetics','monte-carlo','plasma']
+    ['nano','micromagnetics','phase-field','md','dft','fdtd','electromagnetics','monte-carlo','plasma']
   ])
-  assert.equal(new Set(tools.map(t=>t.link)).size,33)
+  assert.equal(new Set(tools.map(t=>t.link)).size,34)
 })
 
 test('磁場掃引の FWHM、微分幅、半幅、Oe で同じ α',()=>{

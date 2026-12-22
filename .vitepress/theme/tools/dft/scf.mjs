@@ -1,0 +1,193 @@
+import {cell,materials,symmetry,mesh,symmetrizer,path,gridSize,fields,ewald,basis,ha,bohr} from './crystal.mjs'
+
+export function defaults(material='Si'){
+  const [,a,cut,moment]=materials[material]
+  const large=material==='Fe4N'
+  return {material,a,cut,spin:!!moment,moment,xc:'PBE',mesh:large?1:moment?3:4,shift:false,
+    bands:large?9:4,smear:large ? .15 : moment ? .2 : .05,
+    mix:large ? .28 : moment ? .35 : .5,iterations:moment?55:32,tolerance:1e-4,segments:4,task:'scf',range:5,points:5}
+}
+export function plan(p){
+  const c=cell(p),ops=symmetry(c),points=mesh(p.mesh,ops,c.type==='sc'&&p.shift&&p.mesh%2===0),spin=p.spin?2:1
+  const n=gridSize(c,p.cut),nb=Math.ceil((c.ne+(p.spin?Math.abs(p.moment):0))/2)+p.bands
+  const pw=Math.ceil(c.volume*p.cut**1.5/(6*Math.PI**2))
+  const proj=c.atoms.reduce((s,a)=>s+a.channels.reduce((t,[,h],l)=>t+h.length*(2*l+1),0),0)
+  const bytes=8*((20+24*spin)*n**3+pw*((2*proj+spin*nb)*points.length+10*nb))
+  return {c,ops,points,n,nb,spin,pw,mb:Math.ceil(bytes/1e6)}
+}
+function normalize(a,total){
+  let sum=0
+  for(let i=0;i<a.length;i++){a[i]=Math.max(0,a[i]);sum+=a[i]}
+  if(!Number.isFinite(sum)||sum<=0)throw Error('numeric')
+  for(let i=0;i<a.length;i++)a[i]*=total/sum
+}
+// Pulay mixing. Minimize the residual norm subject to sum of coefficients = 1.
+function mixer(){
+  const history=[]
+  return (a,b,alpha,total)=>{
+    const r=new Float64Array(a.length),trial=a.slice()
+    let l1=0
+    for(let i=0;i<a.length;i++){
+      r[i]=b[i]-a[i]; trial[i]+=alpha*r[i]; l1+=Math.abs(r[i])
+    }
+    history.push({r,trial})
+    if(history.length>6)history.shift()
+    const gram=history.map(x=>history.map(y=>{
+      let v=0
+      for(let j=0;j<r.length;j++)v+=x.r[j]*y.r[j]
+      return v
+    }))
+    const n=gram.length, reg=1e-10*Math.max(...gram.map((row,i)=>row[i]))+1e-25
+    for(let i=0;i<n;i++){gram[i][i]+=reg;gram[i].push(1)}
+    for(let j=0;j<n;j++){
+      const d=gram[j][j]
+      for(let k=j;k<=n;k++)gram[j][k]/=d
+      for(let i=0;i<n;i++)if(i!==j){
+        const scale=gram[i][j]
+        for(let k=j;k<=n;k++)gram[i][k]-=scale*gram[j][k]
+      }
+    }
+    const denom=gram.reduce((s,x)=>s+x[n],0)
+    a.fill(0)
+    history.forEach(({trial},i)=>{
+      const t=gram[i][n]/denom
+      for(let j=0;j<a.length;j++)a[j]+=t*trial[j]
+    })
+    normalize(a,total)
+    return l1/total
+  }
+}
+export function occupations(levels,ne,smear){
+  const f=(e,mu)=>1/(1+Math.exp((e-mu)/smear))
+  let lo=Math.min(...levels.map(x=>x.e))-50*smear,hi=Math.max(...levels.map(x=>x.e))+50*smear
+  for(let i=0;i<80;i++){
+    const mid=(lo+hi)/2
+    if(levels.reduce((s,x)=>s+x.w*f(x.e,mid),0)<ne)lo=mid
+    else hi=mid
+  }
+  const mu=(lo+hi)/2
+  let entropy=0,sum=0,moment=0,err=0,tail=0
+  for(const x of levels){
+    const z=f(x.e,mu)
+    x.occ=z
+    if(z>0&&z<1)entropy+=x.w*(z*Math.log(z)+(1-z)*Math.log1p(-z))*smear
+    sum+=z*x.w*x.e
+    moment+=z*x.w*(x.s?-1:1)
+    if(z>1e-6)err=Math.max(err,x.err)
+    if(x.last)tail=Math.max(tail,z)
+  }
+  return {mu,entropy,sum,moment,err,tail}
+}
+export function calculate(wasm,p,emit=()=>{}){
+  if(!materials[p.material]||!['LDA','PBE'].includes(p.xc))throw Error('input')
+  const {c,n,spin,ops,points,nb,pw,mb}=plan(p)
+  if(!n||mb>300)throw Error('memory')
+  if(pw<nb*1.4)throw Error('basis')
+  const w=new WebAssembly.Instance(wasm,{env:Math}).exports
+  w.reset()
+  // A memory.grow detaches all previous typed-array views.
+  const view=(ptr,len)=>new Float64Array(w.memory.buffer,ptr,len)
+  function put(a){const ptr=w.buffer(a.length);view(ptr,a.length).set(a);return ptr}
+  const m=n**3,total=c.ne*m/c.volume, mix=mixer(), sym=symmetrizer(n,ops)
+  const {xyz,ionic,initial}=fields(c,n)
+  const input=w.buffer(m*spin),output=w.buffer(m*spin),stats=w.buffer(2),init=put(initial)
+  w.grid(n,c.volume,spin,put(xyz),put(ionic),input,output)
+  w.realSpace(init)
+  for(let s=0;s<spin;s++){
+    const a=view(input,m*spin).subarray(m*s,(s+1)*m)
+    a.set(view(init,m));sym(a)
+    normalize(a,total*(1+(spin===2?(s?-1:1)*p.moment/c.ne:0))/spin)
+  }
+  const nuclei=ewald(c)
+  function blocks({k,weight},bands=nb){
+    const {size,count,indices,kin,beta,betaH}=basis(c,k,p.cut,n)
+    if(size<bands+1)throw Error('basis')
+    const ids=w.buffer(Math.ceil(size/2))
+    new Int32Array(w.memory.buffer,ids,size).set(indices)
+    const common=[size,bands,count,ids,put(kin),put(beta),put(betaH)]
+    return Array.from({length:spin},(_,s)=>{
+      const eig=w.buffer(bands),err=w.buffer(bands),occ=w.buffer(bands)
+      const ptr=w.create(...common,w.buffer(size*bands),eig,err)
+      return {s,ptr,eig,err,occ,k,weight,size}
+    })
+  }
+  const start=w.mark(), jobs=points.flatMap(x=>blocks(x))
+  const history=[]
+  let levels,step,converged=false
+  for(let it=1;it<=p.iterations;it++){
+    w.potential(+(p.xc==='PBE'),stats)
+    const [hartree,exc]=view(stats,2), correction=w.correction()
+    const tol=Math.max(1e-7,Math.min(.002,(step?.residual??1)*.02))
+    levels=[]
+    for(const [j,b] of jobs.entries()){
+      emit({stage:'scf',it,index:j+1,count:jobs.length})
+      if(w.solve(b.ptr,b.s,+(it===1),tol,it===1?30:12)<0)throw Error('numeric')
+      for(let i=0;i<nb;i++)levels.push({k:b.k,s:b.s,band:i+1,w:2*b.weight/spin,
+        e:view(b.eig,nb)[i]*ha,err:view(b.err,nb)[i]*ha,last:i===nb-1})
+    }
+    const o=occupations(levels,c.ne,p.smear)
+    view(output,m*spin).fill(0)
+    jobs.forEach((b,j)=>{
+      const f=view(b.occ,nb)
+      for(let i=0;i<nb;i++){
+        const x=levels[j*nb+i]
+        f[i]=x.occ*x.w
+      }
+      w.density(b.ptr,b.s,b.occ)
+    })
+    const rho=view(output,spin*m)
+    for(let i=0;i<spin;i++)sym(rho.subarray(i*m,(i+1)*m))
+    const residual=mix(view(input,spin*m),rho,p.mix,total)
+    const energy=o.sum+(nuclei+hartree+exc-correction)*ha
+    const free=energy+o.entropy, delta=step?Math.abs(free-step.free):null
+    step={it,energy,free,delta,residual,mu:o.mu,moment:spin===2?o.moment:0,err:o.err,tail:o.tail}
+    if(!Number.isFinite(free))throw Error('numeric')
+    history.push(step)
+    emit({stage:'iteration',step})
+    converged=it>=2&&residual<p.tolerance&&delta<p.tolerance*c.atoms.length&&o.err<Math.max(.0001,5*p.tolerance)&&o.tail<1e-4
+    if(converged)break
+  }
+  const density=view(output,spin*m).slice().map(x=>x/bohr**3)
+  const result={p,n,volume:c.volume*bohr**3,ne:c.ne,nb,history,step,converged,levels,density,
+    sizes:jobs.map(x=>x.size),kCount:points.length,dispersion:[],pathError:0}
+  if(p.task==='band'&&converged){
+    w.rewindTo(start)
+    w.potential(+(p.xc==='PBE'),stats)
+    const route=path(c,p.segments),cache=new Map()
+    for(const [j,x] of route.entries()){
+      emit({stage:'band',index:j+1,count:route.length})
+      const key=x.k.join(',')
+      if(!cache.has(key)){
+        const saved=w.mark()
+        const energies=blocks(x,nb+2).map(b=>{
+          if(w.solve(b.ptr,b.s,1,1e-5,50)<0)throw Error('numeric')
+          const err=Math.max(...view(b.err,nb))*ha
+          if(!Number.isFinite(err))throw Error('numeric')
+          result.pathError=Math.max(result.pathError,err)
+          return Array.from(view(b.eig,nb),e=>e*ha)
+        })
+        cache.set(key,energies)
+        w.rewindTo(saved)
+      }
+      result.dispersion.push({...x,energies:cache.get(key)})
+    }
+  }
+  return result
+}
+export function series(p){
+  if(p.task==='compare')return ['LDA','PBE'].map(xc=>({...p,xc}))
+  if(p.task==='volume')return Array.from({length:p.points},(_,i)=>({...p,a:p.a*(1+p.range/100*(2*i/(p.points-1)-1))}))
+  return [p]
+}
+export function equilibrium(rows){
+  if(rows.length<3||!rows.every(r=>r.converged))return null
+  const i=rows.findIndex(x=>x.step.free===Math.min(...rows.map(r=>r.step.free)))
+  if(!i||i===rows.length-1)return null
+  const [l,m,r]=rows.slice(i-1,i+2)
+  const left=(m.step.free-l.step.free)/(m.volume-l.volume)
+  const right=(r.step.free-m.step.free)/(r.volume-m.volume)
+  const curvature=2*(right-left)/(r.volume-l.volume)
+  if(!(curvature>0))return null
+  const volume=(m.volume+l.volume)/2-left/curvature
+  return {a:m.p.a*Math.cbrt(volume/m.volume),bulk:volume*curvature*160.2176634}
+}

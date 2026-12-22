@@ -111,8 +111,8 @@ async function init(){
  target.value=null;note.value=''
  await nextTick()
  if(!/^\/(en\/)?tools\/[^/]+/.test(location.pathname))return
- // Numeric input links cannot encode a measurement or the selected crystal model.
- if(/^\/(en\/)?tools\/rietveld\/?$/.test(location.pathname))return
+ // Numeric input links cannot encode a measurement, a crystal model or a DFT task.
+ if(/^\/(en\/)?tools\/(rietveld|dft)\/?$/.test(location.pathname))return
  target.value=document.querySelector('.physics-tool .tool-hero .tool-wrap')
  en.value=document.documentElement.lang==='en'
  if(target.value)await restore()

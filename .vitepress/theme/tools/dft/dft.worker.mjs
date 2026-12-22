@@ -1,0 +1,19 @@
+import wasmURL from './pw.wasm?url'
+import {calculate,series} from './scf.mjs'
+
+self.onmessage=async ({data})=>{
+  try{
+    const response=await fetch(wasmURL)
+    if(!response.ok)throw Error('wasm')
+    const wasm=await WebAssembly.compile(await response.arrayBuffer())
+    const batch=series(data)
+    for(const [i,p] of batch.entries()){
+      self.postMessage({stage:'start',i,count:batch.length,p})
+      const result=calculate(wasm,p,d=>self.postMessage(d))
+      self.postMessage({stage:'result',result},[result.density.buffer])
+    }
+    self.postMessage({stage:'end'})
+  }catch(e){
+    self.postMessage({stage:'error',code:e.message})
+  }
+}

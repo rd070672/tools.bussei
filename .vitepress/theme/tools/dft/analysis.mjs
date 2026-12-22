@@ -1,0 +1,71 @@
+import {materials,cell} from './crystal.mjs'
+import {plan,series} from './scf.mjs'
+
+export function problem(p){
+  const [,a]=materials[p.material]
+  const integer=(v,l,h)=>Number.isInteger(v)&&v>=l&&v<=h
+  if(!(p.a>=a*.75&&p.a<=a*1.25))return 'a'
+  if(!(integer(p.cut,8,160)&&integer(p.mesh,1,8)&&integer(p.bands,2,12)&&
+    integer(p.segments,2,16)&&integer(p.iterations,2,120)&&
+    p.smear>=.005&&p.smear<=1&&p.mix>=.05&&p.mix<=.9&&
+    [1e-3,1e-4,1e-5,1e-6].includes(p.tolerance)))return 'input'
+  if(p.spin&&!(Number.isFinite(p.moment)&&Math.abs(p.moment)<cell(p).ne))return 'moment'
+  if(p.task==='volume'&&(!(p.range>=1&&p.range<=12)||![5,7,9].includes(p.points)))return 'range'
+  for(const v of series(p)){
+    const {mb,n,pw,nb}=plan(v)
+    if(!n||mb>300)return 'memory'
+    if(pw<nb*1.4)return 'basis'
+  }
+  return ''
+}
+export function dos(r,sigma){
+  const lo=Math.floor(Math.min(...r.levels.map(x=>x.e))-r.step.mu-4*sigma)
+  const hi=Math.ceil(Math.max(...r.levels.map(x=>x.e))-r.step.mu+4*sigma)
+  const n=Math.min(4000,Math.ceil((hi-lo)*5/sigma))
+  return Array.from({length:n+1},(_,i)=>{
+    const e=lo+i*(hi-lo)/n,t=r.p.spin?[e,0,0]:[e,0]
+    for(const {s,w,e:energy} of r.levels){
+      const u=(e+r.step.mu-energy)/sigma
+      if(Math.abs(u)<7)t[s+1]+=w*Math.exp(-u*u/2)/(sigma*Math.sqrt(2*Math.PI))
+    }
+    return t
+  })
+}
+// Density is stored on a primitive fractional grid. Rows in the plot have
+// increasing fractional coordinate from the bottom upwards.
+export function slice(r,axis,fraction,spin){
+  const {n,density}=r,m=n**3,plane=Math.round(fraction*n)%n
+  const px=new Float64Array(n*n)
+  for(let x=0;x<n;x++)for(let y=0;y<n;y++){
+    const pos=[x,y]
+    pos.splice(axis,0,plane)
+    const [a,b,c]=pos,i=(a*n+b)*n+c
+    px[y*n+x]=density[i]+(spin?-1:1)*(density[m+i]??0)
+  }
+  return {px,plane,axes:'uvw'.replace('uvw'[axis],'')}
+}
+export function edges(r){
+  if(r.p.spin||r.ne%2)return null
+  const valence=r.levels.filter(x=>x.band===r.ne/2), conduction=r.levels.filter(x=>x.band===r.ne/2+1)
+  const v=Math.max(...valence.map(x=>x.e)),c=Math.min(...conduction.map(x=>x.e))
+  return {gap:Math.max(0,c-v),direct:Math.min(...conduction.map((x,i)=>x.e-valence[i].e))}
+}
+export function csv(kind,r,rows,sigma){
+  const h=r.history
+  switch(kind){
+    case 'scf':return [['iteration','E_eV','F_eV','abs_dF_eV','density_residual','mu_eV','moment_muB','occupied_residual_eV','last_occupation'],...h.map(t=>[t.it,t.energy,t.free,t.delta,t.residual,t.mu,t.moment,t.err,t.tail])]
+    case 'levels':return [['k1','k2','k3','spin','band','weight_incl_spin','E_eV','E_minus_mu_eV','occupation','residual_eV'],...r.levels.map(x=>[...x.k,r.p.spin?(x.s?'down':'up'):'both',x.band,x.w,x.e,x.e-r.step.mu,x.occ,x.err])]
+    case 'band':return [['distance_2pi_over_a','label','k1','k2','k3','spin','band','E_minus_mu_eV'],...r.dispersion.flatMap(x=>x.energies.flatMap((es,s)=>es.map((e,i)=>[x.distance,x.label,...x.k,r.p.spin?(s?'down':'up'):'both',i+1,e-r.step.mu])))]
+    case 'dos':return [r.p.spin?['E_minus_mu_eV','up_per_eV','down_per_eV']:['E_minus_mu_eV','DOS_per_eV'],...dos(r,sigma)]
+    case 'series':return [['material','xc','a_A','volume_A3','E_eV','F_eV','moment_muB','converged'],...rows.map(x=>[x.p.material,x.p.xc,x.p.a,x.volume,x.step.energy,x.step.free,x.step.moment,x.converged])]
+  }
+}
+export function densityText(r){
+  const {n,density:d}=r,m=n**3
+  const lines=['u,v,w,density_per_A3,spin_per_A3']
+  for(let i=0;i<m;i++){
+    const down=d[i+m]??0
+    lines.push([Math.floor(i/n/n)/n,Math.floor(i/n)%n/n,(i%n)/n,d[i]+down,r.p.spin?d[i]-down:0].join(','))
+  }
+  return lines.join('\n')
+}
