@@ -1,15 +1,16 @@
 import {cell,materials,gridCount,dimensions,symmetry,reciprocalOps,mesh,symmetrizer,path,gridSize,fields,ewald,basis,ha,bohr} from './crystal.mjs'
 
+import {compositionDefaults,compositions} from './composition.mjs'
 import {velocity} from './response.mjs'
 import {projector,siteOptions} from './projection.mjs'
 
 export function defaults(material='Si'){
   const [,a,cut,moment]=materials[material]
   const large=moment>=4,layered=material==='Fe3GeTe2'
-  const pd=material==='PdCoO2'
-  return {material,a,cut,...(material==='FeCo'?{co:0,endCo:100,stepCo:5}:{}),spin:!!moment,moment,xc:'PBE',mesh:pd||material==='C'?3:large?1:moment?3:4,shift:false,
+  const pd=material==='PdCoO2',heuslerSweep=material==='Co2MnGeGa'
+  return {material,a,cut,...compositionDefaults(material),spin:!!moment,moment,xc:'PBE',mesh:pd||material==='C'?3:heuslerSweep?2:large?1:moment?3:4,shift:false,
     bands:layered?12:large?9:4,smear:pd||layered||material==='Cu' ? .12 : large ? .15 : moment ? .2 : .05,
-    mix:pd ? .18 : large ? .28 : moment ? .35 : .5,iterations:pd||layered?80:moment?55:32,tolerance:1e-4,segments:4,task:'scf',range:5,points:5}
+    mix:pd ? .18 : large ? .28 : moment ? .35 : .5,iterations:heuslerSweep?90:pd||layered?80:moment?55:32,tolerance:1e-4,segments:4,task:'scf',range:5,points:5}
 }
 export function plan(p){
   const c=cell(p),ops=symmetry(c),points=mesh(p.mesh,reciprocalOps(ops),c.type==='sc'&&p.shift&&p.mesh%2===0),spin=p.spin?2:1
@@ -221,12 +222,7 @@ export function calculate(wasm,p,emit=()=>{},fixed=null){
   return result
 }
 export function series(p){
-  if(p.task==='alloy'){
-    if(!Number.isInteger(p.stepCo)||p.stepCo<1||p.stepCo>5||!Number.isInteger(p.co)||!Number.isInteger(p.endCo)||p.co<0||p.endCo>100||p.endCo<p.co)throw Error('input')
-    const rows=[]
-    for(let co=p.co;co<p.endCo;co+=p.stepCo)rows.push({...p,co})
-    return [...rows,{...p,co:p.endCo}]
-  }
+  if(p.task==='alloy')return compositions(p)
   if(p.task==='compare')return ['LDA','PBE'].map(xc=>({...p,xc}))
   if(p.task==='volume')return Array.from({length:p.points},(_,i)=>({...p,a:p.a*(1+p.range/100*(2*i/(p.points-1)-1))}))
   return [p]

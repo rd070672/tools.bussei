@@ -21,12 +21,12 @@ export function energyLimits(r,sigma){
 }
 const bounds=window=>Array.isArray(window)?window:window?[-window,window]:null
 
-export function pdos(r,ids,key,sigma,window,spin,showTotal){
+export function pdos(r,ids,key,sigma,window,spin,showTotal,limit=6000){
   const cols=orbitals(key)
   if(showTotal&&key!=='total')cols.unshift('total')
   const tracks=[]
   const [low,high]=bounds(window)||energyLimits(r,sigma)
-  const n=Math.min(6000,Math.max(400,Math.ceil(5*(high-low)/sigma)))
+  const n=Math.min(limit,Math.max(400,Math.ceil(5*(high-low)/sigma)))
   for(let s=0;s<(r.p.spin?2:1);s++){
     if(spin>=0&&spin!==s)continue
     for(const orbital of cols){

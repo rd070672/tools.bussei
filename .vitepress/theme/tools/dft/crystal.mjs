@@ -1,3 +1,6 @@
+import {alloys} from './composition.mjs'
+// Ga q3 from the same CP2K GTH_POTENTIALS revision as gth.json, with the 3d shell frozen like Ge q4.
+import gallium from './ga-q3.json' with { type: 'json' }
 import gth from './gth.json' with { type: 'json' }
 
 export const bohr = .529177210903, ha = 27.211386246
@@ -10,7 +13,7 @@ export const materials = {
   NaCl: ['fcc',5.64,24,0], MgO: ['fcc',4.212,40,0],
   Fe: ['bcc',2.866,100,2.2], Ni: ['fcc',3.524,100,.6], Co: ['fcc',3.544,100,1.6],
   Fe4N: ['sc',3.795,60,9],
-  Co2MnGa:['fcc',5.77,48,4],Co2MnSi:['fcc',5.65,48,5],Fe3GeTe2:['hex',4.0129,20,10]
+  Co2MnGeGa:['fcc',5.77,48,5],Co2MnGa:['fcc',5.77,48,4],Co2MnSi:['fcc',5.65,48,5],Fe3GeTe2:['hex',4.0129,20,10]
 }
 const lattices = {
   fcc: [[0,.5,.5],[-1,1,1],4],
@@ -20,7 +23,7 @@ const lattices = {
 const zero=[0,0,0], half=[.5,.5,.5]
 const heusler=z=>[['Mn',zero],[z,half],['Co',[.25,.25,.25]],['Co',[-.25,-.25,-.25]]]
 const bases={
-  Co2MnGa:heusler('Ga'),Co2MnSi:heusler('Si'),
+  Co2MnGeGa:heusler('Ge/Ga'),Co2MnGa:heusler('Ga'),Co2MnSi:heusler('Si'),
   NaCl:[['Na',zero],['Cl',half]], MgO:[['Mg',zero],['O',half]],
   Fe4N:[['Fe',zero],['Fe',[0,.5,.5]],['Fe',[.5,0,.5]],['Fe',[.5,.5,0]],['N',half]]
 }
@@ -55,15 +58,19 @@ export function lattice(material,structure){
   return {type,A,B,m,sites}
 }
 const moduloZero=x=>Math.abs(x-Math.round(x))<1e-9
-export function cell({material,xc,a,structure,co=0}){
+export function cell(settings){
+  const {material,xc,a,structure}=settings
   const {type,A,B,m,sites}=lattice(material,structure)
   const atoms=sites.map(([symbol,p])=>({symbol,p,...gth[xc][symbol]}))
-  if(material==='FeCo'){
-    const parts=[['Fe',1-co/100],['Co',co/100]].filter(([,w])=>w>0)
-      .map(([el,w])=>({...gth[xc][el],w,p:zero}))
-    // Mix ionic operators. Ewald sees one site with a fractional charge.
-    atoms[0]={symbol:'FeCo',p:zero,q:16+co/100,parts,name:parts.map(x=>x.name).join(' + '),
-      channels:parts.flatMap(x=>x.channels.map(([r,h],l)=>[r,h.map(row=>row.map(v=>v*x.w)),l]))}
+  const spec=alloys[material]
+  if(spec){
+    const {site,key,from,to,symbol}=spec,p=sites[site][1],x=(settings[key]??0)/100
+    const parts=[[gth[xc][from],1-x],[to==='Ga'?gallium[xc]:gth[xc][to],x]]
+      .filter(([,w])=>w>0).map(([pot,w])=>({...pot,w,p}))
+    const q=parts.reduce((sum,t)=>sum+t.w*t.q,0)
+    // Mix operators on the actual substitution site. Ewald sees a single ion.
+    atoms[site]={symbol,p,q,parts,name:parts.map(t=>t.name).join(' + '),
+      channels:parts.flatMap(t=>t.channels.map(([r,h],l)=>[r,h.map(row=>row.map(v=>v*t.w)),l]))}
   }
   const length=a/bohr
   const pairs=atoms.map(a=>atoms.findIndex(b=>a.symbol===b.symbol&&a.p.every((t,i)=>moduloZero(t+b.p[i]))))

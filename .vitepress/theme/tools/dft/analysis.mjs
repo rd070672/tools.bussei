@@ -1,4 +1,6 @@
 import {materials,cell,dimensions,gridCount} from './crystal.mjs'
+import {comparisonCSV} from './alloy.mjs'
+import {validComposition} from './composition.mjs'
 import {plan,series} from './scf.mjs'
 
 export function problem(p){
@@ -9,8 +11,7 @@ export function problem(p){
     integer(p.segments,2,16)&&integer(p.iterations,2,120)&&
     p.smear>=.005&&p.smear<=1&&p.mix>=.05&&p.mix<=.9&&
     [1e-3,1e-4,1e-5,1e-6].includes(p.tolerance)))return 'input'
-  if(p.material==='FeCo'&&!integer(p.co,0,100))return 'input'
-  if(p.task==='alloy'&&(p.material!=='FeCo'||!integer(p.endCo,p.co,100)||!integer(p.stepCo,1,5)))return 'input'
+  if(!validComposition(p))return 'input'
   if(p.spin&&!(Number.isFinite(p.moment)&&Math.abs(p.moment)<cell(p).ne))return 'moment'
   if(p.task==='volume'&&(!(p.range>=1&&p.range<=12)||![5,7,9].includes(p.points)))return 'range'
   const batch=series(p)
@@ -63,7 +64,7 @@ export function csv(kind,r,rows,sigma){
     case 'levels':return [['k1','k2','k3','spin','band','weight_incl_spin','E_eV','E_minus_mu_eV','occupation','residual_eV'],...r.levels.map(x=>[...x.k,r.p.spin?(x.s?'down':'up'):'both',x.band,x.w,x.e,x.e-r.step.mu,x.occ,x.err])]
     case 'band':return [['distance_2pi_over_a','label','k1','k2','k3','spin','band','E_minus_mu_eV'],...r.dispersion.flatMap(x=>x.energies.flatMap((es,s)=>es.map((e,i)=>[x.distance,x.label,...x.k,r.p.spin?(s?'down':'up'):'both',i+1,e-r.step.mu])))]
     case 'dos':return [r.p.spin?['E_minus_mu_eV','up_per_eV','down_per_eV']:['E_minus_mu_eV','DOS_per_eV'],...dos(r,sigma)]
-    case 'series':return [['material','Co_at_percent','xc','a_A','volume_A3','E_eV','F_eV','moment_muB','converged'],...rows.map(x=>[x.p.material,x.p.co??'',x.p.xc,x.p.a,x.volume,x.step.energy,x.step.free,x.step.moment,x.converged])]
+    case 'series':return r.p.task==='alloy'?comparisonCSV(rows,sigma):[['material','Co_at_percent','xc','a_A','volume_A3','E_eV','F_eV','moment_muB','converged'],...rows.map(x=>[x.p.material,x.p.co??'',x.p.xc,x.p.a,x.volume,x.step.energy,x.step.free,x.step.moment,x.converged])]
   }
 }
 export function densityText(r){

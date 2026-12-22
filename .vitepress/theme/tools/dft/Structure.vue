@@ -4,7 +4,7 @@ import {geometry} from './geometry.mjs'
 const props=defineProps({p:Object})
 const canvas=ref(),primitive=ref(false),links=ref(true),labels=ref(false)
 const shape=computed(()=>geometry(props.p,primitive.value))
-const colors={Pd:'#66a7af',FeCo:'#9a529c',Cu:'#bd6936',Mn:'#b16593',Ga:'#28819c',Te:'#bf923a',Si:'#4673cf',Ge:'#507d86',C:'#46516b',Na:'#7958d8',Cl:'#239b74',Mg:'#2187b9',O:'#d74456',Fe:'#c45c37',N:'#3168dc',Al:'#7085a4',Ni:'#148684',Co:'#684cb6'}
+const colors={Pd:'#66a7af',FeCo:'#9a529c','Ge/Ga':'#4b87b8',Cu:'#bd6936',Mn:'#b16593',Ga:'#28819c',Te:'#bf923a',Si:'#4673cf',Ge:'#507d86',C:'#46516b',Na:'#7958d8',Cl:'#239b74',Mg:'#2187b9',O:'#d74456',Fe:'#c45c37',N:'#3168dc',Al:'#7085a4',Ni:'#148684',Co:'#684cb6'}
 let az=-.62,el=.44,drag,resize,theme
 function release(){drag=null}
 const elements=computed(()=>[...new Set(shape.value.sites.map(x=>x.symbol))])

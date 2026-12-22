@@ -89,15 +89,21 @@ function draw(){
     tracks=[{s:0,points:history.map(x=>[x.it,total?x.energy:residual?Math.log10(Math.max(1e-15,x.residual)):x.free-min])}]
     xlabel='SCF';ylabel=total?'↑ E (eV/cell)':residual?'log₁₀ R':'ΔF (eV)'
   }
-  const L=kind==='total'?Math.min(102,W*.32):W<460?(kind==='transport'?56:43):61,end=W-(side?12:24),T=50,B=energy?Math.round(H*.51):H-42,U=tracks.flatMap(t=>t.points)
+  const L=(kind==='total'||kind==='alloy')?Math.min(102,W*.32):W<460?(kind==='transport'?56:43):61,end=W-(side?12:24),T=50,B=energy?Math.round(H*.51):H-42,range=props.range||graph?.range
   const D=end-Math.max(64,(end-L)*.27),R=side?D-(W<460?10:18):end
-  const xs=U.map(x=>x[0]),ys=U.map(x=>x[1])
-  const lo=Math.min(...xs),hi=Math.max(...xs)===lo?lo+1:Math.max(...xs)
-  const range=props.range||graph?.range
-  // The path and mesh may have different extrema, notably for phonons.
-  const domain=side&&!range?ys.concat(side.tracks.flatMap(t=>t.points.map(([e])=>e))):ys
-  const isDos=['dos','pdos','phdos'].includes(kind)
-  let [min,max]=range||[Math.min(...domain),Math.max(...domain)]
+  let lo=Infinity,hi=-Infinity,min=Infinity,max=-Infinity
+  // Avoid spreading hundreds of thousands of DOS samples as call arguments.
+  for(const t of tracks)for(const [x,y] of t.points){
+    lo=Math.min(lo,x);hi=Math.max(hi,x)
+    min=Math.min(min,y);max=Math.max(max,y)
+  }
+  if(graph?.xBounds)[lo,hi]=graph.xBounds
+  if(hi===lo)hi=lo+1
+  if(range)[min,max]=range
+  else if(side)for(const t of side.tracks)for(const [e] of t.points){
+    min=Math.min(min,e);max=Math.max(max,e)
+  }
+  const isDos=['dos','pdos','phdos','overlay'].includes(kind)
   if(isDos){
     min=Math.min(0,min)
     if(max===min)max=1
@@ -109,7 +115,7 @@ function draw(){
   const energyDigits=min===max?6:Math.max(2,Math.min(9,Math.ceil(-Math.log10((max-min)/4))+1))
   for(let i=0;i<=4;i++){
     const v=min+(max-min)*i/4
-    segment(L,Y(v),R,Y(v));text(kind==='total'?v.toFixed(energyDigits):kind==='transport'&&Math.abs(v)>=1e5?v.toExponential(1):range?tick(v,max-min):fmt(v),L-6,Y(v)+4,'right')
+    segment(L,Y(v),R,Y(v));text(kind==='total'||kind==='alloy'?v.toFixed(energyDigits):kind==='transport'&&Math.abs(v)>=1e5?v.toExponential(1):range?tick(v,max-min):fmt(v),L-6,Y(v)+4,'right')
     if(side)segment(D,Y(v),end,Y(v))
     if(min===max)break
   }
@@ -162,9 +168,9 @@ function draw(){
     else segment(L,Y(0),R,Y(0),ink)
     ctx.setLineDash([])
   }
-  for(const {points,s,color,dashed,fat} of tracks){
-    ctx.strokeStyle=ctx.fillStyle=color||palette[s];ctx.lineWidth=fat?1:1.65
-    ctx.globalAlpha=fat ? .56:1
+  for(const {points,s,color,dashed,fat,emphasis} of tracks){
+    ctx.strokeStyle=ctx.fillStyle=color||palette[s];ctx.lineWidth=fat?1:emphasis?2.5:1.65
+    ctx.globalAlpha=fat ? .56:emphasis===false ? .58 : 1
     ctx.setLineDash(dashed?[5,4]:[]);ctx.beginPath()
     for(const [x,y] of points)ctx.lineTo(X(x),Y(y))
     ctx.stroke()
@@ -276,7 +282,7 @@ function save(){
       ctx.fillStyle=t.color
       if(t.dashed)for(const start of [0,6,12])ctx.fillRect(x+start,y-7,4,3)
       else ctx.fillRect(x,y-7,15,4)
-      ctx.fillStyle=css.color;ctx.fillText(t.name,x+20,y)
+      ctx.fillStyle=css.color;ctx.fillText(t.name,x+20,y,Math.min(130,image.clientWidth/cols)-23)
     })
     image=out
   }

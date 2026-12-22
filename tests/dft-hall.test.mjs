@@ -31,7 +31,7 @@ test('VCA composes operators at a single site and includes the end point',()=>{
  const p={...defaults('FeCo'),task:'alloy'}
  assert.equal(series(p).length,21)
  assert.equal(series({...p,stepCo:1}).length,101)
- assert.deepEqual(series({...p,co:94,stepCo:4}).map(q=>q.co),[94,98,100])
+ assert.deepEqual(series({...p,co:94,stepCo:5}).map(q=>q.co),[94,99,100])
  assert.equal(problem({...p,stepCo:0}),'input')
  const cells=[0,30,100].map(co=>cell({...p,co}))
  close(cells[1].ne,16.3)
