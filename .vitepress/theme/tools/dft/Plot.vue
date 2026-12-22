@@ -95,13 +95,19 @@ function draw(){
   const range=props.range||graph?.range
   // The path and mesh may have different extrema, notably for phonons.
   const domain=side&&!range?ys.concat(side.tracks.flatMap(t=>t.points.map(([e])=>e))):ys
-  const [min,max]=range||[Math.min(...domain),Math.max(...domain)]
-  const pad=range?0:Math.max((max-min)*.06,1e-6)
+  const isDos=['dos','pdos','phdos'].includes(kind)
+  let [min,max]=range||[Math.min(...domain),Math.max(...domain)]
+  if(isDos){
+    min=Math.min(0,min)
+    if(max===min)max=1
+  }
+  const pad=range||isDos?0:Math.max((max-min)*.06,1e-6)
   const X=x=>L+(x-lo)/(hi-lo)*(R-L),Y=y=>B-(B-T)*(y-min+pad)/(max-min+2*pad)
+  const tick=(v,span)=>span<1?Number(v.toFixed(3)):fmt(v)
   text(ylabel,9,T-11,'left')
   for(let i=0;i<=4;i++){
     const v=min+(max-min)*i/4
-    segment(L,Y(v),R,Y(v));text(fmt(v),L-6,Y(v)+4,'right')
+    segment(L,Y(v),R,Y(v));text(range?tick(v,max-min):fmt(v),L-6,Y(v)+4,'right')
     if(side)segment(D,Y(v),end,Y(v))
     if(min===max)break
   }
@@ -110,7 +116,7 @@ function draw(){
       const t=lo+i*(hi-lo)/4
       if(xlabel==='SCF'&&i>0&&Math.round(t)===xticks.at(-1)[0])continue
       const v=xlabel==='SCF'?Math.round(t):t
-      xticks.push([v,fmt(v)])
+      xticks.push([v,isDos?tick(v,hi-lo):fmt(v)])
     }
   }
   for(const [x,label] of xticks){
@@ -166,8 +172,10 @@ function draw(){
     const DX=v=>D+(end-D)*(v-lower)/(upper-lower)
     text(kind==='band'?'DOS (eV⁻¹)':side.ylabel,end,T-11,'right')
     const digits=end-D<100?2:3
-    text(Number(lower.toPrecision(digits)),D,B+17,'left')
-    text(Number(upper.toPrecision(digits)),end,B+17,'right')
+    ctx.fillStyle=ink;ctx.textAlign='left'
+    ctx.fillText(Number(lower.toPrecision(digits)),D,B+17,(end-D)/2-1)
+    ctx.textAlign='right'
+    ctx.fillText(Number(upper.toPrecision(digits)),end,B+17,(end-D)/2-1)
     ctx.save()
     ctx.beginPath();ctx.rect(D,T,end-D,B-T);ctx.clip()
     if(lower<0&&upper>0)segment(DX(0),T,DX(0),B,ink)
@@ -234,7 +242,9 @@ function save(){
     ctx.translate(0,image.height);ctx.scale(scale,scale);ctx.font='13px system-ui'
     props.legend.forEach((t,i)=>{
       const x=12+i%cols*Math.min(130,image.clientWidth/cols),y=16+25*Math.floor(i/cols)
-      ctx.fillStyle=t.color;ctx.fillRect(x,y-7,15,4)
+      ctx.fillStyle=t.color
+      if(t.dashed)for(const start of [0,6,12])ctx.fillRect(x+start,y-7,4,3)
+      else ctx.fillRect(x,y-7,15,4)
       ctx.fillStyle=css.color;ctx.fillText(t.name,x+20,y)
     })
     image=out

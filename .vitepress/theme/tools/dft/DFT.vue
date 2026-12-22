@@ -42,10 +42,12 @@ const result=computed(()=>rows.value[selected.value])
 const energyRange=ref([-8,8])
 const limits=computed(()=>energyLimits(result.value,sigma.value))
 const sliderLimits=computed(()=>[Math.min(-10,limits.value[0],energyRange.value[0]),Math.max(10,limits.value[1],energyRange.value[1])])
-function adjustRange(i,value){
+function adjustRange(i,input){
+  const value=input.valueAsNumber
   const [lo,hi]=energyRange.value
   const clamp=x=>Math.round(x*10)/10
   energyRange.value=i?[lo,clamp(Math.max(lo+.1,value))]:[clamp(Math.min(hi-.1,value)),hi]
+  input.value=energyRange.value[i]
 }
 const totalDos=computed(()=>pdos(result.value,[],'total',sigma.value,energyRange.value,-1,true))
 const bandDos=computed(()=>pdos(result.value,result.value.sites[0].ids,'split',sigma.value,energyRange.value,-1,true))
@@ -233,7 +235,7 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
           <label v-for="i in [0,1]" :key="i">
             <span>{{i?'上限':'下限'}} <output>{{energyRange[i].toFixed(1)}} eV</output></span>
             <input type="range" :min="sliderLimits[0]" :max="sliderLimits[1]" step="0.1" :value="energyRange[i]"
-              @input="adjustRange(i,$event.target.valueAsNumber);$event.target.value=energyRange[i]">
+              @input="adjustRange(i,$event.target)">
           </label>
         </div>
         <div class="inline">
