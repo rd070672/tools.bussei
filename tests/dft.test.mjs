@@ -101,5 +101,5 @@ test('Equilibrium uses an interior three-point fit in volume and rejects unconve
   rows[0].converged=false
   assert.equal(equilibrium(rows),null)
   assert.equal(equilibrium(rows.slice(2)),null)
-  assert.deepEqual(series({...cfg,task:'compare'}).map(x=>x.xc),['LDA','PBE'])
+  assert.ok(series(cfg).every(x=>x.xc===cfg.xc))
 })

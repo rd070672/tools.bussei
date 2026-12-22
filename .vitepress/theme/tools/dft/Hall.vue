@@ -73,7 +73,7 @@ function save(){
 <template>
  <section class="hall">
   <h2>内因性異常ホール伝導率</h2>
-  <p>スピン軌道相互作用を含む外部の Wannier90 データ、または記事のモデルを使います。通常の共線スピン計算の出力は使用しません。</p>
+  <p>初期設定は反交差を表す二バンド模型です。実物質の計算にはスピン軌道相互作用を含む Wannier90 データを使います。「電子状態」で選んだ結晶とは独立です。</p>
   <div class="fields">
    <label>計算対象<select v-model="mode">
     <option value="dirac">反交差の寄与（記事 §5）</option>
@@ -110,8 +110,8 @@ function save(){
   </label>
   <p v-for="(v,i) in fe" :key="i">#{{i+1}} · (σyz, σzx, σxy) = ({{v.join(', ')}}) S/cm</p>
   <div v-if="mode!=='fe'" class="actions">
-    <button class="action primary" v-if="!busy" @click="run" :disabled="!valid">計算開始</button>
-    <button class="action" v-else @click="stop">停止</button>
+    <button type="button" class="action run" v-if="!busy" @click="run" :disabled="!valid">計算開始</button>
+    <button type="button" class="action run" v-else @click="stop">停止</button>
     <span v-if="busy&&mode==='tb'">{{progress}} / {{mesh}}</span>
   </div>
   <p v-if="error==='cost'" class="problem">計算量が大きすぎます。k点分割を減らしてください。</p>
@@ -146,7 +146,10 @@ function save(){
 .hall input{max-width:100%;display:block}
 input[type=range]{padding:0;accent-color:var(--accent)}
 .values{display:flex;flex-wrap:wrap;gap:8px 20px;color:var(--accent)}
-.primary,[aria-pressed=true]{background:var(--accent);color:var(--vp-c-bg)}
+.actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.actions .run{display:inline-flex;align-items:center;justify-content:center;min-width:9rem;min-height:44px;padding:10px 20px;border-radius:10px;font-size:15px;line-height:1.5}
+@media(max-width:520px){.actions .run{width:100%}}
+.run,[aria-pressed=true]{background:var(--accent);color:var(--vp-c-bg)}
 .results{margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
 a{color:var(--accent)}
 td,th{padding:6px 14px;border-bottom:1px solid var(--line);text-align:right}

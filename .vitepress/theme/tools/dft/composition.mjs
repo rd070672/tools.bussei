@@ -1,4 +1,4 @@
-export const increments=[1,5,10,20]
+export const increments=[1,5,10,20,50]
 export const alloys={
   FeCo:{key:'co',end:'endCo',step:'stepCo',element:'Co',symbol:'FeCo',label:'Co (at%)',site:0,from:'Fe',to:'Co'},
   Co2MnGeGa:{key:'ga',end:'endGa',step:'stepGa',element:'Ga',symbol:'Ge/Ga',label:'Ga / (Ge + Ga) (%)',site:1,from:'Ge',to:'Ga'}

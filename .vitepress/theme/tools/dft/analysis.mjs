@@ -1,23 +1,33 @@
-import {materials,cell,dimensions,gridCount} from './crystal.mjs'
+import {materials,cell,dimensions,gridCount,ha} from './crystal.mjs'
 import {comparisonCSV} from './alloy.mjs'
 import {validComposition} from './composition.mjs'
-import {plan,series} from './scf.mjs'
+import {plan,series,spinSeedSteps} from './scf.mjs'
+
+// Solver inputs are in Ry. Preserve exact integer-Ry presets on a UI round trip.
+export const cutoffEV=ry=>Number.isFinite(ry)?Number((ry*ha/2).toFixed(3)):''
+export function cutoffRy(ev){
+  if(!Number.isFinite(ev))return NaN
+  const ry=2*ev/ha,nearest=Math.round(ry)
+  return cutoffEV(nearest)===ev?nearest:ry
+}
 
 export function problem(p){
   const a=p.structure?.a??materials[p.material]?.[1]
   const integer=(v,l,h)=>Number.isInteger(v)&&v>=l&&v<=h
   if(!(p.a>=a*.75&&p.a<=a*1.25))return 'a'
-  if(!(integer(p.cut,8,160)&&integer(p.mesh,1,8)&&integer(p.bands,2,12)&&
+  if(!(Number.isFinite(p.cut)&&p.cut>=8&&p.cut<=160&&integer(p.mesh,1,8)&&integer(p.bands,2,12)&&
     integer(p.segments,2,16)&&integer(p.iterations,2,120)&&
     p.smear>=.005&&p.smear<=1&&p.mix>=.05&&p.mix<=.9&&
     [1e-3,1e-4,1e-5,1e-6].includes(p.tolerance)))return 'input'
   if(!validComposition(p))return 'input'
   if(p.spin&&!(Number.isFinite(p.moment)&&Math.abs(p.moment)<cell(p).ne))return 'moment'
   if(p.task==='volume'&&(!(p.range>=1&&p.range<=12)||![5,7,9].includes(p.points)))return 'range'
+  if(p.iterations<spinSeedSteps(p)+2)return 'iterations'
   const batch=series(p)
   let retained=0
   for(const v of batch){
-    const {mb,n,pw,nb}=plan(v)
+    const {mb,n,pw,nb,c}=plan(v)
+    if(v.spin&&Math.abs(v.moment)>=c.ne)return 'moment'
     if(n&&p.task==='alloy')retained+=8*gridCount(n)*(p.spin?2:1)/1e6
     if(!n||mb+retained>300)return 'memory'
     if(pw<nb*1.4)return 'basis'
@@ -60,7 +70,7 @@ export function edges(r){
 export function csv(kind,r,rows,sigma){
   const h=r.history
   switch(kind){
-    case 'scf':return [['iteration','E_eV','F_eV','abs_dF_eV','density_residual','mu_eV','moment_muB','occupied_residual_eV','last_occupation'],...h.map(t=>[t.it,t.energy,t.free,t.delta,t.residual,t.mu,t.moment,t.err,t.tail])]
+    case 'scf':return [['iteration','E_eV','F_eV','abs_dF_eV','density_residual','mu_eV','moment_muB','occupied_residual_eV','last_occupation','seed_mu_up_eV','seed_mu_down_eV'],...h.map(t=>[t.it,t.energy,t.free,t.delta,t.residual,t.mu,t.moment,t.err,t.tail,t.muUp,t.muDown])]
     case 'levels':return [['k1','k2','k3','spin','band','weight_incl_spin','E_eV','E_minus_mu_eV','occupation','residual_eV'],...r.levels.map(x=>[...x.k,r.p.spin?(x.s?'down':'up'):'both',x.band,x.w,x.e,x.e-r.step.mu,x.occ,x.err])]
     case 'band':return [['distance_2pi_over_a','label','k1','k2','k3','spin','band','E_minus_mu_eV'],...r.dispersion.flatMap(x=>x.energies.flatMap((es,s)=>es.map((e,i)=>[x.distance,x.label,...x.k,r.p.spin?(s?'down':'up'):'both',i+1,e-r.step.mu])))]
     case 'dos':return [r.p.spin?['E_minus_mu_eV','up_per_eV','down_per_eV']:['E_minus_mu_eV','DOS_per_eV'],...dos(r,sigma)]

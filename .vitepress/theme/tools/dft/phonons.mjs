@@ -56,6 +56,23 @@ export function frequencies(data,q,masses=data.mass,nac=true){
   }
   return spectrum(D,size).map(x=>Math.abs(x)<1e-10?0:Math.sign(x)*Math.sqrt(Math.abs(x))*data.factor)
 }
+// Cubic two-atom primitive cells. There is only one optical triplet.
+// Evaluate the physical LO limit even when the comparison plot disables NAC.
+export function dielectric(data,masses=data.mass){
+  const optical=frequencies(data,[0,0,0],masses,true).slice(3)
+  const [to,,lo]=optical,high=data.epsilon,volume=data.a**3/4
+  if(!(to>0&&high>=1))throw Error('unstable')
+  const ionic=data.charge.every(z=>z===0)?0:high*((lo/to)**2-1)
+  const epsilon=high+ionic,chi=epsilon-1,vacuum=8.8541878128e-12
+  // alpha is the dipole per primitive cell divided by the macroscopic field.
+  const alpha=vacuum*chi*volume*1e-30
+  const rows=Array.from({length:201},(_,i)=>{
+    const field=i-100,scale=vacuum*field*1e6
+    return {field,electronic:scale*(high-1),ionic:scale*ionic,total:scale*chi}
+  })
+  return {to,lo,high,ionic,epsilon,chi,volume,alpha,rows}
+}
+
 export function phonons(material,masses,nac,steps){
   const data=datasets[material]
   if(masses.length!==data.mass.length||!masses.every(x=>x>=1&&x<=300)||!Number.isInteger(steps)||steps<2||steps>100)throw RangeError()

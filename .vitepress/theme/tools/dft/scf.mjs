@@ -8,7 +8,7 @@ export function defaults(material='Si'){
   const [,a,cut,moment]=materials[material]
   const large=moment>=4,layered=material==='Fe3GeTe2'
   const pd=material==='PdCoO2',heuslerSweep=material==='Co2MnGeGa'
-  return {material,a,cut,...compositionDefaults(material),spin:!!moment,moment,xc:'PBE',mesh:pd||material==='C'?3:heuslerSweep?2:large?1:moment?3:4,shift:false,
+  return {material,a,cut,...compositionDefaults(material),...(heuslerSweep?{seedMoment:false}:{}),spin:!!moment,moment,xc:'PBE',mesh:pd||material==='C'?3:heuslerSweep?2:large?1:moment?3:4,shift:false,
     bands:layered?12:large?9:4,smear:pd||layered||material==='Cu' ? .12 : large ? .15 : moment ? .2 : .05,
     mix:pd ? .18 : large ? .28 : moment ? .35 : .5,iterations:heuslerSweep?90:pd||layered?80:moment?55:32,tolerance:1e-4,segments:4,task:'scf',range:5,points:5}
 }
@@ -83,6 +83,18 @@ export function occupations(levels,ne,smear){
   }
   return {mu,entropy,sum,moment,err,tail}
 }
+// Seed a magnetic solution, then release the population constraint completely.
+// The two Fermi levels during initialization are not a physical common mu.
+export function spinSeedSteps(p){
+  return p.material==='Co2MnGeGa'&&p.spin&&p.seedMoment&&p.moment!==0?8:0
+}
+function seededOccupations(levels,ne,smear,moment){
+  if(!Number.isFinite(moment)||Math.abs(moment)>=ne)throw Error('moment')
+  const up=occupations(levels.filter(x=>x.s===0),(ne+moment)/2,smear)
+  const down=occupations(levels.filter(x=>x.s===1),(ne-moment)/2,smear)
+  return {sum:up.sum+down.sum,entropy:up.entropy+down.entropy,mu:null,muUp:up.mu,muDown:down.mu,
+    moment:up.moment+down.moment,err:Math.max(up.err,down.err),tail:Math.max(up.tail,down.tail)}
+}
 export function calculate(wasm,p,emit=()=>{},fixed=null){
   if((!materials[p.material]&&!p.structure)||!['LDA','PBE'].includes(p.xc))throw Error('input')
   const {c,n,spin,ops,points,nb,pw,mb}=plan(p)
@@ -94,7 +106,7 @@ export function calculate(wasm,p,emit=()=>{},fixed=null){
   // A memory.grow detaches all previous typed-array views.
   const view=(ptr,len)=>new Float64Array(w.memory.buffer,ptr,len)
   function put(a){const ptr=w.buffer(a.length);view(ptr,a.length).set(a);return ptr}
-  const m=gridCount(n),total=c.ne*m/c.volume, mix=mixer(), sym=symmetrizer(n,ops)
+  const m=gridCount(n),total=c.ne*m/c.volume, sym=symmetrizer(n,ops)
   const {xyz,ionic,initial,ionIm,initIm}=fields(c,n)
   const input=w.buffer(m*spin),output=w.buffer(m*spin),stats=w.buffer(2),init=put(initial)
   const [nx,ny,nz]=dimensions(n)
@@ -108,7 +120,8 @@ export function calculate(wasm,p,emit=()=>{},fixed=null){
   if(fixed){
     if(fixed.density.length!==m*spin)throw Error('input')
     view(input,m*spin).set(fixed.density.map(x=>x*bohr**3))
-    return eigenvalues(fixed.route)
+    if(fixed.band&&(!Number.isInteger(p.segments)||p.segments<2||p.segments>16))throw Error('input')
+    return eigenvalues(fixed.band?path(c,p.segments):fixed.route)
   }
   const nuclei=ewald(c)
   function blocks({k,weight},bands=nb){
@@ -127,7 +140,7 @@ export function calculate(wasm,p,emit=()=>{},fixed=null){
     const result={pathError:0,dispersion:[]}
     if(fixed?.response)Object.assign(result,{levels:[],transitions:[],volume:c.volume*bohr**3})
     w.potential(+(p.xc==='PBE'),stats)
-    const cache=new Map(),local=fixed?null:projector(c,p.cut)
+    const cache=new Map(),local=fixed&&!fixed.band?null:projector(c,p.cut)
     for(const [j,x] of route.entries()){
       emit({stage:'band',index:j+1,count:route.length})
       const key=x.k.join(',')
@@ -157,7 +170,9 @@ export function calculate(wasm,p,emit=()=>{},fixed=null){
     return result
   }
   const start=w.mark(), jobs=points.flatMap(x=>blocks(x))
-  const history=[]
+  const history=[],seedSteps=spinSeedSteps(p)
+  if(p.iterations<seedSteps+2)throw Error('iterations')
+  let mix=mixer()
   let levels,step,converged=false
   for(let it=1;it<=p.iterations;it++){
     w.potential(+(p.xc==='PBE'),stats)
@@ -169,7 +184,9 @@ export function calculate(wasm,p,emit=()=>{},fixed=null){
       for(let i=0;i<nb;i++)levels.push({k:b.k,s:b.s,band:i+1,w:2*b.weight/spin,
         e:view(b.eig,nb)[i]*ha,err:view(b.err,nb)[i]*ha,last:i===nb-1})
     }
-    const o=occupations(levels,c.ne,p.smear)
+    const seeding=it<=seedSteps
+    if(seedSteps&&it===seedSteps+1)mix=mixer()
+    const o=seeding?seededOccupations(levels,c.ne,p.smear,p.moment):occupations(levels,c.ne,p.smear)
     view(output,m*spin).fill(0)
     jobs.forEach((b,j)=>{
       const f=view(b.occ,nb)
@@ -194,10 +211,11 @@ export function calculate(wasm,p,emit=()=>{},fixed=null){
     const energy=o.sum+(nuclei+hartree+exc-correction)*ha
     const free=energy+o.entropy, delta=step?Math.abs(free-step.free):null
     step={it,energy,free,delta,residual,mu:o.mu,moment:spin===2?o.moment:0,err:o.err,tail:o.tail}
+    if(seeding)Object.assign(step,{muUp:o.muUp,muDown:o.muDown})
     if(!Number.isFinite(free))throw Error('numeric')
     history.push(step)
     emit({stage:'iteration',step})
-    converged=it>=2&&residual<p.tolerance&&delta<p.tolerance*c.atoms.length&&o.err<Math.max(.0001,5*p.tolerance)&&o.tail<1e-4
+    converged=it>=seedSteps+2&&residual<p.tolerance&&delta<p.tolerance*c.atoms.length&&o.err<Math.max(.0001,5*p.tolerance)&&o.tail<1e-4
     if(converged)break
   }
   const density=view(output,spin*m).slice().map(x=>x/bohr**3)
@@ -223,7 +241,6 @@ export function calculate(wasm,p,emit=()=>{},fixed=null){
 }
 export function series(p){
   if(p.task==='alloy')return compositions(p)
-  if(p.task==='compare')return ['LDA','PBE'].map(xc=>({...p,xc}))
   if(p.task==='volume')return Array.from({length:p.points},(_,i)=>({...p,a:p.a*(1+p.range/100*(2*i/(p.points-1)-1))}))
   return [p]
 }

@@ -1,6 +1,6 @@
 <script setup>
 import {computed,ref,shallowRef,onBeforeUnmount,onMounted} from 'vue'
-import {datasets,units} from './phonons.mjs'
+import {datasets,units,dielectric} from './phonons.mjs'
 import {R,thermalAt,phononDOS} from './thermal.mjs'
 import Results from './Results.vue'
 import Plot from './Plot.vue'
@@ -23,7 +23,14 @@ const thermalUnits={cv:'J/(mol K)',s:'J/(mol K)',f:'kJ/mol',u:'kJ/mol',zpe:'kJ/m
 const names={cv:'Cᵥ',f:'Fᵥᵢᵦ',s:'Sᵥᵢᵦ',u:'Uᵥᵢᵦ',zpe:'ZPE'}
 const dos=computed(()=>phononDOS(result.value.modes,width.value,units[unit.value]))
 const densityGraph=computed(()=>({tracks:[{points:dos.value,color:'#159985'}],xlabel:'ν ('+unit.value+')',ylabel:'DOS (1/'+unit.value+')'}))
+const field=ref(10),response=computed(()=>dielectric(data.value,mass.value))
+const components=[['total','P','#7850d4'],['electronic','Pₑ','#1682c4'],['ionic','Pᵢ','#d97723']]
 const graph=computed(()=>{
+  if(kind.value==='born')return {
+    xlabel:'E (MV/m)',ylabel:'P (mC/m²)',vertical:true,reference:0,
+    tracks:components.map(([id,name,color])=>({name,color,dashed:id==='electronic',
+      points:response.value.rows.map(x=>[x.field,1000*x[id]])}))
+  }
   if(kind.value==='phdos')return densityGraph.value
   if(kind.value!=='thermo')return null
   const q=quantity.value,d=divisor.value
@@ -32,6 +39,7 @@ const graph=computed(()=>{
   return {tracks,xlabel:'T (K)',ylabel:names[q]+' · '+thermalUnits[q]}
 })
 const title=computed(()=>{
+  if(kind.value==='born')return material.value+' · P = ε₀ χ E · χ = '+response.value.chi.toFixed(4)
   const label=kind.value==='phdos'?'Phonon DOS':kind.value==='thermo'?names[quantity.value]+' · '+basis.value:(props.en?'Phonons':'フォノン分散')
   return material.value+' · '+label
 })
@@ -41,7 +49,7 @@ function stop(){
 }
 function clear(){stop();result.value=null;error.value=''}
 function restore(){
-  mass.value=[...data.value.mass];nac.value=true;clear()
+  mass.value=[...data.value.mass];nac.value=true;field.value=10;clear()
 }
 function reset(){
   material.value='Si';steps.value=32;unit.value='THz';n.value=16
@@ -87,6 +95,12 @@ function saveThermal(density){
   }
   saveRows('thermodynamics',[[...head,'molar_basis','T_K','ZPE_kJ_mol','F_kJ_mol','U_kJ_mol','S_J_mol_K','Cv_J_mol_K'],
     ...result.value.rows.map(row=>[...params,basis.value,row.T,...['zpe','f','u','s','cv'].map(k=>row[k]/divisor.value)])])
+}
+function saveDielectric(){
+  const d=response.value
+  const head=['material','volume_A3','atom1','Z1_e','atom2','Z2_e','m1_u','m2_u','TO_THz','LO_THz','epsilon_inf','ionic_delta_epsilon','epsilon_static','chi','alpha_cell_C_m2_V','E_MV_m','P_e_C_m2','P_ion_C_m2','P_total_C_m2']
+  const prefix=[material.value,d.volume,...data.value.symbols.flatMap((s,i)=>[s,data.value.charge[i]]),...mass.value,d.to,d.lo,d.high,d.ionic,d.epsilon,d.chi,d.alpha]
+  saveRows('dielectric',[head,...d.rows.map(x=>[...prefix,x.field,x.electronic,x.ionic,x.total])])
 }
 function csv(){
   const {p,dispersion}=result.value
@@ -137,6 +151,7 @@ defineExpose({reset})
       <button class="action" :aria-pressed="kind==='phonon'" @click="kind='phonon'">フォノン分散</button>
       <button class="action" :aria-pressed="kind==='phdos'" @click="kind='phdos'">フォノンDOS</button>
       <button class="action" :aria-pressed="kind==='thermo'" @click="kind='thermo'">熱力学物性</button>
+      <button class="action" :aria-pressed="kind==='born'" @click="kind='born'">分極・誘電率</button>
       <button class="action" :aria-pressed="kind==='structure'" @click="kind='structure'">原子構造</button>
     </div></template>
     <div v-if="kind==='phdos'||kind==='phonon'" class="choices">
@@ -156,8 +171,28 @@ defineExpose({reset})
       <p class="hint" v-if="quantity==='cv'">橙の破線は高温極限です。</p>
       <p class="hint" v-else>F と U は零点振動エネルギーを含みます。</p>
     </div>
+    <template v-if="kind==='born'">
+      <p class="hint">収録した Born 有効電荷と高周波比誘電率から、静電場に対する線形応答を求めます。分散図の設定にかかわらず、LO 振動数には長距離補正を含めます。</p>
+      <div class="values">
+        <div v-for="(s,i) in data.symbols" :key="i"><b>Z* · {{s}} ({{i+1}})</b><strong>{{data.charge[i].toFixed(4)}}</strong><small>e</small></div>
+        <div v-for="k in ['to','lo']" :key="k"><b>Γ · {{k.toUpperCase()}}</b><strong>{{response[k].toFixed(3)}}</strong><small>THz</small></div>
+        <div v-for="[k,s] in [['high','ε∞'],['ionic','Δεᵢ'],['epsilon','εᵣ(0)'],['chi','χ']]" :key="k"><b>{{s}}</b><strong>{{response[k].toFixed(4)}}</strong></div>
+      </div>
+      <p>α = {{response.alpha.toExponential(4)}} C·m²/V <span>（基本胞あたり・巨視的電場基準）</span></p>
+      <p v-if="material==='Si'" class="hint">Si は Born 有効電荷がゼロです。格子の寄与がなく、全分極と電子分極が重なります。</p>
+    </template>
     <Plot v-if="kind!=='structure'" ref="figure" :kind="kind" :r="spectrum" :title="title" :graph="graph" :side="kind==='phonon'?densityGraph:null"/>
     <Structure v-else ref="figure" :p="result.p"/>
+    <template v-if="kind==='born'">
+      <label class="temperature">E = {{field}} MV/m<input type="range" v-model.number="field" min="-100" max="100"></label>
+      <div class="values">
+        <div v-for="[k,s,color] in components" :key="k">
+          <b :style="{color}">{{s}}</b>
+          <strong>{{(1000*response.rows[field+100][k]).toFixed(4)}}</strong><small>mC/m²</small>
+        </div>
+      </div>
+      <p class="hint">P は全分極、Pₑ は電子分極、Pᵢ はイオン分極です。χ は電気感受率、Δεᵢ は比誘電率の格子寄与です。</p>
+    </template>
     <template v-if="kind==='thermo'">
       <label class="temperature">T = {{temperature}} K<input type="range" v-model.number="temperature" :min="lo" :max="hi" step="1"></label>
       <div class="values">
@@ -179,6 +214,7 @@ defineExpose({reset})
     <template #save>
     <div class="choices">
       <button class="action" @click="figure.save()">表示図 PNG</button>
+      <button class="action" @click="saveDielectric">分極・誘電率 CSV</button>
       <button class="action" @click="csv">フォノン CSV</button>
       <button class="action" @click="saveThermal(true)">フォノンDOS CSV</button>
       <button class="action" @click="saveThermal(false)">熱物性 CSV</button>

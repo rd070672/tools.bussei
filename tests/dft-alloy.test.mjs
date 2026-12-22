@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {defaults,series} from '../.vitepress/theme/tools/dft/scf.mjs'
+import {readFileSync} from 'node:fs'
+import {calculate,defaults,series,spinSeedSteps} from '../.vitepress/theme/tools/dft/scf.mjs'
 import {cell,fields,basis} from '../.vitepress/theme/tools/dft/crystal.mjs'
 import {problem,csv} from '../.vitepress/theme/tools/dft/analysis.mjs'
 import {increments,alloys} from '../.vitepress/theme/tools/dft/composition.mjs'
@@ -8,8 +9,37 @@ import {summaries,overlayDOS,overlayCSV,propertyGraph,widths} from '../.vitepres
 
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,a+' != '+b)
 const p={...defaults('Co2MnGeGa'),task:'alloy'}
+test('Magnetic initialization sets separate populations only for the first eight steps',()=>{
+  const input={...p,spin:true,seedMoment:true,ga:50,iterations:10,mesh:1,cut:10,bands:4}
+  assert.equal(spinSeedSteps(p),0)
+  assert.equal(spinSeedSteps({...input,moment:0}),0)
+  assert.equal(spinSeedSteps({...input,spin:false}),0)
+  assert.equal(spinSeedSteps({...input,material:'FeCo'}),0)
+  assert.equal(problem({...input,iterations:9}),'iterations')
+  assert.equal(problem({...input,moment:52.25}),'moment')
+  assert.equal(problem(input),'')
+  const wasm=new WebAssembly.Module(readFileSync(new URL('../.vitepress/theme/tools/dft/pw.wasm',import.meta.url)))
+  const r=calculate(wasm,input)
+  assert.equal(r.history.length,10)
+  for(const t of r.history.slice(0,8)){
+    close(t.moment,input.moment)
+    assert.equal(t.mu,null)
+    assert.ok(Number.isFinite(t.muUp)&&Number.isFinite(t.muDown))
+  }
+  for(const t of r.history.slice(8)){
+    assert.ok(Number.isFinite(t.mu))
+    assert.equal(t.muUp,undefined)
+  }
+  assert.ok(Math.abs(r.step.moment-input.moment)>.01)
+  close(r.levels.reduce((n,x)=>n+x.occ*x.w,0),r.ne)
+  for(const x of r.levels)close(x.occ,1/(1+Math.exp((x.e-r.step.mu)/input.smear)))
+  const table=csv('scf',r)
+  assert.equal(table[8][5],null)
+  assert.equal(table[8][9],r.history[7].muUp)
+  assert.equal(table[9][5],r.history[8].mu)
+})
 test('Both alloy series include the end point and accept the four step sizes',()=>{
-  assert.deepEqual(increments,[1,5,10,20])
+  assert.deepEqual(increments,[1,5,10,20,50])
   for(const [material,{key,end,step}] of Object.entries(alloys)){
     const q={...defaults(material),task:'alloy'}
     for(const n of increments){
