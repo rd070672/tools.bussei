@@ -60,5 +60,7 @@ export function diffraction(model){
 export function candidate(frames,seed){
   const model=decoded(frames.at(-1))
   model.credit=(frames[0].base?'Chemeleon-DNG CSP Alex-MP-20 steps '+frames.at(-1).step:'Chemeleon2 MP-20 v1 DDIM50')+' seed '+seed+' | unrelaxed'
-  return {model,seed,frames,stats:metrics(model)}
+  const group=frames.at(-1).group
+  if(group)model.credit+=' | symmetry constrained SG '+group
+  return {model,seed,frames,stats:metrics(model),group}
 }

@@ -34,7 +34,7 @@ test('MP-20 browser denoiser and decoder agree with quantized PyTorch reference'
 })
 
 test('Every example is a periodic cell and survives both file formats',()=>{
-  assert.equal(Object.keys(examples).length,21)
+  assert.deepEqual(Object.keys(examples),['TiO2','FePt'])
   for(const rows of Object.values(examples)){
     assert.equal(rows.length,2)
     assert.equal(formula(build(rows[0])),formula(build(rows[1])))
@@ -50,22 +50,22 @@ test('Every example is a periodic cell and survives both file formats',()=>{
     }
   }
 })
-test('Fe3GeTe2 candidates and ideal reference differ in XRD and reach DFT and MD intact',()=>{
-  const cells=examples.Fe3GeTe2.map(build)
-  const ideal=reference('Fe3GeTe2')
-  assert.equal(ideal.atoms.length,12)
-  assert.deepEqual([...cells,ideal].map(s=>+diffraction(s).max.toFixed(2)),[33.44,31.38,30.48])
+test('TiO2 candidates and ideal reference differ in XRD and reach DFT and MD intact',()=>{
+  const cells=examples.TiO2.map(build)
+  const ideal=reference('TiO2')
+  assert.equal(ideal.atoms.length,6)
+  assert.deepEqual([...cells,ideal].map(s=>+diffraction(s).max.toFixed(2)),[18.22,27.32,27.46])
   for(const s of cells){
     const file=exportPOSCAR(s)
     const input=fromText(file,false)
-    assert.equal(input.structure.sites.length,12)
+    assert.equal(input.structure.sites.length,6)
     const md=viewerInput(file)
-    assert.equal(md.frames[0].atoms.length,12)
+    assert.equal(md.frames[0].atoms.length,6)
     assert.deepEqual(md.frames[0].atoms.map(a=>a.el),input.structure.sites.map(a=>a[0]))
   }
 })
 test('Transfer the chosen POSCAR only to the new tab, including /crystal/ trailing slash',()=>{
-  const text=exportPOSCAR(build(examples.Fe3GeTe2[1]))
+  const text=exportPOSCAR(build(examples.FePt[1]))
   try{
     for(const target of Object.keys(destinations)){
       let url

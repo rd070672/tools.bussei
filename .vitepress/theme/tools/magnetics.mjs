@@ -46,9 +46,36 @@ export function factors(shape,lengths){
  return out
 }
 
-export const standard={shape:'ellipse',lx:96,ly:64,t:4,n:32,ms:800,A:13,K:0,axis:'x',hx:0,hy:2000,hz:0,alpha:0.25,start:'random',seed:42,steps:600,dt:.025}
+// Ms in kA/m, A in pJ/m, K in kJ/m³ and B1, B2 in MJ/m³.
+// Interfacial coefficients depend on the stack and are separate model inputs.
+export const materials={
+ Py:{ms:800,A:13,K:0,anisotropy:'uniaxial',B1:0,B2:0},
+ Fe:{ms:1700,A:21,K:48,anisotropy:'cubic',B1:-3.43,B2:7.83},
+ Ni:{ms:490,A:9,K:-5.7,anisotropy:'cubic',B1:9.38,B2:10}
+}
+export const standard={
+ material:'Py',...materials.Py,exchange:true,demag:true,crystal:true,zeeman:true,
+ dmi:false,D:1,elastic:false,exx:.1,eyy:0,ezz:0,exy:0,eyz:0,ezx:0,
+ surface:false,Ks:.4,reverse:false,switchAt:30,
+ shape:'ellipse',lx:96,ly:64,t:4,n:32,axis:'x',hx:0,hy:2000,hz:0,alpha:0.25,start:'random',seed:42,steps:600,dt:.025}
+export const disk={...standard,ly:96,t:3,n:24,hy:0,hx:2000,reverse:true,switchAt:20,steps:4200,dt:.04}
+export const flipStep=p=>p.zeeman!==false&&p.reverse?
+ Math.min(p.steps-1,Math.max(1,Math.round(p.steps*p.switchAt/100))):null
+
 export function mesh(p){
- const bounds={lx:[5,1000],ly:[5,1000],t:[.5,30],ms:[50,2500],A:[.1,60],K:[0,2000],hx:[-2000,2000],hy:[-2000,2000],hz:[-2000,2000],alpha:[.001,1],n:[8,64],steps:[1,3000],dt:[.00001,1]}
+ const bounds={lx:[5,1000],ly:[5,1000],t:[.5,30],ms:[50,2500],alpha:[.001,1],n:[8,64],steps:[1,20000],dt:[.00001,1]}
+ if(p.exchange!==false)bounds.A=[.1,60]
+ if(p.crystal!==false)bounds.K=[-2000,2000]
+ if(p.zeeman!==false){
+  bounds.hx=bounds.hy=bounds.hz=[-2000,2000]
+  if(p.reverse){bounds.switchAt=[1,99];bounds.steps=[2,20000]}
+ }
+ if(p.dmi)bounds.D=[-20,20]
+ if(p.surface)bounds.Ks=[-10,10]
+ if(p.elastic){
+  bounds.B1=bounds.B2=[-100,100]
+  for(const k of ['exx','eyy','ezz','exy','eyz','ezx'])bounds[k]=[-5,5]
+ }
  for(const [k,[lo,hi]] of Object.entries(bounds)){
   if(!Number.isFinite(p[k])||p[k]<lo||p[k]>hi)throw Error(k+' は '+lo+' ～ '+hi+' の範囲で入力してください。')
  }
@@ -72,25 +99,33 @@ export function mesh(p){
   const z=p.start==='random'?2*rand()-1:p.start==='vortex'?exp(-(x*x+y*y)/(2*dx*dy)):0
   initial.push(Math.cos(angle)*sqrt(1-z*z),Math.sin(angle)*sqrt(1-z*z),z)
  }
- const Ms=p.ms*1e3,ell=sqrt(2*p.A*1e-12/(mu0*Ms**2))*1e9
- const ex=2*p.A*1e6/Ms,anis=2*p.K*1e3/Ms
- const field=[p.hx,p.hy,p.hz].map(v=>v/1000)
- const limit=.15/(.17608596*(4*ex*(1/dx**2+1/dy**2)+mu0*Ms+anis+hypot(...field)))
+ const Ms=p.ms*1e3,A=p.exchange===false?0:p.A
+ const ell=sqrt(2*A*1e-12/(mu0*Ms**2))*1e9
+ const ex=2*A*1e6/Ms,anis=p.crystal===false?0:2*p.K*1e3/Ms
+ const field=p.zeeman===false?[0,0,0]:[p.hx,p.hy,p.hz].map(v=>v/1000)
+ // Coefficients of B_eff = -(1/Ms) dF/dm. Strains are tensor components in %.
+ const dmi=p.dmi?p.D*1e6/Ms:0,surface=p.surface?2*p.Ks*1e6/(Ms*p.t):0
+ const strain=p.elastic?['exx','eyy','ezz','exy','eyz','ezx'].map((k,i)=>-2e4*(i<3?p.B1:p.B2)*p[k]/Ms):null
+ const extra=2*Math.abs(dmi)*(1/dx+1/dy)+Math.abs(surface)+(strain?strain.reduce((a,b)=>a+Math.abs(b),0):0)
+ const scale=4*ex*(1/dx**2+1/dy**2)+(p.demag===false?0:mu0*Ms)+Math.abs(anis)*(p.anisotropy==='cubic'?3:1)+hypot(...field)+extra
+ const limit=scale ? .15/(.17608596*scale):1
  if(limit<.00001)throw Error('セルが小さすぎます。試料寸法または分割数を見直してください。')
- return {cells,index,nx,ny,dx,dy,Ms,ell,ex,anis,field,limit,initial:Float64Array.from(initial)}
+ return {cells,index,nx,ny,dx,dy,Ms,ell,ex,anis,field,dmi,surface,strain,limit,initial:Float64Array.from(initial)}
 }
 export function solver(p,forceFFT=false){
- const {cells,index,nx,ny,dx,dy,Ms,ex,anis,field,limit,initial}=mesh(p)
+ const {cells,index,nx,ny,dx,dy,Ms,ex,anis,field,dmi,surface,strain,limit,initial}=mesh(p)
  if(p.dt>limit)throw Error('時間刻みを '+(Math.floor(limit*1e5)/1e5)+' ps 以下にしてください。')
  const n=cells.length,m=initial,axis='xyz'.indexOf(p.axis)
- const fast=p.n>32||forceFFT
+ const demag=p.demag!==false,cubic=p.anisotropy==='cubic',flip=flipStep(p)
+ if(flip!==null)field[0]*=-1
+ const fast=demag&&(p.n>32||forceFFT)
  const convolve=fast?demagFFT(nx,ny,cells,(x,y)=>tensor(dx,dy,p.t,x,y).map(v=>-mu0*Ms*v)):null
  // Store the translation-invariant tensor by signed displacement.
  // Start each row at its target offset and subtract the source offset.
  const width=2*nx-1,center=nx-1+width*(ny-1)
- const D=fast?null:new Float64Array(4*width*(2*ny-1))
- const offsets=fast?null:Int32Array.from(cells,({i,j})=>4*(i+j*width))
- if(!fast)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
+ const D=fast||!demag?null:new Float64Array(4*width*(2*ny-1))
+ const offsets=D===null?null:Int32Array.from(cells,({i,j})=>4*(i+j*width))
+ if(D)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
   const k=tensor(dx,dy,p.t,x,y).map(v=>-mu0*Ms*v)
   for(const u of [x,-x])for(const v of [y,-y]){
    const q=4*(center+u+v*width)
@@ -99,9 +134,10 @@ export function solver(p,forceFFT=false){
  }
  const adj=cells.map(({i,j})=>{
   const neighbors=[]
+  if(!ex&&!dmi)return neighbors
   for(const [x,y] of [[i-1,j],[i+1,j],[i,j-1],[i,j+1]]){
    const b=index.get(x+y*nx)
-   if(x>=0&&x<nx&&b!=null)neighbors.push([3*b,ex/(x===i?dy:dx)**2])
+   if(x>=0&&x<nx&&b!=null)neighbors.push([3*b,ex/(x===i?dy:dx)**2,(x-i)*dmi/dx,(y-j)*dmi/dy])
   }
   return neighbors
  })
@@ -113,20 +149,35 @@ export function solver(p,forceFFT=false){
   for(let a=0;a<n;a++){
    let X=0,Y=0,Z=0
    if(B){X=B[3*a];Y=B[3*a+1];Z=B[3*a+2]}
-   else for(let b=0,j=0,base=4*center+offsets[a];b<v.length;b+=3,j++){
+   else if(D)for(let b=0,j=0,base=4*center+offsets[a];b<v.length;b+=3,j++){
     const q=base-offsets[j]
     X+=D[q]*v[b]+D[q+3]*v[b+1]
     Y+=D[q+3]*v[b]+D[q+1]*v[b+1]
     Z+=D[q+2]*v[b+2]
    }
    const i=3*a,x=v[i],y=v[i+1],z=v[i+2]
-   for(const [b,w] of adj[a]){
+   for(const [b,w,ux,uy] of adj[a]){
     X+=w*(v[b]-x);Y+=w*(v[b+1]-y);Z+=w*(v[b+2]-z)
+    // Oriented bonds include edge torques without a fictitious outside spin.
+    if(dmi){X+=ux*v[b+2];Y+=uy*v[b+2];Z-=ux*v[b]+uy*v[b+1]}
    }
-   if(axis===0)X+=anis*x
-   if(axis===1)Y+=anis*y
-   if(axis===2)Z+=anis*z
-   E+=anis/2-(X*x+Y*y+Z*z)/2-field[0]*x-field[1]*y-field[2]*z
+   if(strain){
+    const [xx,yy,zz,xy,yz,zx]=strain
+    X+=xx*x+xy*y+zx*z;Y+=xy*x+yy*y+yz*z;Z+=zx*x+yz*y+zz*z
+   }
+   if(surface)Z+=surface*z
+   if(!cubic){
+    if(axis===0)X+=anis*x
+    if(axis===1)Y+=anis*y
+    if(axis===2)Z+=anis*z
+   }
+   // The half-dot-product rule applies to quadratic terms only.
+   E+=((cubic?0:anis)+surface)/2-(X*x+Y*y+Z*z)/2-field[0]*x-field[1]*y-field[2]*z
+   if(cubic&&anis){
+    const xx=x*x,yy=y*y,zz=z*z
+    E+=anis/2*(xx*yy+yy*zz+zz*xx)
+    X-=anis*x*(yy+zz);Y-=anis*y*(zz+xx);Z-=anis*z*(xx+yy)
+   }
    X+=field[0];Y+=field[1];Z+=field[2]
    const cx=y*Z-z*Y,cy=z*X-x*Z,cz=x*Y-y*X
    const h=-.17608596/(1+p.alpha**2)
@@ -147,12 +198,16 @@ export function solver(p,forceFFT=false){
  let step=0,E=rhs(m,k1)
  function tick(){
   advance(temp,k1,k1);rhs(temp,k2);advance(m,k1,k2)
-  E=rhs(m,k1);step++
+  // Both Heun stages use the old field through the switching interval.
+  step++
+  if(step===flip)field[0]*=-1
+  E=rhs(m,k1)
+  if(!Number.isFinite(E))throw Error('計算が不安定です。時間刻みを小さくしてください。')
  }
  function snapshot(){
   const avg=[0,0,0]
   for(let i=0;i<m.length;i++)avg[i%3]+=m[i]/n
-  return {step,time:step*p.dt,avg,E,m:m.slice()}
+  return {step,time:step*p.dt,avg,E,hx:field[0]*1000,m:m.slice()}
  }
  return {tick,snapshot}
 }

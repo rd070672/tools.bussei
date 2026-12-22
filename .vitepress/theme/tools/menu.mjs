@@ -53,7 +53,7 @@ export const groups = [
   {
     text: '材料シミュレーション',
     items: [
-      { text: '生成AIによる結晶構造探索', link: '/tools/crystal-ai', keywords: 'Chemeleon2 カメレオン 拡散モデル 結晶構造予測 CSP 生成AI VAE LDM Chemeleon-DNG 逆設計 物性 バンドギャップ 化学式', summary: '化学式や目標物性を指定して結晶構造を生成し、原子配列や粉末X線回折パターンを比較します。' },
+      { text: '生成AIによる結晶構造探索', link: '/tools/crystal-ai', keywords: 'Chemeleon2 カメレオン 拡散モデル 結晶構造予測 CSP 生成AI VAE LDM Chemeleon-DNG 逆設計 物性 バンドギャップ 化学式 空間群 ハイブリッド', summary: '空間群、化学式、目標物性から結晶構造を生成し、候補を保存して比較できます。' },
       { text: '第一原理計算（DFT）', link: '/tools/dft', keywords: 'DFT 密度汎関数理論 平面波 バンド構造 状態密度 電子密度 スピン 磁性 擬ポテンシャル GTH PBE LDA DOS SCF', summary: '結晶の電子状態を計算し、バンド構造、状態密度、磁気モーメントや格子定数を調べます。' },
       { text: '分子動力学（MD）シミュレーション', link: '/tools/md', keywords: 'MD 分子動力学 LAMMPS XYZ ポテンシャル 融解 凝固 拡散 アモルファス き裂進展 引張 圧縮 粒界 ナノ粒子 薄膜形成 摩擦 摩耗 NVE NVT NPT', summary: '原子間力から原子の運動を計算し、温度や圧力、構造の変化を調べます。' },
       { text: '原子構造・軌跡データ解析', link: '/tools/trajectory', keywords: 'MD 軌跡解析 GST225 LAMMPS XYZ CNA RDF MSD PTM CSP 結合角 配位多面体 リング 結晶核 ボロノイ 拡散係数 局所ひずみ 結晶粒 構造因子', summary: '記録済みの原子配置を再生し、局所構造や結晶粒、原子の移動を解析します。' },

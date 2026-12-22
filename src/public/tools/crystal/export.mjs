@@ -9,21 +9,37 @@ function rightHanded({ base, atoms }) {
 const number = x => x.toFixed(14).replace(/\.?0+$/, '') || '0'
 const triple = p => p.map(number).join(' ')
 
-export function exportCIF(model) {
+function operationXYZ(op) {
+  return [0,1,2].map(i=>{
+    const terms=['x','y','z'].map((v,j)=>['-'+v,'','+'+v][1+op[3*i+j]])
+    const t=op[9+i]
+    if(t){
+      const d=[12,6,4,3,2,1].find(k=>t%k===0)
+      terms.push('+'+t/d+'/'+12/d)
+    }
+    return terms.join('').replace(/^\+/,'')
+  }).join(',')
+}
+
+export function exportCIF(model,group) {
   const { base, atoms } = rightHanded(model)
   if (atoms.some(a => !symbols.includes(a.s)))
     throw Error('CIF の保存には元素記号が必要です。POSCAR に元素行を追加してから読み込んでください。')
+  // The optional constrained binary cell has one independent site per species.
+  const sg=group?.ops?group:null
+  const sites=sg?atoms.filter((a,i)=>atoms.findIndex(b=>b.s===a.s)===i):atoms
   const keys = ['length_a','length_b','length_c','angle_alpha','angle_beta','angle_gamma']
   return [
     'data_crystal',
     ...(model.credit?['# '+model.credit]:[]),
     ...parameters(base).map((v,i) => '_cell_' + keys[i] + ' ' + number(v)),
-    "_space_group_name_H-M_alt 'P 1'", '_space_group_IT_number 1',
-    'loop_', '_space_group_symop_operation_xyz', "'x,y,z'",
+    ...(sg?["_space_group_name_H-M_alt '"+sg.hm+"'",'_space_group_IT_number '+sg.n,"_space_group_name_Hall '"+sg.hall+"'"]:
+      ["_space_group_name_H-M_alt 'P 1'", '_space_group_IT_number 1']),
+    'loop_', '_space_group_symop_operation_xyz', ...(sg?sg.ops.map(op=>"'"+operationXYZ(op)+"'"):["'x,y,z'"]),
     'loop_', '_atom_site_label', '_atom_site_type_symbol',
     '_atom_site_fract_x', '_atom_site_fract_y', '_atom_site_fract_z',
     '_atom_site_occupancy',
-    ...atoms.map(({s,p,occ=1},i) => s + (i+1) + ' ' + s + ' ' + triple(p) + ' ' + number(occ)), ''
+    ...sites.map(({s,p,occ=1},i) => s + (i+1) + ' ' + s + ' ' + triple(p) + ' ' + number(occ)), ''
   ].join('\n')
 }
 

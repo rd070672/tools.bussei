@@ -207,11 +207,6 @@ const cna=computed(()=>{
  return commonNeighbors(frame.value.atoms,box.value,adj,rc,species,adaptive)
 })
 const detail=computed(()=>cna.value[f.value.index])
-function tePreset(){
- const v=f.value
- v.species='Te';v.cnaCut=5.2;v.adaptive=false;v.color='CNA'
- if(atom.value.el!=='Te')v.index=frame.value.atoms.findIndex(a=>a.el==='Te')
-}
 const poly=computed(()=>f.value.panel==='配位多面体'?hullFaces(shell(frame.value.atoms,box.value,f.value.index,stats.value.adj[f.value.index])):[])
 const bonds=computed(()=>angles(frame.value.atoms,box.value,stats.value.adj,f.value.left,f.value.center,f.value.right))
 const csps=computed(()=>stats.value.adj.map((ids,i)=>csp(shell(frame.value.atoms,box.value,i,ids),f.value.n)))
@@ -473,7 +468,6 @@ async function record(){
          <label>近傍の決め方<select v-model="f.adaptive"><option :value="false">固定距離</option><option :value="true">適応・12近傍</option></select></label>
         </div>
         <label v-if="!f.adaptive">CNA 専用距離 (Å)　空欄で近接距離を使用<input type="number" min="0" step="any" v-model.number="f.cnaCut" :placeholder="String(f.cut)"></label>
-        <button v-if="elements.includes('Te')" class="action" @click="tePreset">Te 副格子を 5.2 Å で判定</button>
         <p class="minor">CNA は共通近接原子の結合を調べます。FCC には近傍12個と、全12対で 421（共通原子4個・結合2本・最長鎖1本）が必要です。灰色の Other は未分類、濃い灰色の Excluded は対象外です。</p>
         <p v-if="f.adaptive" class="minor">近い順に12個を取り、平均距離の約1.207倍で近傍間を結びます。FCC・HCP・ICO に対応します。上の近接距離は配位数などに適用します。</p>
         <strong>{{atom.el}} #{{atom.key}}　{{detail.label}}</strong>
