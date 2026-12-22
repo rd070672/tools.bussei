@@ -120,11 +120,18 @@
 <option value="Cartesian">POSCAR（Cartesian）</option>
 </select>
 <button id="saveStructure">構造を保存</button>
-<button id="toDFT">この構造でDFT計算</button>
 <button id="png">PNG 保存</button>
 <button id="reset">構造と計算条件を戻す</button>
 </div>
 <p class="hint">CIF と Direct は分率座標、Cartesian は直交座標（Å）です。部分占有は CIF で保存できます。境界の複製、空孔の印、入力時の固定条件や速度は含みません。PNG は現在の視点の画像です。</p>
+<h3 data-en="Analyze this structure">この構造を使って解析</h3>
+<div class="toolbar">
+<button id="toTEM" data-en="TEM and electron diffraction">TEM・電子回折</button>
+<button id="toXRD">XRD</button>
+<button id="toDFT">DFT</button>
+<button id="toMD">MD</button>
+</div>
+<p class="hint" data-en="Open the displayed cell in a new tab. TEM and XRD preserve partial occupancy. MD runs dynamics on supported single-element orthogonal cells and analyzes coordinates for other cells.">表示セルの原子配置を新しいタブに渡します。部分占有は TEM・XRD に引き継げます。MD は対応する単元素の直交セルで運動を計算し、その他の構造は座標を解析します。</p>
 <p id="saveError" class="warning" role="alert" hidden></p>
 </section>
 </div>

@@ -27,7 +27,7 @@ function load(i){use(demo(i),examples[i][0],examples[i][1])}
 load(0)
 function inspect(data){
  stop()
- frames.value=data.frames;issue.value='';source.value='MD'
+ frames.value=data.frames;issue.value='';source.value=data.source||'MD'
  f.value={...f.value,cut:data.cut,t:data.frames.length-1,index:0,a:'',b:'',box:''}
 }
 defineExpose({inspect,reset:()=>load(0),stop})

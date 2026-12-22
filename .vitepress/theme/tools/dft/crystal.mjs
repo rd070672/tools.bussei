@@ -244,7 +244,7 @@ export function ewald({A,B,length,volume,atoms,ne}){
 export function gridSize({length,A},cut){
   // The largest reduced component of a product G-G' is bounded by 2|a_i| K / 2π.
   if(Array.isArray(A[0])){
-    const dims=A.map(a=>[8,12,16,18,24,32,36,48,54,64,72,96,108,128].find(n=>n>4*length*sqrt(norm2(a)*cut)/tau))
+    const dims=A.map(a=>[8,12,16,18,24,32,36,48,54,64,72,96,108,128,144,162,192,216,256].find(n=>n>4*length*sqrt(norm2(a)*cut)/tau))
     return dims.every(Boolean)?dims:undefined
   }
   return [8,12,16,24,32,36,48,64,72,96].find(n=>n>4*length*sqrt(norm2(A)*cut)/tau)

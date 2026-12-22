@@ -172,7 +172,7 @@ function sample(i){
 let original,pristine,current,listener,version=0,cellPending=false
 function suspendCell(error){
   cellPending=true
-  for(const id of ['png','saveStructure','toDFT','shuffle'])$(id).disabled=true
+  for(const id of ['png','saveStructure','toDFT','toTEM','toXRD','toMD','shuffle'])$(id).disabled=true
   listener?.(null)
   showError('cellError',error)
 }
@@ -228,7 +228,7 @@ function updateVacancies(reshuffle=false){
   }[mode]
   if(!active)$('seed').value=1
   const outputs=$('rates').querySelectorAll('output')
-  const save=['png','saveStructure','toDFT']
+  const save=['png','saveStructure','toDFT','toTEM','toXRD','toMD']
   let result
   try{
     let seed=$('seed').valueAsNumber
@@ -487,14 +487,18 @@ $('png').onclick=()=>{
   const link=document.createElement('a')
   link.href=$('view').toDataURL('image/png');link.download='crystal.png';link.click()
 }
-$('toDFT').onclick=()=>{
-  if(cellPending||!current)return
-  try{
-    if(current.atoms.length>16)throw Error('DFT の計算セルは16原子までです。原始胞や小さいセルを選んでください。')
-    const poscar=exportPOSCAR(current)
-    showError('saveError')
-    parent.postMessage({dftInput:poscar},new URL(document.baseURI).origin)
-  }catch(e){showError('saveError',e)}
+for(const target of ['tem','xrd','dft','md']){
+  $('to'+target.toUpperCase()).onclick=()=>{
+    if(cellPending||!current)return
+    try{
+      if(target==='dft'&&current.atoms.length>24)throw Error('DFT の計算セルは24原子までです。原始胞や小さいセルを選んでください。')
+      if(target==='md'&&current.atoms.length>2000)throw Error('MD の構造解析は2000原子までです。')
+      const structure=['tem','xrd'].includes(target)?exportCIF(current):exportPOSCAR(current)
+      if(structure.length>1000000)throw Error('構造ファイルは 1 MB までです。')
+      showError('saveError')
+      parent.postMessage({structure,target},new URL(document.baseURI).origin)
+    }catch(e){showError('saveError',e)}
+  }
 }
 $('saveStructure').onclick=()=>{
   const format=$('outputFormat').value
@@ -511,7 +515,12 @@ $('saveStructure').onclick=()=>{
 sample(0)
 window.addEventListener('message',event=>{
   if(event.source!==parent)return
-  if(event.data?.dftError)showError('saveError',new Error('DFT 画面を開けません。POSCAR を保存して DFT 画面で読み込んでください。'))
+  if(event.data?.transferError)showError('saveError',new Error('新しいタブを開けません。ポップアップの許可を確認してください。'))
+  if(typeof event.data?.structure==='string'){
+    try{load(parse(event.data.structure))}
+    catch(e){showError('issue',new Error('構造を読み込めません。'+e.message))}
+    return
+  }
   if(typeof event.data?.jid!=='string')return
   const index=samples.findIndex(row=>row[5]?.jid===event.data.jid)
   if(index<0)showError('issue',new Error('指定の JARVIS ID は未収録です。'))

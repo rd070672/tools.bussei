@@ -198,13 +198,14 @@ function construct(){
     showModel()
     write('summary','接合セル '+combined.atoms.length+' 原子　／　基板厚 '+fmt(slabS,2)+' Å　／　膜厚 '+fmt(slabF,2)+' Å　／　界面の最近接 '+pair+' '+fmt(min,2)+' Å')
     $('modelError').hidden=true
-    for(const id of ['cif','poscar'])$(id).disabled=false
+    for(const id of ['cif','poscar','toDFT'])$(id).disabled=false
+    $('transferError').hidden=true
     $('view').style.visibility='visible'
   }catch(e){
     model=null
     $('modelError').hidden=false
     write('modelError',e.message)
-    for(const id of ['cif','poscar'])$(id).disabled=true
+    for(const id of ['cif','poscar','toDFT'])$(id).disabled=true
     for(const id of ['summary','viewInfo','legend']) write(id,'')
     $('view').style.visibility='hidden'
   }
@@ -279,6 +280,22 @@ for(const [id,format] of [['cif',exportCIF],['poscar',exportPOSCAR]])$(id).oncli
   link.download=id==='cif'?which+'.cif':which==='combined'?'POSCAR':'POSCAR_'+which
   try{link.click()}finally{setTimeout(()=>URL.revokeObjectURL(link.href),1500)}
 }
+function transferError(message){
+  write('transferError',message)
+  $('transferError').hidden=false
+}
+$('which').onchange=()=>{$('transferError').hidden=true}
+$('toDFT').onclick=()=>{
+  if(!model)return
+  const cell=model[$('which').value]
+  if(cell.atoms.length>24||cell.base.some(v=>Math.hypot(...v)>36))
+    return transferError('原子数または格子長が上限を超えています。積層周期数や面積倍率を見直してください。')
+  $('transferError').hidden=true
+  parent.postMessage({target:'dft',structure:exportPOSCAR(cell)},new URL(document.baseURI).origin)
+}
+window.addEventListener('message',e=>{
+  if(e.source===parent&&e.data?.transferError)transferError('新しいタブを開けません。ポップアップの許可を確認してください。')
+})
 new ResizeObserver(draw).observe($('grid'))
 window.addEventListener('palette',()=>{draw();viewer.redraw()})
 reset()

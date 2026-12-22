@@ -1,5 +1,5 @@
 <script setup>
-import {computed,ref,shallowRef,watch,onMounted,onBeforeUnmount,nextTick} from 'vue'
+import {computed,ref,markRaw,shallowRef,watch,onMounted,onBeforeUnmount,nextTick} from 'vue'
 import ToolGuide from '../ToolGuide.vue'
 import ToolFooter from '../ToolFooter.vue'
 import Trajectory from '../Trajectory.vue'
@@ -15,7 +15,8 @@ import {csv} from '../analysis.mjs'
 
 const p=ref(defaults()),keys=Object.keys(modes),active=ref('motion')
 const analysis=computed(()=>active.value==='analysis'),bulk=computed(()=>isBulk(p.value.mode))
-const fields=computed(()=>controls(p.value)),mat=computed(()=>materials[p.value.material])
+const incoming=ref('')
+const fields=computed(()=>controls(p.value).filter(k=>!p.value.viewerCell||!['dim','structure','count','spacing'].includes(k))),mat=computed(()=>materials[p.value.material])
 const countMin=computed(()=>minimumCount(p.value))
 const targetNames={NVE:'NVE',NVT:'NVT · Langevin',NPT:'NPT · Langevin + MC'}
 const hints={
@@ -68,7 +69,7 @@ function preview(){
 watch(p,preview,{deep:true,immediate:true})
 function change(key){
  if(key===active.value)return
- stop();active.value=key
+ stop();incoming.value='';active.value=key
  if(key!=='analysis'&&p.value.mode!==key){p.value=defaults(key);reference.value=null}
  if(typeof window!=='undefined'&&urlMode()!==key){
   const url=new URL(location.href)
@@ -77,7 +78,26 @@ function change(key){
   window.history.replaceState(window.history.state,'',url)
  }
 }
-onMounted(()=>{
+onMounted(async()=>{
+ if(new URL(location.href).searchParams.get('from')==='crystal'){
+  try{
+   const text=sessionStorage.getItem('bussei:md:input')
+   sessionStorage.removeItem('bussei:md:input')
+   if(!text)throw Error()
+   const {viewerInput}=await import('./viewer.mjs')
+   const data=viewerInput(text)
+   if(data.motion){
+    markRaw(data.motion.viewerCell)
+    p.value=data.motion
+   }else{
+    change('analysis')
+    await nextTick()
+    viewer.value.inspect(data)
+    incoming.value=data.frames[0].L?'static':'open'
+   }
+  }catch{incoming.value='error'}
+  return
+ }
  const key=urlMode()
  if(key==='analysis'||Object.hasOwn(modes,key))change(key)
  else if(key==='melt'||key==='glass'){
@@ -88,6 +108,7 @@ onMounted(()=>{
 })
 onBeforeUnmount(stop)
 function reset(){
+ incoming.value=''
  if(analysis.value)viewer.value?.reset()
  else {p.value=defaults(active.value);reference.value=null}
 }
@@ -144,6 +165,10 @@ function save(kind){
     <button :aria-pressed="!analysis" @click="change(p.mode)">MDシミュレーション</button>
     <button :aria-pressed="analysis" @click="change('analysis')">軌跡ファイル解析</button>
    </div>
+   <p v-if="incoming==='error'" role="alert">構造を読み込めませんでした。結晶構造ビューアからもう一度送ってください。</p>
+   <p v-else-if="incoming&&analysis" class="intro">結晶構造ビューアの1フレームを解析します。運動の計算は Cu・Ni・Ar・Kr の単元素直交セルで、周期複製後1600原子までです。
+    <span v-if="incoming==='open'">斜交セルは周期境界を使わずに解析します。</span>
+   </p>
    <div data-conditions data-settings-version="2">
     <select class="hidden" tabindex="-1" aria-hidden="true" aria-label="現象" :value="active" @change="change($event.target.value)">
      <option v-for="(item,k) in modes" :value="k" :key="k">{{item[0]}}</option>
@@ -157,6 +182,7 @@ function save(kind){
       <section class="editor">
        <div class="bar"><h2>{{modes[p.mode][0]}}</h2><button class="link" @click="reset">初期値に戻す</button></div>
        <p class="intro">{{hints[p.mode]}}</p>
+       <p v-if="p.viewerCell" class="intro">結晶構造ビューアの配置を周期複製しました。材料系の変更や初期化で通常の格子に戻ります。<br>{{p.viewerCell.repeats.join(' × ')}} · {{p.count}} atoms</p>
        <div class="fields">
         <label class="wide">材料系
          <select name="material" :value="p.material" @change="p=defaults(p.mode,$event.target.value)">

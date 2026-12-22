@@ -19,26 +19,38 @@ const loaded = ref(false)
 function startFrame(){
   setTheme()
   if(generation.value||!['/tools/crystal/','/tools/tem','/tools/xrd'].includes(frontmatter.value.toolPath))return
-  const jid=new URLSearchParams(location.search).get('jid')
+  const params=new URLSearchParams(location.search)
+  const target=frontmatter.value.toolPath.split('/')[2]
+  if(params.get('from')==='crystal'&&['tem','xrd'].includes(target)){
+    const key='bussei:'+target+':input'
+    const structure=sessionStorage.getItem(key)
+    sessionStorage.removeItem(key)
+    panel.value.contentWindow.postMessage({structure:structure||''},'*')
+    return
+  }
+  const jid=params.get('jid')
   if(/^JVASP-\d+$/.test(jid))panel.value?.contentWindow?.postMessage({jid},'*')
 }
 function setTheme() {
-  panel.value?.contentWindow?.postMessage({ dark: isDark.value }, '*')
+  panel.value?.contentWindow?.postMessage({ dark: isDark.value, english: document.documentElement.lang==='en' }, '*')
 }
 function fit(event) {
   if (event.source !== panel.value?.contentWindow) return
   if (event.data?.parametersChanged) panel.value.dispatchEvent(new Event('parameter-change', {bubbles:true}))
-  if(typeof event.data?.dftInput==='string'&&event.data.dftInput.length<=1e6){
-    // Keep coordinates in the destination tab only, never in a URL.
+  if(typeof event.data?.structure==='string'){
+    const {target,structure}=event.data
+    const source=frontmatter.value.toolPath==='/tools/interface'?'interface':'crystal'
+    if(!['tem','xrd','dft','md'].includes(target)||(source==='interface'&&target!=='dft'))return
+    // Same-origin storage belongs to the destination tab only.
     const next=window.open('about:blank','_blank')
     try{
-      if(!next)throw Error()
+      if(!next||structure.length>1000000)throw Error()
       next.opener=null
-      next.sessionStorage.setItem('bussei:dft:input',event.data.dftInput)
-      next.location.replace((document.documentElement.lang==='en'?'/en':'')+'/tools/dft?from=crystal')
+      next.sessionStorage.setItem('bussei:'+target+':input',structure)
+      next.location.replace((document.documentElement.lang==='en'?'/en':'')+'/tools/'+target+'?from='+source)
     }catch{
       next?.close()
-      panel.value.contentWindow.postMessage({dftError:true},'*')
+      panel.value.contentWindow.postMessage({transferError:true},'*')
     }
     return
   }

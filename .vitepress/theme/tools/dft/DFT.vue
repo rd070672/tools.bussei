@@ -35,7 +35,7 @@ function jumpToSection(event){
 }
 const reading=ref(false),fileError=ref(''),reduce=ref(true),filename=ref('')
 const importErrors={
-  size:'1 MB 以下、展開後256原子以内、計算セル16原子以内の構造を選択してください。',
+  size:'1 MB 以下、展開後256原子以内、計算セル24原子以内の構造を選択してください。',
   format:'構造を読み込めません。CIF の空間群・分率座標または POSCAR の元素行・座標を確認してください。',
   element:'擬ポテンシャル未対応の元素',
   occupancy:'部分占有には対応していません。全占有の規則構造を用意してください。',
@@ -201,13 +201,13 @@ onMounted(async()=>{
   }))
   window.addEventListener('pagehide',stop)
   if(new URLSearchParams(location.search).get('mode')==='hall')taskChanged('hall')
-  else if(new URLSearchParams(location.search).get('from')==='crystal'){
+  else if(['crystal','interface'].includes(new URLSearchParams(location.search).get('from'))){
     try{
       const input=sessionStorage.getItem('bussei:dft:input')
       if(!input)throw Error()
       sessionStorage.removeItem('bussei:dft:input')
       reduce.value=false
-      await importStructure(new File([input],'POSCAR · Viewer'))
+      await importStructure(new File([input],location.search.includes('from=interface')?'POSCAR · Interface':'POSCAR · Viewer'))
     }catch{fileError.value=importErrors.format}
   }
 })
@@ -235,7 +235,7 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
           <summary>CIF / POSCAR</summary>
           <label><input type="checkbox" v-model="reduce" @change.stop @input.stop> 読込時に原始胞へ変換</label>
           <input type="file" aria-label="CIF / POSCAR" @input.stop @change.stop="readFile">
-          <p class="hint">全占有の結晶を16原子まで計算できます。ファイルは端末内で処理します。</p>
+          <p class="hint">全占有の結晶を24原子まで計算できます。ファイルは端末内で処理します。</p>
           <p class="hint">{{elements.join(' · ')}}</p>
           <p v-if="fileError" class="problem" role="alert">{{fileError}} <button class="action" @click="fileError=''">前の構造に戻す</button></p>
         </details>

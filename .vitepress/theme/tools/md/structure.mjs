@@ -106,7 +106,13 @@ export function structure(p,random){
  const add=(r,g=0)=>{atoms.push(r);groups.push(g)}
  // 1 = fixed, 2 = driven, 3 = incident. Free specimens use spacing units
  // until the final bounding box is known.
- if(periodic){
+ if(p.viewerCell){
+  const {sites,L:box}=p.viewerCell
+  if(mode!=='motion'||dim!==3||sites.length!==count||
+     box.some(x=>x<=2*Math.max(...pairParameters(p).map(a=>a.cut))))throw Error('周期境界にはセルの各辺をカットオフの2倍より長くしてください。')
+  L=[...box]
+  for(const r of sites)add([...r])
+ }else if(periodic){
   const grid=periodicGrid(p,spacing)
   L=grid.L
   vacancies=grid.sites.length-count

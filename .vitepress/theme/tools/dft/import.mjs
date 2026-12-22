@@ -12,9 +12,9 @@ export function fromText(text,reduce=true){
   if(missing.length)throw Error('element:'+missing.join(', '))
   if(raw.atoms.length>256)throw Error('size')
   const {base,atoms}=reduce?primitive(raw):raw
-  if(atoms.length>16)throw Error('size')
+  if(atoms.length>24)throw Error('size')
   const a=norm(base[0]),dual=reciprocal(base)
-  if(base.some((v,i)=>norm(v)>24||norm(dual[i])>1||norm(v)*norm(dual[i])>2.5)
+  if(base.some((v,i)=>norm(v)>36||norm(dual[i])>1||norm(v)*norm(dual[i])>2.5)
     ||Math.abs(det(base))<atoms.length)throw Error('shape')
   for(let i=0;i<atoms.length;i++)for(let j=0;j<i;j++){
     const d=atoms[i].p.map((v,k)=>v-atoms[j].p[k])

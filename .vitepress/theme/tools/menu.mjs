@@ -35,7 +35,7 @@ export const groups = [
   {
     text: '薄膜・界面',
     items: [
-      { text: '基板と薄膜の格子不整合の計算', link: '/tools/interface', keywords: '結晶界面設計 格子不整合', summary: '基板と薄膜の格子ミスマッチを調べ、選んだ結晶面を接合した界面モデルを作成します。' },
+      { text: '基板・薄膜の格子不整合', link: '/tools/interface', keywords: '結晶界面設計 格子不整合', summary: '基板と薄膜の格子ミスマッチを調べ、選んだ結晶面を接合した界面モデルを作成します。' },
       { text: '薄膜応力と基板の反り', link: '/tools/film-stress', keywords: '薄膜応力・反り計算', summary: '成膜前後の基板の反りから薄膜の面内応力を求め、熱処理による変化を見積もります。' },
       { text: '平均自由行程の計算', link: '/tools/mean-free-path', keywords: '平均自由行程計算 スパッタ MBE', summary: '固体中の電子の非弾性平均自由行程と、気体分子や成膜粒子の平均自由行程を見積もります。' }
     ]
@@ -53,15 +53,15 @@ export const groups = [
   {
     text: '材料シミュレーション',
     items: [
+      { text: '第一原理計算（DFT）', link: '/tools/dft', keywords: 'DFT 密度汎関数理論 平面波 バンド構造 状態密度 電子密度 スピン 磁性 擬ポテンシャル GTH PBE LDA DOS SCF', summary: '結晶の電子状態を計算し、バンド構造、状態密度、磁気モーメントや格子定数を調べます。' },
+      { text: '分子動力学（MD）シミュレーション', link: '/tools/md', keywords: 'MD 分子動力学 軌跡解析 LAMMPS XYZ CNA RDF MSD ボロノイ ポテンシャル 融解 凝固 拡散 アモルファス き裂進展 引張 圧縮 粒界 ナノ粒子 薄膜形成 摩擦 摩耗 NVE NVT NPT', summary: '原子間力から原子の運動を計算し、温度や圧力、構造の変化を調べます。XYZ・LAMMPS の軌跡も解析できます。' },
+      { text: 'モンテカルロシミュレーション', link: '/tools/monte-carlo', keywords: 'モンテカルロ Ising Potts スピン 規則化 結晶粒 拡散 KMC パーコレーション', summary: '磁気秩序、合金の原子配置、粒成長、拡散、粒子の連結性を確率モデルで比較します。' },
       { text: 'ナノ組織形成シミュレーション', link: '/tools/nano', keywords: '核生成 結晶成長 ナノ結晶 アモルファス 多結晶 ボロノイ Voronoi 粒径分布 粒界 金属ガラス', summary: 'アモルファス中の結晶成長とボロノイ多結晶を比較し、粒径分布と粒界の面積率を調べます。' },
       { text: 'マイクロ磁気シミュレーション', link: '/tools/micromagnetics', keywords: 'LLG 磁区 磁化過程 マイクロマグネティクス', summary: '薄膜の形状、寸法、材料定数、磁場を指定し、磁化分布の時間変化を計算します。' },
       { text: 'フェーズフィールドシミュレーション', link: '/tools/phase-field', keywords: 'フェーズフィールド 二元合金 デンドライト 凝固 樹枝状晶 Allen-Cahn Cahn-Hilliard Ni-Cu Si-As 熱拡散 粒成長 再結晶 スピノーダル分解 析出 粗大化 マルテンサイト 規則 不規則 き裂 腐食 弾性エネルギー', summary: '凝固・粒成長・相分離・再結晶など9種類の現象を計算し、二次元の分布と時系列で比較できます。' },
-      { text: '分子動力学（MD）シミュレーション', link: '/tools/md', keywords: 'MD 分子動力学 軌跡解析 LAMMPS XYZ CNA RDF MSD ボロノイ ポテンシャル 融解 凝固 拡散 アモルファス き裂進展 引張 圧縮 粒界 ナノ粒子 薄膜形成 摩擦 摩耗 NVE NVT NPT', summary: '原子間力から原子の運動を計算し、温度や圧力、構造の変化を調べます。XYZ・LAMMPS の軌跡も解析できます。' },
-      { text: '第一原理計算（DFT）', link: '/tools/dft', keywords: 'DFT 密度汎関数理論 平面波 バンド構造 状態密度 電子密度 スピン 磁性 擬ポテンシャル GTH PBE LDA DOS SCF', summary: '結晶の電子状態を計算し、バンド構造、状態密度、磁気モーメントや格子定数を調べます。' },
       { text: 'FDTDシミュレーション', link: '/tools/fdtd', keywords: '電磁波 光学 反射 屈折 スリット 多層膜 電波吸収 導波路 共振器 フォトニック結晶 FDTD', summary: '電磁波の伝搬を可視化し、多層膜の反射率・透過率・吸収率や共振特性を調べます。' },
-      { text: '電磁界シミュレーション', link: '/tools/electromagnetics', keywords: '静磁場 電磁誘導 磁束線 磁石 コイル 渦電流 静電場 電流分布 FEM', summary: '磁石やコイル、電極、導体の形状と物性を選び、磁束密度・電位・電流分布を調べます。' },
-      { text: 'モンテカルロシミュレーション', link: '/tools/monte-carlo', keywords: 'モンテカルロ Ising Potts スピン 規則化 結晶粒 拡散 KMC パーコレーション', summary: '磁気秩序、合金の原子配置、粒成長、拡散、粒子の連結性を確率モデルで比較します。' },
       { text: 'プラズマシミュレーション', link: '/tools/plasma', keywords: '荷電粒子 サイクロトロン ドリフト デバイ長 PIC プラズマ振動 シース イオン 衝突', summary: '荷電粒子の運動、電子の集団振動、電極シース、基板へのイオン入射を計算します。' },
+      { text: '電磁界シミュレーション', link: '/tools/electromagnetics', keywords: '静磁場 電磁誘導 磁束線 磁石 コイル 渦電流 静電場 電流分布 FEM', summary: '磁石やコイル、電極、導体の形状と物性を選び、磁束密度・電位・電流分布を調べます。' },
     ]
   }
 ].map(({ text, items }) => ({

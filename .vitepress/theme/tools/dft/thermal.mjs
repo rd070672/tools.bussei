@@ -18,18 +18,22 @@ function firstZone(k,B){
   return q
 }
 export function phononMesh(material,mass,nac,n){
-  const data=datasets[material],c=lattice(material)
-  if(!data||!Number.isInteger(n)||n<2||n>48||mass.length!==2||!mass.every(x=>x>=1&&x<=300))throw RangeError()
-  const ops=symmetry({...c,atoms:c.sites.map(([symbol,p])=>({symbol,p}))})
+  const data=datasets[material],c=lattice(material,data?.structure)
+  if(!data||!Number.isInteger(n)||n<2||n>(data?.structure?12:48)||mass.length!==data.mass.length||!mass.every(x=>x>=1&&x<=300))throw RangeError()
+  // In Pca21 the two mirror planes plus time reversal generate all sign flips.
+  // For the relaxed vacancy cell only use time reversal.
+  const ops=data.structure?(data.born?[0,1,2,3,4,5,6,7]:[0,7]).map(mask=>({
+    rows:[],reciprocal:q=>q.map((x,i)=>mask&(1<<i)?-x:x)
+  })):symmetry({...c,atoms:c.sites.map(([symbol,p])=>({symbol,p}))})
   const points=mesh(n,ops),modes=[]
   for(const point of points){
-    const q=firstZone(point.k,c.B)
+    const q=data.structure?point.k:firstZone(point.k,c.B)
     const gamma=q.every(t=>t===0)
     // The uniform sum has no preferred approach direction at Γ.
     const fs=frequencies(data,q,mass,nac&&!gamma)
     fs.forEach((nu,j)=>{
       if(gamma&&j<3)return // translations of the entire crystal
-      if(!(nu>0))throw Error('unstable')
+      if(!Number.isFinite(nu))throw Error('unstable')
       modes.push({nu,w:point.weight})
     })
   }
@@ -61,7 +65,17 @@ export function thermalSeries(modes,lo,hi,step){
 }
 export function phononDOS(modes,width,scale=1){
   if(!(width>0&&scale>0))throw RangeError()
-  const end=Math.max(...modes.map(x=>x.nu))+6*width
+  const min=modes.reduce((v,x)=>Math.min(v,x.nu),0)
+  const end=modes.reduce((v,x)=>Math.max(v,x.nu),0)+6*width
+  // Keep imaginary modes on the negative axis without reflecting them.
+  if(min<0){
+    const start=min-6*width,dx=(end-start)/800,y=new Float64Array(801)
+    for(const {nu,w} of modes){
+      for(let i=Math.max(0,Math.floor((nu-6*width-start)/dx));i<=800&&start+i*dx<=nu+6*width;i++)
+        y[i]+=w*Math.exp(-.5*((start+i*dx-nu)/width)**2)
+    }
+    return Array.from(y,(v,i)=>[(start+i*dx)*scale,v/(Math.sqrt(2*Math.PI)*width*scale)])
+  }
   const n=Math.min(6000,Math.max(400,Math.ceil(6*end/width)))
   const y=new Float64Array(n+1)
   // Reflect each Gaussian at zero to retain the spectral weight on ν ≥ 0.
@@ -78,6 +92,7 @@ export function phononDOS(modes,width,scale=1){
 export function vibrations({material,mass,nac,steps,n,lo,hi,step}){
   const dispersion=phonons(material,mass,nac,steps)
   const sampled=phononMesh(material,mass,nac,n)
-  const rows=thermalSeries(sampled.modes,lo,hi,step)
-  return {dispersion,...sampled,rows,p:{material,a:datasets[material].a,xc:'PBEsol'}}
+  const softPath=dispersion.some(x=>x.frequencies.some(v=>v<0))
+  const rows=sampled.modes.some(x=>x.nu<=0)?null:thermalSeries(sampled.modes,lo,hi,step)
+  return {dispersion,softPath,...sampled,rows,p:{material,a:datasets[material].a,structure:datasets[material].structure,xc:material==='Ge2Sb2Te5'?'MACE-MP-0':'PBEsol'}}
 }

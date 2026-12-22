@@ -86,6 +86,9 @@
   <button id="cif">CIF 保存</button><button id="poscar">POSCAR 保存</button>
 </div>
 <p class="hint">「接合構造」は両側を含み、「基板のみ」「薄膜のみ」は相手側を取り除きます。3構造とも同じセルと面内ひずみで出力します。表面の再構成や原子位置の緩和を行う前の初期構造です。</p>
+<div class="toolbar save"><button id="toDFT" data-en="Open selected structure in DFT">選択した構造でDFT計算</button></div>
+<p class="hint" data-en="The DFT input retains the selected cell and supports up to 24 atoms and 36 Å per lattice vector. Reduce the repeat counts to speed up the calculation.">保存欄で選択した構造をそのまま渡します。24原子・格子長36 Å 以内が対象です。計算負荷が高い場合は積層周期数を減らしてください。</p>
+<p id="transferError" class="warning" role="alert" hidden></p>
 </section>
 <section class="panel">
 <div class="heading"><h2>界面を引き離す仕事と界面エネルギー</h2>

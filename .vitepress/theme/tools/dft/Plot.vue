@@ -71,7 +71,7 @@ function draw(){
   }else if(kind==='phonon'){
     const path=r.dispersion
     xticks=path.filter(x=>x.label).map(x=>[x.distance,x.label])
-    for(let i=0;i<6;i++)tracks.push({s:i<3?0:1,points:path.map(x=>[x.distance,x.frequencies[i]*r.scale])})
+    for(let i=0;i<path[0].frequencies.length;i++)tracks.push({s:i<3?0:1,points:path.map(x=>[x.distance,x.frequencies[i]*r.scale])})
     reference=0;ylabel='ν ('+r.unit+')'
   }else if(kind==='band'){
     const path=r.dispersion
@@ -289,7 +289,7 @@ function save(){
   image.toBlob(blob=>{
     if(!blob)return
     const a=document.createElement('a')
-    a.href=URL.createObjectURL(blob);a.download='dft-'+props.r.p.material+'-'+(props.kind==='phonon'?'PBEsol':props.r.p.xc)+'-'+props.kind+'.png'
+    a.href=URL.createObjectURL(blob);a.download='dft-'+props.r.p.material+'-'+props.r.p.xc+'-'+props.kind+'.png'
     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
   })
 }

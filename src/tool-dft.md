@@ -254,7 +254,7 @@ $$
 
 ## 力定数から求めるフォノン分散
 
-原子の微小変位に対する力の変化を力定数 $\Phi$ で表します。質量 $M$ で規格化し、格子並進に対してフーリエ変換した動力学行列の固有値から振動数を求めます。基本胞の原子数が2個なので、音響分枝と光学分枝がそれぞれ3本あります。
+原子の微小変位に対する力の変化を力定数 $\Phi$ で表します。質量 $M$ で規格化し、格子並進に対してフーリエ変換した動力学行列の固有値から振動数を求めます。基本胞に $N$ 個の原子があれば、分枝は合計 $3N$ 本です。Si と MgO では6本、HfO₂ では36本、Ge₂Sb₂Te₅ では27本です。
 
 $$
 D_{i\alpha,j\beta}(\mathbf q)=\frac{\sum_{\mathbf R}\Phi_{i\alpha,j\beta}(\mathbf R)
@@ -268,6 +268,10 @@ $$
 Si で両原子の質量を同じ倍率で増やすと、振動数は倍率の平方根に反比例します。MgO では、長距離の電場による補正を切り替え、Γ 点で縦光学モードと横光学モードの振動数を比較してください。補正にはボルン有効電荷と高周波誘電率を用います。
 
 参照データは Atsushi Togo の [PhononDB](https://github.com/WMD-group/phononDB/tree/b5fa78d25c2d983d8fdfaf4ce063d713a529bfc2)（2018年4月17日版、mp-149、mp-1265、mp-22862、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）です。PBEsol の変位と力から [Phonopy](https://phonopy.github.io/phonopy/formulation.html) で対称化した力定数を抽出しました。ブラウザでは調和近似で分散を計算します。格子定数の変更に伴う力定数の再計算や非調和効果は含みません。
+
+極性相 [HfO₂](https://mdr.nims.go.jp/datasets/2a7adb0e-fbb2-4c58-9a88-1a1208d84044?locale=en)（Pca2₁）は、Atsushi Togo の NIMS 公開データ（mp-685097、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）から力定数を求めました。長距離補正は進入方向に依存します。Γ–X と Z–Γ の両端で光学分枝を比較してください。
+
+[岩塩型 Ge₂Sb₂Te₅](https://pmc.ncbi.nlm.nih.gov/articles/PMC4853729/) は陽イオンサイトの20%が空孔です。ここでは母格子を 6.02 Å とし、規則配置した9原子の内部座標を緩和しました。[MACE-MP-0](https://github.com/ACEsuit/mace-foundations) small を用い、±0.01 Å の変位に対する力から力定数を求めています。負の固有値はその配置からエネルギーが下がる変位の存在を示します。これだけで無秩序相の安定性は判定できません。
 
 ### Born 有効電荷から分極と誘電率を求める
 
@@ -345,7 +349,13 @@ $$
 
 ### Wannier90 データと bcc Fe の参照値
 
-実物質の計算では、SOC を含む計算から位置行列付きの *_tb.dat を用意し、同じ計算のフェルミ準位を指定します。実空間の行列を波数空間へフーリエ変換し、各 k 点で対角化して曲率を求めます。
+「実物質 · SOC + Wannier90」では、WannierTools の [Co₂MnGa](https://github.com/quanshengwu/wannier_tools/tree/362171ce35450118828c6960a882e3a6d08c73f5/examples/Co2MnGa) と [bcc Fe](https://github.com/quanshengwu/wannier_tools/tree/362171ce35450118828c6960a882e3a6d08c73f5/examples/Fe) の SOC 込みハミルトニアンを使います。各 k 点でエネルギーとベリー曲率を事前に計算し、フェルミ準位からのエネルギー差を 0.5 meV 刻みにまとめました。ブラウザでは各区間の曲率の重みに占有率を掛け、全区間の和を求めます。
+
+Fe₃GeTe₂ の初期表示には、García-Díez らの [図6](https://arxiv.org/pdf/2502.07420#page=7) の黒線を用いました。横軸の目盛範囲は −1〜+1 eV、左縦軸は伝導率の絶対値です。ベクトル図の座標を目盛で換算し、隣接点を線形補間します。フェルミ準位での読取値は約 160 S/cm です。符号が失われているため、熱電ホール伝導度の計算には使いません。
+
+Co₂MnGa と Fe ではハミルトニアンの波数微分からバンド間項を求めます。位置行列と wsvec 補正を省いており、特に反交差付近では k 点分割に敏感です。Fe₃GeTe₂ は、手元の SOC 計算の *_hr.dat、格子ベクトル、フェルミ準位から同じ形式のデータを作成して読み込みます。
+
+「Wannier90 · *_tb.dat」では、SOC を含む計算から位置行列付きの *_tb.dat を用意し、同じ計算のフェルミ準位を指定します。実空間の行列を波数空間へフーリエ変換し、各 k 点で対角化して曲率を求めます。
 
 $$
 H(\mathbf k)=\sum_{\mathbf R} H(\mathbf R)\,e^{i\mathbf k\cdot\mathbf R}

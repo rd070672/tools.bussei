@@ -41,6 +41,7 @@ document.addEventListener('click', event => {
 new ResizeObserver(()=>parent.postMessage({height:document.body.offsetHeight}, '*')).observe(document.body)
 window.addEventListener('message', e=>{
   if(e.source!==parent || typeof e.data?.dark!=='boolean')return
+  if(e.data.english)for(const label of document.querySelectorAll('[data-en]'))label.textContent=label.dataset.en
   document.documentElement.dataset.theme=e.data.dark?'dark':'light'
   window.dispatchEvent(new Event('palette'))
 })
