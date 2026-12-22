@@ -122,7 +122,7 @@ onMounted(()=>{
 })
 watch([grid,spin,offset],()=>{probe.value='';draw()},{flush:'post'})
 onBeforeUnmount(()=>{reset();resize?.disconnect();theme?.disconnect();window.removeEventListener('pagehide',cancel)})
-defineExpose({save})
+defineExpose({save,download,hasGrid:computed(()=>!!grid.value)})
 </script>
 <template>
   <div class="plane">
@@ -137,8 +137,6 @@ defineExpose({save})
       <select aria-label="kx × ky" v-model="div"><option v-for="v in [4,6,10,16]" :key="v" :value="v">{{2*v+1}} × {{2*v+1}}</option></select>
       <button class="action" :disabled="busy" @click="refine">断面の固有値を計算</button>
       <button v-if="busy" class="action" @click="cancel">停止</button>
-      <button v-if="grid" class="action" @click="save">表示図 PNG</button>
-      <button v-if="grid" class="action" @click="download">断面 CSV</button>
     </div>
     <p class="hint"><span>断面の計算点数</span> {{count}} · {{precise?'固定密度で再計算':preview?'SCF 格子から補間':'断面の計算が必要です。'}}</p>
     <p role="status">{{status}}</p>

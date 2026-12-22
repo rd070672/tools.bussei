@@ -59,7 +59,7 @@ export function symmetry({A,B,atoms}){
           const v=direct(atom.p)
           return atoms.some(t=>atom.symbol===t.symbol && t.p.every((x,i)=>Number.isInteger(x-v[i]-shift[i])))
         })){
-          group.push({rows:axes.map(direct),shift,reciprocal})
+          group.push({rows:axes.map(direct),shift,reciprocal,permutation:p})
           break
         }
       }

@@ -3,15 +3,17 @@ import {defineAsyncComponent, ref, computed, shallowRef, onBeforeUnmount, onMoun
 import ToolGuide from '../ToolGuide.vue'
 import ToolFooter from '../ToolFooter.vue'
 import Plot from './Plot.vue'
+import {energyLimits,pdos} from './spectra.mjs'
 import Structure from './Structure.vue'
 import Fermi from './Fermi.vue'
+import Orbitals from './Orbitals.vue'
 const Phonons=defineAsyncComponent(()=>import('./Phonons.vue'))
 import {materials,cell} from './crystal.mjs'
 import {defaults,plan,equilibrium} from './scf.mjs'
 import {edges,csv,densityText,problem} from './analysis.mjs'
 
 const tasks={scf:'電子状態',band:'バンド構造',volume:'格子定数の探索',phonon:'フォノン分散',compare:'LDA・PBE比較'}
-const labels={structure:'原子構造',fermi:'フェルミ面',residual:'密度残差',energy:'自由エネルギー',band:'バンド構造',dos:'状態密度',density:'電子密度',volume:'体積と自由エネルギー'}
+const labels={structure:'原子構造',fermi:'フェルミ面',residual:'密度残差',energy:'自由エネルギー',band:'バンド構造',fat:'軌道別バンド',dos:'状態密度',pdos:'部分状態密度（PDOS）',density:'電子密度',volume:'体積と自由エネルギー'}
 const names={Si:'Si · diamond',C:'C · diamond',Ge:'Ge · diamond',Al:'Al · fcc',Na:'Na · bcc',MgO:'MgO · NaCl',NaCl:'NaCl · NaCl',Fe:'Fe · bcc',Ni:'Ni · fcc',Co:'Co · fcc',Fe4N:'Fe₄N · cubic'}
 const en=ref(false)
 const plotTitles={residual:'Density residual',energy:'Free energy',band:'Band structure',dos:'Density of states',density:'Electron density',volume:'Volume and free energy'}
@@ -37,10 +39,21 @@ const axis=ref(2),position=ref(.125),magnetic=ref(false),sigma=ref(.2),kind=ref(
 const invalid=computed(()=>problem(p.value))
 const preview=computed(()=>invalid.value?null:plan(p.value))
 const result=computed(()=>rows.value[selected.value])
+const energyRange=ref([-8,8])
+const limits=computed(()=>energyLimits(result.value,sigma.value))
+const sliderLimits=computed(()=>[Math.min(-10,limits.value[0],energyRange.value[0]),Math.max(10,limits.value[1],energyRange.value[1])])
+function adjustRange(i,value){
+  const [lo,hi]=energyRange.value
+  const clamp=x=>Math.round(x*10)/10
+  energyRange.value=i?[lo,clamp(Math.max(lo+.1,value))]:[clamp(Math.min(hi-.1,value)),hi]
+}
+const totalDos=computed(()=>pdos(result.value,[],'total',sigma.value,energyRange.value,-1,true))
+const bandDos=computed(()=>pdos(result.value,result.value.sites[0].ids,'split',sigma.value,energyRange.value,-1,true))
+const bandLegend=computed(()=>bandDos.value.tracks.filter(t=>!t.s).map(t=>({...t,name:t.name.replace(' ↑','')})))
 const edge=computed(()=>result.value&&edges(result.value))
 const fit=computed(()=>p.value.task==='volume'&&rows.value.length===p.value.points?equilibrium(rows.value):null)
 const tabs=computed(()=>Object.keys(labels).filter(k=>
-  k==='fermi'?result.value?.converged:k==='volume'?p.value.task==='volume'&&rows.value.length>1:k!=='band'||result.value?.dispersion.length))
+  (k==='fermi'||k==='pdos')?result.value?.converged:k==='volume'?p.value.task==='volume'&&rows.value.length>1:!['band','fat'].includes(k)||result.value?.dispersion.length))
 const fmt=(x,d=4)=>Number.isFinite(x)?x.toFixed(d):'—'
 function potentials(p){
   return [...new Set(cell(p).atoms.map(x=>x.symbol+' '+x.name))].join(' · ')
@@ -54,7 +67,7 @@ function stop(){
 }
 function clear(){
   rows.value=[];selected.value=0;live.value=[];status.value='';error.value=''
-  magnetic.value=false;position.value=.125;axis.value=2;sigma.value=.2;progress.value=null
+  magnetic.value=false;position.value=.125;axis.value=2;sigma.value=.2;energyRange.value=[-8,8];progress.value=null
 }
 function reset(){if(phonon.value){phonon.value.reset();return}stop();p.value=defaults();clear()}
 function materialChanged(e){p.value={...defaults(e.target.value),task:p.value.task};clear()}
@@ -100,7 +113,7 @@ function start(){
 function save(key){
   const r=result.value
   const content=key==='json'?JSON.stringify({settings:r.p,atoms:cell(r.p).atoms,summary:r.step,converged:r.converged,
-    grid:r.n,meshPoints:r.kCount,dosSigma_eV:sigma.value,series:rows.value.map(x=>({p:x.p,step:x.step,converged:x.converged}))},null,2)
+    grid:r.n,meshPoints:r.kCount,dosSigma_eV:sigma.value,displayRange_eV:energyRange.value,series:rows.value.map(x=>({p:x.p,step:x.step,converged:x.converged}))},null,2)
     :key==='density'?densityText(r):csv(key,r,rows.value,sigma.value).map(row=>row.join(',')).join('\n')
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([content],{type:key==='json'?'application/json':'text/csv;charset=utf-8'}))
@@ -215,16 +228,41 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
         <label>断面位置<input type="range" min="0" :max="1-1/result.n" :step="1/result.n" v-model.number="position"></label>
         <label v-if="p.spin">表示量<select v-model="magnetic"><option :value="false">電子密度</option><option :value="true">スピン密度</option></select></label>
       </div>
-      <div v-if="kind==='dos'" class="inline"><label>DOS σ (eV)<select v-model="sigma"><option v-for="s in [.05,.1,.2,.3,.5,1]" :key="s" :value="s">{{s}}</option></select></label><span v-if="p.spin">↑ 正側 / ↓ 負側</span></div>
+      <div v-if="['band','dos','fat','pdos'].includes(kind)" class="spectrum">
+        <div class="bounds">
+          <label v-for="i in [0,1]" :key="i">
+            <span>{{i?'上限':'下限'}} <output>{{energyRange[i].toFixed(1)}} eV</output></span>
+            <input type="range" :min="sliderLimits[0]" :max="sliderLimits[1]" step="0.1" :value="energyRange[i]"
+              @input="adjustRange(i,$event.target.valueAsNumber);$event.target.value=energyRange[i]">
+          </label>
+        </div>
+        <div class="inline">
+          <button class="action" @click="energyRange=[-8,8]">−8 ～ +8 eV</button>
+          <button class="action" @click="energyRange=[...limits]">全範囲</button>
+          <label>DOS σ (eV)<select v-model="sigma"><option v-for="s in [.05,.1,.2,.3,.5,1]" :key="s" :value="s">{{s}}</option></select></label>
+          <span v-if="p.spin&&(kind==='dos'||kind==='band')">↑ 正側 / ↓ 負側</span>
+          <template v-if="kind==='band'">
+            <span v-for="t in bandLegend" :key="t.name"><i :style="{borderColor:t.color,borderStyle:t.dashed?'dashed':'solid'}"/>{{t.name}}</span>
+          </template>
+        </div>
+      </div>
       <Structure v-if="kind==='structure'" ref="plot" :p="result.p"/>
       <Fermi v-else-if="kind==='fermi'" ref="plot" :r="result" :en="en"/>
-      <Plot v-else ref="plot" :kind="kind" :r="result" :rows="rows" :history="result.history" :sigma="sigma" :axis="axis" :position="position" :magnetic="magnetic" :title="plotTitle"/>
+      <Orbitals v-else-if="kind==='pdos'||kind==='fat'" ref="plot" :kind="kind" :r="result" :range="energyRange" :sigma="sigma"/>
+      <Plot v-else ref="plot" :kind="kind" :r="result" :rows="rows" :history="result.history" :graph="kind==='dos'?totalDos:null"
+        :side="kind==='band'?bandDos:null" :legend="kind==='band'?bandLegend:null" :range="kind==='band'?energyRange:null"
+        :axis="axis" :position="position" :magnetic="magnetic" :title="plotTitle"/>
       <p class="hint" v-if="kind==='density'">基本格子の分率座標を正方形に展開しています。色の強さは密度の絶対値の平方根に比例します。</p>
-      <p class="hint" v-if="kind==='dos'">SCF の標本点をガウス関数で広げています。粗い分割ではピークやギャップが大きく変わります。</p>
-      <p class="hint" v-if="kind==='band'">max ‖Hψ − εψ‖ = {{result.pathError.toExponential(2)}} eV</p>
+      <p class="hint" v-if="kind==='dos'||kind==='band'">SCF の標本点をガウス関数で広げています。粗い分割ではピークやギャップが大きく変わります。</p>
+      <p class="hint" v-if="kind==='band'||kind==='fat'">max ‖Hψ − εψ‖ = {{result.pathError.toExponential(2)}} eV</p>
       <h3>図・数値・計算条件を保存</h3>
       <div class="actions">
-        <button v-if="kind!=='fermi'" class="action" @click="plot.save()">表示図 PNG</button>
+        <button v-if="kind!=='fermi'||plot?.hasGrid" class="action" @click="plot.save()">表示図 PNG</button>
+        <button v-if="kind==='fermi'&&plot?.hasGrid" class="action" @click="plot.download()">断面 CSV</button>
+        <template v-if="kind==='pdos'||kind==='fat'">
+          <button class="action" @click="plot.download(false)">PDOS CSV</button>
+          <button class="action" @click="plot.download(true)">全サイトの軌道重み CSV</button>
+        </template>
         <button class="action" @click="save('scf')">SCF CSV</button>
         <button class="action" @click="save('levels')">固有値 CSV</button>
         <button class="action" @click="save('dos')">DOS CSV</button>
@@ -257,6 +295,14 @@ label input,label select{margin:5px 0 1px}
 .answers dd{font-size:17px}
 .results{padding:24px;border:1px solid var(--line);border-radius:15px;margin-top:22px;min-width:0}
 .inline label{min-width:110px}
+.bounds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5%;font-variant-numeric:tabular-nums}
+.bounds label span{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap}
+.bounds output{color:var(--accent);font-weight:600}
+.bounds input{display:block;accent-color:var(--accent);padding:0;width:100%;min-width:0;cursor:pointer}
+.spectrum .inline{margin:8px 0 16px;font-size:14px}
+.spectrum .inline label{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.spectrum select{width:auto}
+.spectrum i{display:inline-block;width:16px;border-width:3px 0 0;vertical-align:middle;margin:0 4px}
 .tablewrap{overflow:auto;margin:15px 0}
 table{width:100%;text-align:right;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
 th,td{padding:6px 9px;border-bottom:1px solid var(--line)}

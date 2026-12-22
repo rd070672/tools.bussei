@@ -1,5 +1,7 @@
 import {cell,materials,symmetry,mesh,symmetrizer,path,gridSize,fields,ewald,basis,ha,bohr} from './crystal.mjs'
 
+import {projector,siteOptions} from './projection.mjs'
+
 export function defaults(material='Si'){
   const [,a,cut,moment]=materials[material]
   const large=material==='Fe4N'
@@ -112,30 +114,32 @@ export function calculate(wasm,p,emit=()=>{},fixed=null){
     const common=[size,bands,count,ids,put(kin),put(beta),put(betaH)]
     return Array.from({length:spin},(_,s)=>{
       const eig=w.buffer(bands),err=w.buffer(bands),occ=w.buffer(bands)
-      const ptr=w.create(...common,w.buffer(size*bands),eig,err)
-      return {s,ptr,eig,err,occ,k,weight,size}
+      const states=w.buffer(size*bands),ptr=w.create(...common,states,eig,err)
+      return {s,ptr,eig,err,occ,k,weight,size,states,indices}
     })
   }
   function eigenvalues(route){
     const result={pathError:0,dispersion:[]}
     w.potential(+(p.xc==='PBE'),stats)
-    const cache=new Map()
+    const cache=new Map(),local=fixed?null:projector(c,p.cut)
     for(const [j,x] of route.entries()){
       emit({stage:'band',index:j+1,count:route.length})
       const key=x.k.join(',')
       if(!cache.has(key)){
         const saved=w.mark()
+        const weights=[]
         const energies=blocks(x,nb+2).map(b=>{
           if(w.solve(b.ptr,b.s,1,1e-5,50)<0)throw Error('numeric')
           const err=Math.max(...view(b.err,nb))*ha
           if(!Number.isFinite(err))throw Error('numeric')
           result.pathError=Math.max(result.pathError,err)
+          if(local)weights.push(local.project(b.k,b.indices,n,view(b.states,b.size*nb),nb))
           return Array.from(view(b.eig,nb),e=>e*ha)
         })
-        cache.set(key,energies)
+        cache.set(key,{energies,weights})
         w.rewindTo(saved)
       }
-      result.dispersion.push({...x,energies:cache.get(key)})
+      result.dispersion.push({...x,...cache.get(key)})
     }
     return result
   }
@@ -178,6 +182,15 @@ export function calculate(wasm,p,emit=()=>{},fixed=null){
   const density=view(output,spin*m).slice().map(x=>x/bohr**3)
   const result={p,n,volume:c.volume*bohr**3,ne:c.ne,nb,history,step,converged,levels,density,
     sizes:jobs.map(x=>x.size),kCount:points.length,dispersion:[],pathError:0}
+  if(converged){
+    const local=projector(c,p.cut,ops)
+    result.sites=siteOptions(p.material,c)
+    result.radius=local.radius
+    jobs.forEach((b,j)=>{
+      const weights=local.project(b.k,b.indices,n,view(b.states,b.size*nb),nb)
+      weights.forEach((w,i)=>levels[j*nb+i].weights=w)
+    })
+  }
   if(p.task==='band'&&converged){
     w.rewindTo(start)
     Object.assign(result,eigenvalues(path(c,p.segments)))
