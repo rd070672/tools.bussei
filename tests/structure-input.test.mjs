@@ -38,7 +38,8 @@ test('XYZ requires explicit periodicity and one frame, without silent truncation
 })
 test('DFT trial energies in eV, memory fallback and constant-cutoff volume scans',()=>{
  const si=defaults('Si')
- assert.equal(cutoffEV(si.cut),800)
+ assert.equal(si.cut,40) // Ry
+ assert.equal(cutoffEV(si.cut),544.228)
  const pd=defaults('PdCoO2')
  assert.ok(cutoffEV(pd.cut)<referenceEV(pd))
  const scan=initialize({...pd,task:'volume'})
