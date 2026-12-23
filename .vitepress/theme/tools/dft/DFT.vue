@@ -654,8 +654,6 @@ onBeforeUnmount(()=>{stop();screenQuery?.removeEventListener('change',updateLayo
 <style scoped src="../tools.css"></style>
 <style scoped>
 @media(min-width:768px){
- .tool-body > :deep(.workbench){grid-template-columns:minmax(300px,2fr) minmax(0,3fr)}
- .tool-body > :deep(.workbench > .editor){padding-inline:clamp(16px,2vw,24px)}
  .relax-methods button{padding-inline:10px}
 }
 .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}

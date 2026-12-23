@@ -190,7 +190,7 @@ const scene=computed(()=>{
 .chips,.legend{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 .legend{justify-content:center;gap:18px;font-size:14px}
 i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px}
-.cell{display:block;width:100%;max-height:320px;cursor:grab;touch-action:none}
+.cell{display:block;width:100%;max-height:440px;cursor:grab;touch-action:none}
 .cell:active{cursor:grabbing}
 .value,.center{text-align:center}
 .value strong{color:var(--accent);font-size:30px;font-variant-numeric:tabular-nums}
@@ -200,10 +200,9 @@ i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px
 .hint{margin:6px 0 12px}
 details{margin:14px 0}
 summary{cursor:pointer;color:var(--accent);font-size:14px;font-weight:600}
-.samples{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.samples{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:5px}
 .samples button{padding:7px 0;font-size:13px;display:grid;border:1px solid var(--line);border-radius:8px;font-variant-numeric:tabular-nums}
 .samples [aria-pressed=true],.samples button:hover{border-color:var(--accent);background:var(--vp-c-brand-soft);color:var(--accent)}
 .run{background:var(--accent);color:var(--vp-c-bg);width:100%;font-weight:bold;padding:12px;border-radius:9px}
-@media(max-width:1050px){.samples{grid-template-columns:repeat(auto-fit,minmax(72px,1fr))}}
 @media(max-width:540px){.fields{gap:6px}.fields label{font-size:12px}input,select{padding-inline:6px;font-size:14px}.samples{grid-template-columns:repeat(3,1fr)}}
 </style>

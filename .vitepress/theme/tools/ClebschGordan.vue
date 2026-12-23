@@ -160,8 +160,8 @@ function save() {
 <style scoped src="./tools.css"></style>
 <style scoped src="./database.css"></style>
 <style scoped>
-.layout,.fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
-.fields {gap:12px;margin:8px 0}
+.layout {display:grid;grid-template-columns:minmax(300px,2fr) minmax(0,3fr);gap:20px}
+.fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:8px 0}
 .output {background:var(--vp-c-bg-soft);border-radius:12px;padding:20px;min-width:0;overflow-wrap:anywhere}
 .output strong {display:block;margin:14px 0;color:var(--accent);font-size:clamp(22px,3vw,30px);line-height:1.4}
 .output .notation,.square {font-size:18px;margin-top:22px;color:var(--vp-c-text-1)}

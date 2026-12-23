@@ -288,7 +288,7 @@ onBeforeUnmount(()=>{stop();clearTimeout(previewTimer)})
 .modes button[aria-pressed=true],.tools button[aria-pressed=true],.run{background:var(--vp-c-brand-3);color:white}
 .link,summary,.files label{color:var(--accent);font-size:14px;cursor:pointer}
 summary{font-weight:600;margin:12px 0}
-.workbench{grid-template-columns:1fr 1.14fr;margin-bottom:18px}
+.workbench{margin-bottom:18px}
 canvas{display:block;width:100%;background:#101b31;border-radius:9px;margin:10px 0;cursor:crosshair}
 .fields{align-items:end;gap:6px 12px;margin-top:10px}
 .fields label span{color:var(--vp-c-text-1);font-size:14px}

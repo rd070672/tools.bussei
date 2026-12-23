@@ -24,7 +24,7 @@ button:hover,select:hover,input:hover {border-color:var(--blue)}
 :focus-visible,#drop:focus-within {outline:2px solid var(--blue);outline-offset:2px}
 .heading,.toolbar,#repeat,#legend,.zoom,.options label,#legend span {display:flex;align-items:center;gap:10px}
 .heading {justify-content:space-between;flex-wrap:wrap}
-.desk {display:grid;grid-template-columns:350px minmax(0,1fr);gap:20px;align-items:start;margin-top:0}
+.desk {display:grid;grid-template-columns:minmax(308px,2fr) minmax(0,3fr);gap:20px;align-items:start;margin-top:0}
 .panel {min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:0 5px 26px #08152c0d}
 .inputs,.viewer {font-size:14px}
 
@@ -134,7 +134,7 @@ button:disabled {opacity:.5;cursor:default}
 input[type=range] {width:96px}
 #cutoff {width:80px}
 @media (max-width:1020px) {
-  .desk {grid-template-columns:308px minmax(0,1fr);gap:12px}
+  .desk {gap:12px}
   .panel {padding:16px}
 }
 @media (max-width:800px) {

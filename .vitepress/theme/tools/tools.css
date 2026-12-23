@@ -24,9 +24,10 @@ h1 {
 }
 .tool-desc { font-size: 16px; line-height: 1.8; text-wrap: pretty; }
 .tool-body { margin-top: -44px; }
+/* First input and display panels only. Result grids keep their own layouts. */
 .workbench {
   display: grid;
-  grid-template-columns: 1.05fr 1fr;
+  grid-template-columns: minmax(300px, 2fr) minmax(0, 3fr);
   overflow: hidden;
   border-radius: 14px;
   background: var(--vp-c-bg);
@@ -34,6 +35,7 @@ h1 {
   box-shadow: var(--vp-shadow-2);
 }
 .editor, .answers { padding: 26px 32px 32px; min-width: 0; }
+.editor { padding-inline: clamp(16px, 2vw, 24px); }
 .answers {
   border-left: 1px solid var(--line);
   background: color-mix(in srgb, var(--vp-c-brand-1) 5%, var(--vp-c-bg-soft));
@@ -135,6 +137,7 @@ nav a:hover { border-color: var(--accent); }
 nav a span { color: var(--accent); }
 @media (max-width: 920px) {
   .editor, .answers { padding: 22px; }
+  .editor { padding-inline: 16px; }
   .element-grid { grid-template-columns: 72px 62px minmax(0, 1fr) 32px; gap: 5px; }
   nav a { padding: 14px; font-size: 14px; }
 }

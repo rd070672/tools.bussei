@@ -275,7 +275,7 @@ function save(kind){
 .modes button{background:var(--vp-c-bg-soft);color:var(--vp-c-text-1)}
 .modes button[aria-pressed=true],.tools button[aria-pressed=true],.run{background:var(--vp-c-brand-3);color:white}
 .link{color:var(--accent);font-size:14px}
-.workbench{grid-template-columns:1fr 1.17fr;margin-bottom:18px}
+.workbench{margin-bottom:18px}
 canvas{cursor:crosshair;width:100%;display:block;touch-action:manipulation;border-radius:8px;background:#101e3c}
 canvas.axis{width:55%;margin:auto}
 .tools,.scale,.timing{display:flex;gap:8px;align-items:center;margin:12px 0;flex-wrap:wrap}

@@ -23,6 +23,20 @@ export function order(vectors){
 const transpose=A=>axes.map(i=>A.map(row=>row[i]))
 const apply=(A,x)=>A.map(r=>dot(r,x))
 const product=(A,B)=>A.map(r=>apply(transpose(B),r))
+// The element filter applies only to the central atoms. Keep the same
+// coordination threshold for the current distributions and the time series.
+export function summarizeOrder(atoms,adj,orders,element=''){
+ const hist=Array.from({length:40},(_,i)=>[(i+.5)/40,0,0])
+ let count=0,q4=0,q6=0
+ for(let i=0;i<atoms.length;i++){
+  if(adj[i].size<3||element&&atoms[i].el!==element)continue
+  const [a,b]=orders[i]
+  q4+=a;q6+=b;count++
+  hist[Math.min(39,Math.floor(a*40))][1]++
+  hist[Math.min(39,Math.floor(b*40))][2]++
+ }
+ return {hist,count,mean:count?[q4/count,q6/count]:[null,null]}
+}
 function second(a,b){
  return axes.map(i=>axes.map(j=>a.reduce((s,r,k)=>s+r[i]*b[k][j],0)))
 }

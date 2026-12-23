@@ -55,13 +55,43 @@ Chemeleon-DNG で既約組成の構造を生成し、原子当たりの体積を
 
 組成選びには各元素の原子分率を入力し、生成後の評価には原子当たりの体積と原子間距離の分布も加えます。密度は原子の質量とセル体積から求め、組成選びの段階だけ予測値を使います。
 
-| 物性 | 学習に使った値 | 学習数 | 検証数 | 平均絶対誤差 |
-| --- | --- | ---: | ---: | ---: |
-| バンドギャップ | DFT 計算値 | 38,626 | 3,088 | 0.26 eV |
-| 磁気モーメント密度の絶対値 | DFT 計算値の絶対値 | 28,554 | 2,248 | 0.0043 μB/Å³ |
-| 体積弾性率 | 既存の機械学習モデルの予測値 | 38,626 | 3,088 | 6.78 GPa |
+### 予測値と参照値の比較
 
-表の誤差は、学習時と同じ組成を除いた既知結晶で、構造を使うモデルを検証した結果です。未緩和の生成構造に対する精度は未検証です。磁気モーメント密度だけでは磁気秩序は判別できません。
+横軸は参照値、縦軸は公開モデルの予測値です。破線に近いほど両者が一致します。学習に含まれる既約組成を検証データから除き、物性ごとに欠測値を除外しました。実験値との比較ではありません。
+
+<div class="parity-grid">
+  <a href="/chemeleon2/screen-v1/gap.png"><img loading="lazy" src="/chemeleon2/screen-v1/gap.png" alt="バンドギャップの予測値と DFT 値"></a>
+  <a href="/chemeleon2/screen-v1/mag.png"><img loading="lazy" src="/chemeleon2/screen-v1/mag.png" alt="磁気モーメント密度の絶対値の予測値と DFT 値"></a>
+  <a href="/chemeleon2/screen-v1/bulk.png"><img loading="lazy" src="/chemeleon2/screen-v1/bulk.png" alt="体積弾性率の予測値と DFT 値"></a>
+  <a href="/chemeleon2/screen-v1/density.png"><img loading="lazy" src="/chemeleon2/screen-v1/density.png" alt="組成から予測した密度と既知セルの密度"></a>
+</div>
+
+<a href="/chemeleon2/screen-v1/validation.pdf" download>図を保存（PDF）</a>　<a href="/chemeleon2/screen-v1/validation.png" download>図を保存（PNG）</a>　<a href="/chemeleon2/screen-v1/validation.csv" download>評価指標（CSV）</a>
+
+| 物性 | 参照値 | 学習数 | 検証数 | 平均絶対誤差 | R² |
+| --- | --- | ---: | ---: | ---: | ---: |
+| バンドギャップ | DFT 計算値 | 38,626 | 3,088 | 0.26 eV | 0.807 |
+| 磁気モーメント密度の絶対値 | DFT 計算値の絶対値 | 28,554 | 2,248 | 0.0043 μB/Å³ | 0.801 |
+| 体積弾性率 | DFT 計算値 | 38,626 | 348 | 9.41 GPa | 0.963 |
+| 密度（組成モデル） | 質量とセル体積 | 38,626 | 3,088 | 0.345 g/cm³ | 0.971 |
+
+体積弾性率は別の機械学習モデルの推定値を教師にしました。[教師値との比較図](/chemeleon2/screen-v1/bulk-ml.png)では 3,088 件の平均絶対誤差が 6.78 GPa です。上図はそのうち DFT 値のある 348 件との比較です。未緩和の生成構造に対する精度は未検証です。磁気モーメント密度だけでは磁気秩序は判別できません。
+
+### 学習方法
+
+組成モデルは 99 元素の原子分率の平方根を入力します。構造モデルはさらに原子当たりの体積と、6 Å 未満の原子間距離を 9 個のガウス関数で集計した値を使います。構造に関する 10 特徴量は対数変換し、学習データの平均と標準偏差で標準化しました。
+
+各モデルは 128、96 ユニットの隠れ層を持つ全結合ネットワークです。4 物性を同時に回帰し、欠測した項目は損失から除外しました。活性化関数は SiLU、損失は Smooth L1、最適化は AdamW で、512 件ずつ 48 エポック学習しました。
+
+## 全エネルギーと凸包からの距離 {#energy-method}
+
+「DFT で単点計算」は[第一原理計算ツール](/tools/dft)と同じ計算器で、最終構造の格子と座標を固定して電子状態を求めます。SCF 収束後に、原始胞の全エネルギーを原子数で割り、元のセルの原子数を掛けてセル全体に換算します。表示倍率は計算に影響しません。
+
+値は GTH 擬ポテンシャルと PBE による計算です。カットオフと k 点は構造やメモリ上限に応じて変わります。僅かなエネルギー差を比較する場合は、同じ条件で構造緩和を行い、カットオフ・k 点・スピン状態への依存性を確認してください。
+
+「凸包からの距離」では、入力した競合相を同じ組成になるように混ぜたときの最低エネルギーを線形計画法で求めます。候補も含めた凸包からの距離は、候補とこの最低値の差を 0 以上に切り上げた値です。単位は meV/atom です。競合相が足りないと距離を過小評価します。
+
+既知相の表には、同じ既約組成で [Alex-MP-20](https://github.com/microsoft/mattergen#data-release) の学習・検証用部分集合に含まれる構造の値を示します。収録範囲は凸包から 100 meV/atom 未満です。この値を生成構造の全エネルギーから引くことはできません。
 
 ## 同じ組成なら回折図形も同じか
 
@@ -79,3 +109,10 @@ Chemeleon-DNG で既約組成の構造を生成し、原子当たりの体積を
 - [学習済みモデル](https://huggingface.co/hspark1212/chemeleon2-checkpoints)の主要な重みを 8 bit に量子化しました。元の PyTorch 版とは乱数列と数値精度が異なります。[Chemeleon2 のライセンス](/chemeleon2/mp20-v1/LICENSE.txt)・[Chemeleon-DNG のライセンス](/chemeleon2/csp-v1/LICENSE.txt)
 
 </CrystalAI>
+
+<style scoped>
+.parity-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0;max-width:960px}
+.parity-grid a{display:grid;align-items:center;overflow:hidden;background:white;border:1px solid var(--vp-c-divider);border-radius:10px}
+.parity-grid img{width:100%;margin:0}
+@media(max-width:640px){.parity-grid{grid-template-columns:1fr}}
+</style>

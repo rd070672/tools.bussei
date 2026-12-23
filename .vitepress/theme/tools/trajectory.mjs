@@ -154,34 +154,52 @@ function localGraph(atoms,L,i,ids,cut){
  }
  return adj
 }
-function fixed(atoms,L,i,adj,cut,element){
- const ids=[...adj[i]].filter(j=>!element||atoms[j].el===element)
+function fixed(atoms,L,i,adj,cut,include){
+ const ids=[...adj[i]].filter(j=>!include||include[j])
  const graph=ids.length<=24&&L&&3*cut>=Math.min(...L)?localGraph(atoms,L,i,ids,cut):adj
  return classify(ids,graph,cut)
 }
 
-// Adaptive close-packed test (Stukowski, Eq. 6). The first 12 neighbors
-// define the shell. The local cutoff determines bonds *within* that shell.
+// Stukowski, Eqs. 6–7. Test the close-packed shell first, then BCC.
+// For BCC both shells estimate the same cubic lattice constant.
 export function commonNeighbors(atoms,L,adj,cut,element='',adaptive=false){
- const sites=atoms.flatMap((a,i)=>!element||a.el===element?[i]:[])
+ const species=new Set(Array.isArray(element)?element:[element])
+ const include=atoms.map(a=>!element||species.has(a.el))
+ const sites=include.flatMap((ok,i)=>ok?[i]:[])
+ const maxSq=L?(Math.min(...L)/2)**2:Infinity
  return atoms.map((a,i)=>{
-  if(element&&a.el!==element)return {label:'Excluded',ids:[],cut:null,n421:null}
-  if(!adaptive)return fixed(atoms,L,i,adj,cut,element)
+  if(!include[i])return {label:'Excluded',ids:[],cut:null,n421:null}
+  if(!adaptive)return fixed(atoms,L,i,adj,cut,include)
   const nearest=[]
   for(const j of sites)if(i!==j){
-   const d=norm(diff(atoms[j].r,a.r,L))
-   if(L&&2*d>=Math.min(...L))continue
-   if(nearest.length===12&&d>=nearest[11].d)continue
+   let sq=0
+   for(let k=0;k<3;k++){
+    let dx=atoms[j].r[k]-a.r[k]
+    if(L)dx-=L[k]*Math.round(dx/L[k])
+    sq+=dx*dx
+   }
+   if(sq>=maxSq||nearest.length===14&&sq>=nearest[13].sq)continue
    let k=nearest.length
-   while(k&&nearest[k-1].d>d)k--
-   nearest.splice(k,0,{d,j})
-   if(nearest.length>12)nearest.pop()
+   while(k&&nearest[k-1].sq>sq)k--
+   nearest.splice(k,0,{sq,j})
+   if(nearest.length>14)nearest.pop()
   }
-  const ids=nearest.map(v=>v.j)
+  const ids=nearest.slice(0,12).map(v=>v.j)
   if(ids.length<12)return {label:'Other',ids,cut:null,n421:null}
-  const rc=(1+Math.SQRT2)*nearest.reduce((s,v)=>s+v.d,0)/24
-  return classify(ids,localGraph(atoms,L,i,ids,rc),rc)
+  const mean=(lo,hi)=>nearest.slice(lo,hi).reduce((s,v)=>s+Math.sqrt(v.sq),0)/(hi-lo)
+  const factor=(1+Math.SQRT2)/2
+  const rc=factor*mean(0,12)
+  const packed=classify(ids,localGraph(atoms,L,i,ids,rc),rc)
+  if(packed.label!=='Other'||nearest.length<14)return packed
+  const bccCut=factor*(2/Math.sqrt(3)*mean(0,8)+mean(8,14))/2
+  const both=nearest.map(v=>v.j)
+  const bcc=classify(both,localGraph(atoms,L,i,both,bccCut),bccCut)
+  return bcc.label==='BCC'?bcc:packed
  })
+}
+// A continuous diagnostic of the counted bonds, not a phase assignment.
+export function fraction421({ids,n421}){
+ return ids.length&&n421!=null?n421/ids.length:null
 }
 export function analyze(atoms,L,cut,a='',b='',dim=3){
  check(cut>0&&Number.isFinite(+cut),'カットオフは正の値を入力してください。')

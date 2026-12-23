@@ -1,8 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {parse,demo,analyze,commonNeighbors} from '../.vitepress/theme/tools/trajectory.mjs'
+import {parse,demo,analyze,commonNeighbors,fraction421} from '../.vitepress/theme/tools/trajectory.mjs'
 import {geometry} from '../.vitepress/theme/tools/trajectory-scene.mjs'
+import {order,shell,summarizeOrder} from '../.vitepress/theme/tools/trajectory-metrics.mjs'
 import {rings,ringView,occupancy,summarizeCells,coordinationDefects} from '../.vitepress/theme/tools/trajectory-local.mjs'
 import {averageFrame,angles,csp,hullFaces,components,trackClusters,fieldMap} from '../.vitepress/theme/tools/trajectory-descriptors.mjs'
 import {gifEncoder} from '../.vitepress/theme/tools/trajectory-gif.mjs'
@@ -19,10 +20,51 @@ test('GST225 final frame distinguishes an FCC Te shell from mixed and incomplete
  assert.equal(all[217].n421,0)
  assert.equal(te[217].ids.length,9)
  assert.equal(te[17].n421,12)
+ assert.equal(fraction421(te[17]),1)
+ assert.equal(fraction421(te.find(r=>r.label==='Excluded')),null)
+ assert.equal(fraction421({ids:[1,2,3,4],n421:2}),.5)
  assert.equal(te.filter(v=>v.label==='FCC').length,19)
  assert.equal(te.filter(v=>v.label==='Excluded').length,140)
  const smooth=averageFrame(frames,240,2).atoms
  assert.equal(commonNeighbors(smooth,null,null,0,'Te',true).filter(v=>v.label==='FCC').length,22)
+})
+
+test('GST225 CNA resolves late Te order independently of the chemical bond cutoff',()=>{
+ const frames=read('gst225')
+ for(const [t,expected] of [[0,0],[200,12],[220,21],[240,19]]){
+  const {atoms}=frames[t]
+  const chemical=analyze(atoms,null,3.5)
+  assert.ok(commonNeighbors(atoms,null,chemical.adj,3.5).every(r=>r.label==='Other'))
+  const {adj}=analyze(atoms,null,5.2)
+  assert.equal(commonNeighbors(atoms,null,adj,5.2,'Te').filter(r=>r.label==='FCC').length,expected)
+  const mixed=commonNeighbors(atoms,null,adj,5.2,['Ge','Sb'])
+  assert.equal(mixed.filter(r=>r.label==='Excluded').length,175)
+  assert.ok(mixed.every(r=>r.ids.every(j=>atoms[j].el!=='Te')))
+ }
+})
+
+test('Order distributions and traces use the same central atoms, including empty selections',()=>{
+ const frames=read('gst225')
+ for(const [t,expected] of [[0,.58077413],[240,.68288467]]){
+  const {atoms}=frames[t],{adj}=analyze(atoms,null,3.5)
+  const values=adj.map((ids,i)=>order(shell(atoms,null,i,ids)))
+  const total=summarizeOrder(atoms,adj,values)
+  assert.ok(Math.abs(total.mean[0]-expected)<1e-8)
+  const parts=['Ge','Sb','Te'].map(el=>summarizeOrder(atoms,adj,values,el))
+  assert.equal(parts.reduce((s,r)=>s+r.count,0),total.count)
+  for(const k of [0,1]){
+   assert.ok(Math.abs(parts.reduce((s,r)=>s+r.count*r.mean[k],0)/total.count-total.mean[k])<1e-12)
+   for(const r of parts)assert.equal(r.hist.reduce((s,row)=>s+row[k+1],0),r.count)
+  }
+  assert.deepEqual(summarizeOrder(atoms,adj,values,'Au').mean,[null,null])
+ }
+})
+
+test('Adaptive CNA checks the second BCC shell as well as close packing',()=>{
+ const {atoms,L}=parse(demo(1))[0]
+ const bcc=commonNeighbors(atoms,L,null,0,'',true)
+ assert.ok(bcc.every(r=>r.label==='BCC'&&r.ids.length===14&&r.counts[666]===8&&r.counts[444]===6))
+ assert.ok(Math.abs(bcc[0].cut-(1+Math.SQRT2)*2.87/2)<1e-10)
 })
 
 test('Adaptive 12-shell CNA handles periodic close packing and excludes undersized shells',()=>{

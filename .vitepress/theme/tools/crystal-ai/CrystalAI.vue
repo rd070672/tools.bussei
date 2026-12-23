@@ -1,5 +1,7 @@
 <script setup>
-import {ref,shallowRef,computed,onMounted,onBeforeUnmount,watch} from 'vue'
+import {ref,shallowRef,shallowReactive,computed,onMounted,onBeforeUnmount,watch} from 'vue'
+import CrystalEnergy from './CrystalEnergy.vue'
+import {energyColumns,energyFields} from './energy.mjs'
 import {useData} from 'vitepress'
 import ToolGuide from '../ToolGuide.vue'
 import ToolFooter from '../ToolFooter.vue'
@@ -80,6 +82,7 @@ const partial=computed(()=>selected.value?.model.atoms.some(a=>a.occ!=null))
 const unnamed=computed(()=>selected.value?.model.atoms.some(a=>!symbols.includes(a.s)))
 const canRepeat=computed(()=>shown.value?.atoms.length*8<=cellLimit)
 const {lookup,tolerance}=useSymmetry(rows)
+const energies=shallowReactive(new WeakMap())
 const analyzing=computed(()=>rows.value.some(r=>!lookup(r.model)))
 const unavailable=computed(()=>[...new Set(selected.value.model.atoms.filter(a=>!Object.hasOwn(gth.PBE,a.s)).map(a=>a.s))])
 const fixed=(x,p=2)=>Number.isFinite(x)?x.toFixed(p):'—'
@@ -288,11 +291,11 @@ function transfer(target){
 function save(type){
   const {model,seed:id}=selected.value
   const link=document.createElement('a')
-  const csv=['id,cell_formula,seed,density_g_cm3,volume_A3_per_atom,min_distance_A,energy_eV_per_atom,mean_abs_moment_muB,max_force_eV_A,gap_eV,abs_mag_density_muB_A3,bulk_GPa,target_gap,tol_gap,target_mag,tol_mag,target_bulk,tol_bulk,target_density,tol_density,within_targets,steps,space_group,required_element,mode,'+crystalColumns,
+  const csv=['id,cell_formula,seed,density_g_cm3,volume_A3_per_atom,min_distance_A,energy_eV_per_atom,mean_abs_moment_muB,max_force_eV_A,gap_eV,abs_mag_density_muB_A3,bulk_GPa,target_gap,tol_gap,target_mag,tol_mag,target_bulk,tol_bulk,target_density,tol_density,within_targets,steps,space_group,required_element,mode,'+crystalColumns+','+energyColumns,
     ...rows.value.map(({model,seed,stats,info,values,targets,match,frames,steps,group,required,origin},i)=>[i+1,formula(model),seed??(info?(info.seed??20261204):null),stats.density,stats.v,stats.distance,info?.energy,info?.moment,info?.force,...(values?.slice(0,3)??['','','']),...properties.flatMap((_,k)=>{
       const t=targets?.find(t=>t.key===k)
       return [t?.value,t?.tolerance]
-    }),match,frames?.at(-1).step??steps??(info?256:null),group,required?symbols[required-1]:'',origin??'example',...crystalFields(model,lookup(model),tolerance.value)].join(','))].join('\n')
+    }),match,frames?.at(-1).step??steps??(info?256:null),group,required?symbols[required-1]:'',origin??'example',...crystalFields(model,lookup(model),tolerance.value),...energyFields(energies.get(model))].join(','))].join('\n')
   const data=type==='csv'?csv:type==='cif'?exportCIF(model,selected.value.group?standard[selected.value.group-1]:undefined):exportPOSCAR(model)
   link.download=type==='csv'?'candidates.csv':formula(model)+'-'+(id??index.value+1)+'.'+type
   link.href=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}))
@@ -452,7 +455,7 @@ function save(type){
         <div v-for="(prop,i) in properties.slice(0,3)" :key="i" class="property-row">
           <span>{{prop.label}}</span><strong>{{fixed(metadata.structure.mae[i],i===1?4:2)}} {{prop.unit}}</strong>
         </div>
-        <p class="hint">学習組成と重ならない既知の結晶で検証した値です。新しく生成した構造での精度は未確認です。 <a href="#property-models">学習データと出典</a></p>
+        <p class="hint">学習組成と重ならない既知の結晶で検証した値です。体積弾性率の比較対象は別のモデルの予測値です。 <a href="#property-models">予測精度の図と学習データ</a></p>
       </section>
       <section v-else class="answers">
         <div class="bar">
@@ -512,9 +515,10 @@ function save(type){
             </div>
             <strong>{{fixed(selected.values[k],prop.precision)}}</strong>
           </div>
-          <p class="hint">密度は生成セルの計算値です。他の 3 項目は未緩和構造に対する機械学習の推定値です。 <a href="#property-models">学習データと出典</a></p>
+          <p class="hint">密度は生成セルの計算値です。他の 3 項目は未緩和構造に対する機械学習の推定値です。 <a href="#property-models">予測精度の図と学習データ</a></p>
         </div>
         <p v-else-if="selected.input" class="hint">物性の学習対象外の元素を含むため、推定値は表示しません。</p>
+        <CrystalEnergy v-if="!partial&&!unnamed" :model="selected.model" :results="energies" :missing="unavailable" :disabled="pending||busy"/>
         <div class="buttons favorite">
           <button v-if="gallery" class="minor" @click="removeFavorite">★ お気に入りから削除</button>
           <button v-else class="action" :disabled="pending||(busy&&savedIndex>=0)" @click="saveFavorite">{{savedIndex>=0?'★ 保存済み · お気に入りを開く':'☆ お気に入りに保存'}}</button>
@@ -620,7 +624,6 @@ function save(type){
 .property-row p span,.match{color:var(--accent);font-weight:600}
 @media(max-width:980px){.tabs{display:grid;grid-template-columns:repeat(3,1fr);border-radius:14px}.tabs button{padding:8px 4px}}
 @media(max-width:600px){.tabs{display:grid;grid-template-columns:1fr 1fr;border-radius:14px}.tabs button{padding:8px 2px}.tabs button:last-child{grid-column:1/-1}}
-.workbench{grid-template-columns:350px minmax(0,1fr)}
 .editor,.answers,.box{padding:22px}
 fieldset{min-width:0;border:0;padding:0;margin:0}
 .box{margin-top:18px;border:1px solid var(--line);border-radius:14px;background:var(--vp-c-bg)}
@@ -690,6 +693,6 @@ table{width:100%;font-size:14px;border-collapse:collapse;text-align:center;white
 th,td{padding:6px;border-bottom:1px solid var(--line)}
 th{background:var(--vp-c-bg-soft)}
 .problem{margin-top:10px}
-@media(max-width:900px){.workbench{grid-template-columns:300px minmax(0,1fr)}.editor,.answers,.box{padding:16px}}
+@media(max-width:900px){.editor,.answers,.box{padding:16px}}
 @media(max-width:767px){.workbench{grid-template-columns:1fr}.picks{grid-template-columns:1fr 1fr}.picks button{font-size:14px}.facts{gap:5px}.facts span{font-size:11px}.facts b{font-size:18px}.links{grid-template-columns:1fr 1fr}.links button{padding:8px 3px;font-size:13px}.player{gap:5px}.player button{padding:6px}.stage{height:320px}}
 </style>

@@ -38,6 +38,7 @@ export function draw(canvas,{f,cloud,adj,atoms,visible,paint,trail,caption,box,d
   const dimmed=(f.near&&i!==f.index&&!(neighbors||adj[f.index]).has(i))||(ring&&!ring.counts[i])
   ctx.globalAlpha=dimmed?.09:Math.max(.5,Math.min(1,.89+z/870))
   if(teSize&&!teSize[i])ctx.globalAlpha*=f.gray
+  if(f.color==='CNA'&&(paint[i]===colors.Other||paint[i]===colors.Excluded))ctx.globalAlpha*=f.cnaOpacity??1
   const g=ctx.createRadialGradient(x-r*.32,y-r*.36,0,x,y,r)
   g.addColorStop(0,'#ffffff');g.addColorStop(.32,paint[i]);g.addColorStop(.7,paint[i]);g.addColorStop(1,'#182338')
   ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()

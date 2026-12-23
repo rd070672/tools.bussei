@@ -3,10 +3,12 @@ import {ref,computed,shallowRef,watch,onMounted,onBeforeUnmount,nextTick,watchPo
 import ToolGuide from './ToolGuide.vue'
 import ToolFooter from './ToolFooter.vue'
 import Plot from './md/Plot.vue'
+import Spectrum from './TrajectoryPlot.vue'
+import TrajectoryOrder from './TrajectoryOrder.vue'
 import {averageFrame,angles,csp,hullFaces,fieldMap} from './trajectory-descriptors.mjs'
 import {rings,ringView,occupancy,coordinationDefects,categories} from './trajectory-local.mjs'
 import {gifEncoder} from './trajectory-gif.mjs'
-import {commonNeighbors,analyze,cellAt,displacement,parse} from './trajectory.mjs'
+import {commonNeighbors,fraction421,analyze,cellAt,displacement,parse} from './trajectory.mjs'
 import {webm,capture} from './trajectory-video.mjs'
 import {receiveTrajectory} from './trajectory-transfer.mjs'
 import {diffusion,histogram,order,shell,strain,structureFactor} from './trajectory-metrics.mjs'
@@ -35,7 +37,7 @@ function growthCSV(){
 
 const frames=shallowRef([]),source=ref(''),issue=ref(''),loading=ref(false),dragging=ref(false)
 const f=ref({}),input=ref(),canvas=ref(),pasted=ref(''),playing=ref(false),recording=ref(false)
-const pt=shallowRef(),series=shallowRef(),pending=ref(''),video=ref(false)
+const pt=shallowRef(),pending=ref(''),video=ref(false)
 function averaged(t){
  const v=f.value
  if(!v.avg)return frames.value[t]
@@ -49,18 +51,21 @@ const dim=computed(()=>f.value.dim)
 const elements=computed(()=>[...new Set(frames.value[0].atoms.map(a=>a.el))])
 const variable=computed(()=>frames.value.some(row=>String(row.L)!==String(frames.value[0].L)))
 const box=computed(()=>frame.value.L||(!f.value.box.trim()?null:f.value.box.trim().split(/[,\s]+/).map(Number)))
+const cnaRadius=computed(()=>f.value.cnaCut===''?f.value.cut:f.value.cnaCut)
+const cnaGraph=computed(()=>{
+ if(f.value.adaptive||cnaRadius.value===f.value.cut)return {}
+ const rc=cnaRadius.value,L=box.value
+ if(!(rc>0)||!Number.isFinite(rc)||L&&rc>=Math.min(...L)/2)
+  return {error:'CNA 専用距離を正の値かつ周期セルの最短辺の半分未満にしてください。'}
+ try{return {adj:analyze(frame.value.atoms,L,rc).adj}}catch(e){return {error:e.message}}
+})
 const stats=computed(()=>{
  try{
   const L=box.value
   if(L&&(L.length!==3||!L.every(x=>Number.isFinite(x)&&x>0)))throw Error('セルの3辺を正の数で入力してください。')
   const {cut,a,b}=f.value
-  let cnaAdj
-  if(!f.value.adaptive&&f.value.cnaCut!==''&&f.value.cnaCut!==cut){
-   const rc=f.value.cnaCut
-   if(!(rc>0)||!Number.isFinite(rc)||L&&rc>=Math.min(...L)/2)throw Error('CNA 専用距離を正の値かつ周期セルの最短辺の半分未満にしてください。')
-   cnaAdj=analyze(frame.value.atoms,L,rc).adj
-  }
-  return {...analyze(frame.value.atoms,L,cut,a,b,dim.value),cnaAdj}
+  if(dim.value===3&&(f.value.color==='CNA'||f.value.filter)&&cnaGraph.value.error)return {error:cnaGraph.value.error}
+  return analyze(frame.value.atoms,L,cut,a,b,dim.value)
  }catch(e){return {error:e.message}}
 })
 let generation=0,timer,worker,drag,hits=[],exportId=0
@@ -75,12 +80,12 @@ function use(data){
  let cut=data.cut||(first.sample?3.5:3.1)
  if(first.L)cut=Math.min(cut,...rows.map(row=>.48*Math.min(...row.L.slice(0,d))))
  stop();cancel()
- pt.value=series.value=null
+ pt.value=null
  hasTe.value=!!data.te
  f.value={t:data.position??0,dim:d,cut:+cut.toPrecision(5),box:'',index:0,az:d===2?0:24,el:d===2?90:21,zoom:1,radius:1,cell:true,
-  near:false,trail:false,bonds:false,color:data.te?teMode:'元素',teLimit:.12,gray:.28,element:'',ids:'',slice:false,axis:2,position:50,width:35,
-  a:'',b:'',ref:0,dt:'',start:0,end:rows.length-1,msdEl:'',fps:10,angle:10,min:3,limit:.12,sq:false,vor:false,
-  demo:data.demo,panel:'基本表示',format:video.value?'WebM':'GIF',lo:'',hi:'',filter:'',avg:0,adaptive:false,species:'',cnaCut:'',
+  near:false,trail:false,bonds:false,color:'元素',teLimit:.12,gray:.28,element:'',ids:'',slice:false,axis:2,position:50,width:35,
+  a:'',b:'',ref:0,dt:'',start:0,end:rows.length-1,msdEl:'',fps:10,angle:10,min:3,limit:.12,charts:['rdf','coord'],compare:true,forward:false,coordEl:'',
+  demo:data.demo,panel:'基本表示',format:video.value?'WebM':'GIF',lo:'',hi:'',filter:'',avg:0,adaptive:!first.sample,species:first.sample?'Te':'',cnaCut:first.sample?teCut:'',cnaOpacity:.36,show421:false,
   left:first.sample?'Te':'',center:first.sample?'Ge':'',right:first.sample?'Te':'',n:first.sample?6:12,target:first.sample?6:12,
   size:4,maxRing:8,focus:0,only:false,alt:false,clusterMin:3,res:8,depth:false,kind:'原子密度',mapEl:first.atoms[0].el}
  if(data.demo==='au147')Object.assign(f.value,{panel:'CNA',color:'CNA',adaptive:true})
@@ -128,7 +133,7 @@ onMounted(()=>{
  else reset()
 })
 onBeforeUnmount(()=>{generation++;stop();cancel()})
-watch(()=>[frames.value,f.value.cut,f.value.box],()=>{cancel();series.value=null;pt.value=null})
+watch(()=>[frames.value,f.value.cut,f.value.box],()=>{cancel();pt.value=null})
 watch(()=>[f.value.t,f.value.limit,f.value.angle,f.value.min],()=>{if(pending.value==='ptm')cancel();pt.value=null;if(['PTM','結晶粒'].includes(f.value.color))f.value.color='元素'})
 watch(stats,s=>{if(s?.error)stop()})
 const refIndex=computed(()=>Number.isInteger(f.value.ref)&&f.value.ref>=0&&f.value.ref<=last.value?f.value.ref:0)
@@ -149,7 +154,7 @@ const local=computed(()=>baseline.value?.adj.map((ids,i)=>{
  const {row,L}=baseline.value
  return strain(shell(row.atoms,L,i,ids),shell(frame.value.atoms,box.value,i,ids),dim.value)
 }))
-const solid=computed(()=>f.value.vor?cellAt(frame.value.atoms,box.value,f.value.index):null)
+const solid=computed(()=>f.value.charts.includes('vor')?cellAt(frame.value.atoms,box.value,f.value.index):null)
 const shape=computed(()=>{
  const c=solid.value
  if(!c)return []
@@ -159,10 +164,42 @@ const shape=computed(()=>{
   return {depth:a.reduce((t,p)=>t+p[2],0)/a.length,xy:a.map(([x,y])=>[x*s,y*s].join(',')).join(' ')}
  }).sort((a,b)=>a.depth-b.depth)
 })
-const sq=computed(()=>{
- if(!f.value.sq)return null
- try{return {rows:structureFactor(frame.value.atoms,box.value)}}catch(e){return {error:e.message}}
+// Graph selection is independent of the colors and geometry of the atom view.
+const graphs=computed(()=>[
+ ['rdf',box.value?'g(r)':'原子対数'],['coord','配位数分布'],
+ ...(dim.value===3?[['order','配向秩序'],['sq','構造因子']]:[]),
+ ['angles','結合角分布'],
+ ...(dim.value===3?[['field','空間分布'],['vor','ボロノイ解析']]:[]),
+ ...(!sample.value&&last.value?[['msd','平均二乗変位']]:[])
+])
+function toggleGraph(id){
+ const v=f.value
+ if(v.charts.includes(id)){
+  v.charts=v.charts.filter(k=>k!==id)
+  if(id==='vor'&&pending.value==='cells')cancel()
+ }else v.charts.unshift(id)
+}
+const reference=computed(()=>{
+ if(!last.value||!f.value.compare)return null
+ const row=averaged(0),L=row.L||(!f.value.box.trim()?null:f.value.box.trim().split(/[,\s]+/).map(Number))
+ try{return {row,L,stats:analyze(row.atoms,L,f.value.cut,f.value.a,f.value.b,dim.value)}}
+ catch{return null}
 })
+const refAngles=computed(()=>{
+ const r=reference.value
+ return r&&angles(r.row.atoms,r.L,r.stats.adj,f.value.left,f.value.center,f.value.right).rows
+})
+const coord=computed(()=>stats.value.coord.filter((_,i)=>!f.value.coordEl||frame.value.atoms[i].el===f.value.coordEl))
+const coordinationBins=computed(()=>{
+ const counts=new Map(histogram(coord.value))
+ return Array.from({length:Math.max(...coord.value)+1},(_,i)=>[i,counts.get(i)||0])
+})
+function scattering(row,L){
+ try{return {rows:structureFactor(row.atoms,L)}}catch(e){return {error:e.message}}
+}
+const sq=computed(()=>scattering(frame.value,box.value))
+const refSq=computed(()=>reference.value&&scattering(reference.value.row,reference.value.L).rows)
+const qRange=rows=>rows?.filter(([q])=>f.value.forward||box.value||q>=1)
 const cells=shallowRef(),tracks=shallowRef()
 const examples=[
  {id:'au147',name:'Au₁₄₇ · 金ナノ粒子の融解',cut:3.5,info:'加熱中の局所秩序を比較します。フレーム140と220で適応CNAのHCP数を確認してください。'},
@@ -177,36 +214,40 @@ function example(d){
  })
 }
 const panels=computed(()=>[
- '基本表示','原子の抽出','結合角分布',
- ...(dim.value===3?['配位多面体','CNA','リング統計','ボロノイ解析','欠陥・CSP']:['リング統計']),
+ '基本表示','原子の抽出','リング統計',
+ ...(dim.value===3?['配位多面体','CNA','欠陥・CSP','PTM・結晶粒']:[]),
  ...(last.value&&!variable.value?['時間平均']:[]),
- ...(dim.value===3&&last.value?['結晶核追跡']:[]),
- ...(dim.value===3?['空間分布']:[])
+ ...(dim.value===3&&last.value?['結晶核追跡']:[])
 ])
 function panel(name){
  const v=f.value
  v.panel=name
- v.vor=name==='ボロノイ解析'
  if(name==='CNA')v.color='CNA'
  else if(name==='リング統計')v.color='リング'
  else if(name==='欠陥・CSP')v.color='CSP'
  else if(name==='結晶核追跡'&&tracks.value)v.color='クラスター'
- else if(!['時間平均','原子の抽出'].includes(name))v.color=name==='基本表示'&&hasTe.value&&!v.avg?teMode:'元素'
+ else if(!['時間平均','原子の抽出'].includes(name))v.color='元素'
 }
 function changeMode(m){
- if(['CNA','リング','CSP','配位異常','サイト占有','クラスター','ボロノイ体積'].includes(m))
-  panel(({リング:'リング統計',CSP:'欠陥・CSP',配位異常:'欠陥・CSP',サイト占有:'欠陥・CSP',クラスター:'結晶核追跡',ボロノイ体積:'ボロノイ解析'})[m]||m)
- else if(['CNA','リング統計','欠陥・CSP','結晶核追跡','ボロノイ解析'].includes(f.value.panel))panel('基本表示')
+ panel(({リング:'リング統計',CNA:'CNA',CSP:'欠陥・CSP',配位異常:'欠陥・CSP',サイト占有:'欠陥・CSP',クラスター:'結晶核追跡',PTM:'PTM・結晶粒',結晶粒:'PTM・結晶粒'})[m]||'基本表示')
  f.value.color=m
 }
-const cnaRadius=computed(()=>f.value.cnaCut===''?f.value.cut:f.value.cnaCut)
+function presetCna(){
+ Object.assign(f.value,{species:'Te',adaptive:false,cnaCut:teCut,filter:'',near:false,show421:false})
+}
 const cna=computed(()=>{
  const {adaptive,species}=f.value
  const rc=cnaRadius.value
- const adj=stats.value.cnaAdj||stats.value.adj
- return commonNeighbors(frame.value.atoms,box.value,adj,rc,species,adaptive)
+ const adj=cnaGraph.value.adj||stats.value.adj
+ return commonNeighbors(frame.value.atoms,box.value,adj,rc,sample.value&&species==='Ge+Sb'?['Ge','Sb']:species,adaptive)
+})
+const cnaSummary=computed(()=>{
+ const active=cna.value.filter(a=>a.label!=='Excluded')
+ const found=active.filter(a=>a.label!=='Other')
+ return {count:active.length,found:found.length,shells:active.filter(a=>[12,14].includes(a.ids.length)).length}
 })
 const detail=computed(()=>cna.value[f.value.index])
+const show421=computed(()=>mode.value==='CNA'&&f.value.show421)
 const poly=computed(()=>f.value.panel==='配位多面体'?hullFaces(shell(frame.value.atoms,box.value,f.value.index,stats.value.adj[f.value.index])):[])
 const bonds=computed(()=>angles(frame.value.atoms,box.value,stats.value.adj,f.value.left,f.value.center,f.value.right))
 const csps=computed(()=>stats.value.adj.map((ids,i)=>csp(shell(frame.value.atoms,box.value,i,ids),f.value.n)))
@@ -244,6 +285,7 @@ watch(()=>[frames.value,f.value.cut,f.value.box,f.value.teLimit,f.value.clusterM
 })
 watch(()=>[frames.value,f.value.t,f.value.box,f.value.avg],()=>{
  cells.value=null;pt.value=null
+ if(f.value.color==='ボロノイ体積')f.value.color='元素'
  if(['cells','ptm'].includes(pending.value))cancel()
 })
 watch(()=>[f.value.t,f.value.maxRing,f.value.size,f.value.only,f.value.index,f.value.cut,f.value.alt,f.value.avg],()=>{
@@ -261,19 +303,18 @@ function calculate(kind){
   else if(kind==='cells'){cells.value=data;f.value.color='ボロノイ体積'}
   else if(kind==='clusters'){tracks.value=data;f.value.color='クラスター'}
   else if(kind==='ptm'){pt.value=data;f.value.color='PTM'}
-  else series.value=data.rows
   cancel()
  }
  w.onerror=()=>{issue.value='解析に失敗しました。';cancel()}
  const {cut,limit,min,angle}=f.value
  if(kind==='cells')return w.postMessage({kind,atoms:frame.value.atoms,L:box.value})
  if(kind==='clusters')return w.postMessage({kind,frames:frames.value,L:box.value,cut:hasTe.value?teCut:cut,min:f.value.clusterMin,teLabels:history.value?.data.map(r=>r.labels)})
- w.postMessage(kind==='ptm'?{atoms:frame.value.atoms,L:box.value,adj:stats.value.adj,limit,min,angle}:{frames:frames.value,L:box.value,cut})
+ w.postMessage({atoms:frame.value.atoms,L:box.value,adj:stats.value.adj,limit,min,angle})
 }
-const options=computed(()=>[...(hasTe.value&&!f.value.avg?[teMode]:[]),'元素','配位数','リング',...(dim.value===3?['CNA','Q₄','Q₆','CSP','配位異常']:[]),
+const options=computed(()=>['元素','配位数','リング',...(dim.value===3?['CNA','Q₄','Q₆','CSP','配位異常']:[]),
  ...(dim.value===3&&!sample.value&&!variable.value&&last.value&&baseline.value?['サイト占有']:[]),
  ...(cells.value?['ボロノイ体積']:[]),...(track.value&&!f.value.avg?['クラスター']:[]),
- ...(!sample.value?['変位','局所せん断ひずみ','D²min']:[]),...(pt.value?['PTM','結晶粒']:[])])
+ ...(!sample.value?['変位','局所せん断ひずみ','D²min']:[]),...(pt.value?['PTM','結晶粒']:[]),...(hasTe.value&&!f.value.avg?[teMode]:[])])
 const mode=computed(()=>options.value.includes(f.value.color)?f.value.color:'元素')
 const mapping=computed(()=>{
  const m=mode.value
@@ -293,7 +334,12 @@ const mapping=computed(()=>{
   const keys=m==='元素'?frame.value.atoms.map(a=>a.el):m==='CNA'?cna.value.map(a=>a.label):m==='PTM'?pt.value.matches.map(a=>a.label):pt.value.ids
   const unique=[...new Set(keys)],legend=unique.map((k,i)=>({name:k,color:m==='結晶粒'&&!k?'#8894aa':Object.hasOwn(colors,k)?colors[k]:palette[i]||'hsl('+137.51*i+' 75% 64%)',count:0}))
   const dict=new Map(legend.map(a=>[a.name,a]))
-  const paint=keys.map(k=>{const o=dict.get(k);o.count++;return o.color})
+  const paint=keys.map((k,i)=>{
+   const o=dict.get(k);o.count++
+   if(!show421.value)return o.color
+   const fraction=fraction421(cna.value[i])
+   return fraction==null?colors.Excluded:ramp(fraction)
+  })
   return {legend,paint}
  }
  const values=frame.value.atoms.map((_,i)=>{
@@ -312,6 +358,7 @@ const visible=computed(()=>{
  const {axis,slice,position,width,element,ids}=f.value,{xyz,hi,lo}=cloud.value
  const selected=new Set(ids.trim().split(/[\s,]+/).map(Number))
  return frame.value.atoms.flatMap(({el,key},i)=>{
+  if(mode.value==='CNA'&&!f.value.cnaOpacity&&(show421.value?fraction421(cna.value[i])==null:['Other','Excluded'].includes(cna.value[i].label)))return []
   if(colorTe.value&&f.value.gray===0&&!region.value.size[i])return []
   if((element&&el!==element)||(ids.trim()&&!selected.has(key)))return []
   const {lo:min,hi:max,filter}=f.value
@@ -380,12 +427,13 @@ function csv(name,rows){
 }
 function atomsCSV(){
  const k=f.value.t
+ if(dim.value===3&&cnaGraph.value.error){issue.value=cnaGraph.value.error;return}
  csv('atoms',[['step','id','species','x_A','y_A','z_A','coordination','CNA','Q4','Q6','displacement_A','shear','Dmin2_A2','Exx','Eyy','Ezz','Exy','Exz','Eyz','PTM','RMSD','grain','average_radius','CNA_species','CNA_method','CNA_cut_A','CNA_neighbors','CNA_421','CSP_A2','CSP_N','neighbor_cut_A','cluster_id','ring_size','rings_shown',...(hasTe.value&&!f.value.avg?['Te_structure','Te_cluster_atoms','Te_cut_A','Te_rmsd_limit']:[])],
  ...visible.value.map(i=>{
   const {key,el,r}=frame.value.atoms[i],v=sample.value?null:local.value?.[i],E=v?.E,m=pt.value?.matches[i]
   return [frame.value.step,key,el,...r,stats.value.coord[i],dim.value===3?cna.value[i].label:null,...(dim.value===3?orders.value[i]:[null,null]),
    sample.value?null:Math.sqrt(motion.value[k].sq[i]),v?.shear,v?.d2,E?.[0][0],E?.[1][1],E?.[2][2],E?.[0][1],E?.[0][2],E?.[1][2],m?.label,m?.rms,pt.value?.ids[i],f.value.avg,
-   f.value.species||'all',f.value.adaptive?'adaptive12':'fixed',...(dim.value===3?[cna.value[i].cut,cna.value[i].ids.length,cna.value[i].n421,csps.value[i],f.value.n]:Array(5).fill(null)),f.value.cut,
+   f.value.species||'all',f.value.adaptive?'adaptive12_14':'fixed',...(dim.value===3?[cna.value[i].cut,cna.value[i].ids.length,cna.value[i].n421,csps.value[i],f.value.n]:Array(5).fill(null)),f.value.cut,
    !f.value.avg?track.value?.labels[i]:null,...(mode.value==='リング'?[f.value.size,ring.value.counts[i]]:[null,null]),...(hasTe.value&&!f.value.avg?[region.value.labels[i],region.value.size[i],teCut,f.value.teLimit]:[])]
  })])
 }
@@ -448,12 +496,12 @@ async function record(){
     <p class="info" v-else-if="variable">可変セルです。MSDにはセルの伸縮も含まれるため、拡散係数の回帰を行いません。</p>
     <p v-if="demo" class="info">{{demo.info}} <a :href="'/tools/'+demo.id+'.xyz'" download>XYZ を保存</a> · <a href="#examples">出典と条件</a></p>
     <div v-if="demo" class="checks compare" :inert="recording"><button v-for="j in (f.demo==='au147'?[140,220]:[0,96])" :key="j" class="action" @click="jump(j)">フレーム {{j}}</button></div>
-    <div class="checks panels" :inert="recording" aria-label="解析項目">
-     <button v-for="name in panels" :key="name" class="action" :aria-pressed="f.panel===name" @click="panel(name)">{{name}}</button>
-    </div>
     <div class="workbench">
      <section class="editor" :inert="recording">
-      <div class="bar"><h2>表示と解析条件</h2></div>
+      <div class="bar"><h2>原子の表示と解析</h2></div>
+      <div class="checks panels" aria-label="原子配置に重ねる解析">
+       <button v-for="name in panels" :key="name" class="action" :aria-pressed="f.panel===name" @click="panel(name)">{{name}}</button>
+      </div>
       <div class="pair">
        <label>色分け<select :value="mode" @change="changeMode($event.target.value)"><option v-for="m in options" :key="m" :value="m">{{m}}</option></select></label>
        <label>近接距離 (Å)<input type="number" step="any" min="0" v-model.number="f.cut" :disabled="recording"></label>
@@ -464,30 +512,37 @@ async function record(){
       <template v-else>
        <div v-if="f.panel==='CNA'" class="analysis-card">
         <div class="pair">
-         <label>判定対象<select v-model="f.species"><option value="">全元素</option><option v-for="el in elements" :key="el">{{el}}</option></select></label>
-         <label>近傍の決め方<select v-model="f.adaptive"><option :value="false">固定距離</option><option :value="true">適応・12近傍</option></select></label>
+         <label>判定対象<select v-model="f.species"><option value="">全元素</option><option v-for="el in elements" :key="el">{{el}}</option><option v-if="sample">Ge+Sb</option></select></label>
+         <label>近傍の決め方<select v-model="f.adaptive"><option :value="false">固定距離</option><option :value="true">適応・12/14近傍</option></select></label>
         </div>
         <label v-if="!f.adaptive">CNA 専用距離 (Å)　空欄で近接距離を使用<input type="number" min="0" step="any" v-model.number="f.cnaCut" :placeholder="String(f.cut)"></label>
-        <p class="minor">CNA は共通近接原子の結合を調べます。FCC には近傍12個と、全12対で 421（共通原子4個・結合2本・最長鎖1本）が必要です。灰色の Other は未分類、濃い灰色の Excluded は対象外です。</p>
-        <p v-if="f.adaptive" class="minor">近い順に12個を取り、平均距離の約1.207倍で近傍間を結びます。FCC・HCP・ICO に対応します。上の近接距離は配位数などに適用します。</p>
+        <div v-if="sample" class="preset">
+         <button class="link" @click="presetCna">Te 副格子に戻す（5.2 Å）</button>
+         <p class="minor">初期設定は Te 同士の判定です。Ge・Sb 側の副格子には空孔があり、近傍が不足しやすくなります。フレーム 0 と 220 を比較してください。</p>
+         <div class="checks"><button v-for="j in [0,120,200,220,240].filter(j=>j<=last)" :key="j" class="action" :aria-pressed="f.t===j" @click="jump(j)">Frame {{j}}</button></div>
+        </div>
+        <label><input type="checkbox" v-model="f.show421"> 421 対の割合で色分け</label>
+        <p v-if="show421" class="minor">各原子の近傍対に占める 421 の割合です。結晶化率ではありません。</p>
+        <label>{{show421?'未定義・対象外':'Other・Excluded'}}　{{Math.round(f.cnaOpacity*100)}}%<input type="range" min="0" max="1" step=".01" v-model.number="f.cnaOpacity"></label>
+        <p><b>分類原子数</b>　{{cnaSummary.found}} / {{cnaSummary.count}}</p>
+        <p v-if="!cnaSummary.found" class="minor">
+         <span v-if="!cnaSummary.shells">12 または 14 近傍の原子がありません。判定対象と距離を確認してください。</span>
+         <span v-else>近傍の結合がどの構造にも一致しません。表面や熱揺らぎでも未分類になります。</span>
+         <button v-if="!f.adaptive" class="link" @click="f.adaptive=true">適応 CNA を試す</button>
+        </p>
+        <p class="minor">Other は未分類、Excluded は判定対象外です。</p>
+        <p v-if="f.adaptive" class="minor">FCC・HCP・ICO は最近接の12個、BCC は14個で判定します。判定距離は原子ごとに求めます。</p>
         <strong>{{atom.el}} #{{atom.key}}　{{detail.label}}</strong>
         <template v-if="detail.label!=='Excluded'">
          <p>近傍 {{detail.ids.length}} 個　421 が {{detail.n421??'—'}} 対<br>判定距離 {{fmt(detail.cut)}} Å</p>
-         <p v-if="detail.label!=='FCC'" class="minor">{{detail.ids.length!==12?'FCC に必要な近傍数と一致しません。':'421 以外の結合環境を含みます。'}}</p>
+         <p v-if="detail.label==='Other'" class="minor">{{detail.ids.length!==12?'FCC に必要な近傍数と一致しません。':'421 以外の結合環境を含みます。'}}</p>
         </template>
         <button v-if="cna.some(a=>a.label==='FCC')" class="link" @click="f.index=cna.findIndex(a=>a.label==='FCC');f.near=true">FCC の原子を選んで近傍を強調</button>
-       </div>
-       <div v-if="f.panel==='結合角分布'" class="analysis-card">
-        <div class="triple"><label v-for="(k,j) in ['left','center','right']" :key="k">{{['端 A','中心 B','端 C'][j]}}<select v-model="f[k]"><option value="">全元素</option><option v-for="el in elements" :key="el">{{el}}</option></select></label></div>
-        <p>∠ABC　{{bonds.count}} 組　平均 {{fmt(bonds.mean)}}°</p>
-        <Plot v-if="bonds.count" :points="bonds.rows" axis="θ (°) · 2° ごとの組数"/>
-        <p v-else class="minor">近接距離と元素の組を確認してください。</p>
-        <button class="link" @click="csv('angles',[['center_deg','count'],...bonds.rows])">角度分布をCSVで保存</button>
        </div>
        <p v-if="f.panel==='配位多面体'" class="minor">選択原子の近傍を頂点とする凸包を重ねます。{{poly.length?poly.length+' 面':'立体を作れる4〜24個の近傍が必要です。'}}　「近傍を強調」で周囲を薄くできます。</p>
        <div v-if="f.panel==='時間平均'||f.avg" class="analysis-card">
         <label>座標の時間平均<select v-model="f.avg"><option :value="0">なし</option><option v-for="k in [1,2,3,5,10]" :key="k" :value="k">前後 {{k}} フレーム（最大 {{2*k+1}} 枚）</option></select></label>
-        <p class="minor">端では利用できる範囲で平均します。熱揺らぎとともに速い変化も平滑化します。軌跡・変位・MSD・全フレームの Q は元座標を使います。Te の事前判定と核追跡は平均を解除して利用できます。</p>
+        <p class="minor">端では利用できる範囲で平均します。熱揺らぎとともに速い変化も平滑化します。軌跡・変位・MSD は元座標を使います。Te の事前判定と核追跡は平均を解除して利用できます。</p>
        </div>
        <div v-if="f.panel==='リング統計'" class="analysis-card">
         <div class="pair">
@@ -503,14 +558,6 @@ async function record(){
          <p class="minor">0 で該当する全環を表示。最短経路で閉じた環を重複なく集計します。{{f.focus&&ring.paths.length===1?ring.paths[0].map(i=>'#'+frame.atoms[i].key).join(' → '):''}}</p>
          <button class="link" @click="saveRings">全リングの原子IDをCSVで保存</button>
         </template>
-       </div>
-       <div v-if="f.panel==='ボロノイ解析'" class="analysis-card">
-        <button class="action" :disabled="!!pending" @click="calculate('cells')">全原子の体積・面数を解析</button>
-        <template v-if="cells">
-         <p>閉じたセル {{cells.filter(Boolean).length}} 個　灰色は未定義</p>
-         <button class="link" @click="csv('voronoi',[['id','volume_A3','area_A2','faces','n3','n4','n5','n6','n7','n8','n9plus'],...cells.map((c,i)=>[frame.atoms[i].key,...(c?[c.volume,c.area,c.faces,...c.counts,c.more]:Array(10).fill(null))])])">ボロノイ指数・体積をCSVで保存</button>
-        </template>
-        <p class="minor">選択原子の多面体は下に表示します。全原子の解析結果は現在のフレームに限ります。</p>
        </div>
        <div v-if="f.panel==='欠陥・CSP'" class="analysis-card">
         <div class="checks"><button v-for="m in ['CSP','配位異常','サイト占有'].filter(m=>options.includes(m))" class="link" :aria-pressed="mode===m" @click="f.color=m">{{m}}</button></div>
@@ -530,32 +577,34 @@ async function record(){
         <button class="action" :disabled="!!pending||!!f.avg||!Number.isInteger(f.clusterMin)||f.clusterMin<1" @click="calculate('clusters')">クラスターを追跡</button>
         <template v-if="track&&!f.avg">
          <p>{{track.count}} 群　最大 {{track.largest}} 原子</p>
-         <Plot v-if="last" :points="trackSeries" :index="f.t" axis="Frame · 最大原子数"/>
          <div class="checks"><button v-for="event in ['生成','合体','消滅']" :key="event" class="link" :disabled="nextEvent(event)<0" @click="jump(nextEvent(event))">次の{{event}}</button></div>
          <div class="events"><p v-for="e in track.events" :key="e.id">#{{e.id}} {{e.label}} · {{e.size}} 原子 · {{e.event}}</p></div>
          <button class="link" @click="saveTracks">全フレームの追跡結果をCSVで保存</button>
         </template>
        </div>
-       <div v-if="f.panel==='空間分布'" class="analysis-card">
-        <div class="pair">
-         <label>分布<select v-model="f.kind"><option v-for="k in ['原子密度','組成','Q₄','Q₆']" :key="k">{{k}}</option></select></label>
-         <label>各軸の分割数<select v-model="f.res"><option v-for="n in [4,6,8,12,16]" :key="n" :value="n">{{n}}</option></select></label>
-        </div>
-        <label v-if="f.kind==='組成'">対象元素<select v-model="f.mapEl"><option v-for="el in elements" :key="el">{{el}}</option></select></label>
-        <label><input type="checkbox" v-model="f.depth"> 3D 表示（原子配置と連動して回転）</label>
-        <svg class="field" viewBox="0 0 300 300" aria-label="空間分布">
-         <g v-for="(b,k) in bins" :key="k" :fill="b.fill"><title>{{b.title}}</title><circle v-if="f.depth" :cx="b.x" :cy="b.y" :r="60/f.res" opacity=".8"/><rect v-else :x="b.x" :y="b.y" :width="300/f.res" :height="300/f.res"/></g>
-        </svg>
-        <div class="legend">0 <b class="ramp"></b> {{fmt(field.max)}} {{f.kind==='原子密度'?'Å⁻³':''}}</div>
-        <p class="minor">{{f.depth?'各区画の中心':'XY 投影（右が +X、上が +Y）'}}。空区画は省略。非周期系は原子の座標範囲で分割します。</p>
-        <button class="link" @click="csv('field',[['x_A','y_A','z_A','atoms',f.kind],...field.data.map(b=>[...b.center,b.count,b.value])])">分布をCSVで保存</button>
+       <div v-if="f.panel==='PTM・結晶粒'" class="analysis-card">
+      <p>表示フレームのSC・FCC・HCP・BCCを簡易PTMで判定します。近接距離内の原子を使います。</p>
+      <div class="pair">
+       <label>RMSD 上限<input type="number" min=".01" max=".3" step=".01" v-model.number="f.limit"></label>
+       <label>方位差 (°)<input type="number" min="0" max="90" v-model.number="f.angle"></label>
+      </div>
+      <label>最小原子数<input type="number" min="1" v-model.number="f.min"></label>
+      <button class="action" :disabled="!!pending||recording||!(f.limit>0&&f.limit<=.3&&Number.isFinite(f.angle)&&f.angle>=0&&f.angle<=90&&Number.isInteger(f.min)&&f.min>0)" @click="calculate('ptm')">このフレームを解析</button>
+      <template v-if="pt">
+       <p>結晶粒 {{pt.sizes.length}} 個　粒番号 0 は未分類</p>
+       <template v-if="pt.sizes.length">
+        <button class="link" @click="f.color='結晶粒'">結晶粒で色分け</button>
+        <button class="link" @click="csv('grains',[['grain','atoms'],...pt.sizes.map((n,i)=>[i+1,n])])">結晶粒をCSVで保存</button>
+       </template>
+      </template>
+      <p v-if="sample" class="minor">GST225 の空孔や元素の並びを考慮していないため、分類率を結晶化率としては使えません。</p>
        </div>
        <template v-if="colorTe">
         <div class="pair">
          <label>Te の RMSD 上限<select v-model="f.teLimit"><option v-for="r in [.10,.12,.15,.18,.20]" :key="r" :value="r">{{r.toFixed(2)}}</option></select></label>
          <label>灰色の濃さ　{{Math.round(f.gray*100)}}%<input type="range" min="0" max="1" step=".01" v-model.number="f.gray"></label>
         </div>
-        <p class="minor">Te 同士を 5.2 Å 以内で判定します。上の近接距離は配位数・結合などに使います。</p>
+        <p class="minor">Te の FCC 副格子を簡易 PTM で調べます。Ge・Sb は空孔を含む別の副格子を占めます。各元素の配位数や配向秩序は下のグラフで比較できます。</p>
        </template>
        <div class="pair">
         <label>原子の大きさ<input type="range" min=".25" max="2" step=".05" v-model.number="f.radius"></label>
@@ -594,7 +643,7 @@ async function record(){
         <div v-if="colorTe"><dt>Te 局所構造</dt><dd>{{atom.el!=='Te'?'対象外':region.labels[f.index]==='Other'?'その他':region.labels[f.index]}}</dd></div>
         <div v-if="colorTe&&region.size[f.index]"><dt>連結原子数</dt><dd>{{region.size[f.index]}}</dd></div>
         <div><dt>配位数</dt><dd>{{stats.coord[f.index]}}</dd></div>
-        <div v-if="dim===3"><dt>CNA</dt><dd>{{detail.label}}</dd></div>
+        <div v-if="dim===3&&(mode==='CNA'||f.filter)"><dt>CNA</dt><dd>{{detail.label}}</dd></div>
         <div v-if="dim===3"><dt>Q₄ / Q₆</dt><dd>{{orders[f.index].map(fmt).join(' / ')}}</dd></div>
         <div v-if="pt"><dt>PTM / RMSD</dt><dd>{{pt.matches[f.index].label}} / {{fmt(pt.matches[f.index].rms)}}</dd></div>
         <template v-if="!sample">
@@ -604,11 +653,6 @@ async function record(){
         </template>
        </dl>
        <label v-if="!sample">基準フレーム (0–{{last}})<input type="number" min="0" :max="last" v-model.number="f.ref" @change="f.ref=refIndex"></label>
-       <h3 v-if="f.vor">ボロノイ多面体</h3>
-       <template v-if="f.vor">
-        <div v-if="solid" class="pair"><svg viewBox="-85 -85 170 170"><polygon v-for="(face,j) in shape" :key="j" :points="face.xy" fill="#8373df" stroke="#958aff" :fill-opacity="face.depth>0?.68:.12"/></svg><p>{{fmt(solid.volume)}} Å³<br>{{fmt(solid.area)}} Å²<br><span v-for="(n,k) in solid.counts" :key="k">{{k}}角形 × {{n}}　</span></p></div>
-        <p v-else>閉じた領域を取得できません。</p>
-       </template>
        <button class="link" :disabled="!visible.length" @click="atomsCSV">表示原子のCSVを保存（{{visible.length}}）</button>
       </template>
      </section>
@@ -623,8 +667,102 @@ async function record(){
        <select aria-label="再生速度" v-model.number="f.fps"><option v-for="n in [2,5,10,20,30]" :key="n" :value="n">{{n}} fps</option></select>
       </div>
       <p class="minor" v-if="visible.length!==frame.atoms.length">表示 {{visible.length}} / {{frame.atoms.length}} 原子　凡例は抽出前の集計です。<button class="link" :disabled="recording" @click="panel('原子の抽出')">条件を確認</button></p>
-      <div class="legend" v-if="mapping.legend"><span v-for="item in mapping.legend" :key="item.name"><i :style="{background:item.color}"></i>{{item.name}}　{{item.count}}</span></div>
+      <div class="legend" v-if="show421">0% <b class="ramp"></b> 100% · 421　{{atom.el}} #{{atom.key}}　{{fraction421(detail)==null?'—':fmt(100*fraction421(detail))+'%'}}</div>
+      <div class="legend" v-else-if="mapping.legend"><span v-for="item in mapping.legend" :key="item.name"><i :style="{background:item.color}"></i>{{item.name}}　{{item.count}}</span></div>
       <div class="legend" v-else>0 <b class="ramp"></b> {{fmt(mapping.max)}} · {{mode}}　灰色は未定義</div>
+      <div class="graph-controls" :inert="recording">
+       <div class="bar"><h3>再生に連動するグラフ</h3><span>Frame {{f.t}} / {{last}}</span></div>
+       <div class="checks panels" aria-label="グラフの選択">
+        <button v-for="[id,title] in graphs" :key="id" class="action" :aria-pressed="f.charts.includes(id)" @click="toggleGraph(id)">{{title}}</button>
+       </div>
+       <label v-if="last&&f.charts.some(k=>['rdf','angles','sq'].includes(k))"><input type="checkbox" v-model="f.compare"> 破線で初期フレームを重ねる</label>
+      </div>
+      <div class="plots" :inert="recording">
+       <section v-for="id in f.charts" :key="id" :data-chart="id" :class="{wide:id==='order'||f.charts.length===1}">
+        <template v-if="id==='rdf'">
+         <h3>{{box?'動径分布関数 g(r)':'距離別の原子対数'}}</h3>
+         <Spectrum v-if="stats.pairs" :rows="stats.rdf" :reference="reference?.stats.rdf" axis="r (Å)"/>
+         <p v-else>該当する原子対はありません。</p>
+         <div class="pair"><label v-for="k in ['a','b']" :key="k">元素 {{k.toUpperCase()}}<select v-model="f[k]"><option value="">すべて</option><option v-for="el in elements" :key="el">{{el}}</option></select></label></div>
+         <button class="link" :disabled="!stats.pairs" @click="csv('pairs',[['r_A',box?'g_r':'pairs'],...stats.rdf])">距離分布をCSVで保存</button>
+        </template>
+        <template v-else-if="id==='coord'">
+         <h3>配位数分布</h3>
+         <div class="hist">
+          <div v-for="[k,n] in coordinationBins" :key="k"><span>{{k}}</span><i :style="{width:100*n/coord.length+'%'}"></i><span>{{n}}</span></div>
+         </div>
+         <p class="minor">平均配位数　{{fmt(coord.reduce((s,v)=>s+v,0)/coord.length)}} · N = {{coord.length}}</p>
+         <label>中心元素<select v-model="f.coordEl"><option value="">全元素</option><option v-for="el in elements" :key="el">{{el}}</option></select></label>
+         <button class="link" @click="csv('coordination',[['coordination','atoms'],...coordinationBins])">配位数分布をCSVで保存</button>
+        </template>
+        <TrajectoryOrder v-else-if="id==='order'" :key="source" :frames="frames" :frame="frame" :adj="stats.adj" :orders="orders" :cut="f.cut" :manual="f.box" :avg="f.avg" :t="f.t" :elements="elements" @csv="csv"/>
+        <template v-else-if="id==='sq'">
+         <h3>構造因子 S(q)</h3>
+         <template v-if="sq.rows">
+          <Spectrum :rows="qRange(sq.rows)" :reference="qRange(refSq)" axis="q (Å⁻¹)"/>
+          <label v-if="!box"><input type="checkbox" v-model="f.forward"> q &lt; 1 Å⁻¹ も表示</label>
+          <p class="minor">{{box?'周期系の距離分布から計算します。':'有限系の原子対を等しい重みで集計します。'}} 散乱因子の元素依存性は含みません。</p>
+          <button class="link" @click="csv('sq',[['q_invA','S_q'],...sq.rows])">S(q) をCSVで保存</button>
+         </template>
+         <p v-else role="alert">{{sq.error}}</p>
+        </template>
+        <template v-else-if="id==='angles'">
+         <h3>結合角分布</h3>
+        <div class="triple"><label v-for="(k,j) in ['left','center','right']" :key="k">{{['端 A','中心 B','端 C'][j]}}<select v-model="f[k]"><option value="">全元素</option><option v-for="el in elements" :key="el">{{el}}</option></select></label></div>
+        <p>∠ABC　{{bonds.count}} 組　平均 {{fmt(bonds.mean)}}°</p>
+        <Spectrum v-if="bonds.count" :rows="bonds.rows" :reference="refAngles" axis="θ (°) · Δθ = 2°"/>
+        <p v-else class="minor">近接距離と元素の組を確認してください。</p>
+        <button class="link" @click="csv('angles',[['center_deg','count'],...bonds.rows])">角度分布をCSVで保存</button>
+        </template>
+        <template v-else-if="id==='field'">
+         <h3>空間分布</h3>
+        <div class="pair">
+         <label>分布<select v-model="f.kind"><option v-for="k in ['原子密度','組成','Q₄','Q₆']" :key="k">{{k}}</option></select></label>
+         <label>各軸の分割数<select v-model="f.res"><option v-for="n in [4,6,8,12,16]" :key="n" :value="n">{{n}}</option></select></label>
+        </div>
+        <label v-if="f.kind==='組成'">対象元素<select v-model="f.mapEl"><option v-for="el in elements" :key="el">{{el}}</option></select></label>
+        <label><input type="checkbox" v-model="f.depth"> 3D 表示（原子配置と連動して回転）</label>
+        <svg class="field" viewBox="0 0 300 300" aria-label="空間分布">
+         <g v-for="(b,k) in bins" :key="k" :fill="b.fill"><title>{{b.title}}</title><circle v-if="f.depth" :cx="b.x" :cy="b.y" :r="60/f.res" opacity=".8"/><rect v-else :x="b.x" :y="b.y" :width="300/f.res" :height="300/f.res"/></g>
+        </svg>
+        <div class="legend">0 <b class="ramp"></b> {{fmt(field.max)}} {{f.kind==='原子密度'?'Å⁻³':''}}</div>
+        <p class="minor">{{f.depth?'各区画の中心':'XY 投影（右が +X、上が +Y）'}}。空区画は省略。非周期系は原子の座標範囲で分割します。</p>
+        <button class="link" @click="csv('field',[['x_A','y_A','z_A','atoms',f.kind],...field.data.map(b=>[...b.center,b.count,b.value])])">分布をCSVで保存</button>
+        </template>
+        <template v-else-if="id==='vor'">
+         <h3>ボロノイ多面体</h3>
+        <p>{{atom.el}} #{{atom.key}}</p>
+        <div v-if="solid" class="pair"><svg viewBox="-85 -85 170 170"><polygon v-for="(face,j) in shape" :key="j" :points="face.xy" fill="#8373df" stroke="#958aff" :fill-opacity="face.depth>0?.68:.12"/></svg><p>{{fmt(solid.volume)}} Å³<br>{{fmt(solid.area)}} Å²<br><span v-for="(n,k) in solid.counts" :key="k">{{k}}角形 × {{n}}　</span></p></div>
+        <p v-else>閉じた領域を取得できません。</p>
+        <button class="action" :disabled="!!pending" @click="calculate('cells')">全原子の体積・面数を解析</button>
+        <template v-if="cells">
+         <p>閉じたセル {{cells.filter(Boolean).length}} 個　灰色は未定義</p>
+         <button class="link" @click="csv('voronoi',[['id','volume_A3','area_A2','faces','n3','n4','n5','n6','n7','n8','n9plus'],...cells.map((c,i)=>[frame.atoms[i].key,...(c?[c.volume,c.area,c.faces,...c.counts,c.more]:Array(10).fill(null))])])">ボロノイ指数・体積をCSVで保存</button>
+        </template>
+        <p class="minor">全原子の解析結果は現在のフレームに限ります。</p>
+        </template>
+        <template v-else-if="id==='msd'">
+      <h3>平均二乗変位・拡散係数</h3>
+      <label>対象元素<select v-model="f.msdEl"><option value="">すべて</option><option v-for="el in elements" :key="el">{{el}}</option></select></label>
+      <p>MSD　{{fmt(motion[f.t].msd)}} Å²</p>
+      <Plot :points="msd" :reference="fit?.line" :index="f.t" :axis="times?'t (ps)':'Frame'"/>
+      <label v-if="!frames.every((r,i)=>Number.isFinite(r.time)&&(!i||r.time>frames[i-1].time))">保存間隔 (fs)　等間隔の場合のみ<input type="number" step="any" min="0" v-model.number="f.dt"></label>
+      <template v-if="times&&!variable&&!demo">
+       <div class="pair"><label>開始フレーム<input type="number" :min="refIndex" :max="last" v-model.number="f.start"></label>
+        <label>終了フレーム<input type="number" min="0" :max="last" v-model.number="f.end"></label></div>
+       <p v-if="fit">D　{{fit.D===null?'負の傾きのため算出不可':fmt(fit.D)+' m²/s'}}　 R²　{{fmt(fit.r2)}}</p>
+       <p v-else>基準フレーム以降を3点以上選択してください。</p>
+       <p class="minor">重心移動を含む単一起点の推定値です。定常拡散の直線区間を指定してください。</p>
+      </template>
+      <button class="link" @click="csv('msd',[['step',times?'time_ps':'frame','MSD_A2'],...msd.map((r,i)=>[frames[i].step,...r])])">MSDをCSVで保存</button>
+        </template>
+       </section>
+      </div>
+      <Plot v-if="mode==='クラスター'&&track&&last" :points="trackSeries" :index="f.t" axis="Frame · 最大原子数"/>
+      <template v-if="pt?.sizes.length&&['PTM','結晶粒'].includes(mode)">
+       <h3>粒径分布（原子数）</h3>
+       <div class="hist"><div v-for="[k,n] in histogram(pt.sizes)" :key="k"><span>{{k}}</span><i :style="{width:100*n/pt.sizes.length+'%'}"></i>{{n}} 粒</div></div>
+      </template>
       <div v-if="colorTe" class="te-history">
        <p class="minor">凡例は全 Te 175 原子の内訳です。灰色は未分類の Te と判定対象外の Ge・Sb です。</p>
        <div class="bar"><h3>Te の局所秩序</h3><span>抜粋フレーム　{{f.t}} / {{last}}</span></div>
@@ -661,77 +799,6 @@ async function record(){
       <p v-else-if="last" class="minor">選択した fps で全フレームを書き出します。PTM・結晶粒・ボロノイ体積は静止画のみです。</p>
      </section>
     </div>
-    <div class="plots" v-if="!stats.error" :inert="recording">
-     <section>
-      <h2>{{box?'動径分布関数 g(r)':'距離別の原子対数'}}</h2>
-      <div class="pair"><label v-for="k in ['a','b']" :key="k">元素 {{k.toUpperCase()}}<select v-model="f[k]"><option value="">すべて</option><option v-for="el in elements" :key="el">{{el}}</option></select></label></div>
-      <Plot v-if="stats.pairs" :points="stats.rdf" axis="r (Å)"/><p v-else>該当する原子対はありません。</p>
-      <button class="link" :disabled="!stats.pairs" @click="csv('pairs',[['r_A',box?'g_r':'pairs'],...stats.rdf])">距離分布をCSVで保存</button>
-     </section>
-     <section>
-      <h2>配位数分布</h2>
-      <p class="minor">平均配位数　{{fmt(stats.coord.reduce((s,v)=>s+v,0)/stats.coord.length)}}</p>
-      <div class="hist">
-       <div v-for="[k,n] in histogram(stats.coord)" :key="k"><span>{{k}}</span><i :style="{width:100*n/frame.atoms.length+'%'}"></i><span>{{n}}</span></div>
-      </div><p class="minor">左は配位数、右は原子数</p>
-     </section>
-     <section v-if="dim===3">
-      <h2>結合配向秩序 Q₄・Q₆</h2>
-      <p>近接原子が3個以上の原子について平均し、時間変化を表示します。</p>
-      <button class="action" :disabled="!!pending" @click="calculate('series')">全フレームを解析</button>
-      <template v-if="series">
-       <p>Q₄　{{fmt(series[f.t][1])}}　 Q₆　{{fmt(series[f.t][2])}}　 N = {{series[f.t][3]}}</p>
-       <Plot v-if="series.every(r=>r[3])" :points="series.map(r=>[r[0],r[1]])" :reference="series.map(r=>[r[0],r[2]])" :index="f.t" axis="Frame · Q₄ (―) / Q₆ (--)"/>
-       <p v-else>対象原子のないフレームを含みます。CSVで確認できます。</p>
-       <button class="link" @click="csv('order',[['frame','Q4','Q6','N'],...series])">Q₄・Q₆をCSVで保存</button>
-      </template>
-     </section>
-     <section v-if="dim===3">
-      <h2>構造因子 S(q)</h2>
-      <p>{{box?'周期系の距離分布から計算します。':'有限系の原子対を等しい重みで集計します。'}} 散乱因子の元素依存性は含みません。</p>
-      <label><input type="checkbox" v-model="f.sq"> S(q) を表示</label>
-      <template v-if="sq?.rows">
-       <Plot :points="sq.rows" axis="q (Å⁻¹)"/>
-       <button class="link" @click="csv('sq',[['q_invA','S_q'],...sq.rows])">S(q) をCSVで保存</button>
-      </template>
-      <p v-else-if="sq?.error" role="alert">{{sq.error}}</p>
-     </section>
-     <section v-if="dim===3">
-      <h2>PTM・結晶粒の識別</h2>
-      <p>表示フレームのSC・FCC・HCP・BCCを簡易PTMで判定します。近接距離内の原子を使います。</p>
-      <div class="pair">
-       <label>RMSD 上限<input type="number" min=".01" max=".3" step=".01" v-model.number="f.limit"></label>
-       <label>方位差 (°)<input type="number" min="0" max="90" v-model.number="f.angle"></label>
-      </div>
-      <label>最小原子数<input type="number" min="1" v-model.number="f.min"></label>
-      <button class="action" :disabled="!!pending||recording||!(f.limit>0&&f.limit<=.3&&Number.isFinite(f.angle)&&f.angle>=0&&f.angle<=90&&Number.isInteger(f.min)&&f.min>0)" @click="calculate('ptm')">このフレームを解析</button>
-      <template v-if="pt">
-       <p>結晶粒 {{pt.sizes.length}} 個　粒番号 0 は未分類</p>
-       <template v-if="pt.sizes.length">
-        <button class="link" @click="f.color='結晶粒'">結晶粒で色分け</button>
-        <h3>粒径分布（原子数）</h3>
-        <div class="hist"><div v-for="[k,n] in histogram(pt.sizes)" :key="k"><span>{{k}}</span><i :style="{width:100*n/pt.sizes.length+'%'}"></i>{{n}} 粒</div></div>
-        <button class="link" @click="csv('grains',[['grain','atoms'],...pt.sizes.map((n,i)=>[i+1,n])])">結晶粒をCSVで保存</button>
-       </template>
-      </template>
-      <p v-if="sample" class="minor">GST225 の空孔や元素の並びを考慮していないため、分類率を結晶化率としては使えません。</p>
-     </section>
-     <section v-if="!sample&&last">
-      <h2>平均二乗変位・拡散係数</h2>
-      <label>対象元素<select v-model="f.msdEl"><option value="">すべて</option><option v-for="el in elements" :key="el">{{el}}</option></select></label>
-      <p>MSD　{{fmt(motion[f.t].msd)}} Å²</p>
-      <Plot :points="msd" :reference="fit?.line" :index="f.t" :axis="times?'t (ps)':'Frame'"/>
-      <label v-if="!frames.every((r,i)=>Number.isFinite(r.time)&&(!i||r.time>frames[i-1].time))">保存間隔 (fs)　等間隔の場合のみ<input type="number" step="any" min="0" v-model.number="f.dt"></label>
-      <template v-if="times&&!variable&&!demo">
-       <div class="pair"><label>開始フレーム<input type="number" :min="refIndex" :max="last" v-model.number="f.start"></label>
-        <label>終了フレーム<input type="number" min="0" :max="last" v-model.number="f.end"></label></div>
-       <p v-if="fit">D　{{fit.D===null?'負の傾きのため算出不可':fmt(fit.D)+' m²/s'}}　 R²　{{fmt(fit.r2)}}</p>
-       <p v-else>基準フレーム以降を3点以上選択してください。</p>
-       <p class="minor">重心移動を含む単一起点の推定値です。定常拡散の直線区間を指定してください。</p>
-      </template>
-      <button class="link" @click="csv('msd',[['step',times?'time_ps':'frame','MSD_A2'],...msd.map((r,i)=>[frames[i].step,...r])])">MSDをCSVで保存</button>
-     </section>
-    </div>
     <div v-if="pending" class="pending" role="status">解析中… <button class="link" @click="cancel">中止</button></div>
    </template>
    <div class="vp-doc notes"><slot/></div>
@@ -757,7 +824,7 @@ input[hidden]{display:none}.primary-btn{background:var(--vp-c-brand-3);color:whi
 .link,.info a,summary{color:var(--accent);font-weight:550;font-size:14px}.link:hover,.info a:hover{text-decoration:underline}
 .paste{margin-bottom:20px}textarea{width:100%;border:1px solid var(--line);padding:6px}
 .info,.minor,.data span,.answers .bar span{color:var(--muted);font-size:13px}.info{margin:-6px 0 16px}
-.data h2{overflow-wrap:anywhere}.workbench{grid-template-columns:minmax(300px,.8fr) minmax(0,1.5fr)}
+.data h2{overflow-wrap:anywhere}
 .editor,.answers,.plots section{padding:22px;min-width:0}
 .pair,.plots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
 input,select{height:38px;margin-top:4px}input[type=checkbox]{display:inline;width:auto;height:auto;margin:0;accent-color:var(--accent)}
@@ -774,11 +841,30 @@ canvas{width:100%;display:block;border-radius:12px;touch-action:none;cursor:grab
 .te-history .largest{border-top:3px dashed #dd8319}
 .growth{display:block;width:100%;margin:7px 0}
 .ramp{height:10px;width:130px;border-radius:8px;background:linear-gradient(90deg,#5b82ef,#58e8ea,#59ef76,#f6e65a,#ef604f)}
-.plots{gap:18px;margin-top:20px}.plots section{border:1px solid var(--line);border-radius:14px}
+.editor .panels{margin-bottom:12px}
+.panels .action{font-size:13px;padding:6px 10px}
+.graph-controls{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+.graph-controls .bar,.graph-controls .panels{margin-bottom:7px}
+.graph-controls h3,.plots h3{margin:0;font-size:15px}
+.graph-controls label,.plots label,.plots p,.plots button{font-size:13px;margin:5px 0}
+.plots{gap:10px;margin-top:10px;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr))}
+.plots section{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--vp-c-bg)}
+.plots .wide{grid-column:1/-1}
+.plots select{height:32px;padding:0 6px}
+.plots .hist{line-height:1.5;margin:6px 0}
+.plots .hist div{grid-template-columns:24px 1fr 40px;gap:6px}
+.hist div span:last-child{text-align:right}
+.plots .hist i{border-radius:0 4px 4px 0}
+.plots .pair,.plots .triple{gap:6px}
+.graph-controls .panels{gap:5px}
+.player{margin:8px 0}
+.answers>.bar{margin-bottom:10px}
+.preset .checks{gap:4px}.preset .action{font-size:12px;padding:5px 8px}
+.preset [aria-pressed=true]{background:var(--vp-c-brand-3);color:white}
 .hist{max-height:220px;overflow:auto;margin-top:14px;font-size:13px}
 .hist div{display:grid;grid-template-columns:40px 1fr 58px;align-items:center;gap:10px}
 .hist i{height:10px;background:var(--vp-c-brand-2);border-radius:3px}
 [role=alert]{color:var(--vp-c-danger-1)}
 .pending{position:sticky;bottom:20px;margin:auto;width:fit-content;background:var(--vp-c-bg);padding:12px 18px;border-radius:14px;box-shadow:var(--vp-shadow-3)}
-@media(max-width:860px){.workbench,.plots{grid-template-columns:1fr}.editor,.answers,.plots section{padding:15px}.answers{border-left:none}.drop .link{margin-left:0}.player input{order:5;flex-basis:100%}}
+@media(max-width:860px){.workbench{grid-template-columns:minmax(0,1fr)}.editor,.answers,.plots section{padding:15px}.answers{border-left:none}.drop .link{margin-left:0}.player input{order:5;flex-basis:100%}}
 </style>

@@ -313,7 +313,7 @@ function settings(){
 </template>
 <style scoped src="./tools.css"></style>
 <style scoped>
-.workbench{grid-template-columns: 43% 57%;align-items:start;overflow:visible}
+.workbench{align-items:start;overflow:visible}
 .editor{padding:22px 24px}.answers{border-radius:0 14px 14px 0;padding:22px 28px;position:sticky;top:112px}
 .modes,.grid,.plots{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .modes{gap:4px;padding:4px;background:var(--vp-c-bg-soft);border-radius:12px;margin-bottom:22px;grid-template-columns:1.3fr 1fr}
@@ -357,7 +357,7 @@ input[type=range]{padding:0;height:30px;accent-color:var(--accent);cursor:pointe
 .plots .bar{min-height:36px}.plots p{color:var(--muted);font-size:13px;margin-top:10px}
 svg{width:100%;display:block;font-size:12px;fill:currentColor}
 .exports{margin:0 0 18px;gap:8px}.exports button{color:var(--accent);background:var(--vp-c-brand-soft)}
-@media(max-width:950px){.editor,.answers{padding:16px}.workbench{grid-template-columns:46% 54%}.options label{margin-left:0}}
+@media(max-width:950px){.editor,.answers{padding:16px}.options label{margin-left:0}}
 @media(max-width:767px){
   .workbench,.plots{grid-template-columns:1fr}.editor{display:contents}.modes{margin:12px;grid-row:1}.params{padding:18px 14px;grid-row:3}
   .answers{position:static;border-radius:0;grid-row:2;padding:12px}.metrics div{padding:6px 2px}

@@ -327,7 +327,6 @@ onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
 .source,.controls{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:14px 0}
 .source{justify-content:space-between;font-size:14px;line-height:1.8;overflow-wrap:anywhere}
 .source a,td button{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
-.workbench{grid-template-columns:minmax(360px,38%) minmax(0,1fr)}
 .editor,.answers{padding:22px}
 .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
 fieldset{min-width:0;border:0;margin:0;padding:0}

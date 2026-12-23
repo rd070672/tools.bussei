@@ -335,7 +335,7 @@ function save(kind){
 .modes button{background:var(--vp-c-bg-soft);color:var(--vp-c-text-1);flex:1;white-space:normal;line-height:1.45;min-width:104px}
 .modes button:hover{color:var(--accent);background:var(--vp-c-brand-soft)}
 .modes [aria-pressed=true],.save .inspect{color:white;background:var(--vp-c-brand-3)}
-.workbench{margin:20px 0;grid-template-columns:1fr 1.15fr}
+.workbench{margin:20px 0}
 .link,summary{color:var(--accent);cursor:pointer;font-size:14px;font-weight:600}
 summary{margin:12px 0}.intro,.save p,.meta,.timing{font-size:14px;line-height:1.7}.intro{margin-bottom:16px}
 .fields,.graphs,.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}

@@ -57,6 +57,7 @@ async function load(e){
 </LabPanel>
 </template>
 <style scoped>
+input[type=file]{display:block;max-width:100%}
 textarea{display:block;width:100%;border:1px solid var(--vp-c-divider);border-radius:8px;padding:10px;font:15px/1.6 monospace;margin:8px 0 16px}
 svg{width:100%;margin-top:20px}text{fill:currentColor;font-size:14px}.save-fit{color:var(--vp-c-brand-1);font-weight:600}p{font-size:14px;margin-top:16px}
 </style>
