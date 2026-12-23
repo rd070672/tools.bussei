@@ -438,7 +438,9 @@ onBeforeUnmount(()=>{stop();screenQuery?.removeEventListener('change',updateLayo
         <p v-if="hasElement(['Nd','Sm','Gd'])" class="hint">Nd・Sm・Gd は 4f 電子を価電子に含めます。DFT+U とスピン軌道相互作用は含みません。軌道別表示は s・p・d のみです。</p>
         <p v-else-if="hasElement(['Sb','Bi','Pb','Hf','Ta','Ir','Rh'])" class="hint">この電子状態計算はスピン軌道相互作用を含みません。重元素のバンド分裂を評価する際はご注意ください。</p>
         <div class="fields">
-          <label>カットオフ (eV)<input type="number" v-model.number="cutoff" :min="cutoffEV(8)" :max="maxCutoffEV" step="any"><span>{{cutoffEV(8)}} – {{maxCutoffEV}} eV</span></label>
+          <label>カットオフ (eV) <span v-if="Number.isFinite(p.cut)">· {{Number(p.cut.toFixed(2))}} Ry</span>
+            <input type="number" v-model.number="cutoff" :min="cutoffEV(8)" :max="maxCutoffEV" step="any"><span>{{cutoffEV(8)}} – {{maxCutoffEV}} eV</span>
+          </label>
           <label>k点分割<select v-model="p.mesh"><option v-for="x in 8" :key="x" :value="x">{{x}} × {{x}} × {{x}}</option></select><span>{{p.shift&&p.mesh%2===0?'Monkhorst–Pack':'Γ-centered'}}</span></label>
           <label v-if="p.material==='Fe4N'&&p.mesh%2===0">k点の配置<select v-model="p.shift"><option :value="true">Monkhorst–Pack</option><option :value="false">Γ-centered</option></select></label>
           <label>占有幅 kBT (eV)<input type="number" v-model.number="p.smear" min=".005" max="1" step=".005"><span>0.005 – 1 eV · フェルミ準位付近の占有を滑らかにします。</span></label>
@@ -651,6 +653,11 @@ onBeforeUnmount(()=>{stop();screenQuery?.removeEventListener('change',updateLayo
 </template>
 <style scoped src="../tools.css"></style>
 <style scoped>
+@media(min-width:768px){
+ .tool-body > :deep(.workbench){grid-template-columns:minmax(300px,2fr) minmax(0,3fr)}
+ .tool-body > :deep(.workbench > .editor){padding-inline:clamp(16px,2vw,24px)}
+ .relax-methods button{padding-inline:10px}
+}
 .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 label{margin:0}
 label input,label select{margin:5px 0 1px}

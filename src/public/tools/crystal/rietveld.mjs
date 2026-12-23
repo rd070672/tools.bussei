@@ -109,13 +109,52 @@ function bounds(s,k){
   return limits[k]??[v*.98,v*1.02]
 }
 const delta={zero:.0001,eta:.0001,B:.0001,pos:.00001,W:.000001,V:.000001,U:.000001}
-export function refine({sample:s,data,low,high,degree,ratio,params,free,steps,weight},progress=()=>{}){
+// Profile the linear terms at every grid point, on the same data as the local fit.
+// Sweep one group at a time to avoid a Cartesian product of all parameters.
+function searchStart(s,params,free,initial,fit,progress){
+  const axes=['a','b','c'].filter(k=>free.includes(k))
+  const groups=[]
+  if(axes.length>1)groups.push([axes,40])
+  for(const k of [...axes,'aAu','zero','W','H','HAu','U','V','eta','B','pos']){
+    if(free.includes(k))groups.push([[k],k==='zero'?24:axes.includes(k)||k==='aAu'?40:8])
+  }
+  const total=1+groups.reduce((n,[,steps])=>n+steps+1,0)
+  let seed=params,best=initial,attempted=0,valid=0
+  function consider(candidate){
+    const trial=fit(candidate)
+    if(trial){
+      valid++
+      if(!best||trial.ss<best.ss){best=trial;seed=candidate}
+    }
+    attempted++
+    if(attempted===1||attempted%4===0||attempted===total)progress({stage:'grid',attempted,total})
+  }
+  const defaults={...params}
+  for(const k of free)defaults[k]=s.initial[k]
+  consider(defaults)
+  for(const [keys,steps] of groups){
+    const base=best?seed:defaults
+    for(let i=0;i<=steps;i++){
+      const candidate={...base}
+      for(const k of keys){
+        const [lo,hi]=bounds(s,k)
+        // Widths span orders of magnitude. Include both bounds exactly.
+        candidate[k]=i===steps?hi:['W','H','HAu'].includes(k)
+          ?lo*(hi/lo)**(i/steps):lo+(hi-lo)*(i/steps)
+      }
+      consider(candidate)
+    }
+  }
+  return {seed,best,attempted,valid}
+}
+
+export function refine({sample:s,data,low,high,degree,ratio,params,free,steps,weight,auto=false},progress=()=>{}){
   const {x:allX,y:allY}=data
   const au=s.calibrant
   if(au && (ratio!==0||weight!=='equal'))throw Error('APS の実測例は単色・等重みで解析してください。')
   if(!(low>=3&&high<=150&&high-low>=10&&low>=allX[0]-1e-6&&high<=allX.at(-1)+1e-6))
     throw Error('測定範囲内で 10° 以上の解析区間を指定してください。')
-  if(!Number.isInteger(degree)||degree<0||degree>8||!Number.isInteger(steps)||steps<0||steps>80||![0,.5].includes(ratio))
+  if(!Number.isInteger(degree)||degree<0||degree>8||!Number.isInteger(steps)||steps<(auto?1:0)||steps>80||![0,.5].includes(ratio))
     throw Error('背景次数、反復回数、線源の設定を確認してください。')
   const first=lower(allX,low-1e-8),end=lower(allX,high+1e-8)
   const x=allX.slice(first,end), y=allY.slice(first,end),n=x.length
@@ -151,14 +190,46 @@ export function refine({sample:s,data,low,high,degree,ratio,params,free,steps,we
     for(let j=0;j<columns.length;j++)for(let i=0;i<n;i++)error[i]-=coeff[j]*columns[j][i]
     return {error,ss:dot(error,error),coeff,ticks:model.ticks,gold}
   }
-  let p={...params}
   for(const k of Object.keys(s.initial)){
     const [min,max]=bounds(s,k)
-    if(!Number.isFinite(p[k])||p[k]<min||p[k]>max)throw Error(k+' の入力範囲は '+(+min.toFixed(6))+' 〜 '+(+max.toFixed(6))+' です。')
+    if(!Number.isFinite(params[k])||params[k]<min||params[k]>max)throw Error(k+' の入力範囲は '+(+min.toFixed(6))+' 〜 '+(+max.toFixed(6))+' です。')
   }
-  let best=fit(p)
-  if(!best)throw Error('半値幅が 0.02〜2° を外れたか、正のスケールを求められません。解析範囲と初期値を見直してください。')
+  const initial=fit(params)
   const total=dot(wy,wy)
+  const run=(seed,start,stage)=>optimize(s,free,steps,seed,start,fit,total,
+    update=>progress({...update,stage}))
+  const standard=initial&&run(params,initial,'standard')
+  let selected=standard,search
+  if(auto&&free.length){
+    const {seed,best,attempted,valid}=searchStart(s,params,free,initial,fit,progress)
+    if(best){
+      const alternative=best===initial?standard:run(seed,best,'alternative')
+      if(!standard||alternative.best.ss<standard.best.ss)selected=alternative
+      search={method:'coordinate-grid',attempted,valid,seed,
+        standardRwp:standard?.history.at(-1)??null,alternativeRwp:alternative.history.at(-1),
+        selected:selected===standard?'standard':'alternative'}
+    }
+  }
+  if(!selected)throw Error('半値幅が 0.02〜2° を外れたか、正のスケールを求められません。解析範囲と初期値を見直してください。')
+  const {p,best,history,status}=selected
+  const diff=Array.from(best.error,(v,i)=>v/w[i])
+  const calc=y.map((v,i)=>v-diff[i])
+  const background=y.map((_,i)=>bg.reduce((v,c,j)=>v+c[i]*best.coeff[j],0)/w[i])
+  const rp=100*diff.reduce((v,t)=>v+Math.abs(t),0)/y.reduce((v,t)=>v+Math.abs(t),0)
+  const atLimit=free.filter(k=>bounds(s,k).some(v=>Math.abs(p[k]-v)<1e-9))
+  let ticks=packTicks(best.ticks,s.group)
+  let calibrant
+  if(au){
+    calibrant=Array.from(best.gold.profile,v=>v*best.coeff.at(-2))
+    const scaleTicks=(list,phase,scale)=>list.map(t=>({...t,phase,area:t.area*scale}))
+    ticks=[...scaleTicks(ticks,s.name,best.coeff.at(-1)),
+      ...scaleTicks(packTicks(best.gold.ticks,au.group),'Au',best.coeff.at(-2))].sort((a,b)=>a.angle-b.angle)
+  }
+  return {x,y,calc,diff,background,calibrant,history,p,atLimit,status,rp,coeff:best.coeff,ticks,search}
+}
+
+function optimize(s,free,steps,p,best,fit,total,progress){
+  const n=best.error.length
   const rwp=()=>100*Math.sqrt(best.ss/total)
   const history=[rwp()]
   let lambda=.01, status=free.length&&steps?'反復上限':'線形項のみ'
@@ -191,18 +262,5 @@ export function refine({sample:s,data,low,high,degree,ratio,params,free,steps,we
     progress({iteration:iteration+1,rwp:rwp()})
     if(previous-best.ss<1e-7*previous){status='残差変化が微小';break}
   }
-  const diff=Array.from(best.error,(v,i)=>v/w[i])
-  const calc=y.map((v,i)=>v-diff[i])
-  const background=y.map((_,i)=>bg.reduce((v,c,j)=>v+c[i]*best.coeff[j],0)/w[i])
-  const rp=100*diff.reduce((v,t)=>v+Math.abs(t),0)/y.reduce((v,t)=>v+Math.abs(t),0)
-  const atLimit=free.filter(k=>bounds(s,k).some(v=>Math.abs(p[k]-v)<1e-9))
-  let ticks=packTicks(best.ticks,s.group)
-  let calibrant
-  if(au){
-    calibrant=Array.from(best.gold.profile,v=>v*best.coeff.at(-2))
-    const scaleTicks=(list,phase,scale)=>list.map(t=>({...t,phase,area:t.area*scale}))
-    ticks=[...scaleTicks(ticks,s.name,best.coeff.at(-1)),
-      ...scaleTicks(packTicks(best.gold.ticks,au.group),'Au',best.coeff.at(-2))].sort((a,b)=>a.angle-b.angle)
-  }
-  return {x,y,calc,diff,background,calibrant,history,p,atLimit,status,rp,coeff:best.coeff,ticks}
+  return {p,best,history,status}
 }

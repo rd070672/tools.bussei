@@ -26,7 +26,7 @@ function down(e){
 function draw(){
   const node=canvas.value
   if(!node?.clientWidth)return
-  const W=node.clientWidth,H=props.compact?Math.min(265,Math.max(204,W*.50)):Math.min(430,Math.max(W*.65,300))
+  const W=node.clientWidth,H=props.compact?Math.min(450,Math.max(245,Math.round(W*.72))):Math.min(430,Math.max(W*.65,300))
   node.width=W*2;node.height=H*2;node.style.height=H+'px'
   const ctx=node.getContext('2d'),style=getComputedStyle(node)
   ctx.scale(2,2);ctx.fillStyle=style.getPropertyValue('--vp-c-bg');ctx.fillRect(0,0,W,H)
@@ -44,7 +44,7 @@ function draw(){
   const items=[]
   for(const [a,b] of lines)items.push({a:project(a),b:project(b),wire:true})
   if(links.value)for(const {a,b} of bonds)items.push({a:project(a),b:project(b)})
-  const radius=props.compact?Math.max(4,Math.min(14,52/Math.cbrt(sites.length),s*.11)):Math.max(8,Math.min(21,s*.109))
+  const radius=props.compact?Math.max(4,Math.min(16,52/Math.cbrt(sites.length),s*.11)):Math.max(8,Math.min(21,s*.109))
   for(const atom of sites)items.push({a:project(atom.xyz),atom})
   const depth=t=>t.b?(t.a[2]+t.b[2])/2:t.a[2]+.1
   // Short segments approximate depth ordering along bonds.

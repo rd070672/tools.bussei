@@ -10,9 +10,8 @@ import {useSymmetry} from './useSymmetry.mjs'
 import {volume,crystalColumns,crystalFields} from './cellFacts.mjs'
 import {supercell,limit as cellLimit,symbols,standard,systemOf,systems} from '../../../../src/public/tools/crystal/cell.mjs'
 import {exportCIF,exportPOSCAR} from '../../../../src/public/tools/crystal/export.mjs'
-import {matcher} from '../../../../src/public/tools/crystal/phase-match.mjs'
-import {referencesFor} from '../../../../src/public/tools/crystal/phase-library.mjs'
-import {candidate,decoded,formula,subscript,diffraction} from './analysis.mjs'
+import {useDiffraction} from './useDiffraction.mjs'
+import {candidate,decoded,formula,subscript} from './analysis.mjs'
 import {materials,exampleRows} from './examples.mjs'
 import {spaceSymbol,withSpaceGroup} from '../../../../src/public/tools/crystal/space-symbol.mjs'
 import {catalog,sampleCell,sampleLabel} from '../../../../src/public/tools/crystal/catalog.mjs'
@@ -52,7 +51,7 @@ const fixedFormula=computed(()=>mode.value==='formula'||(mode.value==='target'&&
 const atomCount=computed(()=>{try{return parseFormula(chemical.value,z.value).atom.length}catch{return '—'}})
 const {frontmatter,isDark}=useData()
 const mode=ref('live'), material=ref('TiO2'), count=ref(2), n=ref(6), seed=ref(43)
-const index=ref(1), frame=ref(10), playing=ref(false), repeat=ref(true), compare=ref(0)
+const index=ref(1), frame=ref(10), playing=ref(false), repeat=ref(true)
 const canvas=ref(), colors=ref([]), busy=ref(false), progress=ref(0), message=ref(''), error=ref('')
 const snapshot=shallowRef(null), follow=ref(true)
 const watching=computed(()=>busy.value&&follow.value)
@@ -66,7 +65,6 @@ const stored=computed(()=>{
 })
 const rows=computed(()=>mode.value==='live'?live.value:mode.value==='examples'?stored.value:runs.value[mode.value])
 const selected=computed(()=>rows.value[index.value]??rows.value[0])
-const references=computed(()=>selected.value?[...referencesFor(selected.value.model)]:[])
 const last=computed(()=>(selected.value?.frames?.length??1)-1)
 const pending=computed(()=>last.value!==frame.value)
 const shown=computed(()=>{
@@ -123,31 +121,7 @@ function removeFavorite(){
     choose(0)
   }catch{storageError.value='お気に入りを削除できませんでした。'}
 }
-const patterns=new WeakMap()
-function pattern(model){
-  if(!model)return null
-  if(!patterns.has(model)){
-    try{patterns.set(model,diffraction(model))}catch{patterns.set(model,null)}
-  }
-  return patterns.get(model)
-}
-const spectra=computed(()=>{
-  const other=compare.value<0?references.value[-1-compare.value]?.model:rows.value[compare.value]?.model
-  return [pattern(selected.value.model),pattern(other)]
-})
-const matches=computed(()=>{
-  if(!spectra.value[0])return []
-  const score=matcher(spectra.value[0].pattern)
-  const list=references.value.map(({model,number},i)=>({model,number,id:-1-i}))
-  rows.value.forEach(({model},i)=>{
-    if(i!==index.value&&(rows.value.length<=16||i===compare.value))list.push({id:i,model})
-  })
-  return list.flatMap(item=>{
-    const ref=pattern(item.model)
-    return ref?[{...item,max:ref.max,...score(ref.pattern)}]:[]
-  }).sort((a,b)=>b.score-a.score)
-})
-const referenceName=computed(()=>compare.value<0?references.value[-compare.value-1]?.model.name:'')
+const {generated,standards,curves,checked,primary,matches,toggle,show}=useDiffraction(rows,selected,title,isDark)
 let view, worker, timer
 function redraw(){
   if(!view)return
@@ -171,7 +145,6 @@ function choose(i){
   stopPlay()
   index.value=i
   frame.value=last.value
-  compare.value=rows.value.length>1?(i===0?1:0):references.value.length?-1:null
   error.value=''
   if(!watching.value)view?.reset()
 }
@@ -289,7 +262,6 @@ function run(){
         results.push(row)
         saveRows()
         if(results.length===1)choose(0)
-        if(results.length===2)compare.value=1
       }else if(data.done){
         snapshot.value=null
         busy.value=false
@@ -559,37 +531,45 @@ function save(type){
     <section class="box">
       <div class="bar">
         <h2>粉末X線回折の比較</h2>
-        <select aria-label="比較対象" v-model="compare">
-          <option :value="null">比較なし</option>
-          <option v-for="(entry,i) in references" :key="-1-i" :value="-1-i">参照　{{entry.model.name}}</option>
-          <template v-for="(r,i) in rows" :key="i"><option v-if="index!==i" :value="i">候補 {{i+1}}　{{title(r)}}</option></template>
-        </select>
+        <div class="buttons xrd-actions">
+          <button type="button" class="action" @click="show(generated)">すべて表示</button>
+          <button type="button" class="action" :disabled="!primary?.spectrum" @click="show([primary])">選択中のみ</button>
+          <button type="button" class="action" :disabled="!curves.length" @click="show([])">全解除</button>
+        </div>
       </div>
-      <div class="symbols">
-        <span v-if="spectra[0]"><b>候補</b> {{index+1}}　<b>最強ピーク</b> {{fixed(spectra[0].max)}}°　d = {{fixed(spectra[0].d,3)}} Å</span>
-        <span v-if="spectra[1]">{{referenceName||'候補 '+(compare+1)}}　<b>最強ピーク</b> {{fixed(spectra[1].max)}}°　d = {{fixed(spectra[1].d,3)}} Å</span>
+      <div class="xrd-legend" role="group" aria-label="粉末X線回折の凡例">
+        <label v-for="s in generated" :key="s.id" :style="{'--curve':s.color}">
+          <input type="checkbox" :checked="checked.has(s.key)" :disabled="!s.spectrum" @change="toggle(s)">
+          <b><span>候補</span>{{s.id+1}}　{{s.label}}</b>
+          <small v-if="!s.spectrum">計算不可</small>
+        </label>
       </div>
-      <svg v-if="spectra[0]" viewBox="0 0 800 108" preserveAspectRatio="none" role="img" aria-label="粉末X線回折の比較">
+      <div v-if="standards.length" class="xrd-legend refs" role="group" aria-label="参照構造">
+        <label v-for="s in standards" :key="s.id" :style="{'--curve':s.color}">
+          <input type="checkbox" :checked="checked.has(s.key)" :disabled="!s.spectrum" @change="toggle(s)">
+          <b><span>参照</span>　{{s.label}}</b>
+        </label>
+      </div>
+      <svg v-if="curves.length" viewBox="0 0 800 108" preserveAspectRatio="none" role="img" aria-label="粉末X線回折の比較">
         <path d="M0 54H800 M0 104H800" stroke="var(--line)" fill="none"/>
-        <template v-for="(s,i) in spectra" :key="i">
-          <polyline v-if="s" :points="s.points" transform="translate(0,4)" fill="none" :stroke="i?'var(--secondary)':'var(--accent)'" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
-        </template>
+        <polyline v-for="s in curves" :key="s.id" :points="s.spectrum.points" transform="translate(0,4)"
+          fill="none" :stroke="s.color" :stroke-dasharray="s.id<0?'5 3':undefined" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
       </svg>
-      <p v-else>この構造の回折図は計算できません。</p>
+      <p v-else class="empty-xrd">凡例にチェックを入れると回折図を表示します。</p>
       <div class="ticks"><span v-for="i in 9" :key="i">{{10*i}}</span></div>
       <p class="axis">2θ（°）</p>
       <p class="hint">Cu Kα₁　1.54056 Å　半値全幅 0.15°　各曲線の最大強度を 100 としています。</p>
-      <div v-if="spectra[0]" class="identify">
-        <h3>粉末XRDによる相候補の照合</h3>
-        <p v-if="!references.length" class="hint">同じ組成の参照構造は未収録です。</p>
+      <div v-if="primary?.spectrum" class="identify">
+        <h3>粉末XRDによる相候補の照合　<small><span>候補</span>{{primary.id+1}}　{{primary.label}}</small></h3>
+        <p v-if="!standards.length" class="hint">同じ組成の参照構造は未収録です。</p>
         <div v-if="matches.length" class="table">
           <table><thead><tr><th>比較対象</th><th>空間群</th><th>最強ピーク</th><th>類似度</th><th>格子の伸縮</th></tr></thead>
-          <tbody><tr v-for="m in matches" :key="m.id" :class="{active:compare===m.id}">
-            <td><button class="action" :aria-pressed="compare===m.id" @click="compare=m.id">{{m.id<0?m.model.name:'候補 '+(m.id+1)}}</button></td>
+          <tbody><tr v-for="m in matches" :key="m.id" :class="{active:checked.has(m.key)}">
+            <td><button class="action" :aria-pressed="checked.has(m.key)" @click="toggle(m)"><template v-if="m.id>=0"><span>候補</span>{{m.id+1}}　</template>{{m.label}}</button></td>
             <td>{{m.number?'No. '+m.number:lookup(m.model)?.number?groupTitle(lookup(m.model).number):'—'}}</td>
-            <td>{{fixed(m.max)}}°</td><td><b>{{fixed(m.score,3)}}</b></td><td>{{fixed(100*(m.scale-1))}}%</td>
+            <td>{{fixed(m.spectrum.max)}}°</td><td><b>{{fixed(m.score,3)}}</b></td><td>{{fixed(100*(m.scale-1))}}%</td>
           </tr></tbody></table>
-          <p class="hint">行の名称を押すと元の曲線を重ねます。類似度は平滑化した全強度のコサイン類似度です。比較対象の格子長を一様に ±2% まで変えた最大値で、1 に近いほど似ています。相の確率や含有率ではありません。</p>
+          <p class="hint">名称を押すと元の曲線の表示を切り替えます。類似度は平滑化した全強度のコサイン類似度です。比較対象の格子長を一様に ±2% まで変えた最大値で、1 に近いほど似ています。相の確率や含有率ではありません。</p>
         </div>
         <p class="hint">実測図との照合には候補をお気に入りに保存し、<a href="/tools/rietveld#identify" target="_blank" rel="noopener">相同定・リートベルト解析</a>を開いてください。</p>
       </div>
@@ -640,8 +620,6 @@ function save(type){
 .property-row p span,.match{color:var(--accent);font-weight:600}
 @media(max-width:980px){.tabs{display:grid;grid-template-columns:repeat(3,1fr);border-radius:14px}.tabs button{padding:8px 4px}}
 @media(max-width:600px){.tabs{display:grid;grid-template-columns:1fr 1fr;border-radius:14px}.tabs button{padding:8px 2px}.tabs button:last-child{grid-column:1/-1}}
-.physics-tool{--secondary:#bb6024}
-.dark .physics-tool{--secondary:#ffb274}
 .workbench{grid-template-columns:350px minmax(0,1fr)}
 .editor,.answers,.box{padding:22px}
 fieldset{min-width:0;border:0;padding:0;margin:0}
@@ -661,7 +639,7 @@ progress{width:100%;accent-color:var(--accent)}
 .picks{display:grid;gap:6px;overflow-wrap:anywhere}
 #library{width:100%;min-width:0;text-overflow:ellipsis}
 .editor,.answers{min-width:0;overflow-wrap:anywhere}
-.picks button,.buttons,.player,.legend,.symbols,.ticks{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.picks button,.buttons,.player,.legend,.ticks{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 .picks button{font-size:16px;padding:7px 10px}
 .picks button span{margin-left:auto;color:var(--muted);font-size:12px}
 .picks small{font-weight:400}
@@ -688,9 +666,18 @@ canvas{width:100%;height:100%;touch-action:none;cursor:grab}
 .files{margin-top:14px;font-size:14px}
 .files strong{margin-right:auto}
 .links{grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:8px}
-.box select{width:auto;max-width:100%}
-.symbols{font-size:14px;font-weight:600;color:var(--accent);gap:8px 22px}
-.symbols span+span{color:var(--secondary)}
+.xrd-actions{gap:6px}
+.xrd-legend{display:flex;flex-wrap:wrap;gap:4px 22px}
+.xrd-legend label{display:inline-flex;align-items:center;gap:7px;min-height:34px;max-width:100%;cursor:pointer;margin:0;font-size:15px;color:var(--curve);overflow-wrap:anywhere}
+.xrd-legend input{flex:none;width:17px;height:17px;padding:0;margin:0;accent-color:var(--curve);cursor:pointer}
+.xrd-legend b,.xrd-legend span{font:inherit;color:inherit}
+.xrd-legend input:not(:checked)~b{color:var(--muted);font-weight:400}
+.xrd-legend label:has(input:disabled){opacity:.6;cursor:default}
+.xrd-legend.refs{gap:3px 16px;margin-top:4px}
+.xrd-legend.refs label{font-size:13px}
+.xrd-legend.refs b::before{content:'';display:inline-block;vertical-align:middle;width:16px;border-top:2px dashed;margin-right:6px}
+.empty-xrd{display:grid;place-items:center;height:180px;margin:12px 0 0;background:var(--vp-c-bg-soft);color:var(--muted);border-radius:8px;font-size:14px}
+.identify h3 small{color:var(--muted);font-size:13px;font-weight:500}
 svg{width:100%;height:180px;margin-top:12px}
 .ticks{justify-content:space-between}
 .axis{text-align:center}

@@ -4,13 +4,7 @@ import {comparisonCSV} from './alloy.mjs'
 import {validComposition} from './composition.mjs'
 import {plan,trialPlan,series,spinSeedSteps,maxCutoffEV} from './scf.mjs'
 
-// Solver inputs are in Ry. Preserve exact integer-Ry inputs on a UI round trip.
-export const cutoffEV=ry=>Number.isFinite(ry)?Number((ry*ha/2).toFixed(3)):''
-export function cutoffRy(ev){
-  if(!Number.isFinite(ev))return NaN
-  const ry=2*ev/ha,nearest=Math.round(ry)
-  return cutoffEV(nearest)===ev?nearest:ry
-}
+export {cutoffEV,cutoffRy} from './scf.mjs'
 
 export function problem(p){
   const a=p.structure?.a??materials[p.material]?.[1]

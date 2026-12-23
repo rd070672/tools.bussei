@@ -62,6 +62,34 @@ for(const [i,sample] of samples.slice(3).entries()){
   })
 }
 
+test('自動精密化は格子定数を走査し、固定した幅・混合率・Au の条件を維持する',()=>{
+  const sample=samples[3]
+  const data=decodeExample(sample,readFileSync(new URL('../src/public/data/rietveld/'+sample.path,import.meta.url)))
+  const params={...sample.initial,a:2.91,H:.03,eta:0}
+  const cfg={sample,data,...initialSettings(sample),params,free:['a'],steps:1}
+  const updates=[]
+  const r=refine({...cfg,auto:true},u=>updates.push(u))
+  assert.equal(r.search.standardRwp,refine(cfg).history.at(-1))
+  assert.equal(r.search.selected,'alternative')
+  assert.ok(r.history.at(-1)<r.search.standardRwp-30)
+  assert.equal(r.history.at(-1),r.search.alternativeRwp)
+  assert.ok(Math.abs(r.search.seed.a-2.86)<.002)
+  assert.deepEqual(r.p,{...params,a:r.p.a})
+  assert.deepEqual(r.search.seed,{...params,a:r.search.seed.a})
+  assert.deepEqual(refine({...cfg,params:r.search.seed}).history,r.history)
+  assert.ok(updates.some(u=>u.stage==='grid'&&u.attempted===u.total&&u.total===r.search.attempted))
+  assert.ok(r.search.valid>0&&r.search.valid<r.search.attempted)
+  assert.ok(r.y.every((v,j)=>Math.abs(v-r.calc[j]-r.diff[j])<1e-8))
+  const bad={...cfg,params:{...params,a:2.81}}
+  assert.throws(()=>refine(bad),/正のスケール/)
+  const recovered=refine({...bad,auto:true})
+  assert.equal(recovered.search.standardRwp,null)
+  assert.deepEqual(recovered.history,r.history)
+  assert.throws(()=>refine({...cfg,params:{...params,a:0},auto:true}),/入力範囲/)
+  assert.throws(()=>refine({...cfg,steps:0,auto:true}),/反復回数/)
+  assert.deepEqual(refine({...cfg,auto:true,free:[]}).history,refine({...cfg,steps:0}).history)
+})
+
 // Optional integration tests use original files to avoid redistributing measurements.
 // Rietveld example filenames must be preserved. No network access in tests.
 const folder=process.env.RIETVELD_DATA
@@ -84,9 +112,22 @@ for(const [i,sample] of samples.slice(0,3).entries()){
     assert.throws(()=>refine({...cfg,low:high-2}))
     assert.throws(()=>refine({...cfg,params:{...cfg.params,a:0}}))
     if(i===0){
+      const shifted={...cfg,params:{...cfg.params,a:cfg.params.a*1.012}}
+      const automatic=refine({...shifted,auto:true})
+      assert.ok(automatic.search.standardRwp>30)
+      assert.ok(Math.abs(automatic.history.at(-1)-rwp)<.001)
+      assert.equal(automatic.p.pos,cfg.params.pos)
+      // A uniform offset in measured 2θ cannot be corrected by resetting the defaults.
+      const offset=refine({...cfg,data:{x:data.x.map(t=>t+.45),y:data.y},auto:true})
+      assert.ok(Math.abs(offset.p.zero-r.p.zero-.45)<.001)
+      assert.ok(Math.abs(offset.p.a-r.p.a)<.00001)
+      assert.ok(offset.history.at(-1)<15)
       const moved=refine({...cfg,free:[...cfg.free,'pos']})
       assert.ok(Math.abs(moved.p.pos-.21628)<.0001&&moved.rp>r.rp)
     }else if(i===1){
+      const automatic=refine({...cfg,auto:true})
+      assert.equal(automatic.search.selected,'standard')
+      assert.deepEqual(automatic.history,r.history)
       // Ia-3 has no mirror operation interchanging the first two axes.
       for(const hkl of ['4 3 1','4 1 3'])assert.ok(r.ticks.some(t=>t.hkl===hkl))
       assert.ok(Math.abs(refine({...cfg,ratio:0}).history.at(-1)-20.96333)<.001)

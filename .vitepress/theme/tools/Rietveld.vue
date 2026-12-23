@@ -6,7 +6,7 @@ import PhaseSearch from './PhaseSearch.vue'
 import RietveldPlot from './RietveldPlot.vue'
 import {samples,sourceUrl,fetchExample,verifyExample,localModel,initialSettings} from './rietveld-data.mjs'
 
-const index=ref(0),unassigned=ref(false),bench=ref()
+const index=ref(0),unassigned=ref(false),bench=ref(),comparison=ref()
 const sample=computed(()=>data.value?.file?localModel(samples[index.value]):samples[index.value])
 const config=ref(), data=shallowRef(null), result=shallowRef(null), plot=ref()
 const message=ref(''), problem=ref(''), loading=ref(false), running=ref(false)
@@ -33,10 +33,11 @@ function stop(){
   message.value=''
 }
 function cancel(){stop();message.value='中止しました。'}
-function fit(linear=false){
+function fit(mode='standard'){
   if(!data.value||busy.value)return
   const args=JSON.parse(signature.value)
-  if(linear)args.steps=0
+  if(mode==='linear')args.steps=0
+  if(mode==='auto')args.auto=true
   const token=++generation, stamp=signature.value
   running.value=true
   problem.value=''
@@ -49,12 +50,22 @@ function fit(linear=false){
     worker.onmessage=({data:reply})=>{
       if(generation!==token)return
       if(reply.update){
-        message.value='反復 '+reply.update.iteration+' 回　Rwp '+reply.update.rwp.toFixed(2)+'%'
+        const {stage,attempted,total,iteration,rwp}=reply.update
+        if(stage==='grid'){
+          message.value=(en.value?'Scanning initial values':'初期値を探索中')+' '+attempted+' / '+total
+        }else{
+          const label=stage==='alternative'?(en.value?'After search':'探索後'):(en.value?'Standard':'通常')
+          message.value=(args.auto?label+' · ':'')+(en.value?'Iteration ':'反復 ')+iteration+'　Rwp '+rwp.toFixed(2)+'%'
+        }
         return
       }
       if(reply.error)return fail(reply.error)
       result.value={...reply.result,signature:stamp,args}
       stop()
+      if(args.auto)requestAnimationFrame(()=>{
+        const box=comparison.value
+        if(box&&box.getBoundingClientRect().top<120)box.scrollIntoView({block:'start'})
+      })
     }
     worker.postMessage({...args,sample:sample.value,data:data.value})
   }catch(e){fail(e.message)}
@@ -142,7 +153,7 @@ function download(kind){
       source:data.value.file??sourceUrl(s),via:data.value.via,sha256:data.value.file?undefined:s.hash,
       archive:s.archive,measurement:data.value.file??s.path,wave1:s.wave,wave2:r.args.ratio?1.54439:null,
       calibrant:s.calibrant?{name:'Au',...s.calibrant,scale:r.coeff.at(-2)}:undefined,
-      settings:r.args,values:r.p,backgroundChebyshev:r.coeff.slice(0,r.args.degree+1),
+      settings:r.args,search:r.search,values:r.p,backgroundChebyshev:r.coeff.slice(0,r.args.degree+1),
       scale:r.coeff.at(-1),RpPercent:r.rp,RwpPercent:r.history,status:r.status,limits:r.atLimit},null,2)
   }else if(kind==='hkl'){
     body=[r.calibrant?'phase,h,k,l,two_theta_deg,d_A,FWHM_deg,relative_area':'h,k,l,two_theta_Ka1_deg,d_A,FWHM_deg,relative_area_Ka1',
@@ -220,14 +231,17 @@ onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
           </div>
         </fieldset>
         <p class="hint">チェックした量を精密化します。背景とスケール因子は毎回計算します。</p>
-        <div class="controls">
+        <p class="hint">自動精密化では初期値を探索し、通常の精密化と比べて Rwp が小さい方を採用します。</p>
+        <div class="controls refine-controls">
           <button v-if="busy" class="run" @click="cancel">中止</button>
           <template v-else>
+            <button class="run" :disabled="!data||!config.free.length" @click="fit('auto')">自動精密化</button>
             <button class="run" :disabled="!data" @click="fit()">精密化を実行</button>
-            <button class="action" :disabled="!data" @click="fit(true)">背景・スケールのみ</button>
+            <button class="action" :disabled="!data" @click="fit('linear')">背景・スケールのみ</button>
             <button class="action" :disabled="!result" @click="useValues">結果を初期値に</button>
           </template>
         </div>
+        <p v-if="running" class="hint">{{message}}</p>
         <a class="action" href="#identify">測定データの読込・相同定へ</a>
       </div>
       <section class="answers">
@@ -237,6 +251,20 @@ onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
         <p v-if="!data&&!busy">実測例の再取得、または手元のファイルの読み込みをお試しください。</p>
         <p v-if="changed||result&&busy||result&&problem" class="problem">前回の計算結果を表示しています。</p>
         <template v-if="result">
+          <div v-if="result.search" ref="comparison" class="comparison">
+            <strong>自動精密化</strong>
+            <span>{{en?'Valid trials':'有効な試行'}} {{result.search.valid}} / {{result.search.attempted}}</span>
+            <div>
+              {{en?'Standard':'通常'}} Rwp {{result.search.standardRwp==null?(en?'unavailable':'計算不可'):result.search.standardRwp.toFixed(3)+'%'}}
+              ・ {{en?'After search':'探索後'}} Rwp {{result.search.alternativeRwp.toFixed(3)}}%
+            </div>
+            <b v-if="result.search.selected==='standard'">通常の精密化を採用</b>
+            <b v-else>探索後の精密化を採用</b>
+            <details>
+              <summary>探索で選んだ初期値</summary>
+              <div v-for="k in result.args.free" :key="k">{{name(k)}}　{{fmt(result.search.seed[k])}}</div>
+            </details>
+          </div>
           <div class="metrics">
             <div><small>初期 Rwp</small><b>{{result.history[0].toFixed(2)}}%</b></div>
             <div><small>結果 Rwp</small><b>{{result.history.at(-1).toFixed(2)}}%</b></div>
@@ -311,6 +339,12 @@ fieldset{min-width:0;border:0;margin:0;padding:0}
 input[type=checkbox]{width:17px;height:17px;flex:none;appearance:auto;accent-color:var(--accent)}
 input[type=file]{padding:6px;margin-top:8px;font-size:13px}
 .run{padding:9px 16px;border-radius:20px;font-weight:650;background:var(--vp-button-brand-bg);color:var(--vp-button-brand-text);font-size:14px}
+.refine-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.comparison{scroll-margin-top:120px;padding:10px 14px;margin-bottom:10px;border-radius:9px;background:var(--vp-c-brand-soft);font-variant-numeric:tabular-nums}
+.comparison details{margin-top:4px;border:0;padding:0}
+.comparison summary{font-size:13px;font-weight:500}
+.comparison span{margin-left:10px;font-size:13px}
+.comparison b{color:var(--accent)}
 .metrics{grid-template-columns:repeat(4,1fr);gap:6px}
 .metrics div{background:var(--vp-c-bg);padding:9px;border-radius:9px;text-align:center}
 .metrics b{display:block;color:var(--accent);font-size:20px;overflow-wrap:anywhere}.metrics div,.param>*{min-width:0}

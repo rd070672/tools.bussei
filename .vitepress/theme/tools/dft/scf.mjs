@@ -1,22 +1,34 @@
 import {cell,materials,gridCount,dimensions,symmetry,reciprocalOps,mesh,symmetrizer,path,gridSize,fields,ewald,basis,ha,bohr} from './crystal.mjs'
 
-import {compositionDefaults,compositions} from './composition.mjs'
+import {alloys,compositionDefaults,compositions} from './composition.mjs'
 import {relaxationPlan} from './relaxation.mjs'
 import {velocity} from './response.mjs'
 import {projector,siteOptions} from './projection.mjs'
 
-// Trial wavefunction cutoffs for our GTH sets in eV, not certified ENMAX values.
-// A single reference is used across a composition sweep, including both end points.
-const trialEV={
-  Si:800,Ge:1400,Al:800,Na:800,Mg:900,Cl:1300,C:2250,N:2200,O:2500,F:2500,
-  Fe:3000,Co:2000,Mn:2000,Cr:2000,Ni:2200,Cu:3500,Zn:2200,Ga:2000,Pd:2000
+// Wavefunction trials in Ry for the shipped GTH sets. See tool-dft.md for
+// the literature range and Cu volume scan. These are starting points only.
+const trialRy={
+  H:80,Li:100,B:80,C:100,N:120,O:120,F:150,
+  Na:50,Mg:40,Al:40,Si:40,P:60,S:60,Cl:80,
+  K:80,Ca:100,Ti:120,V:120,Cr:120,Mn:120,Fe:120,Co:120,Ni:150,Cu:150,Zn:150,
+  Ga:120,Ge:60,As:60,Se:60,
+  Zr:100,Nb:80,Mo:80,Ru:80,Rh:80,Pd:80,Ag:80,In:80,Sn:60,Sb:60,Te:60,
+  Nd:120,Sm:120,Gd:120,Hf:100,Ta:80,W:80,Ir:80,Pt:100,Au:80,Pb:60,Bi:60
 }
 export const maxCutoffEV=4000
+// Preserve integer Ry when the displayed eV value is used again on material changes.
+export const cutoffEV=ry=>Number.isFinite(ry)?Number((ry*ha/2).toFixed(3)):''
+export function cutoffRy(ev){
+  if(!Number.isFinite(ev))return NaN
+  const ry=2*ev/ha,nearest=Math.round(ry)
+  return cutoffEV(nearest)===ev?nearest:ry
+}
 export function referenceEV(p){
-  const symbols=cell(p).atoms.map(a=>a.symbol)
-  if(p.material==='FeCo')symbols.push('Fe','Co')
-  if(p.material==='Co2MnGeGa')symbols.push('Ge','Ga')
-  return Math.max(...symbols.map(s=>trialEV[s]??1600))
+  // Include both end members even at x=0 or 1. Virtual sites have no element cutoff.
+  const spec=alloys[p.material]
+  const cuts=cell(p).atoms.map(({symbol})=>spec&&symbol===spec.symbol
+    ?Math.max(trialRy[spec.from],trialRy[spec.to]):trialRy[symbol])
+  return cutoffEV(Math.max(...cuts))
 }
 // Upper estimate for the largest cell in a relaxation sweep.
 export function trialPlan(p){
@@ -28,8 +40,8 @@ export function initialize(p,target=referenceEV(p)){
   const meshLimit=p.mesh
   const count=p.task==='alloy'?compositions(p).length:0
   // First reduce the k mesh. If even Γ won't fit, flag the lower cutoff in the UI.
-  for(let ev=target;ev>=150;ev-=50){
-    p.cut=2*ev/ha
+  for(let ev=target;ev>=150;ev=(Math.ceil(ev/50)-1)*50){
+    p.cut=cutoffRy(ev)
     for(p.mesh=meshLimit;p.mesh>=1;p.mesh--){
       const {mb,n,spin}=trialPlan(p)
       if(n&&mb+count*8*gridCount(n)*spin/1e6<=300)return p

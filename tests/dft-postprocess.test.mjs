@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {cutoffEV,cutoffRy,problem,csv} from '../.vitepress/theme/tools/dft/analysis.mjs'
-import {calculate,defaults} from '../.vitepress/theme/tools/dft/scf.mjs'
+import {calculate,defaults,initialize,referenceEV} from '../.vitepress/theme/tools/dft/scf.mjs'
+import {elements,materials} from '../.vitepress/theme/tools/dft/crystal.mjs'
+import {alloys} from '../.vitepress/theme/tools/dft/composition.mjs'
 import {datasets,dielectric} from '../.vitepress/theme/tools/dft/phonons.mjs'
 import {fatBands} from '../.vitepress/theme/tools/dft/spectra.mjs'
 
@@ -12,6 +14,28 @@ test('eV cutoff preserves presets, precision and solver limits in Ry',()=>{
   assert.equal(problem({...defaults(),cut:cutoffRy(500.15)}),'')
   assert.equal(problem({...defaults('Cu'),cut:cutoffRy(4000)}),'')
   for(const ev of [0,108,4001,NaN,''])assert.equal(problem({...defaults(),cut:cutoffRy(ev)}),'input')
+})
+
+test('Wavefunction trials cover every GTH element, preset and VCA endpoint',()=>{
+  const base=defaults()
+  for(const symbol of elements){
+    const structure={A:[[1,0,0],[0,1,0],[0,0,1]],sites:[[symbol,[0,0,0]]]}
+    const ry=cutoffRy(referenceEV({...base,material:'Custom',structure}))
+    assert.ok(ry>=40&&ry<=150,symbol)
+  }
+  assert.equal(defaults('Cu').cut,150)
+  assert.equal(defaults('MgO').cut,120)
+  for(const material of Object.keys(materials)){
+    const p=defaults(material)
+    const q=initialize({...p,task:'volume'},cutoffEV(p.cut))
+    assert.equal(problem(q),'',material)
+    assert.ok(cutoffEV(q.cut)<=referenceEV(p))
+    if(material==='Fe3GeTe2')assert.ok(cutoffEV(q.cut)<referenceEV(p))
+  }
+  for(const [material,{key}] of Object.entries(alloys)){
+    const p=defaults(material)
+    for(const x of [0,50,100])assert.equal(referenceEV({...p,[key]:x}),cutoffEV(120))
+  }
 })
 
 test('Fixed-density band path preserves the SCF and recovers band and orbital data',()=>{
