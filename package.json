@@ -2,6 +2,7 @@
   "name": "tools-bussei",
   "devDependencies": {
     "@napi-rs/canvas": "1.2.1",
+    "@spglib/moyo-wasm": "0.22.3",
     "esbuild": "0.21.5",
     "fflate": "0.8.2",
     "markdown-it": "14.1.0",

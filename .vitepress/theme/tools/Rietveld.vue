@@ -2,10 +2,11 @@
 import {computed, onMounted, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import ToolGuide from './ToolGuide.vue'
 import ToolFooter from './ToolFooter.vue'
+import PhaseSearch from './PhaseSearch.vue'
 import RietveldPlot from './RietveldPlot.vue'
 import {samples,sourceUrl,fetchExample,verifyExample,localModel,initialSettings} from './rietveld-data.mjs'
 
-const index=ref(0)
+const index=ref(0),unassigned=ref(false),bench=ref()
 const sample=computed(()=>data.value?.file?localModel(samples[index.value]):samples[index.value])
 const config=ref(), data=shallowRef(null), result=shallowRef(null), plot=ref()
 const message=ref(''), problem=ref(''), loading=ref(false), running=ref(false)
@@ -61,6 +62,7 @@ function fit(linear=false){
 async function select(i,force=false){
   stop()
   index.value=i
+  unassigned.value=false
   data.value=result.value=null
   defaults()
   problem.value=''
@@ -77,6 +79,17 @@ async function select(i,force=false){
     fit()
   }catch(e){if(token===generation){stop();problem.value=e.message}}
 }
+function refineMatch(i){
+  if(!data.value||busy.value)return
+  if(data.value.file){
+    index.value=i
+    unassigned.value=false
+    result.value=null
+    defaults()
+  }
+  fit()
+  requestAnimationFrame(()=>bench.value?.scrollIntoView({block:'start'}))
+}
 async function local(e){
   const file=e.target.files?.[0]
   if(!file)return
@@ -92,8 +105,7 @@ async function local(e){
     if(token!==generation)return
     let xy
     if(/\.raw$/i.test(file.name)){
-      if(sample.value.id!=='lab6')throw Error('RAW は LaB₆ の原本専用です。')
-      xy=await verifyExample(sample.value,bytes)
+      xy=await verifyExample(samples[0],bytes)
       if(token!==generation)return
     }else{
       const x=[],y=[]
@@ -113,10 +125,13 @@ async function local(e){
     const low=Math.max(3,xy.x[0]),high=Math.min(150,xy.x.at(-1))
     if(high-low<10)throw Error('3〜150° の範囲で 10° 以上のデータが必要です。')
     result.value=null
+    unassigned.value=!/\.raw$/i.test(file.name)
+    if(!unassigned.value)index.value=0
     data.value={...xy,via:'ローカル',file:file.name}
     defaults()
     loading.value=false
-    fit()
+    message.value=''
+    if(!unassigned.value)fit()
   }catch(e){if(token===generation){stop();problem.value=e.message}}
 }
 function download(kind){
@@ -158,12 +173,15 @@ onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
   </div></header>
   <main class="tool-wrap tool-body">
     <ToolGuide @reset="select(index)"/>
+    <PhaseSearch :data="data" :sample="sample" :low="config.low" :high="config.high" :busy="busy" :problem="problem"
+      @file="local" @refine="refineMatch"/>
+    <h2>公開実測データで精密化</h2>
     <div class="choices" aria-label="実測データの選択">
       <button v-for="(s,i) in samples" :key="s.id" :aria-pressed="index===i" @click="select(i)">
         <strong>{{s.name}}</strong><span>{{s.label}}</span><small>{{en?(s.id==='dsmo'?'Orthorhombic':'Cubic'):s.system}} · {{s.group}}</small>
       </button>
     </div>
-    <div class="source">
+    <div v-if="!unassigned" class="source">
       <div><b><span>{{data?.file?'手元のデータ':'公開実測データ'}}</span>　<span>{{data?.file||sample.instrument}}</span></b>
         <div v-if="!data?.file"><a :href="sample.paper">{{sample.credit}}</a> ・ <a :href="sourceUrl(sample)">測定ファイル</a>
           <div v-if="sample.archive">{{sample.archive}} / {{sample.path}} · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></div>
@@ -173,7 +191,7 @@ onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
       </div>
       <button class="action" @click="select(index,true)">実測例を再取得</button>
     </div>
-    <div class="workbench">
+    <div v-if="!unassigned" ref="bench" class="workbench" style="scroll-margin-top:90px">
       <div class="editor">
         <div class="bar"><h2>精密化の条件</h2><button class="action" :disabled="busy" @click="defaults">初期値に戻す</button></div>
         <fieldset :disabled="busy">
@@ -210,11 +228,7 @@ onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
             <button class="action" :disabled="!result" @click="useValues">結果を初期値に</button>
           </template>
         </div>
-        <details>
-          <summary>手元の測定データを読み込む</summary>
-          <p class="hint">上で選択した結晶相の Cu Kα 測定に限ります。先頭2列が 2θ（度・昇順）と強度の XY・CSV・DAT・TXT、または上記 LaB₆ の原本 RAW に対応します。100〜30,000 点、2 MB 以下です。</p>
-          <input type="file" aria-label="測定ファイルを選択" accept=".xy,.csv,.txt,.dat,.raw" :disabled="busy" @change="local">
-        </details>
+        <a class="action" href="#identify">測定データの読込・相同定へ</a>
       </div>
       <section class="answers">
         <div class="bar"><h2>回折図と差曲線</h2><span>{{sample.name}} ・ {{sample.group}}</span></div>

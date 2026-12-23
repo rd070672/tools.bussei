@@ -5,9 +5,14 @@ import ToolGuide from '../ToolGuide.vue'
 import ToolFooter from '../ToolFooter.vue'
 import {destinations,openStructure} from '../structure-transfer.mjs'
 import {Viewer} from '../../../../src/public/tools/crystal/render.mjs'
-import {parameters,supercell,limit as cellLimit,symbols,standard,systemOf,systems} from '../../../../src/public/tools/crystal/cell.mjs'
+import CrystalInfo from './CrystalInfo.vue'
+import {useSymmetry} from './useSymmetry.mjs'
+import {volume,crystalColumns,crystalFields} from './cellFacts.mjs'
+import {supercell,limit as cellLimit,symbols,standard,systemOf,systems} from '../../../../src/public/tools/crystal/cell.mjs'
 import {exportCIF,exportPOSCAR} from '../../../../src/public/tools/crystal/export.mjs'
-import {candidate,decoded,reference,formula,subscript,diffraction} from './analysis.mjs'
+import {matcher} from '../../../../src/public/tools/crystal/phase-match.mjs'
+import {referencesFor} from '../../../../src/public/tools/crystal/phase-library.mjs'
+import {candidate,decoded,formula,subscript,diffraction} from './analysis.mjs'
 import {materials,exampleRows} from './examples.mjs'
 import {spaceSymbol,withSpaceGroup} from '../../../../src/public/tools/crystal/space-symbol.mjs'
 import {catalog,sampleCell,sampleLabel} from '../../../../src/public/tools/crystal/catalog.mjs'
@@ -61,7 +66,7 @@ const stored=computed(()=>{
 })
 const rows=computed(()=>mode.value==='live'?live.value:mode.value==='examples'?stored.value:runs.value[mode.value])
 const selected=computed(()=>rows.value[index.value]??rows.value[0])
-const known=computed(()=>reference(selected.value?.info?material.value:selected.value?.input))
+const references=computed(()=>selected.value?[...referencesFor(selected.value.model)]:[])
 const last=computed(()=>(selected.value?.frames?.length??1)-1)
 const pending=computed(()=>last.value!==frame.value)
 const shown=computed(()=>{
@@ -76,7 +81,8 @@ const shown=computed(()=>{
 const partial=computed(()=>selected.value?.model.atoms.some(a=>a.occ!=null))
 const unnamed=computed(()=>selected.value?.model.atoms.some(a=>!symbols.includes(a.s)))
 const canRepeat=computed(()=>shown.value?.atoms.length*8<=cellLimit)
-const params=computed(()=>parameters(selected.value.model.base))
+const {lookup,tolerance}=useSymmetry(rows)
+const analyzing=computed(()=>rows.value.some(r=>!lookup(r.model)))
 const unavailable=computed(()=>[...new Set(selected.value.model.atoms.filter(a=>!Object.hasOwn(gth.PBE,a.s)).map(a=>a.s))])
 const fixed=(x,p=2)=>Number.isFinite(x)?x.toFixed(p):'—'
 const title=r=>r.origin==='viewer'&&r.model.name?r.model.name:withSpaceGroup(subscript(r.info?material.value:formula(r.model)),r.info?.group??r.group)
@@ -117,13 +123,31 @@ function removeFavorite(){
     choose(0)
   }catch{storageError.value='お気に入りを削除できませんでした。'}
 }
+const patterns=new WeakMap()
+function pattern(model){
+  if(!model)return null
+  if(!patterns.has(model)){
+    try{patterns.set(model,diffraction(model))}catch{patterns.set(model,null)}
+  }
+  return patterns.get(model)
+}
 const spectra=computed(()=>{
-  const second=compare.value===-1?known.value:rows.value[compare.value]?.model
-  return [selected.value.model,second].map(model=>{
-    if(!model)return null
-    try{return diffraction(model)}catch{return null}
-  })
+  const other=compare.value<0?references.value[-1-compare.value]?.model:rows.value[compare.value]?.model
+  return [pattern(selected.value.model),pattern(other)]
 })
+const matches=computed(()=>{
+  if(!spectra.value[0])return []
+  const score=matcher(spectra.value[0].pattern)
+  const list=references.value.map(({model,number},i)=>({model,number,id:-1-i}))
+  rows.value.forEach(({model},i)=>{
+    if(i!==index.value&&(rows.value.length<=16||i===compare.value))list.push({id:i,model})
+  })
+  return list.flatMap(item=>{
+    const ref=pattern(item.model)
+    return ref?[{...item,max:ref.max,...score(ref.pattern)}]:[]
+  }).sort((a,b)=>b.score-a.score)
+})
+const referenceName=computed(()=>compare.value<0?references.value[-compare.value-1]?.model.name:'')
 let view, worker, timer
 function redraw(){
   if(!view)return
@@ -147,7 +171,7 @@ function choose(i){
   stopPlay()
   index.value=i
   frame.value=last.value
-  compare.value=known.value?-1:rows.value.length===1?null:i===0?1:0
+  compare.value=rows.value.length>1?(i===0?1:0):references.value.length?-1:null
   error.value=''
   if(!watching.value)view?.reset()
 }
@@ -168,7 +192,7 @@ function reset(){
   live.value=initial
   runs.value=emptyRuns()
   sg.value=225;system.value=-1;pair.value=[0,0]
-  count.value=2;n.value=6;seed.value=43;repeat.value=true
+  count.value=2;n.value=6;seed.value=43;repeat.value=true;tolerance.value=.1
   chemical.value='TiO2';z.value=1;steps.value=64;limit.value=6
   targets.value=newTargets();marks.value={};lock.value=false
   material.value='TiO2';mode.value='live';message.value=''
@@ -265,7 +289,7 @@ function run(){
         results.push(row)
         saveRows()
         if(results.length===1)choose(0)
-        if(results.length===2&&!known.value)compare.value=1
+        if(results.length===2)compare.value=1
       }else if(data.done){
         snapshot.value=null
         busy.value=false
@@ -292,11 +316,11 @@ function transfer(target){
 function save(type){
   const {model,seed:id}=selected.value
   const link=document.createElement('a')
-  const csv=['id,cell_formula,seed,density_g_cm3,volume_A3_per_atom,min_distance_A,energy_eV_per_atom,mean_abs_moment_muB,max_force_eV_A,gap_eV,abs_mag_density_muB_A3,bulk_GPa,target_gap,tol_gap,target_mag,tol_mag,target_bulk,tol_bulk,target_density,tol_density,within_targets,steps,space_group,required_element,mode',
+  const csv=['id,cell_formula,seed,density_g_cm3,volume_A3_per_atom,min_distance_A,energy_eV_per_atom,mean_abs_moment_muB,max_force_eV_A,gap_eV,abs_mag_density_muB_A3,bulk_GPa,target_gap,tol_gap,target_mag,tol_mag,target_bulk,tol_bulk,target_density,tol_density,within_targets,steps,space_group,required_element,mode,'+crystalColumns,
     ...rows.value.map(({model,seed,stats,info,values,targets,match,frames,steps,group,required,origin},i)=>[i+1,formula(model),seed??(info?(info.seed??20261204):null),stats.density,stats.v,stats.distance,info?.energy,info?.moment,info?.force,...(values?.slice(0,3)??['','','']),...properties.flatMap((_,k)=>{
       const t=targets?.find(t=>t.key===k)
       return [t?.value,t?.tolerance]
-    }),match,frames?.at(-1).step??steps??(info?256:null),group,required?symbols[required-1]:'',origin??'example'].join(','))].join('\n')
+    }),match,frames?.at(-1).step??steps??(info?256:null),group,required?symbols[required-1]:'',origin??'example',...crystalFields(model,lookup(model),tolerance.value)].join(','))].join('\n')
   const data=type==='csv'?csv:type==='cif'?exportCIF(model,selected.value.group?standard[selected.value.group-1]:undefined):exportPOSCAR(model)
   link.download=type==='csv'?'candidates.csv':formula(model)+'-'+(id??index.value+1)+'.'+type
   link.href=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}))
@@ -415,12 +439,17 @@ function save(type){
         </template>
         <template v-if="rows.length">
         <div class="bar result"><h2>{{mode==='live'&&live===initial?'生成例':'候補一覧'}}</h2>
-          <button class="action" @click="save('csv')">CSV 保存</button>
+          <button class="action" :disabled="analyzing" @click="save('csv')">CSV 保存</button>
         </div>
         <div class="picks">
           <button v-if="busy" :aria-pressed="watching" @click="stopPlay();frame=last;follow=true">生成中の構造</button>
           <button v-for="(r,i) in rows" :key="i" :aria-pressed="!watching && index===i" @click="follow=false;choose(i)">
-            <small>{{i+1}}</small> {{title(r)}} <span v-if="r.group">No. {{r.group}}</span><span v-if="r.seed!=null">Seed {{r.seed}} {{r.match===undefined?'':r.match?'範囲内':'範囲外'}}</span>
+            <small>{{i+1}}</small> {{title(r)}} <span v-if="r.seed!=null">Seed {{r.seed}} {{r.match===undefined?'':r.match?'範囲内':'範囲外'}}</span>
+            <small class="sg-result">
+              <b v-if="lookup(r.model)?.number">{{groupTitle(lookup(r.model).number)}}</b>
+              <b v-else-if="!lookup(r.model)">解析中…</b><b v-else>空間群未判定</b>
+              {{fixed(volume(r.model.base))}} Å³
+            </small>
           </button>
         </div>
         </template>
@@ -488,7 +517,7 @@ function save(type){
         <p class="hint" v-else-if="selected.group"><span>指定空間群</span>　{{groupTitle(selected.group)}}　·　{{siteSummary(selected.group)}}　<span>対称操作を確認済み</span></p>
         <p v-if="pending&&selected.group" class="hint">途中は組成を固定した AI の提案です。最終段階で空間群の制約を適用します。</p>
         <p class="hint" v-if="partial">色付き部分が占有率、白い扇形が空孔率を示します。部分占有は CIF で保存できます。</p>
-        <p class="hint" v-if="gallery&&selected.origin==='viewer'&&selected.model.note">{{selected.model.note}}</p>
+        <p class="hint" v-if="gallery&&selected.origin==='viewer'">{{selected.model.note}}</p>
         <p class="hint" v-else-if="gallery">{{modes[selected.origin]??modes.target}}　·　Seed {{selected.seed}}　·　{{selected.steps}} <span>ステップ</span><template v-if="selected.input">　·　{{selected.input}}</template></p>
         <p class="hint" v-if="selected.required"><span>必須元素</span>　{{symbols[selected.required-1]}}</p>
         <div class="facts">
@@ -496,9 +525,8 @@ function save(type){
           <div><span>体積（Å³/atom）</span><b>{{fixed(selected.stats.v)}}</b></div>
           <div><span>最短距離（Å）</span><b>{{fixed(selected.stats.distance,3)}}</b></div>
         </div>
-        <p class="hint">a, b, c = {{params.slice(0,3).map(v=>fixed(v,3)).join(' / ')}} Å<br>α, β, γ = {{params.slice(3).map(v=>fixed(v)).join(' / ')}} °</p>
+        <CrystalInfo :model="selected.model" :result="lookup(selected.model)" v-model:tolerance="tolerance"/>
         <p v-if="selected.stats.distance<1" class="problem">原子間距離が 1 Å 未満です。原子の重なりを確認してください。</p>
-        <p v-if="selected.info?.group" class="hint">{{subscript(formula(selected.model))}}　｜　<span>推定空間群</span>　{{spaceSymbol(selected.info.group)}}</p>
         <div v-if="selected.values" class="estimates">
           <h3>生成構造の物性</h3>
           <p v-if="selected.targets && selected.input" class="hint">化学式を固定し、生成後の物性で比較しています。</p>
@@ -529,27 +557,17 @@ function save(type){
     </div>
     <template v-if="selected && !watching">
     <section class="box">
-      <div class="bar"><h2>選択した構造を開く</h2><span class="unit">候補 {{index+1}}　{{title(selected)}}　・　1 × 1 × 1</span></div>
-      <div class="links">
-        <button v-for="(name,key) in destinations" :key="key" :data-tool="key" class="minor"
-          :disabled="pending||(partial&&['dft','md'].includes(key))||(key==='dft'&&unavailable.length>0)" @click="transfer(key)">{{name}} ↗</button>
-      </div>
-      <p v-if="unavailable.length" class="hint"><span>DFT の未対応元素</span>　{{unavailable.join('、')}}</p>
-      <p class="hint">別タブで開きます。MD は対応する単元素の直交セルで運動を計算し、その他の構造では原子配置を解析します。</p>
-    </section>
-    <p v-if="mode==='examples'" role="alert" class="problem">{{error}}</p>
-    <section class="box">
       <div class="bar">
         <h2>粉末X線回折の比較</h2>
         <select aria-label="比較対象" v-model="compare">
           <option :value="null">比較なし</option>
-          <option v-if="known" :value="-1">既知構造　{{known.name}}</option>
+          <option v-for="(entry,i) in references" :key="-1-i" :value="-1-i">参照　{{entry.model.name}}</option>
           <template v-for="(r,i) in rows" :key="i"><option v-if="index!==i" :value="i">候補 {{i+1}}　{{title(r)}}</option></template>
         </select>
       </div>
       <div class="symbols">
-        <span v-if="spectra[0]"><b>候補</b> {{index+1}}　<b>最強ピーク</b> {{fixed(spectra[0].max)}}°</span>
-        <span v-if="spectra[1]">{{compare===-1?'既知構造':'候補 '+(compare+1)}}　<b>最強ピーク</b> {{fixed(spectra[1].max)}}°</span>
+        <span v-if="spectra[0]"><b>候補</b> {{index+1}}　<b>最強ピーク</b> {{fixed(spectra[0].max)}}°　d = {{fixed(spectra[0].d,3)}} Å</span>
+        <span v-if="spectra[1]">{{referenceName||'候補 '+(compare+1)}}　<b>最強ピーク</b> {{fixed(spectra[1].max)}}°　d = {{fixed(spectra[1].d,3)}} Å</span>
       </div>
       <svg v-if="spectra[0]" viewBox="0 0 800 108" preserveAspectRatio="none" role="img" aria-label="粉末X線回折の比較">
         <path d="M0 54H800 M0 104H800" stroke="var(--line)" fill="none"/>
@@ -561,12 +579,36 @@ function save(type){
       <div class="ticks"><span v-for="i in 9" :key="i">{{10*i}}</span></div>
       <p class="axis">2θ（°）</p>
       <p class="hint">Cu Kα₁　1.54056 Å　半値全幅 0.15°　各曲線の最大強度を 100 としています。</p>
+      <div v-if="spectra[0]" class="identify">
+        <h3>粉末XRDによる相候補の照合</h3>
+        <p v-if="!references.length" class="hint">同じ組成の参照構造は未収録です。</p>
+        <div v-if="matches.length" class="table">
+          <table><thead><tr><th>比較対象</th><th>空間群</th><th>最強ピーク</th><th>類似度</th><th>格子の伸縮</th></tr></thead>
+          <tbody><tr v-for="m in matches" :key="m.id" :class="{active:compare===m.id}">
+            <td><button class="action" :aria-pressed="compare===m.id" @click="compare=m.id">{{m.id<0?m.model.name:'候補 '+(m.id+1)}}</button></td>
+            <td>{{m.number?'No. '+m.number:lookup(m.model)?.number?groupTitle(lookup(m.model).number):'—'}}</td>
+            <td>{{fixed(m.max)}}°</td><td><b>{{fixed(m.score,3)}}</b></td><td>{{fixed(100*(m.scale-1))}}%</td>
+          </tr></tbody></table>
+          <p class="hint">行の名称を押すと元の曲線を重ねます。類似度は平滑化した全強度のコサイン類似度です。比較対象の格子長を一様に ±2% まで変えた最大値で、1 に近いほど似ています。相の確率や含有率ではありません。</p>
+        </div>
+        <p class="hint">実測図との照合には候補をお気に入りに保存し、<a href="/tools/rietveld#identify" target="_blank" rel="noopener">相同定・リートベルト解析</a>を開いてください。</p>
+      </div>
       <div v-if="selected.info" class="table">
         <table><thead><tr><th>候補</th><th>空間群</th><th>エネルギー<br>eV/atom</th><th>平均 |μ|<br>μB/atom</th><th>最大力<br>eV/Å</th></tr></thead>
         <tbody><tr v-for="(r,i) in rows" :key="i"><td>{{i+1}}</td><td>{{spaceSymbol(r.info.group)||'—'}}</td><td>{{fixed(r.info.energy,4)}}</td><td>{{fixed(r.info.moment,3)}}</td><td>{{fixed(r.info.force,3)}}</td></tr></tbody></table>
         <p class="hint">CHGNet の単点予測です。エネルギーは同じ組成の候補間で比較してください。局所磁気モーメントの大きさから磁気秩序は決まりません。</p>
       </div>
     </section>
+    <section class="box">
+      <div class="bar"><h2>選択した構造を開く</h2><span class="unit">候補 {{index+1}}　{{title(selected)}}　・　1 × 1 × 1</span></div>
+      <div class="links">
+        <button v-for="(name,key) in destinations" :key="key" :data-tool="key" class="minor"
+          :disabled="pending||(partial&&['dft','md'].includes(key))||(key==='dft'&&unavailable.length>0)" @click="transfer(key)">{{name}} ↗</button>
+      </div>
+      <p v-if="unavailable.length" class="hint"><span>DFT の未対応元素</span>　{{unavailable.join('、')}}</p>
+      <p class="hint">別タブで開きます。MD は対応する単元素の直交セルで運動を計算し、その他の構造では原子配置を解析します。</p>
+    </section>
+    <p v-if="mode==='examples'" role="alert" class="problem">{{error}}</p>
     </template>
     <div class="vp-doc notes"><slot/></div>
     <ToolFooter/>
@@ -623,6 +665,8 @@ progress{width:100%;accent-color:var(--accent)}
 .picks button{font-size:16px;padding:7px 10px}
 .picks button span{margin-left:auto;color:var(--muted);font-size:12px}
 .picks small{font-weight:400}
+.picks .sg-result{width:100%;display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.sg-result b{font-weight:600}
 .hint{margin:10px 0 0}
 .hint a{color:var(--vp-c-brand-1);text-decoration:underline;text-underline-offset:3px}
 .bar{margin-bottom:12px}
@@ -650,6 +694,10 @@ canvas{width:100%;height:100%;touch-action:none;cursor:grab}
 svg{width:100%;height:180px;margin-top:12px}
 .ticks{justify-content:space-between}
 .axis{text-align:center}
+.identify h3{font-size:16px;font-weight:650;margin:20px 0 6px}
+.identify tr.active{background:var(--vp-c-brand-soft)}
+.identify td:first-child{text-align:left}
+.identify .action{white-space:normal;text-align:left;min-width:78px}
 .table{overflow:auto;margin-top:14px}
 table{width:100%;font-size:14px;border-collapse:collapse;text-align:center;white-space:nowrap}
 th,td{padding:6px;border-bottom:1px solid var(--line)}

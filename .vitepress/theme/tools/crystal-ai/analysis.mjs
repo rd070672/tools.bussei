@@ -1,5 +1,6 @@
 import {basis,cell,standard,symbols,det,cart,norm,reciprocal} from '../../../../src/public/tools/crystal/cell.mjs'
 import {samples} from '../../../../src/public/tools/crystal/samples.mjs'
+import {strongest} from '../../../../src/public/tools/crystal/phase-match.mjs'
 import {powder} from '../../../../src/public/tools/crystal/powder.mjs'
 import masses from './masses.json' with {type:'json'}
 
@@ -52,10 +53,11 @@ export function metrics({base,atoms}){
   return {density:mass*1.6605390666/volume,distance,v}
 }
 export function diffraction(model){
-  const {curve,step,low}=powder(model,{wave:1.54056,width:.15,low:10,high:90})
-  const max=low+curve.indexOf(Math.max(...curve))*step
+  const pattern=powder(model,{wave:1.54056,width:.15,low:10,high:90})
+  const {curve,step}=pattern
+  const {angle:max,d}=strongest(pattern)
   const points=Array.from(curve,(y,i)=>(i*step*10).toFixed(1)+','+(100-y).toFixed(2)).join(' ')
-  return {points,max}
+  return {points,max,d,pattern}
 }
 export function candidate(frames,seed){
   const model=decoded(frames.at(-1))

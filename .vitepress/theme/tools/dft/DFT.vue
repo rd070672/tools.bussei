@@ -386,10 +386,10 @@ onBeforeUnmount(()=>{stop();screenQuery?.removeEventListener('change',updateLayo
           <small v-if="scanning">全組成でこの格子定数を使います。</small>
         </div>
         <p v-else-if="scanning&&relaxed" class="hint">緩和構造と置換系の結晶構造が対応していません。</p>
-        <details v-if="p.task!=='alloy'" class="reader" :open="p.material==='Custom'||!!fileError">
-          <summary>CIF / POSCAR / CONTCAR / XYZ</summary>
+        <details v-if="p.task!=='alloy'" class="reader" :open="!!fileError">
+          <summary id="structure-file-label">入力ファイルを選ぶ<span class="file-formats">（CIF / POSCAR / CONTCAR / XYZ など）</span></summary>
           <label><input type="checkbox" v-model="reduce" @change.stop @input.stop> 読込時に原始胞へ変換</label>
-          <input type="file" aria-label="CIF / POSCAR / CONTCAR / XYZ" @input.stop @change.stop="readFile">
+          <input type="file" aria-labelledby="structure-file-label" @input.stop @change.stop="readFile">
           <XYZCell v-if="pendingXYZ" :file="pendingXYZ" @apply="importStructure"/>
           <p class="hint">全占有の結晶を24原子まで計算できます。ファイルは端末内で処理します。</p>
           <p class="hint">{{elements.join(' · ')}}</p>

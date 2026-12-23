@@ -198,10 +198,10 @@ function save(kind){
       <section class="editor">
        <div class="bar"><h2>{{modes[p.mode][0]}}</h2><button class="link" @click="reset">初期値に戻す</button></div>
        <p class="intro">{{hints[p.mode]}}</p>
-       <details v-if="active==='motion'" class="structure-reader" :open="!!readError||!!p.viewerCell">
-        <summary>CIF / POSCAR / CONTCAR / XYZ</summary>
+       <details v-if="active==='motion'" class="structure-reader" :open="!!readError">
+        <summary id="structure-file-label">入力ファイルを選ぶ<span class="file-formats">（CIF / POSCAR / CONTCAR / XYZ など）</span></summary>
         <p class="hint">Cu・Ni・Ar・Kr の単元素直交セルは運動を計算できます。その他の結晶は座標を解析します。複数フレームは「原子構造・軌跡データ解析」で開いてください。</p>
-        <input type="file" aria-label="CIF / POSCAR / CONTCAR / XYZ" :disabled="busy||loading" @change="chooseFile">
+        <input type="file" aria-labelledby="structure-file-label" :disabled="busy||loading" @change="chooseFile">
         <XYZCell v-if="pendingXYZ" :file="pendingXYZ" @apply="readStructure"/>
         <p v-if="readError" class="problem" role="alert">{{readError}} <button class="link" @click="cancelFile">前の構造に戻す</button></p>
        </details>
