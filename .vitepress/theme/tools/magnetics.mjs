@@ -57,11 +57,24 @@ export const materials={
 export const standard={
  material:'Py',...materials.Py,exchange:true,demag:true,crystal:true,zeeman:true,
  dmi:false,D:1,elastic:false,boundary:'fixed',exx:.1,eyy:0,ezz:0,exy:0,eyz:0,ezx:0,
- surface:false,Ks:.4,reverse:false,switchAt:30,
+ surface:false,Ks:.4,reverse:false,sine:false,switchAt:30,includeElastic:true,
  shape:'ellipse',lx:96,ly:64,t:4,n:32,axis:'x',hx:0,hy:2000,hz:0,alpha:0.25,start:'random',seed:42,steps:600,dt:.025}
 export const disk={...standard,ly:96,t:3,n:24,hy:0,hx:2000,reverse:true,switchAt:20,steps:4200,dt:.04}
-export const flipStep=p=>p.zeeman!==false&&p.reverse?
+export const cycle={...standard,...materials.Fe,material:'Fe',elastic:true,boundary:'free',
+ lx:36,ly:24,t:3,n:12,hx:500,hy:0,sine:true,dt:.025,steps:40000}
+export const isCycle=p=>p.zeeman!==false&&p.sine
+export const flipStep=p=>p.zeeman!==false&&!p.sine&&p.reverse?
  Math.min(p.steps-1,Math.max(1,Math.round(p.steps*p.switchAt/100))):null
+
+// 1 GHz, exactly 1000 ps. Align all four quarter periods with stored samples.
+export const cycleIntervals=400
+export function timing(p){
+ if(!isCycle(p))return {steps:p.steps,dt:p.dt}
+ if(!Number.isFinite(p.dt)||p.dt<=0)throw Error('正の時間刻みを指定してください。')
+ const steps=cycleIntervals*Math.ceil(1000/(p.dt*cycleIntervals))
+ if(steps>1000000)throw Error('1 周期が 100 万ステップを超えます。時間刻みまたはセル寸法を大きくしてください。')
+ return {steps,dt:1000/steps}
+}
 
 export function mesh(p){
  const bounds={lx:[5,1000],ly:[5,1000],t:[.5,30],ms:[50,2500],alpha:[.001,1],n:[8,64],steps:[1,20000],dt:[.00001,1]}
@@ -69,7 +82,8 @@ export function mesh(p){
  if(p.crystal!==false)bounds.K=[-2000,2000]
  if(p.zeeman!==false){
   bounds.hx=bounds.hy=bounds.hz=[-2000,2000]
-  if(p.reverse){bounds.switchAt=[1,99];bounds.steps=[2,20000]}
+  if(p.sine){bounds.hx=[.001,2000];delete bounds.steps;timing(p)}
+  else if(p.reverse){bounds.switchAt=[1,99];bounds.steps=[2,20000]}
  }
  if(p.dmi)bounds.D=[-20,20]
  if(p.surface)bounds.Ks=[-10,10]
@@ -80,7 +94,7 @@ export function mesh(p){
  for(const [k,[lo,hi]] of Object.entries(bounds)){
   if(!Number.isFinite(p[k])||p[k]<lo||p[k]>hi)throw Error(k+' は '+lo+' ～ '+hi+' の範囲で入力してください。')
  }
- if(!Number.isInteger(p.n)||!Number.isInteger(p.steps))throw Error('分割数とステップ数は整数で指定してください。')
+ if(!Number.isInteger(p.n)||(!isCycle(p)&&!Number.isInteger(p.steps)))throw Error('分割数とステップ数は整数で指定してください。')
  if(Math.min(p.lx,p.ly)<p.t*2)throw Error('厚さは短辺の半分以下にしてください。')
  const L=Math.max(p.lx,p.ly),nx=Math.round(p.n*p.lx/L),ny=Math.round(p.n*p.ly/L)
  if(Math.min(nx,ny)<4)throw Error('短辺が4セル以上になるよう分割数を増やすか縦横比を変更してください。')
@@ -106,20 +120,21 @@ export function mesh(p){
  const field=p.zeeman===false?[0,0,0]:[p.hx,p.hy,p.hz].map(v=>v/1000)
  // Coefficients of B_eff = -(1/Ms) dF/dm. Strains are tensor components in %.
  const dmi=p.dmi?p.D*1e6/Ms:0,surface=p.surface?2*p.Ks*1e6/(Ms*p.t):0
- const coupled=p.elastic&&['free','film'].includes(p.boundary)?elasticity(p):null
- const strain=p.elastic&&!coupled?keys.map((k,i)=>-2e4*(i<3?p.B1:p.B2)*p[k]/Ms):null
- const extra=(coupled?.bound||0)+2*Math.abs(dmi)*(1/dx+1/dy)+Math.abs(surface)+(strain?strain.reduce((a,b)=>a+Math.abs(b),0):0)
+ const coupled=p.elastic?elasticity(p):null
+ const extra=(coupled?.bound||0)+2*Math.abs(dmi)*(1/dx+1/dy)+Math.abs(surface)
  const scale=4*ex*(1/dx**2+1/dy**2)+(p.demag===false?0:mu0*Ms)+Math.abs(anis)*(p.anisotropy==='cubic'?3:1)+hypot(...field)+extra
  const limit=scale ? .15/(.17608596*scale):1
  if(limit<.00001)throw Error('セルが小さすぎます。試料寸法または分割数を見直してください。')
- return {cells,index,nx,ny,dx,dy,Ms,ell,ex,anis,field,dmi,surface,strain,coupled,limit,initial:Float64Array.from(initial)}
+ return {cells,index,nx,ny,dx,dy,Ms,ell,ex,anis,field,dmi,surface,coupled,limit,initial:Float64Array.from(initial)}
 }
 export function solver(p,forceFFT=false){
- const {cells,index,nx,ny,dx,dy,Ms,ex,anis,field,dmi,surface,strain,coupled,limit,initial}=mesh(p)
- if(p.dt>limit)throw Error('時間刻みを '+(Math.floor(limit*1e5)/1e5)+' ps 以下にしてください。')
+ const {cells,index,nx,ny,dx,dy,Ms,ex,anis,field,dmi,surface,coupled,limit,initial}=mesh(p)
+ const {dt,steps}=timing(p),sine=isCycle(p),amplitude=field[0]
+ if(dt>limit)throw Error('時間刻みを '+(Math.floor(limit*1e5)/1e5)+' ps 以下にしてください。')
  const n=cells.length,m=initial,axis='xyz'.indexOf(p.axis)
  const demag=p.demag!==false,cubic=p.anisotropy==='cubic',flip=flipStep(p)
  if(flip!==null)field[0]*=-1
+ if(sine)field[0]=0
  const fast=demag&&(p.n>32||forceFFT)
  const convolve=fast?demagFFT(nx,ny,cells,(x,y)=>tensor(dx,dy,p.t,x,y).map(v=>-mu0*Ms*v)):null
  // Store the translation-invariant tensor by signed displacement.
@@ -145,12 +160,12 @@ export function solver(p,forceFFT=false){
  })
  const k1=m.slice(),k2=m.slice(),temp=m.slice()
  // Effective field in tesla. Exchange at free boundaries uses only interior bonds.
- let mechanical
- function rhs(v,out){
+ let mechanical,energies
+ function rhs(v,out,record=true){
   mechanical=coupled?.solve(v)
-  const tensorField=mechanical?.field||strain
+  const tensorField=mechanical?.field
   const B=convolve?.(v)
-  let E=0
+  let demagE=0,exchangeE=0,dmiE=0,crystalE=0,surfaceE=0,zeemanE=0
   for(let a=0;a<n;a++){
    let X=0,Y=0,Z=0
    if(B){X=B[3*a];Y=B[3*a+1];Z=B[3*a+2]}
@@ -161,7 +176,18 @@ export function solver(p,forceFFT=false){
     Z+=D[q+2]*v[b+2]
    }
    const i=3*a,x=v[i],y=v[i+1],z=v[i+2]
+   if(record){
+    demagE-=(X*x+Y*y+Z*z)/2
+    surfaceE+=surface/2*(1-z*z)
+    zeemanE-=field[0]*x+field[1]*y+field[2]*z
+    if(!cubic)crystalE+=anis/2*(1-v[i+axis]**2)
+   }
    for(const [b,w,ux,uy] of adj[a]){
+    // Count each bond once, with the same orientation as its torque.
+    if(record&&b>i){
+     exchangeE+=w/2*((v[b]-x)**2+(v[b+1]-y)**2+(v[b+2]-z)**2)
+     dmiE+=ux*(z*v[b]-x*v[b+2])+uy*(z*v[b+1]-y*v[b+2])
+    }
     X+=w*(v[b]-x);Y+=w*(v[b+1]-y);Z+=w*(v[b+2]-z)
     // Oriented bonds include edge torques without a fictitious outside spin.
     if(dmi){X+=ux*v[b+2];Y+=uy*v[b+2];Z-=ux*v[b]+uy*v[b+1]}
@@ -176,11 +202,9 @@ export function solver(p,forceFFT=false){
     if(axis===1)Y+=anis*y
     if(axis===2)Z+=anis*z
    }
-   // The half-dot-product rule applies to quadratic terms only.
-   E+=((cubic?0:anis)+surface)/2-(X*x+Y*y+Z*z)/2-field[0]*x-field[1]*y-field[2]*z
    if(cubic&&anis){
     const xx=x*x,yy=y*y,zz=z*z
-    E+=anis/2*(xx*yy+yy*zz+zz*xx)
+    if(record)crystalE+=anis/2*(xx*yy+yy*zz+zz*xx)
     X-=anis*x*(yy+zz);Y-=anis*y*(zz+xx);Z-=anis*z*(xx+yy)
    }
    X+=field[0];Y+=field[1];Z+=field[2]
@@ -190,11 +214,17 @@ export function solver(p,forceFFT=false){
    out[i+1]=h*(cy+p.alpha*(z*cx-x*cz))
    out[i+2]=h*(cz+p.alpha*(x*cy-y*cx))
   }
-  return E*Ms/n+(mechanical?.correction||0)
+  if(!record)return
+  const scale=Ms/n
+  energies={exchange:exchangeE*scale,demag:demagE*scale,crystal:crystalE*scale,
+   zeeman:zeemanE*scale,dmi:dmiE*scale,surface:surfaceE*scale,
+   magnetoelastic:mechanical?.magnetoelastic??0,
+   elastic:p.boundary==='fixed'&&p.includeElastic===false?0:mechanical?.elastic??0}
+  return Object.values(energies).reduce((sum,value)=>sum+value,0)
  }
  function advance(dst,first,second){
   for(let i=0;i<m.length;i+=3){
-   const d=p.dt/2
+   const d=dt/2
    const x=m[i]+d*(first[i]+second[i]),y=m[i+1]+d*(first[i+1]+second[i+1]),z=m[i+2]+d*(first[i+2]+second[i+2])
    const l=sqrt(x*x+y*y+z*z)
    dst[i]=x/l;dst[i+1]=y/l;dst[i+2]=z/l
@@ -202,9 +232,12 @@ export function solver(p,forceFFT=false){
  }
  let step=0,E=rhs(m,k1)
  function tick(){
-  advance(temp,k1,k1);rhs(temp,k2);advance(m,k1,k2)
-  // Both Heun stages use the old field through the switching interval.
+  advance(temp,k1,k1)
+  // Continuous drives use the endpoint field in the second Heun stage.
+  // For a discontinuous switch both stages still use the preceding field.
   step++
+  if(sine)field[0]=step%(steps/2)===0?0:amplitude*Math.sin(2*PI*step/steps)
+  rhs(temp,k2,false);advance(m,k1,k2)
   if(step===flip)field[0]*=-1
   E=rhs(m,k1)
   if(!Number.isFinite(E))throw Error('計算が不安定です。時間刻みを小さくしてください。')
@@ -212,7 +245,7 @@ export function solver(p,forceFFT=false){
  function snapshot(){
   const avg=[0,0,0]
   for(let i=0;i<m.length;i++)avg[i%3]+=m[i]/n
-  return {step,time:step*p.dt,avg,E,mechanical,hx:field[0]*1000,m:m.slice()}
+  return {step,time:sine?1000*step/steps:step*dt,avg,E,energies,mechanical,hx:field[0]*1000,m:m.slice()}
  }
  return {tick,snapshot}
 }

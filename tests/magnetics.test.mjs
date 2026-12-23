@@ -114,9 +114,12 @@ test('magnetoelastic strain and interface anisotropy have SI energy densities',(
  const base={...disk,...materials.Fe,exchange:false,crystal:false,zeeman:false,
   demag:false,elastic:true,surface:true,start:'uniform',Ks:.6,t:3,exx:.1}
  const a=solver(base).snapshot()
- close(a.E,200000-3430,1e-7)
+ close(a.energies.surface,200000,1e-7)
+ close(a.energies.magnetoelastic,-3430*2/3,1e-7)
+ close(a.energies.elastic,231.4e9*.001**2/2,1e-7)
+ close(a.E,200000-3430*2/3+115700,1e-7)
  const b=solver({...base,...materials.Ni}).snapshot()
- close(b.E,200000+9380,1e-7)
+ close(b.E,200000+9380*2/3+123250,1e-7)
  assert.throws(()=>mesh({...base,exy:NaN}))
  assert.throws(()=>mesh({...base,dmi:true,D:NaN}))
 })
@@ -141,6 +144,10 @@ test('DMI, cubic anisotropy, magnetoelastic and surface torques match energy der
     if(p.crystal)e+=p.K*1e3*((x*y)**2+(x*z)**2+(y*z)**2)
     if(p.elastic)e+=1e4*(p.B1*(x*x*p.exx+y*y*p.eyy+z*z*p.ezz)+2*p.B2*(x*y*p.exy+y*z*p.eyz+z*x*p.ezx))
     if(p.surface)e+=p.Ks*1e6/p.t*(1-z*z)
+   }
+   if(p.elastic){
+    const {exx:x,eyy:y,ezz:z,exy:h,eyz:k,ezx:l}=p
+    e+=cells.length*(1e5*(p.C11*(x*x+y*y+z*z)/2+p.C12*(x*y+y*z+z*x)+2*p.C44*(h*h+k*k+l*l))-1e4*p.B1*(x+y+z)/3)
    }
    return e
   }

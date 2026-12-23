@@ -77,5 +77,12 @@ async function read(file){
 <style scoped src="../path-lab.css"></style>
 <style scoped>
 .lab .editor .sub{margin-top:28px}
+.answers input[type=file]{
+ margin-top:6px;height:auto;padding:5px 8px;line-height:32px;font-size:14px;cursor:pointer
+}
+.answers input::file-selector-button{
+ margin:0 10px 0 0;padding:0 10px;border:0;border-radius:5px;vertical-align:middle;
+ font:inherit;line-height:32px;background:var(--accent);color:var(--vp-c-bg);cursor:pointer
+}
 code{overflow-wrap:anywhere}
 </style>
