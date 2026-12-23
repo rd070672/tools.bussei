@@ -238,15 +238,17 @@ function png(){const a=document.createElement('a');a.download='magnetization-m'+
      <p class="hint">掃引経路に沿った数値微分です。両端と折り返し点は除きます。有効磁場は磁化に関する変分から求めます。</p>
     </template>
     <h3 v-if="frames.length>1">平均磁化の時間変化</h3>
-    <svg v-if="frames.length>1" viewBox="0 0 420 137" aria-label="規格化平均磁化の時間変化">
-     <path d="M32 12V116H408 M32 64H408" stroke="currentColor" opacity=".35" fill="none"/>
-     <text x="5" y="17">+1</text><text x="5" y="116">−1</text>
-     <path v-if="flip!==null" :d="'M'+(32+376*flip/grid.steps)+' 12v104'" stroke="#e78c25" stroke-width="2" stroke-dasharray="4 3"/>
-     <polyline v-for="(color,i) in colors" :key="i" :stroke="color" :stroke-width="component===i?2.8:1.5" fill="none" :points="frames.map(r=>(32+376*r.step/grid.steps)+','+(64-52*r.avg[i])).join(' ')"/>
-     <path :d="'M'+(32+376*current.step/grid.steps)+' 12v104'" stroke="currentColor" stroke-dasharray="3 2"/>
-     <text x="32" y="135">0</text><text x="408" y="135" text-anchor="end">{{fmt(grid.steps*grid.dt)}} ps</text>
+    <svg v-if="frames.length>1" viewBox="0 0 492 137" aria-label="規格化平均磁化の時間変化">
+     <path d="M78 12V116H462 M78 64H462" stroke="currentColor" opacity=".35" fill="none"/>
+     <text x="70" y="17" text-anchor="end">+1</text><text x="70" y="116" text-anchor="end">−1</text>
+     <path v-if="flip!==null" :d="'M'+(78+384*flip/grid.steps)+' 12v104'" stroke="#e78c25" stroke-width="2" stroke-dasharray="4 3"/>
+     <polyline v-for="(color,i) in colors" :key="i" :stroke="color" :stroke-width="component===i?2.8:1.5" fill="none" :points="frames.map(r=>(78+384*r.step/grid.steps)+','+(64-52*r.avg[i])).join(' ')"/>
+     <path :d="'M'+(78+384*current.step/grid.steps)+' 12v104'" stroke="currentColor" stroke-dasharray="3 2"/>
+     <text x="78" y="135">0</text><text x="462" y="135" text-anchor="end">{{fmt(grid.steps*grid.dt)}} ps</text>
     </svg>
     <p class="legend"><b v-for="(color,i) in colors" :key="i" :style="{color}">{{names[i]}}</b><span v-if="flip!==null" class="marker">磁場切替</span></p>
+    <MagnetSweep v-if="frames.length>1" :rows="sweep" :series="series" :index="idx" kind="energy"
+     :duration="grid.steps*grid.dt" :flip-time="flip===null?null:flip*grid.dt" title="エネルギー密度の時間変化" unit="J/m³"/>
     <section v-if="current.mechanical" class="mechanics">
      <h3>磁歪と弾性応答</h3>
      <p class="hint">自由磁歪は拘束がない場合の平均値です。基板拘束では面内の実ひずみが固定され、応力が変化します。</p>

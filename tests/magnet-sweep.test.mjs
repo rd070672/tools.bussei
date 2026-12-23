@@ -21,9 +21,28 @@ test('1 GHz drive samples 0, both extrema and one full period, including nondivi
  for(const [i,r] of frames.entries()){
   close(r.hx,500*Math.sin(i*Math.PI/200))
   close(r.time,2.5*i)
+  close(rows[i].time,r.time)
   close(r.E,-p.ms*r.hx)
   if(i%100===0&&i!==200)assert.equal(rows[i].slope.zeeman,undefined)
   else close(rows[i].slope.zeeman,-p.ms*1000,.001)
+ }
+})
+
+test('energy history follows saved times even before completion or with no continuous sweep',()=>{
+ for(const reverse of [false,true]){
+  const p={...cycle,sine:false,reverse,steps:100,switchAt:20,dmi:true,surface:true}
+  const sim=solver(p),frames=[sim.snapshot()],series=seriesFor(p)
+  assert.equal(series.length,9)
+  for(let i=1;i<=35;i++){
+   sim.tick()
+   if(i%7===0||i===flipStep(p))frames.push(sim.snapshot())
+  }
+  const rows=sweepRows(frames,series)
+  assert.deepEqual(rows.map(r=>r.time),frames.map(f=>f.step*p.dt))
+  for(const [i,row] of rows.entries()){
+   close(row.energy.total,frames[i].E)
+   for(const {key} of series.slice(1))close(row.energy[key],frames[i].energies[key])
+  }
  }
 })
 
