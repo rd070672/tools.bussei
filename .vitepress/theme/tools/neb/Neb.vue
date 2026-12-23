@@ -125,7 +125,7 @@ onMounted(()=>{if(new URLSearchParams(location.search).get('from')==='gst225')ta
     <section v-else class="answers"><h2>GST225 → ASE → profile.csv</h2><p>計算は手元の環境で実行します。下の欄でエネルギーの推移を確認できます。</p></section>
    </div>
    <div v-if="tab===3" class="workbench extra"><Endpoints/></div>
-   <div class="row links"><a href="/tools/gst225">GST225の結晶化と空孔</a><a href="/tools/dft">DFT</a><a href="/tools/md">MD</a><a href="/tools/monte-carlo">Monte Carlo</a></div>
+   <div class="row links"><a href="/tools/gst225">結晶化過程の局所構造解析</a><a href="/tools/dft">DFT</a><a href="/tools/md">MD</a><a href="/tools/monte-carlo">Monte Carlo</a></div>
    <div class="vp-doc notes"><slot/></div>
    <ToolFooter/>
   </main>

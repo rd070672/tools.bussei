@@ -139,7 +139,7 @@ onMounted(()=>{
   const query=new URLSearchParams(location.search)
   const t=Number(query.get('gstFrame')),index=Number(query.get('atom'))-1
   if(hasTe.value&&query.has('gstFrame')&&Number.isInteger(t)&&Number.isInteger(index)&&frames.value[t]?.atoms[index])
-   Object.assign(f.value,{t,index,near:true})
+   Object.assign(f.value,{t,index,near:true,panel:'CNA',color:'CNA',species:frames.value[t].atoms[index].el==='Te'?'Te':'',cnaCut:frames.value[t].atoms[index].el==='Te'?teCut:3.5})
  })
 })
 onBeforeUnmount(()=>{generation++;stop();cancel()})
@@ -492,6 +492,7 @@ async function record(){
     <button class="primary-btn" :disabled="recording" @click="input.click()">ファイルを開く</button>
     <span>XYZ・Extended XYZ・LAMMPS dump をドロップ</span>
     <button class="link" :disabled="recording" @click="reset">GST225 · 結晶化</button>
+    <a class="link" v-if="hasTe&&!f.avg" :href="'/tools/gst225?frame='+f.t+'&atom='+atom.key">近傍原子と空孔候補を詳しく見る</a>
     <a class="link" href="/tools/gst225#reference">ガラスと液体の比較</a>
     <button v-for="d in examples" :key="d.id" class="link" :disabled="recording" @click="example(d)">{{d.name}}</button>
    </div>
@@ -544,7 +545,6 @@ async function record(){
         <p class="minor">Other は未分類、Excluded は判定対象外です。</p>
         <p v-if="f.adaptive" class="minor">FCC・HCP・ICO は最近接の12個、BCC は14個で判定します。判定距離は原子ごとに求めます。</p>
         <strong>{{atom.el}} #{{atom.key}}　{{detail.label}}</strong>
-        <a class="action" v-if="hasTe&&!f.avg" :href="'/tools/gst225?frame='+f.t+'&atom='+atom.key">GST225で近傍と空孔を見る</a>
         <template v-if="detail.label!=='Excluded'">
          <p>近傍 {{detail.ids.length}} 個　421 が {{detail.n421??'—'}} 対<br>判定距離 {{fmt(detail.cut)}} Å</p>
          <p v-if="detail.label==='Other'" class="minor">{{detail.ids.length!==12?'FCC に必要な近傍数と一致しません。':'421 以外の結合環境を含みます。'}}</p>

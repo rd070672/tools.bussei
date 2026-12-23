@@ -7,6 +7,7 @@ import {inspect,transitions,sites} from '../.vitepress/theme/tools/gst/analysis.
 import {runs,countRings,stats} from '../.vitepress/theme/tools/gst/reference.mjs'
 import {field,defaults as p,solvePath,saddle,readProfile,walk,kB} from '../.vitepress/theme/tools/neb/path.mjs'
 import {discover,surface} from '../.vitepress/theme/tools/neb/discover.mjs'
+import {avrami} from '../.vitepress/theme/tools/gst/avrami.mjs'
 const file=name=>readFileSync(new URL('../src/public/tools/'+name,import.meta.url),'utf8').replaceAll('\r\n','\n')
 const close=(a,b,tol=1e-6)=>assert.ok(Math.abs(a-b)<tol,a+' vs '+b)
 test('GST225 · candidate cages and ambiguous centers',()=>{
@@ -15,6 +16,28 @@ test('GST225 · candidate cages and ambiguous centers',()=>{
  assert.equal(sites(te.slice(1)).length,0)
  for(const el of ['Ge','Sb'])assert.equal(sites([...te,{el,r:[0,0,0]}])[0].label,el)
  assert.equal(sites([...te,{el:'Sb',r:[1.3,0,0]}])[0].label,'?')
+})
+test('Temperature series · conservation across slabs and recovery of a known exponent',()=>{
+ const results=JSON.parse(file('gst/temperature.json'))
+ const sum=a=>a.reduce((s,x)=>s+x,0)
+ for(const [key,n,frames,first,last,exponent] of [['600K',7992,1397,30,7316,3.52747],['610K',12960,1201,1921,12617,.96932]]){
+  const d=results[key]
+  assert.equal(d.n,n)
+  assert.equal(d.rows.length,frames)
+  assert.equal(d.rows[0][0],first)
+  assert.equal(d.rows.at(-1)[0],last)
+  for(const [total,pop,active] of d.rows){
+   assert.equal(pop.length,32)
+   assert.equal(sum(pop),n)
+   assert.equal(sum(active),total)
+   assert.ok(active.every((v,i)=>v>=0&&v<=pop[i]))
+  }
+  close(avrami(d.rows.map(r=>r[0]/n),0).exponent,exponent,1e-5)
+ }
+ const f=Array.from({length:121},(_,i)=>1-.8*Math.exp(-.001*i*i))
+ close(avrami(f,0).exponent,2)
+ assert.equal(avrami(f,200),null)
+ assert.equal(avrami(f.map(()=>.9),0),null)
 })
 test('GST225 · same six atoms, both directions, and final local environments',()=>{
  const text=file('gst225.xyz')

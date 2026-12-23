@@ -52,6 +52,7 @@ async function read(file){
    <a :href="'/tools/gst225?frame='+t+'&atom='+(ids[0]+1)">近傍を確認 ↗</a></div>
   </template>
   <p v-else-if="issue" class="problem">フレームと原子番号を確認してください。</p>
+  <p v-else>軌跡を読み込み中</p>
   <h2 class="sub">外部で実行 · ASE + Quantum ESPRESSO</h2>
   <p>周期セルと原子 ID を検証した二つの構造を用意し、下の手順で緩和してください。計算機と擬ポテンシャルは別途必要です。</p>
   <a href="/tools/neb-ase.py" download>neb-ase.py ↓</a>

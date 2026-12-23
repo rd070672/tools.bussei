@@ -2,8 +2,8 @@
 layout: page
 sidebar: false
 aside: false
-title: GST225の結晶化と空孔
-description: Ge・Sb・Te の局所秩序、空孔候補、4員環と6員環の変化を同じ軌跡で調べます。
+title: 結晶化過程の局所構造解析
+description: 相変化材料 Ge₂Sb₂Te₅（GST225）を例に、結晶化に伴う原子の配位、空孔候補、4員環・6員環の変化を追跡します。
 toolPath: /tools/gst225
 ---
 <script setup>
@@ -29,6 +29,10 @@ Ge または Sb と Te が交互に並ぶ最短経路環を数えます。同じ
 検証すべき仮説は、環の分割と八面体配位が同時に生じた領域ほど、その後の秩序が長く残るかです。初期配位と密度が近い非分割領域を対照にし、独立な軌跡で比較します。1例の前後関係だけでは核生成の因果関係は分かりません。
 
 ## データの範囲と出典
+
+600 K と 610 K の集計には Abou El Kheir らの公開軌跡を用いました。600 K は7,992原子の1,397枚、610 K は12,960原子の1,201枚です。各セルを z 方向に32等分し、各層の結晶性原子数を同じ層の全原子数で割りました。収録の判定ラベルは上の Te の CNA と独立です。
+
+[O. Abou El Kheir, L. Bonati, M. Parrinello & M. Bernasconi, Materials Cloud 2024.37](https://doi.org/10.24435/materialscloud:8g-3z) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
 
 結晶化軌跡は原記録から250枚ごとに抽出した241枚です。セル長と時間間隔が不確かなため非周期で処理し、10 Å を超える原子の飛びを含む環の変化は除外します。ガラス・液体は各系列内の行順で追跡します。相の間で原子 ID は対応しません。
 

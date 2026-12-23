@@ -16,7 +16,8 @@ const bg=computed(()=>{
   const f=off?surface(pos):field(pos,props.p)
   const z=Math.max(0,(f.energy-min)/scale)
   const v=Math.min(1,Math.log1p(z)/1.35)
-  g.fillStyle='hsl('+(193+62*v)+' 46% '+(22+45*v+(z*9%1<.075?8:0))+'%)'
+  const contour=Math.max(0,1-Math.abs(v*12-Math.round(v*12))*11)
+  g.fillStyle='hsl('+(193+62*v)+' 46% '+(22+45*v+(v<1?9*contour:0))+'%)'
   g.fillRect(x,y,2,2)
  }
  return c

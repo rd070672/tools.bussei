@@ -1,5 +1,6 @@
 <script setup>
 import {ref,computed,shallowRef,watch,watchPostEffect,onMounted,onBeforeUnmount} from 'vue'
+import {useData} from 'vitepress'
 import ToolGuide from '../ToolGuide.vue'
 import ToolFooter from '../ToolFooter.vue'
 import PathPlot from '../PathPlot.vue'
@@ -7,7 +8,9 @@ import {csv} from '../path-export.mjs'
 import {loadGST,inspect} from './analysis.mjs'
 import {render,colors,groups} from './render.mjs'
 import Reference from './Reference.vue'
+import Temperature from './Temperature.vue'
 
+const {frontmatter}=useData()
 const frames=shallowRef([]),scan=shallowRef(null),progress=ref(0),failed=ref(false)
 const cut=ref(3.5),tol=ref(.5),teCut=ref(5.2),keep=ref(3),mode=ref(0),t=ref(240),q=ref(58)
 const scene=ref(),az=ref(-.47),alt=ref(-.07),playing=ref(false)
@@ -93,13 +96,18 @@ function save(kind){
 <template>
  <div class="physics-tool lab">
   <header class="tool-hero"><div class="tool-wrap">
-   <p class="tool-label">Tools</p><h1>GST225の結晶化と空孔</h1>
-   <p class="tool-desc">Ge・Sb・Te の局所秩序、空孔候補、4員環と6員環の変化を同じ軌跡で調べます。</p>
+   <p class="tool-label">Tools</p><h1>{{frontmatter.title}}</h1>
+   <p class="tool-desc">{{frontmatter.description}}</p>
   </div></header>
   <main class="tool-wrap tool-body">
    <ToolGuide @reset="reset"/>
+   <div class="row links">
+    <a href="#local">原子の近傍と環</a>
+    <a href="#temperature">600 K・610 K の結晶化</a>
+    <a href="#reference">ガラスと液体の比較</a>
+   </div>
    <p v-if="failed" class="problem">軌跡の照合または全フレームの解析に失敗しました。再読み込みしてください。</p>
-   <div v-if="row" class="workbench">
+   <div v-if="row" class="workbench" id="local">
     <section class="editor">
      <h2>どこで局所秩序が生まれるか</h2>
      <div class="choices"><button v-for="(m,i) in modes" :key="m" :aria-pressed="!event&&mode===i" @click="select(i)">{{m}}</button></div>
@@ -173,6 +181,7 @@ function save(kind){
     <a href="/tools/kinetics">結晶化速度の解析</a>
     <a href="/tools/gst225.txt">GAP-MD · CC BY-SA 4.0</a>
    </div>
+   <Temperature/>
    <Reference :cut="cut" :row="row"/>
    <div class="vp-doc notes"><slot/></div>
    <ToolFooter/>
@@ -183,5 +192,6 @@ function save(kind){
 <style scoped src="../path-lab.css"></style>
 <style scoped>
 canvas{touch-action:none;cursor:grab}
+#local{scroll-margin-top:110px}
 .legend{color:#f5faff;background:#102235;padding:8px 12px;font-size:13px;border-radius:9px;justify-content:space-around}
 </style>

@@ -176,7 +176,7 @@ defineExpose({reset})
           <option value="HfO2">HfO₂ · Pca2₁</option>
           <option value="Ge2Sb2Te5">Ge₂Sb₂Te₅ · fcc / MACE</option>
         </select></label>
-        <a class="action" v-if="gst" href="/tools/gst225">GST225の結晶化と空孔</a>
+        <a class="action" v-if="gst" href="/tools/gst225">結晶化過程の局所構造解析</a>
         <label>対称点間の分割数<input type="number" v-model.number="steps" min="2" max="100" @input="clear"></label>
         <label v-for="(el,i) in data.symbols" :key="material+i">{{el}} {{large?'':'('+(i+1)+')'}} · u<input type="number" min="1" max="300" step="any" v-model.number="mass[i]" @input="clear"></label>
         <label>波数格子<select v-model="n" @change="clear"><option v-for="v in (large?[4,6,8,10,12]:[8,12,16,24,32,48])" :value="v" :key="v">{{v}} × {{v}} × {{v}}</option></select></label>
