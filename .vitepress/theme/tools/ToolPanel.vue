@@ -1,5 +1,7 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import ElementField from './ElementField.vue'
+import {transfer,receive} from './composition-transfer.mjs'
+import { computed, ref, watch, onMounted } from 'vue'
 import { useData } from 'vitepress'
 import DepthProfile from './DepthProfile.vue'
 import ToolGuide from './ToolGuide.vue'
@@ -31,7 +33,26 @@ const selected = ref({})
 const rows = ref([])
 const elements = Object.keys(weights).sort()
 const rev=ref(0)
+const notice=ref('')
+onMounted(()=>{
+  if(id!=='composition')return
+  try{
+    const list=receive('composition')
+    if(list){
+      rows.value=list.map(([symbol,x])=>({symbol,amount:String(+x.toPrecision(12))}))
+      notice.value='混合エンタルピーの入力組成を at.% で読み込みました。'
+    }
+  }catch(e){notice.value=e.message}
+})
+function toMixing(){
+  try{
+    const values=rows.value.map(({symbol,amount},i)=>[symbol,mode.value==='at.%'?numberOf(amount,symbol):result.value.data[i][1]])
+    transfer('mixing',values)
+    notice.value=''
+  }catch(e){notice.value=e.message}
+}
 function reset() {
+  notice.value=''
   rev.value++
   if (modes) mode.value = Object.keys(modes)[0]
   values.value = { M: '1000', density: '', H: '1000', B: '10000', A: '10', K: '100', Ms: '800',
@@ -135,12 +156,10 @@ async function copy() {
             </div>
           </div>
           <template v-if="id === 'composition'">
-            <div class="element-grid heads"><span>元素</span><span>原子量</span><span>{{ mode }}</span></div>
+            <p class="hint">元素記号を入力するか、各欄の右側から周期表を開きます。</p>
+            <div class="element-grid heads"><span title="記号を入力するか、右のボタンで周期表を開きます">元素</span><span>原子量</span><span>{{ mode }}</span></div>
             <div v-for="(row, index) in rows" :key="index" class="element-grid">
-              <select v-model="row.symbol" :aria-label="(index + 1) + ' 行目の元素'">
-                <option value="" disabled>選択</option>
-                <option v-for="symbol in elements" :key="symbol">{{ symbol }}</option>
-              </select>
+              <ElementField compact v-model="row.symbol" :allowed="elements" :exclude="rows.filter((_,i)=>i!==index).map(r=>r.symbol)" :label="(index+1)+' 行目の元素'"/>
               <span>{{ weights[row.symbol] ?? '—' }}</span>
               <input v-model="row.amount" :aria-label="(row.symbol || index + 1) + ' の組成 ' + mode"
                 type="text" inputmode="decimal" autocomplete="off">
@@ -152,7 +171,7 @@ async function copy() {
                 @click="rows.push({ symbol: '', amount: '' })">＋ 元素を追加</button>
               <button type="button" class="action" :disabled="!result.data" @click="reverse">結果から逆変換</button>
             </div>
-            <p class="hint">合計が100以外でも比率を保ちます。上のボタンは入力値の単位を切り替えます。計算した組成を引き継ぐには「結果から逆変換」を使います。</p>
+            <p class="hint">比率のまま入力できます。計算結果を入力欄に戻すには「結果から逆変換」を使います。</p>
           </template>
           <p v-if="id === 'magnetic-units'" class="hint">{{ mode === 'M'
             ? 'emu/g と A·m²/kg は同じ数値です。密度を入力すると体積当たりの値と質量当たりの値を両方表示します。'
@@ -175,6 +194,10 @@ async function copy() {
               </div>
             </dl>
           </div>
+          <template v-if="id==='composition'">
+            <button class="action" :disabled="!result.data" @click="toMixing">この組成で混合エンタルピーを計算 ↗</button>
+            <p class="hint" role="status" v-if="notice">{{notice}}</p>
+          </template>
           <DepthProfile v-if="result.data?.[0]?.[1]>0 && (id==='skin-depth' || id==='domain-wall')" :key="rev" :width="result.data[0][1]" :wall="id==='domain-wall'"/>
         </section>
       </div>

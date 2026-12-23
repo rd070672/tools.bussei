@@ -5,6 +5,7 @@ import { openStructure } from './structure-transfer.mjs'
 import { loadFavorites, updateFavorites, viewerSnapshot, storageKey } from './crystal-ai/favorites.mjs'
 import { materials, exampleRows } from './crystal-ai/examples.mjs'
 import { formula, subscript } from './crystal-ai/analysis.mjs'
+import ElementField from './ElementField.vue'
 import ToolGuide from './ToolGuide.vue'
 import ToolFooter from './ToolFooter.vue'
 
@@ -13,6 +14,12 @@ const { frontmatter, isDark } = useData()
 const panel = ref()
 const generation = ref(0)
 const guide = ref()
+const picker=ref(),species=ref(''),blocked=ref([])
+let slot=0
+function chooseSpecies(symbol){
+  panel.value?.contentWindow.postMessage({symbol,slot},'*')
+  panel.value.dispatchEvent(new Event('parameter-change',{bubbles:true}))
+}
 const warning = ref('')
 function restore() {
   warning.value = ''
@@ -52,7 +59,8 @@ function startFrame(){
   if(generation.value||!hasLibrary())return
   const params=new URLSearchParams(location.search)
   const target=frontmatter.value.toolPath.split('/')[2]
-  if((params.get('from')==='crystal'&&['tem','xrd'].includes(target))||
+  if((params.get('from')==='rietveld'&&target==='crystal')||
+     (params.get('from')==='crystal'&&['tem','xrd'].includes(target))||
      (params.get('from')==='crystal-ai'&&['crystal','tem','xrd'].includes(target))){
     const key='bussei:'+target+':input'
     const structure=sessionStorage.getItem(key)
@@ -68,6 +76,13 @@ function setTheme() {
 }
 function fit(event) {
   if (event.source !== panel.value?.contentWindow) return
+  if(hasLibrary()&&Number.isInteger(event.data?.pick)){
+    slot=event.data.pick
+    species.value=event.data.current
+    blocked.value=event.data.blocked
+    picker.value.open()
+    return
+  }
   if(hasLibrary()&&['save','remove'].includes(event.data?.favorite?.action)){
     changeFavorite(event.data.favorite)
     return
@@ -75,10 +90,10 @@ function fit(event) {
   if (event.data?.parametersChanged) panel.value.dispatchEvent(new Event('parameter-change', {bubbles:true}))
   if(typeof event.data?.structure==='string'){
     const {target,structure}=event.data
-    const source=frontmatter.value.toolPath==='/tools/interface'?'interface':'crystal'
-    if(!['tem','xrd','dft','md'].includes(target)||(source==='interface'&&target!=='dft'))return
+    const source=frontmatter.value.toolPath.split('/')[2]
+    if(!['tem','xrd','dft','md','rietveld'].includes(target)||(source==='interface'&&target!=='dft'))return
     try{
-      openStructure(target,structure,source)
+      openStructure(target,structure,source,event.data.settings)
     }catch{
       panel.value.contentWindow.postMessage({transferError:true},'*')
     }
@@ -112,6 +127,7 @@ onBeforeUnmount(() => {
     </header>
     <main class="tool-wrap tool-body">
       <ToolGuide ref="guide" :confirm-reset="warning" @reset="restore" />
+      <ElementField v-if="hasLibrary()" ref="picker" :model-value="species" :exclude="blocked" external button-only @update:model-value="chooseSpecies"/>
       <iframe v-if="loaded" :key="generation" ref="panel" :srcdoc="source" :height="height" :title="frontmatter.title"
         sandbox="allow-scripts allow-downloads" @load="startFrame"></iframe>
       <div class="vp-doc notes"><slot /></div>

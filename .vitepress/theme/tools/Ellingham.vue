@@ -1,4 +1,6 @@
 <script setup>
+import {lookup} from './element-input.mjs'
+import ElementField from './ElementField.vue'
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import DatabasePage from './DatabasePage.vue'
 import table from './janaf.json'
@@ -13,8 +15,14 @@ const dash=['','10 4','4 3','13 4 3 4','2 4','8 3 2 3 2 3']
 const reactions=computed(()=>chosen.value.map(id=>reaction(table,id)))
 const lines=computed(()=>series(reactions.value,basis.value).map((r,i)=>({...r,color:'var(--curve'+i+')',dash:dash[i]})))
 const range=computed(()=>bounds(lines.value))
+const productSymbols=[...new Set(Object.values(families).flatMap(([, ...ids])=>ids.flatMap(id=>id.match(/[A-Z][a-z]?/g))))]
 const query=ref(''), family=ref('')
-const visible=computed(()=>filterProducts(query.value,family.value))
+const visible=computed(()=>{
+  const text=query.value.trim()
+  // Keep case-sensitive formulas such as CO distinct from the symbol Co.
+  const symbol=/^[A-Z]{2}$/.test(text)?null:lookup(text)?.symbol
+  return filterProducts(symbol||text,family.value)
+})
 const shown=computed(()=>visible.value.reduce((n,group)=>n+group.ids.length,0))
 const small=computed(()=>width.value<525)
 const end=computed(()=>width.value-19)
@@ -153,7 +161,7 @@ function download() {
           :aria-label="id+' を選択から外す'" @click="toggle(id)">{{ formula(id) }} ×</button>
       </div>
       <div class="filter">
-        <input v-model="query" type="search" aria-label="生成物を検索" placeholder="元素・化学式・系で検索　例 Hf、ZrO₂、B-C">
+        <div class="search-product"><input v-model="query" type="search" aria-label="生成物を検索" placeholder="元素・化学式・系で検索　例 Hf、ZrO₂、B-C"><ElementField button-only label="生成物の元素" :allowed="productSymbols" v-model="query"/></div>
         <select v-model="family" aria-label="生成物の分類">
           <option value="">すべての分類</option>
           <option v-for="(items,symbol) in families" :key="symbol" :value="symbol">{{ items[0] }}</option>
@@ -198,6 +206,7 @@ function download() {
   --curve0:#80b7ff;--curve1:#ffae6a;--curve2:#58dcc3;
   --curve3:#dca1ff;--curve4:#ff89aa;--curve5:#ead25a
 }
+.search-product{display:flex;gap:6px;align-items:center}.search-product input{min-width:0;flex:1}
 .filter {display:grid;grid-template-columns:minmax(0,1fr) 160px;gap:10px;margin:16px 0 10px}
 .selected .chip {color:var(--accent);border-color:var(--accent)}
 .chip:disabled {opacity:.58}

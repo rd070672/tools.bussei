@@ -5,6 +5,20 @@ import { groups } from './menu.mjs'
 
 const { frontmatter } = useData()
 const refs = computed(() => frontmatter.value.toolReferences || [])
+const related=computed(()=>{
+ const id=frontmatter.value.tool||frontmatter.value.toolPath?.split('/').filter(Boolean).at(-1)
+ const paths=[
+  ['gst225','trajectory','neb','dft','kinetics'],['neb','md','monte-carlo'],
+  ['magnetic-units','demag','domain-wall','micromagnetics'],['magnetostriction','micromagnetics','fmr','film-stress'],
+  ['skin-depth','electromagnetics','fdtd'],['xray','xafs','xps','elements'],['xps','mean-free-path','clebsch-gordan'],
+  ['crystal','xrd','rietveld','tem'],['sqs','crystal-ai','crystal','dft'],['brillouin','pole-figure','crystal','dft'],
+  ['interface','film-stress','crystal','dft'],['elements','composition','mixing','ellingham'],
+  ['kinetics','nano','phase-field','monte-carlo'],['md','trajectory','sqs','monte-carlo'],['gst225','trajectory','md','sqs'],['neb','dft','monte-carlo'],['plasma','electromagnetics','mean-free-path']
+ ]
+ const tools=groups.flatMap(g=>g.items)
+ return [...new Set(paths.filter(p=>p.includes(id)).flat())].filter(k=>k!==id).slice(0,5)
+   .map(k=>tools.find(t=>t.link.split('/').filter(Boolean).at(-1)===k)).filter(Boolean)
+})
 const others = computed(() => {
   const page = frontmatter.value
   const current = page.toolPath ?? '/tools/' + page.tool
@@ -18,6 +32,10 @@ const others = computed(() => {
 </script>
 
 <template>
+  <section v-if="related.length" class="related">
+    <h2>関連ツール</h2>
+    <nav><a v-for="item in related" :key="item.link" :href="withBase(item.link)">{{item.text}} →</a></nav>
+  </section>
   <section v-if="refs.length > 2" class="sources" aria-labelledby="tool-sources">
     <h2 id="tool-sources">参考文献・データ出典</h2>
     <ol>
@@ -29,6 +47,7 @@ const others = computed(() => {
   </section>
   <footer class="tool-footer">
     <h2 id="物性計算ツール"><a :href="withBase('/tools/')">物性計算ツール</a></h2>
+    <details><summary>すべての分野を表示</summary>
     <section v-for="group in others" :key="group.text">
       <h3>{{ group.text }}</h3>
       <nav :aria-label="group.text">
@@ -36,11 +55,13 @@ const others = computed(() => {
           :target="item.target" :rel="item.rel">{{ item.text }} <span aria-hidden="true">{{ item.target ? '↗' : '→' }}</span></a>
       </nav>
     </section>
+    </details>
   </footer>
 </template>
 
 <style scoped src="./tools.css"></style>
 <style scoped>
+.related{margin:28px 0}summary{cursor:pointer;color:var(--vp-c-brand-1)}
 .sources {margin-block:24px;color:var(--vp-c-text-2);font-size:14px;line-height:1.8}
 .sources li {display:flex;gap:12px;overflow-wrap:anywhere;padding:5px 0}
 .sources li:target {background:var(--vp-c-brand-soft)}

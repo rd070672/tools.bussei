@@ -1,12 +1,31 @@
 <script setup>
-import { ref,computed } from 'vue'
+import ElementField from './ElementField.vue'
+import {transfer,receive} from './composition-transfer.mjs'
+import { ref,computed,onMounted } from 'vue'
 import LabPanel from './LabPanel.vue'
 import { evaluate,csv } from './analysis.mjs'
 import { mixing,elements } from './mixing.mjs'
 const choices=['Fe','Ni','Cu','Co','Cr','Al','Ti','Mn']
 const list=ref([])
 const row=s=>({s,amount:1,low:5,high:100})
+const notice=ref('')
+onMounted(()=>{
+  try{
+    const values=receive('mixing')
+    if(values){
+      list.value=values.map(([s,x])=>({...row(s),amount:+x.toPrecision(12)}))
+      notice.value='組成換算から at.% で読み込みました。'
+    }
+  }catch(e){notice.value=e.message}
+})
+function toComposition(){
+  try{
+    transfer('composition',list.value.map(({s},i)=>[s,r.value.x[i]]))
+    notice.value=''
+  }catch(e){notice.value=e.message}
+}
 function reset(){
+  notice.value=''
   list.value=choices.slice(0,3).map(row)
   list.value.forEach((a,i)=>a.amount=[40,30,30][i])
 }
@@ -37,18 +56,18 @@ function save(){
         </select></label>
         <button class="action" @click="equal">等原子比</button>
       </div>
+      <p class="hint">元素記号を入力するか、各欄の右側から周期表を開きます。</p>
       <div class="grid">
         <b v-for="t in ['元素','原子比','下限 %','上限 %']" :key="t">{{ t }}</b>
         <template v-for="(row,i) in list" :key="i">
-          <select v-model="row.s" :aria-label="'元素 '+(i+1)">
-            <option v-for="s in elements" :key="s">{{ s }}</option>
-          </select>
+          <ElementField compact v-model="row.s" :allowed="elements" :exclude="list.filter((_,j)=>i!==j).map(r=>r.s)" :label="'元素 '+(i+1)"/>
           <input v-for="(name,k) in {amount:'原子比',low:'下限',high:'上限'}" :key="k" v-model="row[k]"
             type="number" :aria-label="row.s+' '+name" step="any" min="0" :max="k==='amount' ? undefined : 100">
         </template>
       </div>
       <p class="hint">原子比は合計が 100 at.% になるように換算します。元素数を変更すると等原子比に戻ります。</p>
-      <p class="hint">上下限は組成の探索にだけ使います。各元素を必ず残すには下限を正にし、組成を固定するには上下限を同じ値にします。</p>
+      <p class="hint" v-if="notice" role="status">{{notice}}</p>
+      <details><summary>探索範囲を指定するには</summary><p class="hint">上下限は組成の探索にだけ使います。各元素を必ず残すには下限を正にし、組成を固定するには上下限を同じ値にします。</p></details>
     </template>
     <template #actions><button class="action" @click="save">CSV 保存</button></template>
     <template #output>
@@ -59,6 +78,7 @@ function save(){
         <tbody><tr v-for="(a,i) in list" :key="a.s"><td>{{ a.s }}</td>
           <td v-for="(x,j) in [r.x,r.min.x,r.max.x]" :key="j">{{ percent(x[i]) }}</td></tr></tbody>
       </table>
+      <button class="action" @click="toComposition">入力組成を wt.% に換算 ↗</button>
       <div class="bar apply">
         <button class="action" @click="use(r.min.x)">最小時の組成を適用</button>
         <button class="action" @click="use(r.max.x)">最大時の組成を適用</button>
@@ -77,7 +97,7 @@ function save(){
 </template>
 <style scoped src="./tools.css"></style>
 <style scoped>
-.grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 7px;align-items:center;font-size:13px}
+.grid {display:grid;grid-template-columns:minmax(74px,1.25fr) repeat(3,minmax(0,1fr));gap:10px 7px;align-items:center;font-size:13px}
 .grid input,.grid select {padding:0 5px}
 .grid input {appearance:textfield}
 .grid input::-webkit-inner-spin-button {appearance:none}

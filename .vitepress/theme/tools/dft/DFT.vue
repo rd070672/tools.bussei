@@ -342,6 +342,7 @@ onMounted(async()=>{
   }))
   window.addEventListener('pagehide',stop)
   if(new URLSearchParams(location.search).get('mode')==='hall')taskChanged('hall')
+  else if(new URLSearchParams(location.search).get('mode')==='gst')taskChanged('phonon')
   else if(['crystal','interface','crystal-ai'].includes(new URLSearchParams(location.search).get('from'))){
     try{
       const input=sessionStorage.getItem('bussei:dft:input')

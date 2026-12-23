@@ -54,31 +54,11 @@ function selectRay(item) {
     </header>
     <main class="tool-wrap tool-body">
       <ToolGuide @reset="number=26; unit='eV'; edgeId='K'; rayId='Ka1'" />
-      <section class="periodic" aria-label="元素の選択">
-        <div class="bar">
-          <select aria-label="原子番号と元素名" v-model.number="selectedNumber">
-            <option v-for="a in elements" :key="a.z" :value="a.z">{{ a.z }}　{{ a.symbol }}　{{ a.name }}</option>
-          </select>
+      <PeriodicTable v-model="selectedNumber" :elements="elements">
           <div class="switch" role="group" aria-label="エネルギー単位">
             <button v-for="u in ['eV','keV']" :key="u" :aria-pressed="unit===u" @click="unit=u">{{ u }}</button>
           </div>
-        </div>
-        <div class="scroll" ref="periodic">
-          <div class="periods">
-            <button v-for="a in elements" :key="a.z" :data-z="a.z" :aria-label="a.symbol+' '+a.name"
-              :aria-pressed="a.z===number" :title="a.z+' '+a.name+(a.levels.length?'':'（未収録）')"
-              :class="{ missing: !a.levels.length, inner: a.row>7, metal: a.col>=3 && a.col<=12 && a.row<=7 }"
-              :style="{gridRow:a.row,gridColumn:a.col}" @click="choose(a.z)">
-              <small>{{ a.z }}</small>{{ a.symbol }}
-            </button>
-            <span class="lanth">57–71</span><span class="act">89–103</span>
-            <div class="focus">
-              <strong>{{ atom.symbol }}</strong><span>{{ atom.name }}<small>原子番号 {{ number }}</small></span>
-            </div>
-          </div>
-        </div>
-        <p class="guide"><span class="swipe">周期表は左右にスクロールできます。 </span>薄い文字はデータ未収録の元素です。</p>
-      </section>
+      </PeriodicTable>
 
       <section class="report" aria-label="エネルギーと電子遷移">
         <div class="summary" aria-live="polite" aria-atomic="true">

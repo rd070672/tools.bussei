@@ -10,20 +10,22 @@ const { frontmatter } = useData()
 const refs = computed(() => frontmatter.value.toolReferences || [])
 const id = computed(() => frontmatter.value.tool || frontmatter.value.toolPath?.split('/').filter(Boolean).at(-1))
 const tips = {
-  rietveld: '試料を選ぶと公開データを取得し、初期条件で解析します。初期値も探索するには「自動精密化」を押してください。',
+  gst225: '原子を選ぶか、環の変化を選んで前後のフレームを比較します。図をドラッグすると回転します。',
+  neb: '経路上の点の数を変え、最高点と解析解の差を比較します。反復を戻すと経路の緩和を確認できます。',
+  rietveld: '実測図と構造を指定します。相が不明な場合は「相候補を検索」、既知の場合は構造モデルを選びます。',
   'monte-carlo':'モデルを選び、計算後にスライダーで変化を確認します。同じ条件でシードを変え、結果のばらつきを比べてください。',
   plasma:'モデルを選び、磁場、密度、バイアスなどを変えて結果を比較します。各モデルの近似と単位を下に示します。',
   fdtd:'モデルを選んで計算し、図の観測位置を変えて波形を比べます。多層膜では膜厚と周波数をまとめて走査できます。',
   electromagnetics:'モデルを選んで計算し、図をタップして断面を読み取ります。分割数を変えて結果の精度も確認してください。',
   nano: '再生すると核から結晶が広がります。乱数シードを変えずにモードを切り替え、同じ核配置で粒の形を比べてください。',
-  sqs: 'Fe–Si では5配置の α を比較するか、目標値に近い配置を生成します。Co₂MnAl では規則度の異なる3種類の配置を切り替え、第2近接までの α をペア別に比較します。',
+  sqs: '組成と原子配置を選び、近接原子の組み合わせから短距離秩序を比較します。',
   dft: '入力構造と格子定数を確認してから計算を開始します。構造が決まっている場合は「電子状態」を選んでください。',
   trajectory: '再生すると原子配置と解析結果が連動します。原子をクリックすると近傍と移動を調べられます。',
   md: '現象と材料系を選び、計算を開始してください。初期条件をそろえて温度やポテンシャルを変えると、原子の動きを比較できます。',
   'phase-field': '「計算開始」を押し、スライダーで初期組織と比較してください。図をタップすると同じ位置の値を読み取れます。',
   brillouin: '経路の区間を選び、図をドラッグして高対称点が面・辺・頂点のどこにあるかを確認してください。',
   demag: 'まず球、薄膜、細線で係数を比較してください。寸法の単位は3方向でそろえます。',
-  micromagnetics: '「計算開始」で円盤にかかる磁場を途中で反転します。再生しながら色の成分を切り替え、平均磁化の変化と比べてください。',
+  micromagnetics: '「計算開始」で円盤にかかる磁場を途中で反転します。磁歪を調べる場合は「Fe 自由膜の磁化回転と磁歪」を選びます。',
   kinetics: '連続昇温はKissinger、等温保持はJMAKを選びます。2列のデータを貼り付けると自動計算します。',
   'magnetic-units': 'まず磁化 M、磁場 H、磁束密度 B のどれを換算するか選びます。質量あたりの磁化と体積あたりの磁化の換算には密度が必要です。',
   'domain-wall': '交換スティフネスと飽和磁化を固定し、有効異方性定数だけを変えると、磁壁幅の変化を比較できます。',
@@ -47,22 +49,36 @@ const tips = {
   tem: '結晶構造を指定し、電子線の入射方向を変えてみてください。実空間の原子配列と回折斑点の対応を確認できます。',
   interface: '基板と薄膜の材料、接合する結晶面を順に選び、面内の格子不整合を比較します。'
 }
+function jump(event){
+ const notes=event.currentTarget.closest('main')?.querySelector('.notes')
+ if(notes)notes.scrollIntoView({block:'start'})
+}
 </script>
 
 <template>
   <div class="tool-guide">
     <div>
       <span>{{ tips[id] }}</span>
+      <details class="guide-more">
+        <summary>操作の補足・原理と出典</summary>
+        <p v-if="id==='sqs'">Fe–Si では5配置の α を比較できます。Co₂MnAl では規則度の異なる3配置について、第2近接までの α をペア別に比較できます。</p>
+        <p v-if="id==='micromagnetics'">「磁気弾性」を有効にして自由膜と基板拘束を比較できます。色の成分を選ぶと対応する垂直ひずみの時系列も切り替わります。</p>
+        <p v-if="id==='dft'">カットオフは使用する GTH 擬ポテンシャルに対する試算値です。構造と k 点を固定してカットオフを増やし、比較したい量が安定するか確認します。</p>
+        <p v-if="id==='rietveld'">手元の構造では軸比を固定し格子全体を一様に伸縮します。公開実測例のモデルでは試料別の変数を選べます。</p>
+        <p>「入力条件を戻す」で初期設定に戻ります。保存したファイルは変更されません。</p>
+        <button type="button" class="jump" @click="jump">原理・適用範囲へ ↓</button>
       <p v-if="refs.length&&!hideSources" class="sources">
         <a v-if="refs.length > 2" href="#tool-sources">参考文献・データ出典（{{refs.length}}件）</a>
         <template v-else>出典　<template v-for="(ref,i) in refs" :key="ref.href"><span v-if="i"> ・ </span><a :href="ref.href">{{ref.label}}</a></template></template>
       </p>
+      </details>
     </div>
     <ResetButton ref="button" :confirm-reset="confirmReset" @reset="$emit('reset')" />
   </div>
 </template>
 
 <style scoped>
+.guide-more{font-size:14px;margin-top:6px}.guide-more summary,.jump{cursor:pointer;color:var(--vp-c-brand-1)}.jump{text-decoration:underline}.guide-more p{margin:6px 0}
 .sources {margin-top:4px;overflow-wrap:anywhere}
 .sources a {color:var(--vp-c-brand-1);text-decoration:underline;text-underline-offset:3px}
 .tool-guide {

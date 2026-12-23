@@ -1,9 +1,11 @@
 <script setup>
+import ElementField from './ElementField.vue'
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 const props=defineProps({elements:{type:Array,required:true}})
 const number=defineModel({type:Number,required:true})
 const atom=computed(()=>props.elements[number.value-1])
 const periodic=ref()
+const symbol=computed({get:()=>atom.value.symbol,set:s=>{number.value=props.elements.find(a=>a.symbol===s).z}})
 function revealElement() {
   const area=periodic.value
   const el=area.querySelector('[data-z="'+number.value+'"]')
@@ -23,9 +25,7 @@ watch(number,revealElement,{flush:'post'})
 <template>
   <section class="periodic" aria-label="元素の選択">
     <div class="bar">
-      <select aria-label="原子番号と元素名" v-model.number="number">
-        <option v-for="a in elements" :key="a.z" :value="a.z">{{ a.z }}　{{ a.symbol }}　{{ a.name }}</option>
-      </select>
+      <div class="direct"><ElementField v-model="symbol" inline label="元素記号・元素名・原子番号"/><small>記号・元素名・原子番号で指定</small></div>
       <slot />
     </div>
     <div class="scroll" ref="periodic">
@@ -58,7 +58,7 @@ watch(number,revealElement,{flush:'post'})
 }
 .periodic .bar { margin-bottom:8px }
 .periodic:has(.readings) .bar select {width:min(100%,285px)}
-.periodic select { width:min(60%,250px); font-weight:600 }
+.direct{width:min(50%,220px)}.direct small{font-size:12px;color:var(--muted)}
 
 .scroll { overflow-x:auto; padding:4px; margin-inline:-4px }
 .periods {

@@ -2,7 +2,7 @@
 layout: page
 sidebar: false
 aside: false
-title: 合金の原子配置と短範囲規則度
+title: 合金の原子配列と短距離秩序
 description: Fe–Si などの二元合金で目標の短範囲規則度に近い構造を生成し、Co₂MnAl の L2₁・B2・A2 配置で第1・第2近接の α を比較します。CIF・POSCAR で保存できます。
 toolPath: /tools/sqs
 ---

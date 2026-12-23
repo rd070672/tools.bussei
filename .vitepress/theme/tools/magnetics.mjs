@@ -1,3 +1,4 @@
+import {elasticity,keys} from './magnetoelastic.mjs'
 import {demagFFT} from './field-fft.mjs'
 // SI convention H_d = -N M. Newell primitives for equal, axis-aligned cells in a single layer.
 const {sqrt,hypot,atan,asinh,PI,log,exp}=Math
@@ -49,13 +50,13 @@ export function factors(shape,lengths){
 // Ms in kA/m, A in pJ/m, K in kJ/m³ and B1, B2 in MJ/m³.
 // Interfacial coefficients depend on the stack and are separate model inputs.
 export const materials={
- Py:{ms:800,A:13,K:0,anisotropy:'uniaxial',B1:0,B2:0},
- Fe:{ms:1700,A:21,K:48,anisotropy:'cubic',B1:-3.43,B2:7.83},
- Ni:{ms:490,A:9,K:-5.7,anisotropy:'cubic',B1:9.38,B2:10}
+ Py:{C11:246.5,C12:147.3,C44:127.4,ms:800,A:13,K:0,anisotropy:'uniaxial',B1:0,B2:0},
+ Fe:{C11:231.4,C12:134.7,C44:116.4,ms:1700,A:21,K:48,anisotropy:'cubic',B1:-3.43,B2:7.83},
+ Ni:{C11:246.5,C12:147.3,C44:127.4,ms:490,A:9,K:-5.7,anisotropy:'cubic',B1:9.38,B2:10}
 }
 export const standard={
  material:'Py',...materials.Py,exchange:true,demag:true,crystal:true,zeeman:true,
- dmi:false,D:1,elastic:false,exx:.1,eyy:0,ezz:0,exy:0,eyz:0,ezx:0,
+ dmi:false,D:1,elastic:false,boundary:'fixed',exx:.1,eyy:0,ezz:0,exy:0,eyz:0,ezx:0,
  surface:false,Ks:.4,reverse:false,switchAt:30,
  shape:'ellipse',lx:96,ly:64,t:4,n:32,axis:'x',hx:0,hy:2000,hz:0,alpha:0.25,start:'random',seed:42,steps:600,dt:.025}
 export const disk={...standard,ly:96,t:3,n:24,hy:0,hx:2000,reverse:true,switchAt:20,steps:4200,dt:.04}
@@ -74,7 +75,7 @@ export function mesh(p){
  if(p.surface)bounds.Ks=[-10,10]
  if(p.elastic){
   bounds.B1=bounds.B2=[-100,100]
-  for(const k of ['exx','eyy','ezz','exy','eyz','ezx'])bounds[k]=[-5,5]
+  for(const k of p.boundary==='free'?[]:p.boundary==='film'?['exx','eyy','exy']:keys)bounds[k]=[-5,5]
  }
  for(const [k,[lo,hi]] of Object.entries(bounds)){
   if(!Number.isFinite(p[k])||p[k]<lo||p[k]>hi)throw Error(k+' は '+lo+' ～ '+hi+' の範囲で入力してください。')
@@ -105,15 +106,16 @@ export function mesh(p){
  const field=p.zeeman===false?[0,0,0]:[p.hx,p.hy,p.hz].map(v=>v/1000)
  // Coefficients of B_eff = -(1/Ms) dF/dm. Strains are tensor components in %.
  const dmi=p.dmi?p.D*1e6/Ms:0,surface=p.surface?2*p.Ks*1e6/(Ms*p.t):0
- const strain=p.elastic?['exx','eyy','ezz','exy','eyz','ezx'].map((k,i)=>-2e4*(i<3?p.B1:p.B2)*p[k]/Ms):null
- const extra=2*Math.abs(dmi)*(1/dx+1/dy)+Math.abs(surface)+(strain?strain.reduce((a,b)=>a+Math.abs(b),0):0)
+ const coupled=p.elastic&&['free','film'].includes(p.boundary)?elasticity(p):null
+ const strain=p.elastic&&!coupled?keys.map((k,i)=>-2e4*(i<3?p.B1:p.B2)*p[k]/Ms):null
+ const extra=(coupled?.bound||0)+2*Math.abs(dmi)*(1/dx+1/dy)+Math.abs(surface)+(strain?strain.reduce((a,b)=>a+Math.abs(b),0):0)
  const scale=4*ex*(1/dx**2+1/dy**2)+(p.demag===false?0:mu0*Ms)+Math.abs(anis)*(p.anisotropy==='cubic'?3:1)+hypot(...field)+extra
  const limit=scale ? .15/(.17608596*scale):1
  if(limit<.00001)throw Error('セルが小さすぎます。試料寸法または分割数を見直してください。')
- return {cells,index,nx,ny,dx,dy,Ms,ell,ex,anis,field,dmi,surface,strain,limit,initial:Float64Array.from(initial)}
+ return {cells,index,nx,ny,dx,dy,Ms,ell,ex,anis,field,dmi,surface,strain,coupled,limit,initial:Float64Array.from(initial)}
 }
 export function solver(p,forceFFT=false){
- const {cells,index,nx,ny,dx,dy,Ms,ex,anis,field,dmi,surface,strain,limit,initial}=mesh(p)
+ const {cells,index,nx,ny,dx,dy,Ms,ex,anis,field,dmi,surface,strain,coupled,limit,initial}=mesh(p)
  if(p.dt>limit)throw Error('時間刻みを '+(Math.floor(limit*1e5)/1e5)+' ps 以下にしてください。')
  const n=cells.length,m=initial,axis='xyz'.indexOf(p.axis)
  const demag=p.demag!==false,cubic=p.anisotropy==='cubic',flip=flipStep(p)
@@ -143,7 +145,10 @@ export function solver(p,forceFFT=false){
  })
  const k1=m.slice(),k2=m.slice(),temp=m.slice()
  // Effective field in tesla. Exchange at free boundaries uses only interior bonds.
+ let mechanical
  function rhs(v,out){
+  mechanical=coupled?.solve(v)
+  const tensorField=mechanical?.field||strain
   const B=convolve?.(v)
   let E=0
   for(let a=0;a<n;a++){
@@ -161,8 +166,8 @@ export function solver(p,forceFFT=false){
     // Oriented bonds include edge torques without a fictitious outside spin.
     if(dmi){X+=ux*v[b+2];Y+=uy*v[b+2];Z-=ux*v[b]+uy*v[b+1]}
    }
-   if(strain){
-    const [xx,yy,zz,xy,yz,zx]=strain
+   if(tensorField){
+    const [xx,yy,zz,xy,yz,zx]=tensorField
     X+=xx*x+xy*y+zx*z;Y+=xy*x+yy*y+yz*z;Z+=zx*x+yz*y+zz*z
    }
    if(surface)Z+=surface*z
@@ -185,7 +190,7 @@ export function solver(p,forceFFT=false){
    out[i+1]=h*(cy+p.alpha*(z*cx-x*cz))
    out[i+2]=h*(cz+p.alpha*(x*cy-y*cx))
   }
-  return E*Ms/n
+  return E*Ms/n+(mechanical?.correction||0)
  }
  function advance(dst,first,second){
   for(let i=0;i<m.length;i+=3){
@@ -207,7 +212,7 @@ export function solver(p,forceFFT=false){
  function snapshot(){
   const avg=[0,0,0]
   for(let i=0;i<m.length;i++)avg[i%3]+=m[i]/n
-  return {step,time:step*p.dt,avg,E,hx:field[0]*1000,m:m.slice()}
+  return {step,time:step*p.dt,avg,E,mechanical,hx:field[0]*1000,m:m.slice()}
  }
  return {tick,snapshot}
 }

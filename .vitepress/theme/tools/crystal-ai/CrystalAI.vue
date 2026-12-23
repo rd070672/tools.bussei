@@ -20,6 +20,7 @@ import {catalog,sampleCell,sampleLabel} from '../../../../src/public/tools/cryst
 import demo from './demo.json'
 import gth from '../dft/gth.json'
 
+import ElementField from '../ElementField.vue'
 import ElementPicker from './ElementPicker.vue'
 import {parseFormula,properties,newTargets,validateTargets} from './formula.mjs'
 import {cspSteps} from '../../../../src/public/chemeleon2/csp.mjs'
@@ -284,7 +285,7 @@ function run(){
 function transfer(target){
   try{
     const model=selected.value.model
-    openStructure(target,partial.value?exportCIF(model):exportPOSCAR(model),'crystal-ai')
+    openStructure(target,partial.value||target==='rietveld'?exportCIF(model):exportPOSCAR(model),'crystal-ai')
     error.value=''
   }catch{error.value='別タブを開けません。ポップアップを許可して再度お試しください。'}
 }
@@ -334,10 +335,8 @@ function save(type){
               </div>
               <div class="fields sites">
                 <label v-for="(label,i) in ['元素 A','元素 B']" :key="label">{{label}}
-                  <select v-model="pair[i]" :id="i?'element-b':'element-a'">
-                    <option :value="0">指定なし</option>
-                    <option v-for="k in supported" :key="k" :value="k" :disabled="pair[1-i]===k">{{symbols[k-1]}}</option>
-                  </select>
+                  <ElementField inline optional :label="label" :allowed="supported.map(k=>symbols[k-1])" :exclude="[symbols[pair[1-i]-1]]"
+                    :model-value="symbols[pair[i]-1]||''" @update:model-value="pair[i]=symbols.indexOf($event)+1"/>
                 </label>
               </div>
               <ElementPicker v-model:pair="pair"/>

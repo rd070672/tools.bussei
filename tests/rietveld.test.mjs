@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {readFileSync,existsSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {join,basename} from 'node:path'
 import {samples,decodeExample,fetchExample,verifyExample,initialSettings,localModel} from '../.vitepress/theme/tools/rietveld-data.mjs'
@@ -92,10 +92,10 @@ test('自動精密化は格子定数を走査し、固定した幅・混合率�
 
 // Optional integration tests use original files to avoid redistributing measurements.
 // Rietveld example filenames must be preserved. No network access in tests.
-const folder=process.env.RIETVELD_DATA
+const folder=process.env.RIETVELD_DATA||'.cache'
 const expected=[[2785,14.87837,4.15567],[4001,7.01591,10.59903],[4201,14.89744,5.40151]]
 for(const [i,sample] of samples.slice(0,3).entries()){
-  test('公開実測図の精密化と原稿の再現 '+sample.name,{skip:!folder},()=>{
+  test('公開実測図の精密化と原稿の再現 '+sample.name,{skip:!process.env.RIETVELD_DATA&&!existsSync(join(folder,basename(sample.path)))?'実測図が未配置です。RIETVELD_DATA または .cache に原本を用意してください。':false},()=>{
     const bytes=readFileSync(join(folder,basename(sample.path)))
     assert.equal(createHash('sha256').update(bytes).digest('hex'),sample.hash)
     const data=decodeExample(sample,bytes),[low,high]=sample.range

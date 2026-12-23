@@ -3,7 +3,8 @@ import {ref,computed,shallowRef,watch,onBeforeUnmount,onMounted} from 'vue'
 import LabPanel from './LabPanel.vue'
 import {standard,disk,materials,mesh,flipStep} from './magnetics.mjs'
 import {evaluate,csv} from './analysis.mjs'
-const p=ref({...disk}),frames=shallowRef([]),idx=ref(0),busy=ref(false),error=ref(''),canvas=ref()
+const defaults={...disk,boundary:'free'}
+const p=ref({...defaults}),frames=shallowRef([]),idx=ref(0),busy=ref(false),error=ref(''),canvas=ref()
 const component=ref(0),playing=ref(false),arrows=ref(true)
 const axes=['x','y','z'],names=['mₓ','mᵧ','m𝓏'],colors=['#008778','#d3612e','#9474d9']
 const fmt=v=>Number(v.toPrecision(5))
@@ -17,6 +18,7 @@ const grid=computed(()=>evaluate(()=>{
  return {...g,rows}
 }))
 const current=computed(()=>frames.value[idx.value])
+const range=computed(()=>Math.max(1,...frames.value.map(r=>Math.abs(r.mechanical?.strain[component.value]||0)*1e6)))
 const flip=computed(()=>flipStep(p.value))
 const fitDt=()=>{if(!grid.value.error&&p.value.dt>grid.value.limit)p.value.dt=Math.floor(grid.value.limit*1e5)/1e5}
 function material(key){
@@ -80,15 +82,27 @@ watch([grid,current,canvas,component,arrows],draw,{flush:'post'})
 onMounted(draw)
 function output(series){
  const conditions=Object.keys(standard),params=conditions.map(k=>p.value[k])
- const data=series?[['time_ps','mx','my','mz','energy_J_m3','applied_Bx_mT'],...frames.value.map(r=>[r.time,...r.avg,r.E,r.hx])]:
+ const coupled=!!current.value.mechanical
+ const columns=coupled?['strain_ppm','stress_MPa','free_strain_ppm'].flatMap(label=>strains.map(([key])=>key.slice(1)+'_'+label)):[]
+ const values=r=>coupled?[...r.mechanical.strain.map(e=>e*1e6),...r.mechanical.stress.map(s=>s/1e6),...r.mechanical.spontaneous.map(e=>e*1e6)]:[]
+ const data=series?[['time_ps','mx','my','mz','energy_J_m3','applied_Bx_mT',...columns],...frames.value.map(r=>[r.time,...r.avg,r.E,r.hx,...values(r)])]:
  [['time_ps','x_nm','y_nm','mx','my','mz','applied_Bx_mT'],...grid.value.cells.map(({x,y},i)=>[current.value.time,x,y,...current.value.m.slice(3*i,3*i+3),current.value.hx])]
  csv(series?'trajectory':'magnetization',data.map((r,i)=>[...r,...(i?params:conditions)]))
 }
 function png(){const a=document.createElement('a');a.download='magnetization-m'+axes[component.value]+'-'+current.value.step+'.png';a.href=canvas.value.toDataURL();a.click()}
 </script>
 <template>
- <LabPanel label="薄膜の計算条件" :result="grid" @reset="example(disk)">
+ <LabPanel label="薄膜の計算条件" :result="grid" @reset="example(defaults)">
   <template #input>
+   <details class="examples"><summary>計算例を選ぶ（磁化反転・磁歪・渦）</summary>
+   <div class="samples">
+    <button class="action" @click="example({...standard,...materials.Fe,material:'Fe',elastic:true,boundary:'free',start:'uniform',hy:800,dt:.02,steps:2000,n:24})">Fe 自由膜の磁化回転と磁歪</button>
+    <button class="action" @click="example(defaults)">円盤の磁化反転（x 方向）</button>
+    <button class="action" @click="example(standard)">楕円のランダム磁化と y 方向 2 T</button>
+    <button class="action" @click="example({...standard,start:'vortex'})">楕円の渦と y 方向 2 T</button>
+    <button class="action" @click="example({...standard,ly:96,start:'vortex',hy:0,hx:25})">円盤の渦と横磁場の例を使う</button>
+   </div>
+   </details>
    <div class="fields">
     <label class="wide">材料定数のプリセット
      <select :value="p.material" @change="material($event.target.value)">
@@ -120,11 +134,23 @@ function png(){const a=document.createElement('a');a.download='magnetization-m'+
     <label v-if="p.surface">界面異方性 Kₛ (mJ/m²)<input type="number" v-model.number="p.Ks" step="any"></label>
     <p class="wide hint" v-if="p.dmi||p.surface">D と Kₛ は界面に依存します。初期値は比較用の例です。</p>
     <template v-if="p.elastic">
+     <label class="wide">力学的境界条件<select v-model="p.boundary" @change="fitDt">
+      <option value="free">自由膜（平均応力ゼロ）</option>
+      <option value="film">基板拘束（面内ひずみ固定）</option>
+      <option value="fixed">全ひずみ固定（片方向）</option>
+     </select></label>
+     <p class="wide hint" v-if="p.boundary!=='fixed'">各時刻の磁化から膜全体の一様ひずみを求め、有効磁場に反映します。弾性波は扱いません。</p>
      <label>B₁ (MJ/m³)<input type="number" v-model.number="p.B1" step="any"></label>
      <label>B₂ (MJ/m³)<input type="number" v-model.number="p.B2" step="any"></label>
      <p class="wide hint" v-if="!p.B1&&!p.B2">磁気弾性係数がともにゼロです。Fe・Ni を選ぶか係数を入力してください。</p>
-     <p class="wide hint">一様ひずみ（%）。せん断成分は工学せん断ひずみの半分です。</p>
-     <label v-for="[key,label] in strains" :key="key">{{label}} (%)<input type="number" v-model.number="p[key]" step="any"></label>
+     <template v-if="p.boundary!=='fixed'">
+      <label v-for="k in ['C11','C12','C44']" :key="k">{{k}} (GPa)<input type="number" v-model.number="p[k]" step="any"></label>
+      <p class="wide hint" v-if="p.material==='Py'">パーマロイの弾性定数は Ni の仮値です。試料の値を指定してください。</p>
+     </template>
+     <template v-if="p.boundary!=='free'">
+     <p class="wide hint">拘束ひずみ（%）。せん断成分は工学せん断ひずみの半分です。</p>
+     <label v-for="[key,label] in strains.filter(([k])=>p.boundary==='fixed'||['exx','eyy','exy'].includes(k))" :key="key">{{label}} (%)<input type="number" v-model.number="p[key]" step="any"></label>
+     </template>
     </template>
    </div>
    <template v-if="p.zeeman">
@@ -161,13 +187,6 @@ function png(){const a=document.createElement('a');a.download='magnetization-m'+
     <label>時間刻み (ps)<input type="number" v-model.number="p.dt" step="any"></label>
     <label>ステップ数 (最大20000)<input type="number" v-model.number="p.steps" min="1" max="20000"></label>
    </div>
-   <h3 class="sub">計算例</h3>
-   <div class="samples">
-    <button class="action" @click="example(disk)">円盤の磁化反転（x 方向）</button>
-    <button class="action" @click="example(standard)">楕円のランダム磁化と y 方向 2 T</button>
-    <button class="action" @click="example({...standard,start:'vortex'})">楕円の渦と y 方向 2 T</button>
-    <button class="action" @click="example({...standard,ly:96,start:'vortex',hy:0,hx:25})">円盤の渦と横磁場の例を使う</button>
-   </div>
   </template>
   <template #output>
    <p v-if="grid.ell&&Math.max(grid.dx,grid.dy,p.t)>grid.ell" class="warn">セル寸法が交換長を超えています。分割数を増やすか、寸法を見直してください。</p>
@@ -202,6 +221,23 @@ function png(){const a=document.createElement('a');a.download='magnetization-m'+
      <text x="32" y="135">0</text><text x="408" y="135" text-anchor="end">{{fmt(p.steps*p.dt)}} ps</text>
     </svg>
     <p class="legend"><b v-for="(color,i) in colors" :key="i" :style="{color}">{{names[i]}}</b><span v-if="flip!==null" class="marker">磁場切替</span></p>
+    <section v-if="current.mechanical" class="mechanics">
+     <h3>磁歪と弾性応答</h3>
+     <p class="hint">自由磁歪は拘束がない場合の平均値です。基板拘束では面内の実ひずみが固定され、応力が変化します。</p>
+     <table><thead><tr><th>成分</th><th>自由磁歪<br>ppm</th><th>実ひずみ<br>ppm</th><th>平均応力<br>MPa</th></tr></thead>
+     <tbody><tr v-for="([key],i) in strains" :key="key"><td>{{key.slice(1)}}</td>
+     <td>{{+(current.mechanical.spontaneous[i]*1e6).toFixed(3)}}</td>
+     <td>{{+(current.mechanical.strain[i]*1e6).toFixed(3)}}</td>
+     <td>{{+(current.mechanical.stress[i]/1e6).toFixed(4)}}</td></tr></tbody></table>
+     <p>実ひずみ {{strains[component][1]}} の時間変化（ppm）</p>
+     <svg viewBox="0 0 420 132" aria-label="実ひずみの時間変化">
+      <path d="M52 12V116H408 M52 64H408" stroke="currentColor" opacity=".35" fill="none"/>
+      <text x="0" y="16">{{fmt(range)}}</text><text x="0" y="117">{{-fmt(range)}}</text>
+      <polyline :stroke="colors[component]" stroke-width="2.4" fill="none" :points="frames.map(r=>(52+356*r.step/p.steps)+','+(64-52*r.mechanical.strain[component]*1e6/range)).join(' ')"/>
+      <path :d="'M'+(52+356*current.step/p.steps)+' 12v104'" stroke="currentColor" stroke-dasharray="3 2"/>
+      <text x="52" y="130">0</text><text x="408" y="130" text-anchor="end">{{fmt(p.steps*p.dt)}} ps</text>
+     </svg>
+    </section>
     <div class="run"><button @click="output(false)">磁化分布CSV</button><button @click="output(true)">時系列CSV</button><button @click="png">PNG</button></div>
    </template>
   </template>
@@ -210,6 +246,7 @@ function png(){const a=document.createElement('a');a.download='magnetization-m'+
 </template>
 <style scoped src="./tools.css"></style>
 <style scoped>
+.examples{margin-bottom:12px}.examples summary{color:var(--accent);cursor:pointer;font-weight:600}.samples{margin-top:10px}
 .seed,.samples,.terms,.legend,.run,.arrow{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .seed{align-items:end}.seed label{flex:1 1 160px}.seed button{min-height:42px;margin:0}
 .fields label{min-width:0}.fields input,.fields select{width:100%}

@@ -1,5 +1,7 @@
 <script setup>
 import {computed, onMounted, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
+import {importedModel,refinedCIF} from './imported-model.mjs'
+import {openStructure} from './structure-transfer.mjs'
 import ToolGuide from './ToolGuide.vue'
 import ToolFooter from './ToolFooter.vue'
 import PhaseSearch from './PhaseSearch.vue'
@@ -7,7 +9,31 @@ import RietveldPlot from './RietveldPlot.vue'
 import {samples,sourceUrl,fetchExample,verifyExample,localModel,initialSettings} from './rietveld-data.mjs'
 
 const index=ref(0),unassigned=ref(false),bench=ref(),comparison=ref()
-const sample=computed(()=>data.value?.file?localModel(samples[index.value]):samples[index.value])
+const imported=shallowRef(null)
+const sample=computed(()=>imported.value??(data.value?.file?localModel(samples[index.value]):samples[index.value]))
+function attach(text,settings){
+  const model=importedModel(text,settings)
+  stop()
+  if(!data.value?.file)data.value=null
+  result.value=null
+  imported.value=model
+  unassigned.value=false
+  problem.value=''
+  defaults()
+}
+async function readCell(e){
+  const file=e.target.files?.[0]
+  if(!file)return
+  e.target.value=''
+  try{
+    if(file.size>1000000)throw Error('構造は 1 MB までです。')
+    attach(await file.text())
+  }catch(e){problem.value=e.message}
+}
+function sendCell(){
+  try{openStructure('crystal',refinedCIF(sample.value,result.value.p),'rietveld')}
+  catch{problem.value='構造を転送できません。CIF で保存してビューアで開いてください。'}
+}
 const config=ref(), data=shallowRef(null), result=shallowRef(null), plot=ref()
 const message=ref(''), problem=ref(''), loading=ref(false), running=ref(false)
 const cache=new Map(), en=ref(false)
@@ -22,7 +48,13 @@ const signature=computed(()=>JSON.stringify(config.value))
 const changed=computed(()=>result.value&&result.value.signature!==signature.value)
 function defaults(){
   config.value=initialSettings(sample.value)
-  if(data.value?.file)Object.assign(config.value,{low:Math.max(3,data.value.x[0]),high:Math.min(150,data.value.x.at(-1))})
+  if(imported.value)config.value.ratio=0
+  if(data.value?.file){
+    const low=Math.max(3,data.value.x[0]),high=Math.min(150,data.value.x.at(-1))
+    const [a,b]=sample.value.range
+    Object.assign(config.value,imported.value&&Math.min(b,high)-Math.max(a,low)>=10?
+      {low:Math.max(a,low),high:Math.min(b,high)}:{low,high})
+  }
 }
 defaults()
 function stop(){
@@ -72,6 +104,7 @@ function fit(mode='standard'){
 }
 async function select(i,force=false){
   stop()
+  imported.value=null
   index.value=i
   unassigned.value=false
   data.value=result.value=null
@@ -93,6 +126,7 @@ async function select(i,force=false){
 function refineMatch(i){
   if(!data.value||busy.value)return
   if(data.value.file){
+    imported.value=null
     index.value=i
     unassigned.value=false
     result.value=null
@@ -136,27 +170,28 @@ async function local(e){
     const low=Math.max(3,xy.x[0]),high=Math.min(150,xy.x.at(-1))
     if(high-low<10)throw Error('3〜150° の範囲で 10° 以上のデータが必要です。')
     result.value=null
-    unassigned.value=!/\.raw$/i.test(file.name)
+    unassigned.value=!imported.value&&!/\.raw$/i.test(file.name)
     if(!unassigned.value)index.value=0
     data.value={...xy,via:'ローカル',file:file.name}
     defaults()
     loading.value=false
     message.value=''
-    if(!unassigned.value)fit()
+    if(!unassigned.value&&!imported.value)fit()
   }catch(e){if(token===generation){stop();problem.value=e.message}}
 }
 function download(kind){
   const r=result.value,s=sample.value
   let body
-  if(kind==='json'){
-    body=JSON.stringify({model:s.id,crystal:s.group,sites:s.sites,
+  if(kind==='cif')body=refinedCIF(s,r.p)
+  else if(kind==='json'){
+    body=JSON.stringify({model:s.id,base:s.base,crystal:s.group,sites:s.sites,
       source:data.value.file??sourceUrl(s),via:data.value.via,sha256:data.value.file?undefined:s.hash,
       archive:s.archive,measurement:data.value.file??s.path,wave1:s.wave,wave2:r.args.ratio?1.54439:null,
       calibrant:s.calibrant?{name:'Au',...s.calibrant,scale:r.coeff.at(-2)}:undefined,
       settings:r.args,search:r.search,values:r.p,backgroundChebyshev:r.coeff.slice(0,r.args.degree+1),
       scale:r.coeff.at(-1),RpPercent:r.rp,RwpPercent:r.history,status:r.status,limits:r.atLimit},null,2)
   }else if(kind==='hkl'){
-    body=[r.calibrant?'phase,h,k,l,two_theta_deg,d_A,FWHM_deg,relative_area':'h,k,l,two_theta_Ka1_deg,d_A,FWHM_deg,relative_area_Ka1',
+    body=[r.calibrant?'phase,h,k,l,two_theta_deg,d_A,FWHM_deg,relative_area':s.base?'h,k,l,two_theta_deg,d_A,FWHM_deg,relative_area':'h,k,l,two_theta_Ka1_deg,d_A,FWHM_deg,relative_area_Ka1',
       ...r.ticks.map(t=>[...(t.phase?[t.phase]:[]),...t.hkl.split(' '),t.angle,t.d,t.H,t.area/strongest.value[0].area*100].join(','))].join('\n')
   }else{
     body=['two_theta_deg,observed,calculated,background,observed_minus_calculated'+(r.calibrant?',sample,Au':''),
@@ -171,7 +206,20 @@ function download(kind){
 }
 function useValues(){config.value.params={...result.value.p}}
 watch(signature,()=>{if(!busy.value)problem.value=''})
-onMounted(()=>{en.value=document.documentElement.lang==='en';select(0)})
+onMounted(()=>{
+  en.value=document.documentElement.lang==='en'
+  const from=new URLSearchParams(location.search).get('from')
+  if(!['crystal','xrd','tem','crystal-ai'].includes(from)){select(0);return}
+  unassigned.value=true
+  try{
+    const key='bussei:rietveld:',text=sessionStorage.getItem(key+'input')
+    const settings=sessionStorage.getItem(key+'settings')
+    sessionStorage.removeItem(key+'input')
+    sessionStorage.removeItem(key+'settings')
+    if(!text)throw Error('引き継ぐ構造がありません。CIF を指定するか元の画面から開き直してください。')
+    attach(text,settings?JSON.parse(settings):{})
+  }catch(e){problem.value=e.message}
+})
 onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
 </script>
 
@@ -179,30 +227,40 @@ onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
 <div class="physics-tool">
   <header class="tool-hero"><div class="tool-wrap">
     <p class="tool-label">Tools</p>
-    <h1>粉末XRDのリートベルト解析</h1>
+    <h1>粉末XRDの相同定・リートベルト解析</h1>
     <p class="tool-desc">実測した回折図から格子定数とピーク形状を精密化し、計算で説明できない部分を差曲線で調べます。</p>
   </div></header>
   <main class="tool-wrap tool-body">
-    <ToolGuide @reset="select(index)"/>
+    <ToolGuide @reset="data?.file||imported?defaults():select(index)"/>
+    <div class="model-input">
+      <label class="action">構造を開く（CIF・POSCAR）<input type="file" aria-label="構造ファイルを選択" @change="readCell" :disabled="busy"/></label>
+      <template v-if="imported">
+        <b>{{imported.name}}　{{imported.sites.length}} サイト</b>
+        <p>λ = {{imported.wave}} Å　2θ = {{imported.range.join('–')}}°　半値全幅 {{imported.width}}°</p>
+        <p>{{data?.file?'解析区間を確認し、精密化を実行してください。':'次に実測データを開いてください。'}} 格子の軸比・角度・分率座標・占有率は固定し、a に合わせて全軸を一様に伸縮します。</p>
+        <details><summary>解析範囲と初期幅の扱い</summary><p class="hint">実測範囲と重なる 3〜150° を使用します。重なりが 10° 未満の場合は測定範囲を優先します。半値全幅の初期値は最大 2° です。</p></details>
+      </template>
+    </div>
     <PhaseSearch :data="data" :sample="sample" :low="config.low" :high="config.high" :busy="busy" :problem="problem"
       @file="local" @refine="refineMatch"/>
-    <h2>公開実測データで精密化</h2>
+    <details :open="!imported&&!data?.file"><summary>公開実測データで精密化（測定データと構造を切り替えます）</summary>
     <div class="choices" aria-label="実測データの選択">
       <button v-for="(s,i) in samples" :key="s.id" :aria-pressed="index===i" @click="select(i)">
         <strong>{{s.name}}</strong><span>{{s.label}}</span><small>{{en?(s.id==='dsmo'?'Orthorhombic':'Cubic'):s.system}} · {{s.group}}</small>
       </button>
     </div>
-    <div v-if="!unassigned" class="source">
+    </details>
+    <div v-if="!unassigned&&data" class="source">
       <div><b><span>{{data?.file?'手元のデータ':'公開実測データ'}}</span>　<span>{{data?.file||sample.instrument}}</span></b>
         <div v-if="!data?.file"><a :href="sample.paper">{{sample.credit}}</a> ・ <a :href="sourceUrl(sample)">測定ファイル</a>
           <div v-if="sample.archive">{{sample.archive}} / {{sample.path}} · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></div>
           <span v-if="data">　{{data.via}} <span>で取得・原本照合済み</span></span>
         </div>
-        <div v-else>選択中の構造と Cu Kα の波長を適用。ファイルは送信しません。</div>
+        <div v-else>選択中の構造と波長を適用。ファイルは送信しません。</div>
       </div>
-      <button class="action" @click="select(index,true)">実測例を再取得</button>
+      <button v-if="!data?.file" class="action" @click="select(index,true)">実測例を再取得</button>
     </div>
-    <div v-if="!unassigned" ref="bench" class="workbench" style="scroll-margin-top:90px">
+    <div v-if="!unassigned&&(!imported||data)" ref="bench" class="workbench" style="scroll-margin-top:90px">
       <div class="editor">
         <div class="bar"><h2>精密化の条件</h2><button class="action" :disabled="busy" @click="defaults">初期値に戻す</button></div>
         <fieldset :disabled="busy">
@@ -214,14 +272,15 @@ onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
               <label>重み<input readonly :value="en?'Equal weights':'等重み'"></label>
             </template>
             <template v-else>
-            <label>波長成分<select v-model="config.ratio"><option :value=".5">Kα₁ ＋ Kα₂</option><option :value="0">Kα₁ のみ</option></select></label>
+            <label v-if="imported&&Math.abs(sample.wave-1.54056)>.00005">単色X線<input readonly :value="sample.wave+' Å'"></label>
+            <label v-else>波長成分<select v-model="config.ratio"><option :value=".5">Kα₁ ＋ Kα₂</option><option :value="0">Kα₁ のみ</option></select></label>
             <label>重み<select v-model="config.weight"><option value="counts">強度の逆数</option><option value="equal">等重み</option></select></label>
             </template>
             <label>背景の次数<input type="number" min="0" max="8" step="1" v-model.number="config.degree"></label>
             <label>反復上限<input type="number" min="1" max="80" step="1" v-model.number="config.steps"></label>
           </div>
           <p v-if="sample.archive" class="hint">放射光単色X線。試料と圧力校正用の Au を同時に精密化します。H は半値全幅です。</p>
-          <p v-else class="hint">Cu Kα₁ {{sample.wave.toFixed(5)}} Å<span v-if="config.ratio">、Kα₂ 1.54439 Å（強度比 0.5）</span></p>
+          <p v-else class="hint">{{imported&&!config.ratio?'単色X線':'Cu Kα₁'}} {{sample.wave.toFixed(5)}} Å<span v-if="config.ratio">、Kα₂ 1.54439 Å（強度比 0.5）</span></p>
           <p class="hint" v-if="data">{{en?'Range':'取得範囲'}} {{fmt(data.x[0])}}–{{fmt(data.x.at(-1))}}° ・ {{data.x.length.toLocaleString()}} {{en?'points':'点'}}</p>
           <div class="head"><span>変化させる量</span><span>初期値</span><span>計算結果</span></div>
           <div class="param" v-for="k in keys" :key="k">
@@ -247,7 +306,7 @@ onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
       <section class="answers">
         <div class="bar"><h2>回折図と差曲線</h2><span>{{sample.name}} ・ {{sample.group}}</span></div>
         <p v-if="message" role="status">{{message}}</p>
-        <p v-if="problem" class="problem" role="alert">{{problem}}</p>
+
         <p v-if="!data&&!busy">実測例の再取得、または手元のファイルの読み込みをお試しください。</p>
         <p v-if="changed||result&&busy||result&&problem" class="problem">前回の計算結果を表示しています。</p>
         <template v-if="result">
@@ -278,7 +337,7 @@ onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
           <p v-if="!data.file">{{sample.tip}}</p>
           <details open>
             <summary v-if="result.calibrant">反射を拡大（試料・Au）</summary>
-            <summary v-else>主な反射を拡大（Kα₁）</summary>
+            <summary v-else>主な反射を拡大</summary>
             <div class="peaks"><button v-for="t in strongest.slice(0,6)" :key="(t.phase||'')+t.hkl" :class="{gold:t.phase==='Au'}" @click="plot.range(t.angle)">{{t.phase}} ({{t.hkl}})　{{t.angle.toFixed(2)}}°</button></div>
           </details>
           <details>
@@ -296,6 +355,8 @@ onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
             <button class="action" @click="plot.png()">回折図 PNG</button>
             <button class="action" @click="download('csv')">実測・計算・差 CSV</button>
             <button class="action" @click="download('hkl')">反射 CSV</button>
+            <button class="action" @click="download('cif')">精密化後の CIF</button>
+            <button class="action" @click="sendCell">結晶構造ビューアで開く ↗</button>
             <button class="action" @click="download('json')">条件・結果 JSON</button>
           </div>
         </template>
@@ -319,6 +380,7 @@ onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
 
 <style scoped src="./tools.css"></style>
 <style scoped>
+.model-input{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:0 0 16px}.model-input p{font-size:14px}.model-input label{cursor:pointer;position:relative}.model-input input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.model-input label:focus-within{outline:2px solid var(--accent)}summary{cursor:pointer;font-weight:600;margin:12px 0}
 .choices,.metrics,.fields,.peaks{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
 .choices{grid-template-columns:repeat(5,minmax(0,1fr))}
 .choices button{display:grid;text-align:left;border-radius:12px;padding:12px 18px;line-height:1.6;border:1px solid var(--line);background:var(--vp-c-bg);font-size:14px}

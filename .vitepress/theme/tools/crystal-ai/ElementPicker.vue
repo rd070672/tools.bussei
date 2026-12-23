@@ -2,11 +2,18 @@
 import {ref,computed} from 'vue'
 import {symbols} from '../../../../src/public/tools/crystal/cell.mjs'
 import meta from '../../../../src/public/chemeleon2/screen-v1/manifest.json'
+import {lookup,outside} from '../element-input.mjs'
+const query=ref(''),backdrop=ref(false)
+function enter(){
+  const z=lookup(query.value)?.z
+  if(z&&meta.elements[z-1]){toggle(z);query.value=''}
+}
 const marks=defineModel({type:Object,default:()=>({})})
 const pair=defineModel('pair',{type:Array})
 const site=ref(0)
 function open(){
   site.value=pair.value?.[0]&&!pair.value[1]?1:0
+  query.value=''
   table.value.showModal()
 }
 function mark(z){
@@ -55,8 +62,10 @@ function toggle(z){
   <template v-if="!pair">
     <div v-for="g in selected" :key="g.label"><small v-if="g.values.length">{{g.label}}　{{g.values.join(' · ')}}</small></div>
   </template>
-  <dialog ref="table" aria-label="元素の指定">
+  <dialog ref="table" @pointerdown="backdrop=outside($event)" @click="backdrop&&outside($event)&&table.close()" aria-label="元素の指定">
     <h2>元素の指定</h2>
+    <input type="search" v-model="query" placeholder="Fe・鉄・26 を入力して Enter" aria-label="元素を直接指定" @keydown.enter.prevent="!$event.isComposing&&enter()">
+    <p v-if="query&&!meta.elements[lookup(query)?.z-1]">入力途中または未対応の元素です。</p>
     <div class="controls">
       <template v-if="pair">
         <button v-for="(label,i) in ['元素 A','元素 B']" :key="label" :class="['site',i?'use':'must']" :aria-pressed="site===i" @click="site=i">
@@ -75,11 +84,12 @@ function toggle(z){
         :class="mark(z)" :aria-pressed="!!mark(z)" @click="toggle(z)">{{symbols[z-1]}}</button>
     </div></div>
     <p>灰色の元素は物性モデルの学習対象外です。</p>
-    <button class="done" @click="table.close()">閉じる</button>
+    <button class="done" @click="table.close()">完了</button>
   </dialog>
 </div>
 </template>
 <style scoped>
+input{border:1px solid var(--vp-c-divider);padding:7px;border-radius:8px;margin-top:8px;width:min(100%,300px)}
 button{font-size:14px;border:1px solid var(--vp-c-border);padding:6px 10px;border-radius:7px;cursor:pointer;font-weight:600}
 button:hover{border-color:var(--vp-c-brand-1)}
 button:disabled{cursor:default;opacity:.3}

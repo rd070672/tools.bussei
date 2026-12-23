@@ -24,12 +24,19 @@ export const groups = [
     text: '結晶構造・回折',
     items: [
       { text: '結晶構造ビューア', link: '/tools/crystal/', summary: 'CIF や POSCAR を読み込み、結晶構造を立体表示します。原子空孔を含む構造も作成できます。' },
-      { text: '合金の原子配置と短範囲規則度', link: '/tools/sqs', keywords: '二元合金 三元合金 不規則合金 ランダム合金 固溶体 SQS SRO α モンテカルロ法 Warren Cowley POSCAR CIF Fe-Si Co-Mn-Al Co2MnAl ホイスラー L21 B2 A2', summary: 'Fe–Si などの二元合金で目標の短範囲規則度に近い配置を生成し、Co₂MnAl の規則・不規則配置も比較できます。' },
       { text: '逆格子とブリルアンゾーン', link: '/tools/brillouin', keywords: 'バンド構造 kパス 第一BZ 高対称点', summary: '逆格子点と第一ブリルアンゾーンを立体表示し、バンド計算に使う高対称点を結ぶ経路をたどります。' },
       { text: '結晶方位と極点図', link: '/tools/pole-figure', keywords: '結晶方位・極点図計算', summary: '結晶面や結晶方位を極点図に示し、面間隔、面同士の角度、方位間の角度を求めます。' },
-      { text: '粉末X線回折（XRD）', link: '/tools/xrd', keywords: '粉末XRDシミュレーション 粉末回折 X線回折 シミュレーション', summary: '結晶構造とX線の波長から粉末回折パターンを計算し、各ピークの面指数と面間隔を調べます。' },
-      { text: '粉末XRDのリートベルト解析', link: '/tools/rietveld', keywords: 'Rietveld bcc Fe Fe4N 窒化鉄 リードベルト X線回折 結晶構造 精密化 格子定数 ペロブスカイト', summary: 'α-Fe と γ′-Fe₄N を含む5種類の実測回折図で、格子定数やピーク形状を精密化し、差曲線を調べます。' },
-      { text: 'TEM像と電子回折図形', link: '/tools/tem', keywords: 'TEM像・電子回折 電子線回折 ePDF', summary: '原子空孔の有無による透過電子顕微鏡（TEM）像と電子回折図形の違いを比較します。' }
+      { text: '粉末X線回折シミュレーション', link: '/tools/xrd', keywords: '粉末XRDシミュレーション 粉末回折 X線回折 シミュレーション', summary: '結晶構造とX線の波長から粉末回折パターンを計算し、各ピークの面指数と面間隔を調べます。' },
+      { text: 'TEM像・電子回折シミュレーション', link: '/tools/tem', keywords: 'TEM像・電子回折 電子線回折 ePDF', summary: '原子空孔の有無による透過電子顕微鏡（TEM）像と電子回折図形の違いを比較します。' }
+    ]
+  },
+  {
+    text: '構造モデリング・データ解析',
+    items: [
+      { text: 'GST225の結晶化と空孔', link: '/tools/gst225', keywords: 'Ge2Sb2Te5 GST225 GAP MD CNA Te6 配位 空孔 4員環 6員環 前駆 核生成 相変化メモリ', summary: 'Ge・Sb・Te の局所秩序、空孔候補、4員環と6員環の変化を同じ軌跡で調べます。' },
+      { text: '合金の原子配列と短距離秩序', link: '/tools/sqs', keywords: '短範囲規則度 合金の原子配置 二元合金 三元合金 不規則合金 ランダム合金 固溶体 SQS SRO α モンテカルロ法 Warren Cowley POSCAR CIF Fe-Si Co-Mn-Al Co2MnAl ホイスラー L21 B2 A2', summary: 'Fe–Si などの二元合金で目標の短範囲規則度に近い配置を生成し、Co₂MnAl の規則・不規則配置も比較できます。' },
+      { text: '粉末XRDの相同定・リートベルト解析', link: '/tools/rietveld', keywords: '相同定 精密化 Rietveld bcc Fe Fe4N 窒化鉄 リードベルト X線回折 結晶構造 精密化 格子定数 ペロブスカイト', summary: '実測図と構造モデルを照合し、格子定数やピーク形状を精密化して差曲線を調べます。' },
+      { text: '原子構造・軌跡データ解析', link: '/tools/trajectory', keywords: 'MD 軌跡解析 GST225 LAMMPS XYZ CNA RDF MSD PTM CSP 結合角 配位多面体 リング 結晶核 ボロノイ 拡散係数 局所ひずみ 結晶粒 構造因子', summary: '記録済みの原子配置を再生し、局所構造や結晶粒、原子の移動を解析します。' },
     ]
   },
   {
@@ -43,7 +50,7 @@ export const groups = [
   {
     text: '元素・組成・熱力学',
     items: [
-      { text: '各元素の物性データ', link: '/tools/elements', keywords: '元素物性値', summary: '周期表で最大3元素を選び、密度、融点、電気抵抗率などを比較します。' },
+      { text: '元素周期表と物性データ', link: '/tools/elements', keywords: '元素物性値', summary: '周期表で最大3元素を選び、密度、融点、電気抵抗率などを比較します。' },
       { text: '組成の換算（at.%・wt.%）', link: '/tools/composition', keywords: 'at.%⇔wt.%変換 質量分率 原子分率', summary: '合金の組成を原子百分率（at.%）と質量百分率（wt.%）の間で換算します。' },
       { text: '混合エンタルピーの計算', link: '/tools/mixing', keywords: '混合エンタルピー計算', summary: '合金の混合エンタルピーを計算し、指定した組成範囲で最小値と最大値を求めます。' },
       { text: '結晶化速度の解析', link: '/tools/kinetics', keywords: 'Kissinger Avrami JMAK DSC 非晶質 アモルファス', summary: '昇温測定と等温測定から見かけの活性化エネルギーやAvrami指数を求めます。' },
@@ -53,12 +60,12 @@ export const groups = [
   {
     text: '材料シミュレーション',
     items: [
-      { text: '生成AIによる結晶構造探索', link: '/tools/crystal-ai', keywords: 'Chemeleon2 カメレオン 拡散モデル 結晶構造予測 CSP 生成AI VAE LDM Chemeleon-DNG 逆設計 物性 バンドギャップ 化学式 空間群 お気に入り', summary: '空間群、化学式、目標物性から結晶構造を生成し、候補を保存して比較できます。' },
+      { text: '反応経路とエネルギー障壁', link: '/tools/neb', keywords: 'NEB CI-NEB String off-lattice オンザフライ KMC 鞍点 拡散 活性化エネルギー DFT ASE', summary: 'NEB・CI-NEB・ストリング法で反応経路を比較し、障壁から遷移速度を求めます。' },
+      { text: '生成AIによる結晶構造予測・探索', link: '/tools/crystal-ai', keywords: 'Chemeleon2 カメレオン 拡散モデル 結晶構造予測 CSP 生成AI VAE LDM Chemeleon-DNG 逆設計 物性 バンドギャップ 化学式 空間群 お気に入り', summary: '空間群、化学式、目標物性から結晶構造を生成し、候補を保存して比較できます。' },
       { text: '第一原理計算（DFT）', link: '/tools/dft', keywords: 'DFT 密度汎関数理論 平面波 バンド構造 状態密度 電子密度 スピン 磁性 擬ポテンシャル GTH PBE LDA DOS SCF', summary: '結晶の電子状態を計算し、バンド構造、状態密度、磁気モーメントや格子定数を調べます。' },
       { text: '分子動力学（MD）シミュレーション', link: '/tools/md', keywords: 'MD 分子動力学 LAMMPS XYZ ポテンシャル 融解 凝固 拡散 アモルファス き裂進展 引張 圧縮 粒界 ナノ粒子 薄膜形成 摩擦 摩耗 NVE NVT NPT', summary: '原子間力から原子の運動を計算し、温度や圧力、構造の変化を調べます。' },
-      { text: '原子構造・軌跡データ解析', link: '/tools/trajectory', keywords: 'MD 軌跡解析 GST225 LAMMPS XYZ CNA RDF MSD PTM CSP 結合角 配位多面体 リング 結晶核 ボロノイ 拡散係数 局所ひずみ 結晶粒 構造因子', summary: '記録済みの原子配置を再生し、局所構造や結晶粒、原子の移動を解析します。' },
       { text: 'モンテカルロシミュレーション', link: '/tools/monte-carlo', keywords: 'モンテカルロ Ising Potts スピン 規則化 結晶粒 拡散 KMC パーコレーション', summary: '磁気秩序、合金の原子配置、粒成長、拡散、粒子の連結性を確率モデルで比較します。' },
-      { text: 'ナノ組織形成シミュレーション', link: '/tools/nano', keywords: '核生成 結晶成長 ナノ結晶 アモルファス 多結晶 ボロノイ Voronoi 粒径分布 粒界 金属ガラス', summary: 'アモルファス中の結晶成長とボロノイ多結晶を比較し、粒径分布と粒界の面積率を調べます。' },
+      { text: '核生成・結晶成長シミュレーション', link: '/tools/nano', keywords: '核生成 結晶成長 ナノ結晶 アモルファス 多結晶 ボロノイ Voronoi 粒径分布 粒界 金属ガラス', summary: 'アモルファス中の結晶成長とボロノイ多結晶を比較し、粒径分布と粒界の面積率を調べます。' },
       { text: 'マイクロ磁気シミュレーション', link: '/tools/micromagnetics', keywords: 'LLG 磁区 磁化過程 マイクロマグネティクス', summary: '薄膜の形状、寸法、材料定数、磁場を指定し、磁化分布の時間変化を計算します。' },
       { text: 'フェーズフィールドシミュレーション', link: '/tools/phase-field', keywords: 'フェーズフィールド 二元合金 デンドライト 凝固 樹枝状晶 Allen-Cahn Cahn-Hilliard Ni-Cu Si-As 熱拡散 粒成長 再結晶 スピノーダル分解 析出 粗大化 マルテンサイト 規則 不規則 き裂 腐食 弾性エネルギー', summary: '凝固・粒成長・相分離・再結晶など9種類の現象を計算し、二次元の分布と時系列で比較できます。' },
       { text: 'FDTDシミュレーション', link: '/tools/fdtd', keywords: '電磁波 光学 反射 屈折 スリット 多層膜 電波吸収 導波路 共振器 フォトニック結晶 FDTD', summary: '電磁波の伝搬を可視化し、多層膜の反射率・透過率・吸収率や共振特性を調べます。' },

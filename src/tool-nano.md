@@ -2,7 +2,7 @@
 layout: page
 sidebar: false
 aside: false
-title: ナノ組織形成シミュレーション
+title: 核生成・結晶成長シミュレーション
 description: アモルファス母相中のナノ結晶とボロノイ多結晶を二次元で生成し、粒径分布、結晶化率、粒界面積率を比較します。
 toolPath: /tools/nano
 ---

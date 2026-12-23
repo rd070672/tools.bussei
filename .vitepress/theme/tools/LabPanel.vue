@@ -3,6 +3,7 @@ import { useData } from 'vitepress'
 import ToolGuide from './ToolGuide.vue'
 import ToolFooter from './ToolFooter.vue'
 const { frontmatter } = useData()
+const headings={fmr:'共鳴条件・減衰定数',demag:'各軸の反磁場係数','film-stress':'膜応力と反り',magnetostriction:'磁歪と磁気弾性定数',kinetics:'回帰結果と結晶化挙動',xafs:'試料厚さと必要量',mixing:'混合エンタルピーと組成',micromagnetics:'磁化分布と時間変化',brillouin:'逆格子と高対称点','mean-free-path':'平均自由行程'}
 defineProps({ result: Object, label: String, confirmReset: String })
 defineEmits(['reset'])
 </script>
@@ -24,7 +25,7 @@ defineEmits(['reset'])
           <slot name="input" />
         </section>
         <section class="answers">
-          <div class="bar"><h2>計算結果</h2><slot v-if="!result.error" name="actions" /></div>
+          <div class="bar"><h2>{{headings[frontmatter.tool||frontmatter.toolPath?.split('/').at(-1)]||'計算結果'}}</h2><slot v-if="!result.error" name="actions" /></div>
           <p v-if="result.error" class="problem" role="alert">{{ result.error }}</p>
           <template v-else>
             <dl aria-live="polite">

@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import ElementField from './ElementField.vue'
 import LabPanel from './LabPanel.vue'
 import { evaluate } from './analysis.mjs'
 import { composition, edgeOptions, thickness, fluorescenceLine } from './xafs.mjs'
@@ -38,7 +39,8 @@ function example(formula,density,target,edge){
       </div>
       <div class="fields">
         <label class="wide">試料の化学式<input v-model="v.formula" maxlength="180" spellcheck="false"></label>
-        <label>対象元素<select :disabled="!targets.length" v-model="v.target"><option v-for="s in targets" :key="s">{{ s }}</option></select></label>
+        <div v-if="targets.length>3">対象元素<ElementField label="対象元素" :allowed="targets" v-model="v.target"/></div>
+        <label v-else>対象元素<select :disabled="!targets.length" v-model="v.target"><option v-for="s in targets" :key="s">{{ s }}</option></select></label>
         <label>吸収端<select :disabled="!choices.length" v-model="v.edge"><option v-for="e in choices" :key="e">{{ e }}</option></select></label>
         <label>試料密度（g/cm³）<input type="number" step="any" v-model="v.density"></label>
         <label>直径（mm）<input type="number" step="any" v-model="v.diameter"></label>

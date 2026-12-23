@@ -176,3 +176,5 @@ input[type=range] {width:96px}
   .text {margin-top:3px}
   .stage #view {height:clamp(402px,118vw,476px)}
 }
+
+.speciesField{display:grid;gap:3px;min-width:0}.speciesField button{font-size:13px;padding:3px;color:var(--accent)}

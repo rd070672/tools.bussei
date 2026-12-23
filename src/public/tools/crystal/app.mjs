@@ -63,7 +63,7 @@ function updateGroups(n){
 }
 
 function refreshSelectors(){
-  const names=Array.from($('species').children,(v,i)=>[i,v.value||String(i+1)])
+  const names=Array.from($('species').querySelectorAll('input'),(v,i)=>[i,v.value||String(i+1)])
   for(const s of $('sites').querySelectorAll('select'))options(s,names,s.value)
 }
 function addSite(idx=0,p=[0,0,0]){
@@ -84,14 +84,20 @@ function species(names){
     const f=input('元素 '+(i+1),name)
     f.placeholder='元素 '+(i+1)
     f.maxLength=2
+    const wrap=document.createElement('div'),pick=document.createElement('button')
+    wrap.className='speciesField'
+    pick.textContent='周期表'
+    pick.setAttribute('aria-label','元素 '+(i+1)+' を周期表で選ぶ')
+    pick.onclick=()=>parent.postMessage({pick:i,current:f.value,blocked:Array.from($('species').querySelectorAll('input')).filter(el=>el!==f).map(el=>el.value)},new URL(document.baseURI).origin)
+    wrap.append(f,pick)
     f.oninput=()=>{refreshSelectors();autoFill()}
-    return f
+    return wrap
   }))
   refreshSelectors()
 }
 function changeCount(){
   const n=+$('arity').value
-  const names=Array.from($('species').children,v=>v.value)
+  const names=Array.from($('species').querySelectorAll('input'),v=>v.value)
   for(const r of [...$('sites').children])if(+r.firstChild.value>=n)r.remove()
   const choices=['O','Ti','Ba','Si','Al','Mg','Cu','Zn','Ni','C','Na','Cl','Fe','K']
   while(names.length<n)names.push(choices.find(s=>!names.includes(s)))
@@ -117,7 +123,7 @@ function autoFill(){
   const g=groups[+$('group').value]
   $('allGroups').value=g.n
   if(!$('auto').checked)return
-  const names=Array.from($('species').children,input=>{
+  const names=Array.from($('species').querySelectorAll('input'),input=>{
     const value=input.value.trim().toLowerCase()
     return value.charAt(0).toUpperCase()+value.slice(1)
   })
@@ -134,7 +140,7 @@ function autoFill(){
 function readManual(){
   const g=groups[+$('group').value]
   const params=metrics[+$('system').value].map(v=>typeof v==='number'?v:numeric($('metric-'+v).value))
-  const names=Array.from($('species').children,el=>element(el.value))
+  const names=Array.from($('species').querySelectorAll('input'),el=>element(el.value))
   if(new Set(names).size!==names.length)throw Error('同じ元素は1種類として、原子位置を追加してください。')
   const sites=Array.from($('sites').children,row=>({
     s:names[+row.firstChild.value],p:Array.from(row.querySelectorAll('input'),v=>numeric(v.value))
@@ -216,7 +222,7 @@ function sample(i){
 let original,pristine,current,listener,version=0,cellPending=false
 function suspendCell(error){
   cellPending=true
-  for(const id of ['png','saveStructure','saveFavorite','toDFT','toTEM','toXRD','toMD','shuffle'])$(id).disabled=true
+  for(const id of ['png','saveStructure','saveFavorite','toDFT','toTEM','toXRD','toRIETVELD','toMD','shuffle'])$(id).disabled=true
   listener?.(null)
   showError('cellError',error)
 }
@@ -273,7 +279,7 @@ function updateVacancies(reshuffle=false){
   if(!active)$('seed').value=1
   const outputs=$('rates').querySelectorAll('output')
   $('favoriteStatus').hidden=true
-  const save=['png','saveStructure','saveFavorite','toDFT','toTEM','toXRD','toMD']
+  const save=['png','saveStructure','saveFavorite','toDFT','toTEM','toXRD','toRIETVELD','toMD']
   let result
   try{
     let seed=$('seed').valueAsNumber
@@ -547,16 +553,22 @@ $('png').onclick=()=>{
   const link=document.createElement('a')
   link.href=$('view').toDataURL('image/png');link.download='crystal.png';link.click()
 }
-for(const target of ['tem','xrd','dft','md']){
+if($('xPattern')){
+  $('toXRD').hidden=true
+  $('xPattern').append($('toRIETVELD'))
+  $('toRIETVELD').textContent='実測データと比較・リートベルト解析へ →'
+}
+for(const target of ['tem','xrd','dft','md','rietveld']){
   $('to'+target.toUpperCase()).onclick=()=>{
     if(cellPending||!current)return
     try{
       if(target==='dft'&&current.atoms.length>24)throw Error('DFT の計算セルは24原子までです。原始胞や小さいセルを選んでください。')
       if(target==='md'&&current.atoms.length>2000)throw Error('MD の構造解析は2000原子までです。')
-      const structure=['tem','xrd'].includes(target)?exportCIF(current):exportPOSCAR(current)
+      const structure=['tem','xrd','rietveld'].includes(target)?exportCIF(current):exportPOSCAR(current)
       if(structure.length>1000000)throw Error('構造ファイルは 1 MB までです。')
       showError('saveError')
-      parent.postMessage({structure,target},new URL(document.baseURI).origin)
+      const settings=target==='rietveld'&&$('xPattern')?{wave:$('xWave').valueAsNumber,width:$('xWidth').valueAsNumber,low:$('xLo').valueAsNumber,high:$('xHi').valueAsNumber}:null
+      parent.postMessage({structure,target,settings},new URL(document.baseURI).origin)
     }catch(e){showError('saveError',e)}
   }
 }
@@ -575,6 +587,11 @@ $('saveStructure').onclick=()=>{
 sample(0)
 window.addEventListener('message',event=>{
   if(event.source!==parent)return
+  if(Number.isInteger(event.data?.slot)&&event.data.symbol){
+    const input=$('species').querySelectorAll('input')[event.data.slot]
+    if(input){input.value=event.data.symbol;input.dispatchEvent(new Event('input',{bubbles:true}))}
+    return
+  }
   if(event.data?.favorites)updateLibrary(event.data)
   if(event.data?.libraryError!=null)showError('libraryError',new Error(event.data.libraryError))
   if(event.data?.favoriteStatus){

@@ -1,5 +1,5 @@
 import { groups } from './groups.mjs'
-import { cell } from './cell.mjs'
+import { cell, norm, cart, reciprocal, dot as scalar } from './cell.mjs'
 import { formFactor } from './powder.mjs'
 
 const rad=Math.PI/180
@@ -37,7 +37,33 @@ export function sitesOf(sample,pos){
     return {s,occ:coords[3]??1,points:atoms.map(a=>a.p)}
   })
 }
+// Imported cells contain expanded fractional coordinates. Only Friedel pairs
+// are guaranteed to be equivalent. Keep the full complex structure factor.
+function importedLines(sample,hi){
+  const {base,sites,wave}=sample,dual=reciprocal(base)
+  const qmax=2*Math.sin((hi+5)*rad/2)*1.03/wave
+  const limits=base.map(v=>Math.floor(norm(v)*qmax+1e-9))
+  const size=limits.reduce((n,v)=>n*(2*v+1),1)
+  if(!Number.isFinite(size)||size>150000||size*sites.length>12000000)
+    throw Error('反射数が多いため、セルを小さくするか解析角度の上限を下げてください。')
+  const [H,K,L]=limits,lines=[]
+  for(let h=0;h<=H;h++)for(let k=h?-K:0;k<=K;k++)for(let l=h||k?-L:1;l<=L;l++){
+    const index=[h,k,l],q=norm(cart(dual,index))
+    if(q>qmax)continue
+    const terms=new Map()
+    for(const [s,x,y,z,occ=1] of sites){
+      if(!terms.has(s))terms.set(s,[s,0,0])
+      const sum=terms.get(s),phase=2*Math.PI*scalar([x,y,z],index)
+      sum[1]+=occ*Math.cos(phase)
+      sum[2]+=occ*Math.sin(phase)
+    }
+    const sums=[...terms.values()].filter(([,x,y])=>Math.hypot(x,y)>1e-7)
+    if(sums.length)lines.push({h,k,l,m:2,sums,q0:q})
+  }
+  return lines
+}
 function reflections(sample,hi){
+  if(sample.base)return importedLines(sample,hi)
   const {initial,wave}=sample
   const qmax=2*Math.sin((hi+5)*rad/2)/wave
   const limits=['a','b','c'].map(k=>Math.floor((initial[k]??initial.a)*1.03*qmax))
@@ -50,6 +76,7 @@ function reflections(sample,hi){
   return out
 }
 function structure(sample,refs,pos){
+  if(sample.base)return refs
   const sites=sitesOf(sample,pos)
   return refs.map(({h,k,l,m})=>{
     const sums=sites.map(({s,points,occ})=>[s,occ*points.reduce((v,[x,y,z])=>v+Math.cos(2*Math.PI*(h*x+k*y+l*z)),0)])
@@ -60,14 +87,15 @@ const gauss=Math.sqrt(4*Math.LN2/Math.PI)
 function pattern(s,p,x,lines,ratio){
   const profile=array(x.length), ticks=[]
   const {a,b=a,c=a,zero,U,V,W,eta,B}=p
-  for(const {h,k,l,m,sums} of lines){
-    const q2=(h/a)**2+(k/b)**2+(l/c)**2
+  for(const {h,k,l,m,sums,q0} of lines){
+    const q2=q0?(q0*s.initial.a/a)**2:(h/a)**2+(k/b)**2+(l/c)**2
     const t=q2/4, sin=Math.sqrt(t)*s.wave
     if(sin>=1)continue
     const center=2*Math.asin(sin)/rad+zero
     if(center>x.at(-1)+5||center<x[0]-6)continue
     const f=sums.reduce((v,[el,sf])=>v+sf*formFactor(el,t),0)
-    const intensity=m*f*f*Math.exp(-2*B*t)
+    const imaginary=q0?sums.reduce((v,[el,,im])=>v+im*formFactor(el,t),0):0
+    const intensity=m*(f*f+imaginary*imaginary)*Math.exp(-2*B*t)
     if(intensity<1e-9)continue
     for(let j=0;j<=(ratio?1:0);j++){
       const sn=j?Math.sqrt(t)*1.54439:sin
@@ -106,6 +134,7 @@ function bounds(s,k){
   const v=s.initial[k]
   if(k==='pos')return [v-.03,v+.03]
   if(k==='H'||k==='HAu')return [.02,.4]
+  if(k==='W'&&s.base)return [.0004,4]
   return limits[k]??[v*.98,v*1.02]
 }
 const delta={zero:.0001,eta:.0001,B:.0001,pos:.00001,W:.000001,V:.000001,U:.000001}

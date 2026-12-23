@@ -140,12 +140,10 @@ async function togglePreview(event) {
 .cards:not(.home) :is(h3,p) {display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;text-overflow:ellipsis;overflow-wrap:anywhere}
 .cards:not(.home) h3 {height:2lh;-webkit-line-clamp:2;text-wrap:pretty}
 .cards:not(.home) p {height:3lh;-webkit-line-clamp:3;font-size:15px}
-@media(min-width:1200px) {
-  .cards:not(.home) h3 {height:1lh;-webkit-line-clamp:1}
-}
+.cards:not(.home) h3 {height:auto;min-height:1lh;-webkit-line-clamp:unset}
 @media(max-width:570px) {
   .cards:not(.home) {gap:12px}
-  .cards:not(.home) h3 {font-size:16px;height:1lh;-webkit-line-clamp:1}
+  .cards:not(.home) h3 {font-size:16px;height:auto}
   .cards:not(.home) p {height:2lh;-webkit-line-clamp:2;font-size:14px}
 }
 </style>

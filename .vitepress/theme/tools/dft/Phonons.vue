@@ -9,7 +9,7 @@ import Structure from './Structure.vue'
 import InputStructure from './InputStructure.vue'
 
 const props=defineProps({initial:String,en:Boolean,relaxed:Object})
-const material=ref(datasets[props.initial]?props.initial:'Si')
+const material=ref(typeof window!=='undefined'&&new URLSearchParams(location.search).get('mode')==='gst'?'Ge2Sb2Te5':datasets[props.initial]?props.initial:'Si')
 const gst=computed(()=>material.value==='Ge2Sb2Te5')
 const large=computed(()=>!!routes[material.value])
 const info={
@@ -45,7 +45,7 @@ const result=shallowRef(null),figure=ref(),kind=ref('phonon')
 const valid=computed(()=>Number.isInteger(steps.value)&&steps.value>=2&&steps.value<=100&&mass.value.every(x=>x>=1&&x<=300))
 const spectrum=computed(()=>({...result.value,unit:unit.value,scale:units[unit.value]}))
 const special=computed(()=>result.value.dispersion.filter(x=>x.label))
-const n=ref(16),lo=ref(0),hi=ref(1500),step=ref(10),busy=ref(false),error=ref('')
+const n=ref(large.value?8:16),lo=ref(0),hi=ref(1500),step=ref(10),busy=ref(false),error=ref('')
 const temperature=ref(300),basis=ref('formula'),quantity=ref('cv'),width=ref(.2)
 const meshValid=computed(()=>[lo.value,hi.value,step.value].every(Number.isInteger)&&lo.value>=0&&hi.value>lo.value&&hi.value<=3000&&step.value>0&&(hi.value-lo.value)/step.value<=600)
 const divisor=computed(()=>basis.value==='atom'?count.value:basis.value==='formula'?(data.value.formula||(material.value==='Si'?2:1)):1)
@@ -176,6 +176,7 @@ defineExpose({reset})
           <option value="HfO2">HfO₂ · Pca2₁</option>
           <option value="Ge2Sb2Te5">Ge₂Sb₂Te₅ · fcc / MACE</option>
         </select></label>
+        <a class="action" v-if="gst" href="/tools/gst225">GST225の結晶化と空孔</a>
         <label>対称点間の分割数<input type="number" v-model.number="steps" min="2" max="100" @input="clear"></label>
         <label v-for="(el,i) in data.symbols" :key="material+i">{{el}} {{large?'':'('+(i+1)+')'}} · u<input type="number" min="1" max="300" step="any" v-model.number="mass[i]" @input="clear"></label>
         <label>波数格子<select v-model="n" @change="clear"><option v-for="v in (large?[4,6,8,10,12]:[8,12,16,24,32,48])" :value="v" :key="v">{{v}} × {{v}} × {{v}}</option></select></label>

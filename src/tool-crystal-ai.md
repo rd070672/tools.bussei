@@ -2,7 +2,7 @@
 layout: page
 sidebar: false
 aside: false
-title: 生成AIによる結晶構造探索
+title: 生成AIによる結晶構造予測・探索
 description: 空間群、化学式、目標物性から結晶構造を生成し、候補を保存して比較できます。
 toolPath: /tools/crystal-ai
 ---

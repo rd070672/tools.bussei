@@ -156,7 +156,7 @@ function settings(){
 <template>
 <div class="physics-tool">
   <header class="tool-hero"><div class="tool-wrap">
-    <p class="tool-label">Tools</p><h1>ナノ組織形成シミュレーション</h1>
+    <p class="tool-label">Tools</p><h1>核生成・結晶成長シミュレーション</h1>
     <p class="tool-desc">アモルファス中の核生成と結晶成長を追い、ボロノイ多結晶と粒径分布を比較します。</p>
   </div></header>
   <main class="tool-wrap tool-body">

@@ -16,6 +16,7 @@ import {draw,geometry,colors,palette,ramp} from './trajectory-scene.mjs'
 import {norm,rotate,sub} from './polytope.mjs'
 import {growth,structures,teColors,teCut} from './trajectory-gst.mjs'
 import teCache from './gst225-ptm.json'
+import {runs as gapRuns,reference as loadGap} from './gst/reference.mjs'
 
 const teMode='結晶化（Te）'
 const hasTe=ref(false)
@@ -130,7 +131,16 @@ onMounted(()=>{
   if(!data)throw Error('MD のデータを取得できません。計算結果から再度開いてください。')
   return data
  })
- else reset()
+ else if(gapRuns.includes(new URLSearchParams(location.search).get('gap'))){
+  const id=new URLSearchParams(location.search).get('gap')
+  load(async()=>({frames:await loadGap(id),source:id,cut:3.5}))
+ }
+ else reset().then(()=>{
+  const query=new URLSearchParams(location.search)
+  const t=Number(query.get('gstFrame')),index=Number(query.get('atom'))-1
+  if(hasTe.value&&query.has('gstFrame')&&Number.isInteger(t)&&Number.isInteger(index)&&frames.value[t]?.atoms[index])
+   Object.assign(f.value,{t,index,near:true})
+ })
 })
 onBeforeUnmount(()=>{generation++;stop();cancel()})
 watch(()=>[frames.value,f.value.cut,f.value.box],()=>{cancel();pt.value=null})
@@ -482,6 +492,7 @@ async function record(){
     <button class="primary-btn" :disabled="recording" @click="input.click()">ファイルを開く</button>
     <span>XYZ・Extended XYZ・LAMMPS dump をドロップ</span>
     <button class="link" :disabled="recording" @click="reset">GST225 · 結晶化</button>
+    <a class="link" href="/tools/gst225#reference">ガラスと液体の比較</a>
     <button v-for="d in examples" :key="d.id" class="link" :disabled="recording" @click="example(d)">{{d.name}}</button>
    </div>
    <details class="paste"><summary>座標を貼り付ける</summary>
@@ -533,6 +544,7 @@ async function record(){
         <p class="minor">Other は未分類、Excluded は判定対象外です。</p>
         <p v-if="f.adaptive" class="minor">FCC・HCP・ICO は最近接の12個、BCC は14個で判定します。判定距離は原子ごとに求めます。</p>
         <strong>{{atom.el}} #{{atom.key}}　{{detail.label}}</strong>
+        <a class="action" v-if="hasTe&&!f.avg" :href="'/tools/gst225?frame='+f.t+'&atom='+atom.key">GST225で近傍と空孔を見る</a>
         <template v-if="detail.label!=='Excluded'">
          <p>近傍 {{detail.ids.length}} 個　421 が {{detail.n421??'—'}} 対<br>判定距離 {{fmt(detail.cut)}} Å</p>
          <p v-if="detail.label==='Other'" class="minor">{{detail.ids.length!==12?'FCC に必要な近傍数と一致しません。':'421 以外の結合環境を含みます。'}}</p>

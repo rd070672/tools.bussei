@@ -1,4 +1,5 @@
 <script setup>
+import ElementField from './ElementField.vue'
 import {computed,ref,shallowRef,watch,onMounted,onBeforeUnmount} from 'vue'
 import SqsExport from './SqsExport.vue'
 import ToolGuide from './ToolGuide.vue'
@@ -78,7 +79,7 @@ const scene=computed(()=>{
 </script>
 <template>
  <div class="physics-tool">
-  <header class="tool-hero"><div class="tool-wrap"><p class="tool-label">Tools</p><h1>合金の原子配置と短範囲規則度</h1>
+  <header class="tool-hero"><div class="tool-wrap"><p class="tool-label">Tools</p><h1>合金の原子配列と短距離秩序</h1>
    <p class="tool-desc">二元合金の原子配置を生成し、短範囲規則度 α を調べます。ホイスラー合金 Co₂MnAl では、3種類の配置をペア別に比較できます。</p>
   </div></header>
   <main class="tool-wrap tool-body">
@@ -91,8 +92,8 @@ const scene=computed(()=>{
       <button class="action" :aria-pressed="heusler" @click="selectHeusler">Co–Mn–Al（Co₂MnAl）</button>
      </div>
      <div v-if="!heusler" class="fields triple">
-      <label>元素 A<input v-model.trim="p.A" maxlength="2" autocomplete="off"></label>
-      <label>元素 B<input v-model.trim="p.B" maxlength="2" autocomplete="off"></label>
+      <div>元素 A<ElementField label="元素 A" v-model="p.A" :exclude="[p.B]"/></div>
+      <div>元素 B<ElementField label="元素 B" v-model="p.B" :exclude="[p.A]"/></div>
       <label>B (at.%)<input v-model.number="p.percent" type="number" min="0" max="100" step="any"></label>
      </div>
      <div class="fields">

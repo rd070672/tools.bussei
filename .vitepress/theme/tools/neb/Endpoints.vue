@@ -1,0 +1,80 @@
+<script setup>
+import {computed,onMounted,ref,shallowRef} from 'vue'
+import {loadGST} from '../gst/analysis.mjs'
+import {groups} from '../gst/render.mjs'
+import {download} from '../path-export.mjs'
+import {readProfile} from './path.mjs'
+import PathPlot from '../PathPlot.vue'
+
+const pair=shallowRef(),issue=ref(false),t=ref(180),ids=ref(groups[2])
+onMounted(async()=>{
+ try{
+  const params=new URLSearchParams(location.search)
+  if(params.get('from')==='gst225'){
+   const k=Number(params.get('frame')),v=(params.get('ids')||'').split(',').map(x=>Number(x)-1)
+   if(!Number.isInteger(k)||k<1||k>240||v.length!==6||new Set(v).size!==6||v.some(i=>!Number.isInteger(i)||i<0||i>=315))throw Error('link')
+   ids.value=v;t.value=k
+  }
+  pair.value=(await loadGST()).slice(t.value-1,t.value+1)
+ }catch{issue.value=true}
+})
+const dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]))
+const name=i=>pair.value[0].atoms[i].el+' #'+(i+1)
+const separations=computed(()=>pair.value.map(f=>dist(f.atoms[ids.value[0]].r,f.atoms[ids.value[3]].r)))
+const moves=computed(()=>pair.value[0].atoms.map((a,i)=>dist(a.r,pair.value[1].atoms[i].r)))
+function xyz(){
+ download('GST225-F'+t.value+'-unrelaxed.xyz',pair.value.map((f,j)=>[
+  f.atoms.length,'Properties=species:S:1:pos:R:3:id:I:1 pbc="F F F" Frame='+(t.value-1+j)+' source=CAM.26412 license=CC-BY-SA-4.0 status=unrelaxed',
+  ...f.atoms.map((a,i)=>[a.el,...a.r,i+1].join(' '))
+ ].join('\n')).join('\n')+'\n')
+}
+const profile=shallowRef(null),error=ref(false),fileName=ref('')
+const peak=computed(()=>Math.max(...profile.value.map(r=>r[1])))
+async function read(file){
+ if(!file)return
+ profile.value=null;error.value=false
+ try{
+  if(file.size>500000)throw Error('size')
+  profile.value=readProfile(await file.text());fileName.value=file.name
+ }catch{error.value=true}
+}
+</script>
+<template>
+ <section class="editor">
+  <h2>GST225 · 観察した変化</h2>
+  <template v-if="pair">
+   <div class="read">F{{t-1}} → F{{t}}</div>
+   <div class="strip">{{name(ids[0])}} – {{name(ids[3])}}<br>{{separations.map(x=>x.toFixed(3)).join(' → ')}} Å<br>
+    全原子の最大変位　{{Math.max(...moves).toFixed(2)}} Å</div>
+   <p>{{ids.map(name).join(' · ')}}</p>
+   <p>収録座標は熱揺らぎを含み、周期セルは未確認です。境界通過が見かけの大変位を生む場合があります。XYZ は観察用です。</p>
+   <div class="row"><button class="action" @click="xyz">XYZ · 2 × 315 ↓</button>
+   <a :href="'/tools/gst225?frame='+t+'&atom='+(ids[0]+1)">近傍を確認 ↗</a></div>
+  </template>
+  <p v-else-if="issue" class="problem">フレームと原子番号を確認してください。</p>
+  <h2 class="sub">外部で実行 · ASE + Quantum ESPRESSO</h2>
+  <p>周期セルと原子 ID を検証した二つの構造を用意し、下の手順で緩和してください。計算機と擬ポテンシャルは別途必要です。</p>
+  <a href="/tools/neb-ase.py" download>neb-ase.py ↓</a>
+ </section>
+ <section class="answers">
+  <h2>外部計算の経路を表示</h2>
+  <label>profile.csv · s_A,energy_eV<input type="file" accept=".csv,.txt" @change="read($event.target.files[0]);$event.target.value=''"></label>
+  <p v-if="error" class="problem">距離の昇順で、距離とエネルギーの2列を3点以上指定してください。</p>
+  <template v-if="profile">
+   <div class="strip">{{fileName}} · {{profile.length}} images</div>
+   <PathPlot :series="[{data:profile,color:'#149699',dots:profile.length<100}]" xlabel="s (Å)" ylabel="ΔE (eV)"/>
+   <div class="read">{{peak.toFixed(5)}} / {{(peak-profile.at(-1)[1]).toFixed(5)}} eV</div>
+   <p>始点・終点から最高点までの差です。収束と鞍点の確認は計算ログで行ってください。</p>
+  </template>
+  <p v-else>エネルギー未入力です。座標だけから障壁を推定することはできません。</p>
+  <p>動作確認には Cu の空孔移動を使えます。出力された profile.csv をここで開きます。</p>
+  <code>python neb-ase.py --demo --out cu</code>
+  <p class="minor">Cu のデモは EMT ポテンシャルによる計算です。</p>
+ </section>
+</template>
+<style scoped src="../tools.css"></style>
+<style scoped src="../path-lab.css"></style>
+<style scoped>
+.lab .editor .sub{margin-top:28px}
+code{overflow-wrap:anywhere}
+</style>

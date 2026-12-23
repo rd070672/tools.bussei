@@ -15,10 +15,11 @@ export const families={
 export const productCount=Object.values(families).reduce((n,group)=>n+group.length-1,0)
 export function filterProducts(term,kind=''){
   const query=term.normalize('NFKC').replace(/\s+/g,'').toLowerCase()
+  const exact=term.trim().normalize('NFKC').match(/^[A-Z][a-z]?$/)
   const pair=query.match(/^([a-z]{1,2})[-‐‑–—−ー]([a-z])$/)
   return Object.entries(families).flatMap(([symbol,[label,...ids]])=>{
     if(kind && symbol!==kind)return []
-    const matches=ids.filter(id=>pair
+    const matches=ids.filter(id=>exact?id.match(/[A-Z][a-z]?/g).includes(exact[0]):pair
       ? id.replace(/[\d.]/g,'').toLowerCase()===pair[1]+pair[2]
       : id.toLowerCase().includes(query)||label.includes(query))
     return matches.length?[{symbol,label,ids:matches}]:[]
