@@ -114,6 +114,20 @@ const profile=computed(()=>{
   })
   return series
 })
+// Keep one converged profile per method for the same input pair.
+const profiles=shallowRef([]),comparisonPlot=ref()
+watch(()=>texts.value.slice(0,2),()=>{profiles.value=[]},{flush:'sync'})
+function rememberProfile(){
+  const i=methods.findIndex(([id])=>id===options.method)
+  const item={method:options.method,label:methods[i][1],color:compareColors[i],dots:true,
+    mode:path.value.same?'common':mode.value,settings:budget.value.settings,
+    endpoints:[images.value[0],images.value.at(-1)].map(x=>x.atoms.map(a=>a.p)),
+    steps:rows.value.map(({step})=>({energy:step.energy,free:step.free}))}
+  profiles.value=[...profiles.value.filter(r=>r.method!==item.method),item]
+}
+const different=computed(()=>new Set(profiles.value.map(r=>JSON.stringify([r.mode,r.settings,r.endpoints]))).size>1)
+const comparison=computed(()=>profiles.value.map(r=>({...r,data:r.steps.map((v,i)=>
+  [i/(r.steps.length-1),v[metric.value]-r.steps[0][metric.value]])})))
 const maximum=computed(()=>Math.max(...values.value))
 const peak=computed(()=>values.value.indexOf(maximum.value))
 watch(peak,()=>{electronic.value=[]})
@@ -135,17 +149,43 @@ function clear(){
 watch([texts,count,mode],()=>{index.value=0;clear()},{deep:true,flush:'sync'})
 watch(options,clear,{flush:'sync'})
 watch(moving,on=>{metric.value=on?'free':'energy'})
+let scanMode='linear',fixedMode='initial'
 function selectMethod(key){
+  if(key===options.method)return
+  if(!moving.value)scanMode=mode.value
+  else if(mode.value!=='linear')fixedMode=mode.value
   options.method=key
-  if(key!=='scan'&&mode.value==='linear'&&path.value.variable)mode.value='initial'
+  mode.value=moving.value?fixedMode:scanMode
 }
+function share(input){
+  if(!input){
+    if(sample.value<0||texts.value.length!==2)throw Error('private')
+    if(path.value.error||budget.value.error)throw Error()
+    return {sample:sample.value,count:count.value,mode:mode.value,options:{...options}}
+  }
+  const {sample:i,count:n,mode:m,options:o}=input
+  if(!Number.isInteger(i)||!examples[i]||!['linear','initial','final'].includes(m)||!methods.some(([k])=>k===o.method)||
+     (o.method!=='scan'&&m==='linear')||![1e-3,1e-4,1e-5,1e-6].some(t=>Math.abs(t-o.tolerance)<1e-14))throw Error()
+  const next={}
+  for(const [key,v] of Object.entries(defaults)){
+    if(typeof o[key]!==typeof v||typeof v==='number'&&!Number.isFinite(o[key]))throw Error()
+    next[key]=o[key]
+  }
+  const candidate=connect(...examples[i].texts.map(endpoint),n,m)
+  setup(candidate.images,next)
+  choose(i)
+  Object.assign(options,next)
+  mode.value=m;count.value=n
+}
+defineExpose({share})
 function choose(i){
   metadata.value=null;clearSaved();options.preRelax=false
   sample.value=i
   for(let j=0;j<4;j++)requests[j]=Symbol()
   sources.value=[];issues.value=[];loading.value=[]
   texts.value=i<0?['','']:[...examples[i].texts]
-  mode.value=i===0&&moving.value?'initial':'linear'
+  scanMode='linear';fixedMode='initial'
+  mode.value=moving.value?fixedMode:scanMode
 }
 onMounted(()=>{
   if(new URLSearchParams(location.search).get('from')!=='local-md')return
@@ -206,7 +246,7 @@ async function restore(e){
     const state=restorePath(JSON.parse(await file.text()))
     if(running.value)return
     choose(-1);Object.assign(options,state.settings)
-    count.value=state.count;mode.value=state.mode;metadata.value=state.metadata
+    count.value=state.count;mode.value=moving.value&&state.mode==='linear'?'initial':state.mode;metadata.value=state.metadata
     texts.value=state.inputs
     for(const [key,value] of state.cache)cache.set(key,value)
     saved.value=cache.size
@@ -282,6 +322,7 @@ function start(endsOnly=false,compare=false){
       else if(d.stage==='error')fail(d.code)
       else if(d.stage==='end'){
         stop(d.reason)
+        if(!kinetic.value&&complete.value&&['scan','converged'].includes(d.reason))rememberProfile()
         if(!rows.value.length)return
         if(complete.value)index.value=peak.value
         else index.value=Math.max(0,rows.value.findIndex(r=>!r?.converged))
@@ -320,6 +361,11 @@ const files=computed(()=>{
     ...histories.value.flatMap((h,i)=>(h||[]).map(s=>[i+1,s.it,s.energy,s.free,s.delta,s.residual]))]))
   if(profile.value.length)items.push(plotFile('path.png','経路 PNG',()=>pathPlot.value.$el,
     metric.value==='energy'?'全エネルギー差':'自由エネルギー差',initial.value?legend:[]))
+  if(!kinetic.value&&comparison.value.length>1)items.push(
+    plotFile('comparison.png','経路比較 PNG',()=>comparisonPlot.value.$el,'経路比較',comparison.value),
+    file('comparison.csv','経路比較 CSV',()=>[['method','cell','fraction','E_eV','F_eV','deltaE_eV','deltaF_eV'],
+      ...profiles.value.flatMap(r=>r.steps.map((v,i)=>[r.method,r.mode,i/(r.steps.length-1),v.energy,v.free,v.energy-r.steps[0].energy,v.free-r.steps[0].free]))]),
+    jsonFile('comparison.json','',()=>profiles.value))
   if(curve.value.length)items.push(file('relaxation.csv','経路緩和 CSV',()=>[
     ['iteration','max_force_eV_A','climbing'],...curve.value.map(s=>[s.iter,s.residual,s.climb])]))
   if(curve.value.length>1)items.push(plotFile('relaxation.png','経路緩和 PNG',()=>relaxPlot.value.$el,'最大力の推移'))
@@ -333,6 +379,11 @@ const files=computed(()=>{
    <button v-for="[key,title] in methods" :key="key" :data-method="key" :disabled="running" :aria-pressed="options.method===key" @click="selectMethod(key)">{{title}}</button>
   </div>
   <p class="method-desc">{{methods.find(m=>m[0]===options.method)[2]}}</p>
+  <div class="run-panel">
+    <strong>{{methods.find(m=>m[0]===options.method)[1]}} · {{count}} 点{{running?' · 計算中':''}}</strong>
+    <button v-if="!running" class="action run" :disabled="!!(path.error||budget.error)" @click="start()">計算開始</button>
+    <button v-else class="action" @click="stop()">計算中止</button>
+  </div>
   <div class="workbench">
    <section class="editor">
     <fieldset :disabled="running">
@@ -368,24 +419,10 @@ const files=computed(()=>{
      </div>
      <div class="controls">
       <label>点数（両端含む）<input v-model.number="count" type="number" min="3" max="31"></label>
-      <label>格子<select v-model="mode"><option value="linear">線形補間</option><option value="initial">初状態に固定</option><option value="final">終状態に固定</option></select></label>
+      <label>格子<select v-model="mode"><option v-if="!moving" value="linear">線形補間</option><option value="initial">初状態に固定</option><option value="final">終状態に固定</option></select></label>
      </div>
      <p v-if="path.images&&!path.same" class="minor">{{path.variable?'格子ベクトルと分率座標を補間します。':'共通の格子に両端の分率座標を移します。入力した一方のセルが変わります。'}}</p>
-     <h2>2　{{moving?'経路緩和と DFT':'DFT 条件'}}</h2>
-     <template v-if="moving&&!kinetic">
-      <label>経路計算の前処理<select v-model="options.preRelax"><option :value="false">入力した両端を使う</option><option :value="true">DFT の力で両端を緩和</option></select></label>
-      <div class="controls" v-if="options.preRelax">
-       <label>端点ごとの更新上限<input type="number" min="1" max="200" v-model.number="options.relax"></label>
-       <label>同一状態の許容差 (Å)<input type="number" min=".001" max="1" step=".01" v-model.number="options.merge"></label>
-      </div>
-     <p class="minor" v-if="options.preRelax">下の最大力で両端の収束を判定し、緩和後の構造間を再補間します。同一状態と判定した場合は停止します。</p>
-     </template>
-     <div v-if="moving" class="controls">
-      <label>ばね (eV/Å²)<input type="number" v-model.number="options.spring" min=".01" max="20" step=".1"></label>
-      <label>最大力 (eV/Å)<input type="number" v-model.number="options.tol" min=".001" max="1" step=".01"></label>
-      <label>最大更新回数<input type="number" v-model.number="options.steps" :min="options.method==='neb'?1:2" max="200"></label>
-     </div>
-     <p v-if="moving" class="minor">経路ごとに両端を固定し、内部点を緩和します。判定には電子の自由エネルギー F を使います。格子が異なる例題では初状態の格子にそろえます。</p>
+     <h2>2　共通の DFT 条件</h2>
      <div class="controls">
       <label>交換相関<select v-model="options.xc"><option>PBE</option><option>LDA</option></select></label>
       <label>k 点分割<select v-model="options.mesh"><option v-for="i in 8" :key="i" :value="i">{{i}} × {{i}} × {{i}}</option></select></label>
@@ -402,8 +439,23 @@ const files=computed(()=>{
        <label v-if="options.spin">初期値 (μB)<input type="number" v-model.number="options.moment" step=".1"></label>
       </div>
      </details>
+     <h2 v-if="moving">3　経路緩和の条件</h2>
+     <template v-if="moving&&!kinetic">
+      <label>経路計算の前処理<select v-model="options.preRelax"><option :value="false">入力した両端を使う</option><option :value="true">DFT の力で両端を緩和</option></select></label>
+      <div class="controls" v-if="options.preRelax">
+       <label>端点ごとの更新上限<input type="number" min="1" max="200" v-model.number="options.relax"></label>
+       <label>同一状態の許容差 (Å)<input type="number" min=".001" max="1" step=".01" v-model.number="options.merge"></label>
+      </div>
+     <p class="minor" v-if="options.preRelax">下の最大力で両端の収束を判定し、緩和後の構造間を再補間します。同一状態と判定した場合は停止します。</p>
+     </template>
+     <div v-if="moving" class="controls">
+      <label>ばね (eV/Å²)<input type="number" v-model.number="options.spring" min=".01" max="20" step=".1"></label>
+      <label>最大力 (eV/Å)<input type="number" v-model.number="options.tol" min=".001" max="1" step=".01"></label>
+      <label>最大更新回数<input type="number" v-model.number="options.steps" :min="options.method==='neb'?1:2" max="200"></label>
+     </div>
+     <p v-if="moving" class="minor">経路ごとに両端を固定し、内部点を緩和します。判定には電子の自由エネルギー F を使います。両端の格子が異なる場合は上で指定した格子に固定します。</p>
      <template v-if="kinetic">
-      <h2>3　KMC の条件</h2>
+      <h2>4　KMC の条件</h2>
       <div class="controls">
        <label>温度 (K)<input type="number" v-model.number="options.temperature" min="1" max="5000"></label>
        <label>試行周波数 (s⁻¹)<input type="number" v-model.number="options.frequency" min="1" max="1e17"></label>
@@ -426,8 +478,6 @@ const files=computed(()=>{
     <p v-if="saved&&!kinetic" class="minor">収束済み {{saved}} 件 · 同じ構造・DFT 条件の結果を再利用します。{{seconds>0?'直近 '+seconds.toFixed(1)+' 秒 / SCF':''}}
      <button v-if="!running" class="action" @click="clearSaved">再利用データを消去</button></p>
     <button v-if="moving&&!kinetic&&options.preRelax&&!running" class="action" :disabled="!!(path.error||budget.error)" @click="start(true)">両端だけ緩和</button>
-    <button v-if="!running" class="action run" :disabled="!!(path.error||budget.error)" @click="start()">計算開始</button>
-    <button v-else class="action" @click="stop()">計算中止</button>
     <p v-if="error||path.error||budget.error" class="problem" role="alert">{{error||path.error||budget.error}}</p>
    </section>
    <section class="answers">
@@ -484,6 +534,14 @@ const files=computed(()=>{
        </table>
       </div>
      </template>
+     <div v-if="!kinetic&&profiles.length" class="comparison">
+      <h3>収束した経路の比較</h3>
+      <p v-if="different" class="problem">格子・端点または DFT 条件が異なります。障壁の差には計算手法以外の影響も含まれます。</p>
+      <div class="row key"><span v-for="r in profiles" :key="r.method"><i :style="{background:r.color}"/>{{r.label}} · {{r.steps.length}} 点 · {{({common:'共通格子',initial:'初状態固定',final:'終状態固定',linear:'格子補間'})[r.mode]}}</span></div>
+      <PathPlot v-if="profiles.length>1" ref="comparisonPlot" :series="comparison" xlabel="(i − 1) / (N − 1)" :ylabel="metric==='energy'?'ΔE (eV/cell)':'ΔF (eV/cell)'"/>
+      <p class="minor">同じ入力構造で各手法の最新の収束結果を保持します。横軸は点番号を 0～1 に規格化し、縦軸は各始点を基準とします。</p>
+      <button class="action" @click="profiles=[]">比較を解除</button>
+     </div>
      <div v-if="complete&&!kinetic&&(!running||comparing)&&!path.variable">
       <h3>初状態・最高点・終状態の電子状態</h3>
       <label>部分状態密度を調べる原子<select v-model="site" :disabled="running" @change="electronic=[]">

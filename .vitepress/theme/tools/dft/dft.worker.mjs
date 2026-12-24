@@ -7,6 +7,12 @@ self.onmessage=async ({data})=>{
     const response=await fetch(wasmURL)
     if(!response.ok)throw Error('wasm')
     const wasm=await WebAssembly.compile(await response.arrayBuffer())
+    if(data.energyOnly){
+      // No density or spectral postprocessing is needed for a single energy.
+      const result=calculate(wasm,data.p,d=>self.postMessage(d),null,-Infinity)
+      self.postMessage({stage:'result',result})
+      return
+    }
     if(data.fixed){
       const result=calculate(wasm,data.p,d=>self.postMessage(d),data.fixed)
       self.postMessage({stage:'plane',result})

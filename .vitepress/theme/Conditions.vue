@@ -23,13 +23,24 @@ function kind(el){return el.type==='select-one'?'s':el.type==='checkbox'?'c':el.
 function value(el){return kind(el)==='s'?el.selectedIndex:kind(el)==='n'?el.value:Number(el.checked)}
 // Reject incompatible positional links before applying any values.
 const settingsVersion=()=>Number(document.querySelector('.physics-tool [data-conditions]')?.dataset.settingsVersion||1)
-function state(){
- const cells=fields().map(el=>[kind(el),value(el)])
- if(!cells.length||cells.length>120||cells.some(([type,v])=>type==='n'&&!numeric(v)))throw Error()
+function adapter(){
+ const root=document.querySelector('.physics-tool[data-share]')
+ if(!root?.dataset.share)return null
+ const detail={}
+ root.dispatchEvent(new CustomEvent('tool-settings',{detail}))
+ if(!detail.request)throw Error()
+ return {schema:root.dataset.share,request:detail.request}
+}
+async function state(){
+ if(document.querySelector('[data-private-input]'))throw Error('private')
+ const tool=adapter()
+ const cells=tool?await tool.request():fields().map(el=>[kind(el),value(el)])
+ if(!tool&&(!cells.length||cells.length>120||cells.some(([type,v])=>type==='n'&&!numeric(v))))throw Error()
  const url=new URL(location.href)
- url.hash='settings='+encodeURIComponent(JSON.stringify([settingsVersion(),cells]))
+ url.searchParams.delete('from')
+ url.hash='settings='+encodeURIComponent(JSON.stringify([tool?.schema||settingsVersion(),cells]))
  if(url.href.length>7800)throw Error()
- return url.href
+ return {url:url.href,details:tool?JSON.stringify(cells,null,2):''}
 }
 function numeric(s){return typeof s==='string'&&s.length<=32&&(!s||/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(s)&&Number.isFinite(Number(s)))}
 async function restore(){
@@ -37,6 +48,13 @@ async function restore(){
  try{
   if(location.hash.length>7900)throw Error()
   const [schema,cells]=JSON.parse(decodeURIComponent(location.hash.slice(10)))
+  const tool=adapter()
+  if(tool){
+   if(schema!==tool.schema||!cells||typeof cells!=='object')throw Error()
+   await tool.request(cells)
+   note.value=t('共有された計算条件を復元しました。','Calculation settings restored.')
+   return
+  }
   if(schema!==settingsVersion()||!Array.isArray(cells)||!cells.length||cells.length>120)throw Error()
   // The original solidification form had no mode, optional advanced
   // inputs and a playback slider. Keep previously shared links usable.
@@ -73,8 +91,13 @@ async function restore(){
 }
 async function copy(link){
  try{
-  let url
-  try{url=state()}catch{if(link){note.value=t('共有できる入力欄がないか、入力値が範囲外です。','No supported inputs or invalid values.');return}}
+  let url,details
+  try{({url,details}=await state())}catch(e){
+   if(e.message==='private'){
+    note.value=t('ファイル・手入力・お気に入りの構造はURLに含められません。構造ファイルと条件を別途保存してください。','Custom structures cannot be shared by URL. Save the structure and settings separately.')
+    return
+   }
+   if(link||document.querySelector('[data-share]')){note.value=t('共有できる入力欄がないか、入力値が範囲外です。','No supported inputs or invalid values.');return}}
   const id=location.pathname.split('/').filter(Boolean).at(-1)
   const model=document.querySelector('.physics-tool [data-model]')
   const source=__TOOLS_EQUATIONS__[id]||[]
@@ -82,7 +105,7 @@ async function copy(link){
   const math=model?[...model.querySelectorAll('[data-tex]')].map(el=>el.dataset.tex):
    ['md','fdtd','electromagnetics','monte-carlo','plasma'].includes(id)?source.filter((_,i)=>displays[i]?.getClientRects().length):source
   const formula=equations[id]||math.join('\n')||t('下記ページの計算方法を参照','See the method on the linked page')
-  const lines=fields().map((el,i)=>{
+  const lines=details?[details]:fields().map((el,i)=>{
    const label=el.getAttribute('aria-label')||el.labels?.[0]?.childNodes?.[0]?.textContent.trim()||el.id||'#'+(i+1)
    return label.slice(0,55)+' = '+(el.selectedOptions?.[0]?.textContent||value(el))
   })

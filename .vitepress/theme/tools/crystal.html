@@ -36,6 +36,7 @@
 <button class="primary" id="apply">構造を表示</button>
 </div>
 <p id="issue" role="alert" hidden></p>
+<button id="resumeCell" hidden>直前の構造に戻す</button>
 <div class="examples" id="examples" hidden>
 <div class="heading">
 <label for="favorites">★ お気に入り（<span id="favoriteCount">0</span> 件）</label>
@@ -72,8 +73,9 @@
 <p id="libraryError" class="warning" role="alert" hidden></p>
 </div>
 <button id="clear" class="text">構造の入力を取り消す</button>
+<details id="defectPanel"><summary>格子欠陥（原子空孔）</summary>
 <fieldset id="defects">
-<legend>格子欠陥（原子空孔）</legend>
+<legend>空孔の配置と欠損率</legend>
 <label>欠陥の扱い<select id="vacancyMode">
 <option value="random">ランダム配置</option>
 <option value="ordered">規則配置（層を選択）</option>
@@ -100,7 +102,7 @@
 <label class="automatic"><input id="markers" type="checkbox" checked> 空孔を破線の円で表示</label>
 </div>
 <button id="restore" class="text" hidden>欠損を解除</button>
-</fieldset>
+</fieldset></details>
 </section>
 <section class="panel viewer">
 <div class="heading"><h2 id="title">結晶構造</h2><span id="stats" aria-live="polite"></span></div>
@@ -135,7 +137,10 @@
 <label>結合距離（Å）<input type="number" min="0.1" step="0.1" id="cutoff" placeholder="自動"></label>
 </div>
 <p class="hint">ドラッグで回転、ホイール・ピンチで拡大縮小。方位は整数3個を空白で区切って指定します。</p>
-<div class="toolbar">
+</section>
+<section class="panel output">
+<div class="heading"><h2>保存・他のツールで解析</h2><button id="allFiles" class="primary">一括保存（ZIP）</button></div>
+<div class="toolbar" id="exports">
 <select id="outputFormat" aria-label="構造ファイルの出力形式">
 <option value="cif">CIF（P1・分率座標）</option>
 <option value="Direct">POSCAR（Direct）</option>

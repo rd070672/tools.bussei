@@ -178,3 +178,11 @@ input[type=range] {width:96px}
 }
 
 .speciesField{display:grid;gap:3px;min-width:0}.speciesField button{font-size:13px;padding:3px;color:var(--accent)}
+.output,#defectPanel,#resumeCell {grid-column:1/-1}
+.output {font-size:14px}
+.output .heading {flex-wrap:wrap}
+#defectPanel {margin-top:12px}
+#defectPanel summary {font-weight:600;cursor:pointer;color:var(--blue);padding:6px 0}
+#defectPanel[open] {padding-bottom:8px}
+#outputFormat {max-width:100%}
+#allFiles:disabled {opacity:.5;cursor:default}

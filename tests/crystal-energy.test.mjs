@@ -1,13 +1,40 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {readFileSync} from 'node:fs'
-import {energyResult,energyColumns,energyFields,hullDistance,phaseKey} from '../.vitepress/theme/tools/crystal-ai/energy.mjs'
+import {singlePointSettings,energyResult,energyColumns,energyFields,hullDistance,phaseKey} from '../.vitepress/theme/tools/crystal-ai/energy.mjs'
+import {cellCards} from '../.vitepress/theme/tools/crystal-ai/cellFacts.mjs'
 import {build} from '../.vitepress/theme/tools/crystal-ai/analysis.mjs'
 import {prepareStructure} from '../.vitepress/theme/tools/dft/import.mjs'
 import {problem} from '../.vitepress/theme/tools/dft/analysis.mjs'
 const model=(...symbols)=>({atoms:symbols.map(s=>({s}))})
 const cell=model('Ge','Te','Te','Ge')
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,[a,b].join(', '))
+
+test('Crystal cards merge only when all displayed lattice parameters, volume and count agree',()=>{
+  const base=[[3,0,0],[0,4,0],[0,0,5]],raw={base,atoms:[{}]}
+  const standard={number:1,base,count:1}
+  assert.equal(cellCards(raw,null).length,1)
+  assert.equal(cellCards(raw,{...standard,base:[[3.000001,0,0],base[1],base[2]]}).length,1)
+  assert.equal(cellCards(raw,{...standard,count:2}).length,2)
+  assert.equal(cellCards(raw,{...standard,base:[base[1],base[0],base[2]]}).length,2)
+  assert.equal(cellCards(raw,{...standard,base:[[3,0,0],[1,4,0],base[2]]}).length,2)
+})
+
+test('Single point mesh, spin and seed reach the DFT settings and exported energy fields',()=>{
+  const base=prepareStructure(build({params:[3,3,3,90,90,90],sites:[['Fe',0,0,0]]}))
+  assert.deepEqual(singlePointSettings(base,0,'auto',0),base)
+  for(const spin of ['on','off']){
+    const p=singlePointSettings(base,3,spin,1.5)
+    assert.equal(problem(p),'')
+    assert.equal(p.mesh,3)
+    assert.equal(p.spin,spin==='on')
+    assert.equal(p.moment,spin==='on'?1.5:0)
+    const fields=energyFields(energyResult({p,step:{energy:-100,it:4},converged:true},1))
+    assert.deepEqual(fields.slice(4),[3,p.spin,p.smear,p.moment])
+  }
+  assert.throws(()=>singlePointSettings(base,9,'on',1))
+  assert.equal(problem(singlePointSettings(base,1,'on',999)),'moment')
+})
 
 test('GeTe: normalize the converged internal energy from the primitive cell to the generated cell',()=>{
   const sites=[]

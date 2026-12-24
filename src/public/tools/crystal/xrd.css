@@ -1,7 +1,11 @@
 #powder {margin:14px 0 22px;padding:16px 0 20px;border-block:1px solid var(--line)}
-.xControls {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
-#powder label {display:block;font-weight:600;font-size:13px}
-#powder input,#powder select {display:block;width:100%;margin-top:4px;font-weight:400;font-size:15px}
+.xControls {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+:is(#xSettings,#powder) label {display:block;font-weight:600;font-size:13px}
+#xSettings input,:is(#xSettings,#powder) select {display:block;width:100%;margin-top:4px;font-weight:400;font-size:15px}
 #xChart {display:block;width:100%;height:268px;cursor:crosshair;margin:10px 0}
 #xResult {margin:10px 0;font-weight:600;color:var(--blue);font-variant-numeric:tabular-nums}
-@media(max-width:480px){.xControls{grid-template-columns:repeat(2,minmax(0,1fr))}#powder input{font-size:16px}}
+@media(max-width:480px){.xControls{grid-template-columns:repeat(2,minmax(0,1fr))}#xSettings input{font-size:16px}}
+#xSettings {grid-column:1/-1;margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+#xSettings .heading {flex-wrap:wrap}
+#xFiles {margin:10px 0}
+#xFiles[hidden] {display:none}

@@ -1,4 +1,4 @@
-import { observeCell } from './app.mjs'
+import { observeCell,registerPowder } from './app.mjs'
 import { powder } from './powder.mjs'
 
 const $=id=>document.getElementById(id)
@@ -67,11 +67,13 @@ function calculate(){
     pattern=powder(current,{wave:value('xWave'),width:value('xWidth'),low:value('xLo'),high:value('xHi')})
     $('xPeak').replaceChildren(...pattern.lines.map((p,i)=>new Option(p.angle.toFixed(4)+'°　('+p.hkl.join(' ')+')',String(i))))
     $('xError').hidden=true
-    $('xPattern').hidden=false
+    $('xFiles').hidden=$('xPattern').hidden=false
+    $('toRIETVELD').disabled=$('allFiles').disabled=false
     choose(pattern.lines.reduce((a,b)=>a.intensity>b.intensity?a:b))
   } catch(e) {
     pattern=null
-    $('xPattern').hidden=true
+    $('xFiles').hidden=$('xPattern').hidden=true
+  $('toRIETVELD').disabled=$('allFiles').disabled=true
     $('xError').textContent=e.message
     $('xError').hidden=false
   }
@@ -79,7 +81,8 @@ function calculate(){
 function schedule(){
   clearTimeout(timer)
   pattern=null
-  $('xPattern').hidden=true
+  $('xFiles').hidden=$('xPattern').hidden=true
+  $('toRIETVELD').disabled=$('allFiles').disabled=true
   $('xError').hidden=true
   timer=setTimeout(calculate,120)
 }
@@ -95,12 +98,12 @@ $('xLine').onchange=()=>{
   else $('xWave').focus()
   schedule()
 }
-for(const el of $('powder').querySelectorAll('input'))el.oninput=()=>{
+for(const el of $('xSettings').querySelectorAll('input'))el.oninput=()=>{
   if(el.id==='xWave')$('xLine').value=''
   schedule()
 }
 function reset(){
-  for(const el of $('powder').querySelectorAll('input'))el.value=el.defaultValue
+  for(const el of $('xSettings').querySelectorAll('input'))el.value=el.defaultValue
   $('xLine').selectedIndex=0
   schedule()
 }
@@ -115,12 +118,25 @@ function download(name,blob) {
   setTimeout(()=>URL.revokeObjectURL(link.href),1000)
 }
 $('xPNG').onclick=()=>canvas.toBlob(b=>download('pattern.png',b))
-$('xCSV').onclick=()=>{
+function curveCSV(){
   const {curve,low,step}=pattern
-  download('pattern.csv',new Blob(['twoTheta_deg,relative_intensity\n',Array.from(curve,(v,i)=>(low+i*step).toFixed(7)+','+v).join('\n')],{type:'text/csv'}))
+  return 'twoTheta_deg,relative_intensity\n'+Array.from(curve,(v,i)=>(low+i*step).toFixed(7)+','+v).join('\n')
 }
-$('xList').onclick=()=>download('peaks.csv',new Blob(['twoTheta_deg,h,k,l,d_A,count,relative_area\n',
-  pattern.lines.map(p=>[p.angle,...p.hkl,p.d,p.count,p.intensity].join(',')).join('\n')],{type:'text/csv'}))
+const peaksCSV=()=>'twoTheta_deg,h,k,l,d_A,count,relative_area\n'+
+  pattern.lines.map(p=>[p.angle,...p.hkl,p.d,p.count,p.intensity].join(',')).join('\n')
+$('xCSV').onclick=()=>download('pattern.csv',new Blob([curveCSV()],{type:'text/csv'}))
+$('xList').onclick=()=>download('peaks.csv',new Blob([peaksCSV()],{type:'text/csv'}))
+$('defectPanel').before($('xSettings'))
+registerPowder({
+  files:()=>({chart:canvas,curve:curveCSV(),peaks:peaksCSV()}),
+  restore(s){
+    for(const id of ['xLine','xWave','xWidth','xLo','xHi'])$(id).value=s[id]
+    clearTimeout(timer)
+    calculate()
+    if(!pattern?.lines[s.peak])throw Error('peak')
+    choose(pattern.lines[s.peak])
+  }
+})
 observeCell((original,model)=>{
   current=model
   schedule()

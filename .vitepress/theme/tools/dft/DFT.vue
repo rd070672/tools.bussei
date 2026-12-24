@@ -722,7 +722,9 @@ label input,label select{margin:5px 0 1px}
 .inline label{min-width:110px}
 .reader{margin:12px 0;min-width:0;overflow-wrap:anywhere}
 .reader summary{cursor:pointer;color:var(--accent);font-weight:600}
-.reader label{display:flex;align-items:center;gap:6px;margin:8px 0}
+.reader>label{display:flex;align-items:center;gap:6px;margin:8px 0}
+.reader .fields{margin-top:12px}
+.fields label{min-width:0}
 .reader input[type=checkbox]{width:auto}
 .reader input[type=file]{max-width:100%;padding:6px}
 .bounds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5%;font-variant-numeric:tabular-nums}

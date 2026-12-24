@@ -10,3 +10,17 @@ export function crystalFields(model,result,tolerance){
     n?systems[systemOf(n)]:'',result?.sites?.map(siteLabel).join(' | '),tolerance,result?.precision,
     ...(n?[...parameters(result.base),volume(result.base),result.count]:Array(8).fill(''))]
 }
+
+// Compare only what the cards display. The standard setting can still have
+// a different origin or atom order, so keep its Wyckoff data and CSV intact.
+export function cellCards(model,result){
+  const card=(base,count)=>({
+    count,volume:volume(base).toFixed(2),
+    params:parameters(base).map((x,i)=>x.toFixed(i<3?3:2))
+  })
+  const first=card(model.base,model.atoms.length)
+  if(!result?.number)return [first]
+  const std=card(result.base,result.count)
+  return first.count===std.count&&first.volume===std.volume&&first.params.every((v,i)=>v===std.params[i])
+    ?[first]:[first,std]
+}

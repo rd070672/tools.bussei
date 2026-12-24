@@ -39,7 +39,7 @@ const frame=computed(()=>frames.value[pos.value])
 const metrics=computed(()=>Object.keys(frame.value?.stats||{}))
 const main=computed(()=>['temperature',...(p.value.mode==='film'?['substrate']:[]),bulk.value?'pressure':'potential','msd',metric.value].filter((s,i,a)=>a.indexOf(s)===i))
 const data=computed(()=>frames.value.map(row=>[row.time,row.stats[metric.value]]))
-const compare=computed(()=>reference.value?.dim===p.value.dim&&reference.value.rows[0].stats[metric.value]!=null?reference.value.rows.map(row=>[row.time,row.stats[metric.value]]):null)
+const compare=computed(()=>reference.value?.mode===p.value.mode&&reference.value.dim===p.value.dim&&reference.value.rows[0].stats[metric.value]!=null?reference.value.rows.map(row=>[row.time,row.stats[metric.value]]):null)
 const overlay=computed(()=>compare.value||(metric.value===(p.value.mode==='film'?'substrate':'temperature')&&frame.value.stats.target!=null?frames.value.map(row=>[row.time,row.stats.target]):null))
 const rdf=computed(()=>radial(frame.value,meta.value,p.value))
 const speeds=computed(()=>speedDistribution(frame.value,p.value,meta.value))
@@ -88,7 +88,7 @@ watch(draft,()=>preview(),{deep:true,immediate:true})
 function change(key){
  if(key===active.value)return
  stop();cancelFile();incoming.value='';active.value=key
- if(draft.value.mode!==key){draft.value=defaults(key);reference.value=null}
+ if(draft.value.mode!==key)draft.value=defaults(key)
  if(typeof window!=='undefined'&&urlMode()!==key){
   const url=new URL(location.href)
   url.searchParams.set('mode',key)
@@ -104,7 +104,6 @@ async function importCell(text,parameters,name){
   markRaw(data.motion.viewerCell)
   incoming.value=''
   draft.value=data.motion
-  reference.value=null
  }else{
   if(name)data.source=name+' · '+data.source
   await openTrajectory(data)
@@ -173,7 +172,7 @@ function replay(){
  timer=setInterval(()=>{if(++pos.value>=frames.value.length-1)stop()},90)
 }
 function retain(){
- reference.value={dim:p.value.dim,label:p.value.material+' / '+p.value.potential+' / '+p.value.ensemble+' / '+(p.value.ensemble==='NVE'?p.value.initial:p.value.target)+' K',
+ reference.value={mode:p.value.mode,dim:p.value.dim,label:p.value.material+' / '+p.value.potential+' / '+p.value.ensemble+' / '+(p.value.ensemble==='NVE'?p.value.initial:p.value.target)+' K',
   rows:frames.value.map(({time,stats})=>({time,stats}))}
 }
 async function inspect(extract=false){
@@ -235,16 +234,16 @@ const files=computed(()=>{
      <option v-for="(item,k) in modes" :value="k" :key="k">{{item[0]}}</option>
     </select>
      <div class="modes">
-      <button v-for="k in keys" :key="k" :aria-pressed="active===k" :disabled="loading" @click="change(k)">{{modes[k][0]}}</button>
+      <button v-for="k in keys" :key="k" :aria-pressed="active===k" :disabled="loading||incoming==='loading'" @click="change(k)">{{modes[k][0]}}</button>
      </div>
      <div class="run-panel" data-playback>
-      <strong>{{draft.material}} · {{incoming?'構造を確認':dirty?'条件変更済み・再計算待ち':state}}</strong>
+      <strong>{{incoming==='loading'?'構造を読込中':incoming||readError?'構造を確認':draft.material+' · '+(dirty?'条件変更済み・再計算待ち':state)}}</strong>
       <button class="action" v-if="busy" @click="stop">停止</button>
       <button class="action run" v-else :disabled="!frame||loading||!!readError||!!incoming" @click="run">計算開始</button>
       <button class="action" v-if="saved&&!incoming" @click="saved.scrollIntoView({block:'start'})">保存へ</button>
      </div>
      <div class="workbench">
-      <section class="editor">
+      <fieldset class="editor" :disabled="incoming==='loading'">
        <div class="bar"><h2>{{modes[draft.mode][0]}}</h2><button class="link" @click="reset">初期値に戻す</button></div>
        <p class="intro">{{hints[draft.mode]}}</p>
        <details v-if="active==='motion'" class="structure-reader" :open="!!readError">
@@ -262,7 +261,7 @@ const files=computed(()=>{
          </select>
         </label>
         <label>原子間ポテンシャル<select name="potential" v-model="draft.potential"><option v-for="k in choices(draft.material)" :value="k" :key="k">{{potentials[k]}}</option></select></label>
-        <label>アンサンブル・熱浴<select name="ensemble" v-model="draft.ensemble"><option v-for="k in ensembles(draft.mode)" :key="k" :value="k">{{!bulk&&k==='NVE'?'熱浴なし':!bulk&&k==='NVT'?'Langevin 熱浴':targetNames[k]}}</option></select></label>
+        <label>アンサンブル・熱浴<select name="ensemble" v-model="draft.ensemble"><option v-for="k in ensembles(draft.mode)" :key="k" :value="k">{{!isBulk(draft.mode)&&k==='NVE'?'熱浴なし':!isBulk(draft.mode)&&k==='NVT'?'Langevin 熱浴':targetNames[k]}}</option></select></label>
        </div>
        <template v-for="(group,i) in [fields.slice(0,fields.indexOf('seed')),fields.slice(fields.indexOf('seed'))]" :key="i">
         <component :is="i?'details':'div'">
@@ -288,7 +287,7 @@ const files=computed(()=>{
        <p class="hint" v-if="draft.potential==='sc'">a = {{materials[draft.material].a}} Å · ε = {{materials[draft.material].e}} eV · n = 9 · m = 6</p>
        <p class="hint" v-if="!dirty&&meta">m<sub>A</sub> = {{materials[draft.material].mass}} u · r<sub>cut,max</sub> = {{fmt(meta.cutoff)}} Å</p>
        <p class="hint">材料系を変えると推奨条件に戻ります。再計算すると前の結果が置き換わります。</p>
-      </section>
+      </fieldset>
       <section class="answers" data-playback>
        <div class="bar">
         <h2>原子配置</h2>
@@ -368,6 +367,7 @@ const files=computed(()=>{
 .structure-reader summary{color:var(--accent);cursor:pointer;font-weight:600}
 .structure-reader input[type=file]{max-width:100%;padding:6px}
 .hidden{display:none}
+fieldset.editor{margin:0;border:0;min-width:0}
 .tabs,.modes,.buttons,.timing{display:flex;align-items:stretch;flex-wrap:wrap;gap:7px;margin:10px 0}
 .tabs{border-bottom:1px solid var(--line);margin-bottom:16px}
 .tabs button{padding:10px 16px;border-bottom:3px solid transparent;font-weight:600;font-size:15px;color:var(--muted)}
@@ -400,5 +400,6 @@ label select,label input{margin-top:4px;min-width:0;max-width:100%}.fields label
  .modes button{padding:10px 4px;font-size:13px;overflow-wrap:anywhere}
  .workbench,.graphs{grid-template-columns:1fr}.graphs section,.save,.editor,.answers{padding:15px 12px}
  .fields{gap:6px 8px}.fields label,.meta,.timing{font-size:13px}.fields select{font-size:14px}
+ .fields label:has(input:is([name=epsilon],[name=sigma])){grid-column:1/-1}
 }
 </style>

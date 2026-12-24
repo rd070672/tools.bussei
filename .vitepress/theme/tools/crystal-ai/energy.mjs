@@ -16,17 +16,24 @@ export function phaseKey(model){
   return symbols.filter(s=>c.has(s)).map(s=>s+(c.get(s)/d)).join('')
 }
 
+export function singlePointSettings(base,mesh,spin,moment){
+  if(!Number.isInteger(mesh)||mesh<0||mesh>8||!['auto','on','off'].includes(spin))throw Error('settings')
+  const polarized=spin==='auto'?base.spin:spin==='on'
+  return {...base,mesh:mesh||base.mesh,spin:polarized,
+    moment:polarized?(spin==='auto'?base.moment:moment):0}
+}
+
 export function energyResult(result,count){
   const {step,converged,p}=result
   const n=p.structure.sites.length
   if(!converged||!Number.isFinite(step.energy)||!n||count%n!==0)return null
   const atom=step.energy/n
-  return {atom,total:atom*count,n,cut:p.cut,mesh:p.mesh,spin:p.spin,smear:p.smear,iterations:step.it}
+  return {atom,total:atom*count,n,cut:p.cut,mesh:p.mesh,spin:p.spin,initialMoment:p.moment,smear:p.smear,iterations:step.it}
 }
 
-export const energyColumns='dft_total_eV_cell,dft_eV_atom,dft_scf_atoms,dft_cut_Ry,dft_k_mesh,dft_spin,dft_smearing_eV'
+export const energyColumns='dft_total_eV_cell,dft_eV_atom,dft_scf_atoms,dft_cut_Ry,dft_k_mesh,dft_spin,dft_smearing_eV,dft_initial_moment_muB'
 export function energyFields(r){
-  return [r?.total,r?.atom,r?.n,r?.cut,r?.mesh,r?.spin,r?.smear]
+  return [r?.total,r?.atom,r?.n,r?.cut,r?.mesh,r?.spin,r?.smear,r?.initialMoment]
 }
 
 // Minimize the atomic-fraction weighted energy at the target composition.

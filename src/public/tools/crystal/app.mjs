@@ -1,3 +1,4 @@
+import { zipSync, strToU8 } from 'fflate'
 import { groups, standard, systems, systemOf, groupName, element, numeric, parameters,
   basis, cell, primitive, supercell, det, indicesOf, viewDirection } from './cell.mjs'
 import { suggest } from './positions.mjs'
@@ -154,7 +155,7 @@ function source(mode){
   $('upload').hidden=mode!=='file'
   $('manual').hidden=mode!=='manual'
   $('examples').hidden=mode!=='examples'
-  showError('issue')
+  if(!rejected)showError('issue')
 }
 let favorites=[],aiExamples=[],savedIndex=-1
 function updateFavoriteButton(){
@@ -204,6 +205,7 @@ $('aiExamples').onchange=()=>{
   if(i!=='')load(aiExamples[i])
   $('aiExamples').value=i
 }
+let selectedExample=null,rejected=false
 function sample(i){
   const [,n,params,sites,description,record]=samples[i]
   $('system').value=systemOf(n)
@@ -217,12 +219,27 @@ function sample(i){
   arrange(sites,names,description??'選択した構造例の座標です。')
   load(sampleCell(i))
   setSampleLabel(i)
+  selectedExample=i
 }
 
 let original,pristine,current,listener,version=0,cellPending=false
+function rejectInput(error){
+  rejected=true
+  $('resumeCell').hidden=false
+  showError('issue',error)
+  suspendCell(new Error('直前の構造を表示しています。入力を修正するか、直前の構造に戻してください。'))
+}
+$('resumeCell').onclick=()=>{
+  version++
+  rejected=false
+  pendingXYZ=null
+  $('xyzCell').hidden=$('resumeCell').hidden=true
+  showError('issue')
+  setCell($('cells').querySelector('[aria-pressed=true]').dataset.kind)
+}
 function suspendCell(error){
   cellPending=true
-  for(const id of ['png','saveStructure','saveFavorite','toDFT','toTEM','toXRD','toRIETVELD','toMD','shuffle'])$(id).disabled=true
+  for(const id of ['allFiles','png','saveStructure','saveFavorite','toDFT','toTEM','toXRD','toRIETVELD','toMD','shuffle'])$(id).disabled=true
   listener?.(null)
   showError('cellError',error)
 }
@@ -279,7 +296,7 @@ function updateVacancies(reshuffle=false){
   if(!active)$('seed').value=1
   const outputs=$('rates').querySelectorAll('output')
   $('favoriteStatus').hidden=true
-  const save=['png','saveStructure','saveFavorite','toDFT','toTEM','toXRD','toRIETVELD','toMD']
+  const save=['allFiles','png','saveStructure','saveFavorite','toDFT','toTEM','toXRD','toRIETVELD','toMD']
   let result
   try{
     let seed=$('seed').valueAsNumber
@@ -341,6 +358,9 @@ $('restore').onclick=()=>{
 }
 
 function load(model){
+  selectedExample=null
+  rejected=false
+  $('resumeCell').hidden=true
   version++
   pendingXYZ=null
   $('xyzCell').hidden=true
@@ -358,6 +378,7 @@ function load(model){
   viewer.reset()
 }
 function setCell(which,reset=false){
+  if(rejected)return
   try{
     const next=which==='primitive'?primitive(original):which==='super'?
       supercell(original,['nx','ny','nz'].map(id=>$(id).valueAsNumber)):original
@@ -406,6 +427,7 @@ $('xyzApply').onclick=()=>openFile(pendingXYZ,$('xyzLengths').value)
 async function openFile(file,parameters){
   if(!file)return
   const id=++version
+  suspendCell(new Error('構造を読み込んでいます。'))
   if(parameters===undefined){
     pendingXYZ=null
     $('xyzCell').hidden=true
@@ -422,7 +444,7 @@ async function openFile(file,parameters){
       pendingXYZ=file
       $('xyzCell').hidden=false
     }
-    if(id===version)showError('issue',new Error('読み込みを中止しました。'+e.message+' 表示は変更していません。'))
+    if(id===version)rejectInput(new Error('読み込みを中止しました。'+e.message))
   }
 }
 function look(indices,normal=false){
@@ -516,7 +538,7 @@ $('apply').onclick=()=>{
     const model=readManual()
     if(original?.credit)model.credit=original.credit
     load(model)
-  }catch(e){showError('issue',new Error(e.message+' 表示・保存対象は直前の構造です。'))}
+  }catch(e){rejectInput(e)}
 }
 $('reset').onclick=$('clear').onclick=()=>{
   source('file')
@@ -553,9 +575,10 @@ $('png').onclick=()=>{
   const link=document.createElement('a')
   link.href=$('view').toDataURL('image/png');link.download='crystal.png';link.click()
 }
+if($('images')){$('toTEM').hidden=true;$('allFiles').hidden=true}
 if($('xPattern')){
   $('toXRD').hidden=true
-  $('xPattern').append($('toRIETVELD'))
+  $('exports').after($('xFiles'))
   $('toRIETVELD').textContent='実測データと比較・リートベルト解析へ →'
 }
 for(const target of ['tem','xrd','dft','md','rietveld']){
@@ -587,6 +610,17 @@ $('saveStructure').onclick=()=>{
 sample(0)
 window.addEventListener('message',event=>{
   if(event.source!==parent)return
+  if(event.data?.command==='settings'&&event.ports[0]){
+    const port=event.ports[0]
+    try{
+      if(event.data.input)restoreInputs(event.data.input)
+      const value=inputs()
+      if(value.sample==null)throw Error('private')
+      port.postMessage({value})
+    }catch(e){port.postMessage({error:e.message||'invalid'})}
+    port.close()
+    return
+  }
   if(Number.isInteger(event.data?.slot)&&event.data.symbol){
     const input=$('species').querySelectorAll('input')[event.data.slot]
     if(input){input.value=event.data.symbol;input.dispatchEvent(new Event('input',{bubbles:true}))}
@@ -601,7 +635,7 @@ window.addEventListener('message',event=>{
   if(event.data?.transferError)showError('saveError',new Error('新しいタブを開けません。ポップアップの許可を確認してください。'))
   if(typeof event.data?.structure==='string'){
     try{load(parse(event.data.structure))}
-    catch(e){showError('issue',new Error('構造を読み込めません。'+e.message))}
+    catch(e){rejectInput(new Error('構造を読み込めません。'+e.message))}
     return
   }
   if(typeof event.data?.jid!=='string')return
@@ -609,6 +643,75 @@ window.addEventListener('message',event=>{
   if(index<0)showError('issue',new Error('指定の JARVIS ID は未収録です。'))
   else sample(index)
 },{capture:false})
+
+const repeats=['nx','ny','nz'],flags=['edges','labels','boundary','bonds','markers','bySite']
+const xFields=['xWave','xWidth','xLo','xHi']
+function inputs(){
+  if($('saveStructure').disabled||$('xPattern')?.hidden)throw Error('invalid')
+  return {
+    sample:selectedExample,example:selectedExample==null?null:sampleLabel(selectedExample),
+    kind:$('cells').querySelector('[aria-pressed=true]').dataset.kind,
+    repeats:repeats.map(id=>+$(id).value),vacancyMode:$('vacancyMode').value,axis:$('planeAxis').value,
+    seed:+$('seed').value,rates:[...$('rates').querySelectorAll('input')].map(el=>el.valueAsNumber),
+    ...Object.fromEntries(flags.map(id=>[id,$(id).checked])),
+    size:+$('size').value,cutoff:$('cutoff').value,
+    ...($('xPattern')?{xLine:$('xLine').value,...Object.fromEntries(xFields.map(id=>[id,$(id).valueAsNumber])),peak:+$('xPeak').value}:{})
+  }
+}
+function restoreInputs(s){
+  if(!Number.isInteger(s.sample)||!samples[s.sample]||sampleLabel(s.sample)!==s.example||
+    !['unit','primitive','super'].includes(s.kind)||!['random','ordered','average'].includes(s.vacancyMode)||
+    !['0','1','2'].includes(s.axis)||!Number.isInteger(s.seed)||s.seed<1||s.seed>999999||
+    !Array.isArray(s.repeats)||s.repeats.length!==3||s.repeats.some(n=>!Number.isInteger(n)||n<1||n>20)||
+    !Array.isArray(s.rates)||s.rates.some(n=>!Number.isFinite(n)||n<0||n>100)||
+    flags.some(id=>typeof s[id]!=='boolean')||!Number.isInteger(s.size)||s.size<40||s.size>185||
+    typeof s.cutoff!=='string'||s.cutoff!==''&&!(Number.isFinite(+s.cutoff)&&+s.cutoff>=.1))throw Error('invalid')
+  if($('xPattern')&&(![...$('xLine').options].some(o=>o.value===s.xLine)||s.xLine&&+s.xLine!==s.xWave||
+     xFields.some(id=>!Number.isFinite(s[id]))||!Number.isInteger(s.peak)))throw Error('xrd')
+  source('examples')
+  sample(s.sample)
+  repeats.forEach((id,i)=>$(id).value=s.repeats[i])
+  setCell(s.kind)
+  if(cellPending||s.bySite&&$('siteOption').hidden)throw Error('cell')
+  for(const id of flags)$(id).checked=s[id]
+  $('size').value=s.size
+  $('cutoff').value=s.cutoff
+  $('vacancyMode').value=s.vacancyMode
+  $('planeAxis').value=s.axis
+  $('seed').value=s.seed
+  vacancyInputs()
+  const rows=[...$('rates').querySelectorAll('input')]
+  if(rows.length!==s.rates.length)throw Error('rates')
+  rows.forEach((el,i)=>el.value=s.rates[i])
+  $('defectPanel').open=s.rates.some(Boolean)
+  updateVacancies()
+  if(powderPanel)powderPanel.restore(s)
+}
+let powderPanel
+export function registerPowder(api){powderPanel=api}
+function pngBytes(canvas){
+  return Uint8Array.from(atob(canvas.toDataURL('image/png').split(',')[1]),c=>c.charCodeAt(0))
+}
+$('allFiles').onclick=()=>{
+  try{
+    viewer.draw()
+    const files={'crystal.cif':strToU8(exportCIF(current)),'crystal.png':pngBytes($('view')),
+      'settings.json':strToU8(JSON.stringify(inputs(),null,2))}
+    if(!current.atoms.some(a=>a.occ!=null))files.POSCAR=strToU8(exportPOSCAR(current,$('outputFormat').value==='Cartesian'?'Cartesian':'Direct'))
+    if(powderPanel){
+      const {chart,curve,peaks}=powderPanel.files()
+      files['xrd-pattern.png']=pngBytes(chart)
+      files['xrd-pattern.csv']=strToU8(curve)
+      files['xrd-peaks.csv']=strToU8(peaks)
+    }
+    const a=document.createElement('a')
+    a.download=powderPanel?'xrd.zip':'crystal.zip'
+    a.href=URL.createObjectURL(new Blob([zipSync(files,{level:1})],{type:'application/zip'}))
+    a.click()
+    setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+    showError('saveError')
+  }catch(e){showError('saveError',e)}
+}
 
 // The optional microscopy panel runs inside the same network-isolated document.
 export function observeCell(callback){
@@ -619,6 +722,7 @@ export function zoneView(uvw){
   viewer.orient(viewDirection(pristine.base,uvw,false),pristine.base[2])
 }
 export function microscopyExample(){
+  $('defectPanel').open=true
   sample(8)
   for(const id of ['nx','ny','nz'])$(id).value='3'
   setCell('super')

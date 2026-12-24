@@ -1,16 +1,12 @@
 <script setup>
 import {computed} from 'vue'
-import {parameters,systemOf,systems} from '../../../../src/public/tools/crystal/cell.mjs'
+import {systemOf,systems} from '../../../../src/public/tools/crystal/cell.mjs'
 import {spaceSymbol} from '../../../../src/public/tools/crystal/space-symbol.mjs'
-import {volume,siteLabel} from './cellFacts.mjs'
+import {cellCards,siteLabel} from './cellFacts.mjs'
 
 const props=defineProps({model:Object,result:Object})
 const tolerance=defineModel('tolerance')
-const cells=computed(()=>{
-  const list=[{base:props.model.base,count:props.model.atoms.length}]
-  if(props.result?.number)list.push(props.result)
-  return list.map(c=>({...c,params:parameters(c.base),volume:volume(c.base)}))
-})
+const cells=computed(()=>cellCards(props.model,props.result))
 </script>
 <template>
 <section class="crystal-info">
@@ -32,10 +28,10 @@ const cells=computed(()=>{
   <p v-else>空間群を推定できませんでした。許容距離を変えてください。</p>
   <div class="cells">
     <div v-for="(c,i) in cells" :key="i">
-      <div class="cell-head"><b>{{i?'標準慣用胞':'最終セル'}}</b><span>{{c.count}} <span>原子</span> · {{c.volume.toFixed(2)}} Å³</span></div>
+      <div class="cell-head"><b>{{i?'標準慣用胞':'最終セル'}}</b><span>{{c.count}} <span>原子</span> · {{c.volume}} Å³</span></div>
       <dl>
         <div v-for="(k,j) in ['a','b','c','α','β','γ']" :key="k">
-          <dt>{{k}}</dt><dd>{{c.params[j].toFixed(j<3?3:2)}}{{j<3?' Å':'°'}}</dd>
+          <dt>{{k}}</dt><dd>{{c.params[j]}}{{j<3?' Å':'°'}}</dd>
         </div>
       </dl>
     </div>
@@ -47,7 +43,7 @@ const cells=computed(()=>{
         <b>{{siteLabel(w)}}</b><span>サイト対称性</span> {{w.symmetry}}
       </div>
     </details>
-    <p>空間群は最終構造から推定しています。標準慣用胞への変換は表示用で、保存・転送する構造は変わりません。</p>
+    <p>最終セルは生成した構造です。標準慣用胞は推定した空間群に合わせて軸と原点を選んだセルです。<template v-if="cells.length===1">原子数・体積・格子定数が表示精度で一致するため、表をまとめています。</template>保存・転送には最終セルを使います。</p>
   </template>
 </section>
 </template>

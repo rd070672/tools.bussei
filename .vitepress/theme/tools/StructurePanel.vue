@@ -53,14 +53,30 @@ function changeFavorite({action,model,record}){
     panel.value.contentWindow.postMessage({libraryError:'お気に入りを更新できません。ブラウザの保存設定と空き容量を確認してください。'},'*')
   }
 }
+let whenReady
+const ready=new Promise(resolve=>{whenReady=resolve})
+async function share(input){
+  await ready
+  const {port1,port2}=new MessageChannel()
+  return new Promise((resolve,reject)=>{
+    const timeout=setTimeout(()=>{port1.close();reject(Error())},8000)
+    port1.onmessage=({data})=>{
+      clearTimeout(timeout);port1.close()
+      if(data.error)reject(Error(data.error))
+      else resolve(data.value)
+    }
+    panel.value.contentWindow.postMessage({command:'settings',input},'*',[port2])
+  })
+}
 function startFrame(){
+  whenReady()
   setTheme()
   syncLibrary()
   if(generation.value||!hasLibrary())return
   const params=new URLSearchParams(location.search)
   const target=frontmatter.value.toolPath.split('/')[2]
   if((['rietveld','local-md'].includes(params.get('from'))&&target==='crystal')||
-     (params.get('from')==='crystal'&&['tem','xrd'].includes(target))||
+     (['crystal','tem','xrd'].includes(params.get('from'))&&['tem','xrd'].includes(target))||
      (params.get('from')==='crystal-ai'&&['crystal','tem','xrd'].includes(target))){
     const key='bussei:'+target+':input'
     const structure=sessionStorage.getItem(key)
@@ -117,7 +133,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="physics-tool">
+  <div class="physics-tool" :data-share="['/tools/crystal/','/tools/xrd'].includes(frontmatter.toolPath)?frontmatter.toolPath+'-1':null" @tool-settings="$event.detail.request=share">
     <header class="tool-hero">
       <div class="tool-wrap">
         <p class="tool-label">Tools</p>

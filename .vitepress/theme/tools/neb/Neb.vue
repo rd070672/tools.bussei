@@ -11,6 +11,7 @@ import Landscape from './Landscape.vue'
 import CrystalPath from './CrystalPath.vue'
 
 const tabs=['二重井戸 · NEB / CI-NEB / String','一次元鎖 · オンザフライ KMC','四つの谷 · Off-lattice KMC','結晶構造と DFT']
+const crystal=ref()
 const generation=ref(0),busy=ref(false)
 const methods=['NEB','CI-NEB','String']
 const tab=ref(3),which=ref(1),index=ref(0),error=ref('')
@@ -76,11 +77,32 @@ const files=computed(()=>{
  }
  return items
 })
+async function share(input){
+ if(!input){
+  return tab.value===3?{tab:3,...crystal.value.share()}:{tab:tab.value,which:which.value,path:{...p},km:{...km}}
+ }
+ if(![0,1,2,3].includes(input.tab)||busy.value)throw Error()
+ if(input.tab===3)crystal.value.share(input)
+ else{
+  if(![0,1,2].includes(input.which))throw Error()
+  for(const [list,values] of [[params,input.path],[settings,input.km]]){
+   for(const [k,,min,max] of list){
+    const v=values[k]
+    if(!Number.isFinite(v)||v<min||v>max||(['steps','images','seed','trials'].includes(k)&&!Number.isInteger(v)))throw Error()
+   }
+  }
+  for(const [k] of params)p[k]=input.path[k]
+  for(const [k] of settings)km[k]=input.km[k]
+  which.value=input.which
+  results.value=[];events.value=[]
+ }
+ tab.value=input.tab
+}
 watch([p,km],()=>{results.value=[];events.value=[];error.value=''})
 onMounted(run)
 </script>
 <template>
- <div class="physics-tool lab">
+ <div class="physics-tool lab" data-share="neb-1" @tool-settings="$event.detail.request=share">
   <header class="tool-hero"><div class="tool-wrap">
    <p class="tool-label">Tools</p><h1>反応経路とエネルギー障壁</h1>
    <p class="tool-desc">共通の結晶構造と DFT 条件で、エネルギー経路、鞍点、状態間の遷移と待ち時間を調べます。</p>
@@ -95,7 +117,7 @@ onMounted(run)
      </optgroup>
     </select>
    </label>
-   <CrystalPath v-show="tab===3" :key="generation" @busy="busy=$event"/>
+   <CrystalPath ref="crystal" v-show="tab===3" :key="generation" @busy="busy=$event"/>
    <div v-if="tab!==3" class="workbench">
     <section class="editor">
       <h2>{{tab===0?'連続座標の二重井戸':tab===1?'左右の障壁を逐次計算':'格子を仮定せず鞍点を探索'}}</h2>
