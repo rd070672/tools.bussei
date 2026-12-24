@@ -1,6 +1,7 @@
 import { h, onBeforeMount, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vitepress'
 import DefaultTheme from 'vitepress/theme'
+import { tools } from './tools/menu.mjs'
 import './style.css'
 import Conditions from './Conditions.vue'
 import PageScroll from './components/PageScroll.vue'
@@ -15,13 +16,14 @@ export default {
     if (typeof window === 'undefined') return
     if (window.top === window) {
       const route = useRoute()
+      const toolPaths = new Set(tools.map((item: {link: string}) => item.link.replace(/\/$/, '')))
       let dispose: undefined | (() => void)
       let revision = 0
       const clear = () => { revision++; dispose?.(); dispose = undefined }
       onMounted(() => watch(() => route.path, async path => {
         clear()
-        const match = /^\/(en\/)?tools\/(micromagnetics|skin-depth|domain-wall|demag)(?:\.html|\/)?$/.exec(path)
-        if (!match) return
+        const match = /^\/(en\/)?tools\/([\w-]+)(?:\.html|\/)?$/.exec(path)
+        if (!match || !toolPaths.has('/tools/' + match[2])) return
         const current = revision
         const url = '/llm/assistant/' + (match[1] ? 'en-widget' : 'widget') + '.js'
         try {
