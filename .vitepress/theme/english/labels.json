@@ -1,4 +1,11 @@
 {
+  "粉末X線回折シミュレーション": "Powder X-ray Diffraction",
+  "TEM像・電子回折シミュレーション": "TEM Imaging and Electron Diffraction",
+  "合金の原子配列と短距離秩序": "Atomic Configurations and Short-Range Order in Alloys",
+  "粉末XRDの相同定・リートベルト解析": "Phase Identification and Rietveld Refinement of Powder XRD Data",
+  "生成AIによる結晶構造予測・探索": "Crystal Structure Prediction and Search with Generative AI",
+  "核生成・結晶成長シミュレーション": "Nucleation and Crystal Growth",
+  "元素周期表と物性データ": "Periodic Table and Material Properties",
   "放射光の実測例には圧力校正用の Au も含まれます。": "The synchrotron examples also contain Au as the pressure calibrant.",
   "狭い角度域のため、別の相でも高い類似度を示すことがあります。": "The narrow angular range can give high similarity scores for other phases.",
   "参考文献・データ出典（11件）": "References and data sources (11)",

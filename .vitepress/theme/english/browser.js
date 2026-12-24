@@ -72,7 +72,7 @@ function activate(){
    }
    const locale=document.querySelector('.bussei-language a')
    if(locale&&locale.pathname.startsWith('/en/'))locale.href=location.pathname.slice(3)+location.search+location.hash
-   if(japanese.test(document.title))document.title=english(document.title)
+   updateTitle()
  })
  observer.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['href','alt','title','aria-label','placeholder']})
  const app=document.getElementById('app')
@@ -139,9 +139,17 @@ function activate(){
    }
  }
 
+ function updateTitle(){
+   // Assigning even an unchanged title mutates <head> and schedules
+   // the observer again when a translation is missing.
+   const old=document.title
+   if(!japanese.test(old))return
+   const translated=english(old)
+   if(translated!==old)document.title=translated
+ }
  function head(){
    document.documentElement.lang='en'
-   if(japanese.test(document.title))document.title=english(document.title)
+   updateTitle()
    for(const el of document.querySelectorAll('meta[name="description"],meta[property="og:description"],meta[property="og:title"]')){
      const s=english(el.content)
      if(el.content!==s)el.content=s
