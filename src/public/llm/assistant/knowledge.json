@@ -1,0 +1,2534 @@
+{
+  "count": {
+    "quantities": 42,
+    "laws": 23,
+    "inverse": 42,
+    "examples": 64,
+    "topics": 34,
+    "pitfalls": 16,
+    "synonyms": 85,
+    "sources": 8
+  },
+  "vars": {
+    "f": {
+      "label": "周波数",
+      "symbol": "f",
+      "aliases": [
+        "周波数",
+        "励磁周波数",
+        "振動数",
+        "周波数f",
+        "f"
+      ],
+      "units": {
+        "Hz": 1,
+        "kHz": 1000,
+        "MHz": 1000000,
+        "GHz": 1000000000
+      },
+      "unit": "MHz",
+      "domain": "positive"
+    },
+    "rho": {
+      "label": "抵抗率",
+      "symbol": "ρ",
+      "aliases": [
+        "抵抗率",
+        "電気抵抗率",
+        "比抵抗",
+        "ρ",
+        "rho"
+      ],
+      "units": {
+        "Ωm": 1,
+        "Ωcm": 0.01,
+        "μΩcm": 1e-8,
+        "uΩcm": 1e-8,
+        "nΩm": 1e-9,
+        "μΩm": 0.000001
+      },
+      "unit": "Ωm",
+      "domain": "positive"
+    },
+    "sigma": {
+      "label": "導電率",
+      "symbol": "σ",
+      "aliases": [
+        "導電率",
+        "電気伝導率",
+        "電気伝導度",
+        "伝導率",
+        "σ",
+        "sigma"
+      ],
+      "units": {
+        "S/m": 1,
+        "kS/m": 1000,
+        "MS/m": 1000000
+      },
+      "unit": "MS/m",
+      "domain": "positive"
+    },
+    "mur": {
+      "label": "比透磁率",
+      "symbol": "μr",
+      "aliases": [
+        "比透磁率",
+        "比透磁率μr",
+        "μr",
+        "mur"
+      ],
+      "units": {
+        "": 1
+      },
+      "unit": "",
+      "domain": "positive"
+    },
+    "depth": {
+      "label": "表皮深さ",
+      "symbol": "δ",
+      "aliases": [
+        "表皮深さ",
+        "スキンデプス",
+        "電流の浸透深さ",
+        "表皮厚さ",
+        "表皮の深さ",
+        "浸透深さ",
+        "δ"
+      ],
+      "units": {
+        "m": 1,
+        "cm": 0.01,
+        "mm": 0.001,
+        "μm": 0.000001,
+        "um": 0.000001,
+        "nm": 1e-9
+      },
+      "unit": "μm",
+      "domain": "positive"
+    },
+    "thick": {
+      "label": "板厚",
+      "symbol": "t",
+      "aliases": [
+        "板厚",
+        "箔厚",
+        "厚さ",
+        "厚み",
+        "膜厚"
+      ],
+      "units": {
+        "m": 1,
+        "cm": 0.01,
+        "mm": 0.001,
+        "μm": 0.000001,
+        "um": 0.000001,
+        "nm": 1e-9
+      },
+      "unit": "μm",
+      "domain": "positive"
+    },
+    "layers": {
+      "label": "表皮深さに対する厚さの比",
+      "symbol": "t/δ",
+      "aliases": [
+        "表皮深さに対する厚さの比",
+        "厚さ比",
+        "厚さの比",
+        "何倍の厚さ",
+        "表皮深さの何倍"
+      ],
+      "units": {
+        "": 1
+      },
+      "unit": "",
+      "domain": "positive"
+    },
+    "A": {
+      "label": "交換スティフネス",
+      "symbol": "A",
+      "aliases": [
+        "交換スティフネス",
+        "交換スティッフネス",
+        "交換定数",
+        "交換剛性",
+        "交換エネルギー定数",
+        "A"
+      ],
+      "units": {
+        "J/m": 1,
+        "pJ/m": 1e-12,
+        "erg/cm": 0.00001
+      },
+      "unit": "pJ/m",
+      "domain": "positive"
+    },
+    "K": {
+      "label": "有効異方性",
+      "symbol": "Keff",
+      "aliases": [
+        "有効異方性",
+        "有効一軸異方性定数",
+        "有効異方性定数",
+        "有効一軸異方性",
+        "異方性定数",
+        "Keff",
+        "K"
+      ],
+      "units": {
+        "J/m3": 1,
+        "kJ/m3": 1000,
+        "MJ/m3": 1000000
+      },
+      "unit": "kJ/m3",
+      "domain": "positive"
+    },
+    "Ms": {
+      "label": "飽和磁化",
+      "symbol": "Ms",
+      "aliases": [
+        "飽和磁化",
+        "Ms",
+        "MS"
+      ],
+      "units": {
+        "A/m": 1,
+        "kA/m": 1000,
+        "MA/m": 1000000,
+        "emu/cm3": 1000
+      },
+      "unit": "kA/m",
+      "domain": "positive"
+    },
+    "width": {
+      "label": "磁壁幅",
+      "symbol": "δ",
+      "aliases": [
+        "磁壁幅",
+        "磁壁幅δ",
+        "磁壁の幅",
+        "磁区壁の厚さ",
+        "磁壁の厚さ",
+        "壁幅",
+        "磁壁厚さ",
+        "δ"
+      ],
+      "units": {
+        "m": 1,
+        "cm": 0.01,
+        "mm": 0.001,
+        "μm": 0.000001,
+        "um": 0.000001,
+        "nm": 1e-9
+      },
+      "unit": "nm",
+      "domain": "positive"
+    },
+    "delta": {
+      "label": "磁壁幅パラメータ",
+      "symbol": "Δ",
+      "aliases": [
+        "磁壁幅パラメータ",
+        "磁壁幅パラメータΔ",
+        "幅パラメータ",
+        "Δ"
+      ],
+      "units": {
+        "m": 1,
+        "cm": 0.01,
+        "mm": 0.001,
+        "μm": 0.000001,
+        "um": 0.000001,
+        "nm": 1e-9
+      },
+      "unit": "nm",
+      "domain": "positive"
+    },
+    "exchange": {
+      "label": "静磁交換長",
+      "symbol": "ℓex",
+      "aliases": [
+        "静磁交換長",
+        "交換長",
+        "交換距離",
+        "lex",
+        "ℓex"
+      ],
+      "units": {
+        "m": 1,
+        "cm": 0.01,
+        "mm": 0.001,
+        "μm": 0.000001,
+        "um": 0.000001,
+        "nm": 1e-9
+      },
+      "unit": "nm",
+      "domain": "positive"
+    },
+    "gamma": {
+      "label": "磁壁エネルギー密度",
+      "symbol": "γ",
+      "aliases": [
+        "磁壁エネルギー密度",
+        "磁壁エネルギー",
+        "磁壁のエネルギー",
+        "壁エネルギー",
+        "磁壁面エネルギー",
+        "単位面積当たりのエネルギー",
+        "γ"
+      ],
+      "units": {
+        "J/m2": 1,
+        "mJ/m2": 0.001
+      },
+      "unit": "mJ/m2",
+      "domain": "positive"
+    },
+    "area": {
+      "label": "磁壁面積",
+      "symbol": "S",
+      "aliases": [
+        "磁壁面積",
+        "磁壁の面積",
+        "面積"
+      ],
+      "units": {
+        "m2": 1,
+        "mm2": 0.000001,
+        "μm2": 1e-12,
+        "nm2": 1e-18
+      },
+      "unit": "μm2",
+      "domain": "positive"
+    },
+    "total": {
+      "label": "総エネルギー",
+      "symbol": "E",
+      "aliases": [
+        "総エネルギー",
+        "全エネルギー",
+        "全体のエネルギー",
+        "形成エネルギー",
+        "膜全体の交換エネルギー"
+      ],
+      "units": {
+        "J": 1,
+        "pJ": 1e-12,
+        "fJ": 1e-15,
+        "nJ": 1e-9,
+        "μJ": 0.000001,
+        "mJ": 0.001
+      },
+      "unit": "J",
+      "domain": "nonnegative"
+    },
+    "cell": {
+      "label": "セル幅",
+      "symbol": "h",
+      "aliases": [
+        "セル幅",
+        "セルサイズ",
+        "格子幅",
+        "空間刻み",
+        "セルの一辺",
+        "メッシュ幅",
+        "面内セル幅",
+        "セル寸法"
+      ],
+      "units": {
+        "m": 1,
+        "cm": 0.01,
+        "mm": 0.001,
+        "μm": 0.000001,
+        "um": 0.000001,
+        "nm": 1e-9
+      },
+      "unit": "nm",
+      "domain": "positive"
+    },
+    "count": {
+      "label": "分割数",
+      "symbol": "n",
+      "aliases": [
+        "分割数",
+        "何セル分",
+        "何セル",
+        "セル数",
+        "長辺分割数",
+        "何分割"
+      ],
+      "units": {
+        "": 1
+      },
+      "unit": "",
+      "domain": "positive"
+    },
+    "N": {
+      "label": "反磁場係数",
+      "symbol": "N",
+      "aliases": [
+        "反磁場係数",
+        "反磁界係数",
+        "脱磁係数",
+        "減磁係数",
+        "係数N",
+        "N"
+      ],
+      "units": {
+        "": 1
+      },
+      "unit": "",
+      "domain": "factor"
+    },
+    "M": {
+      "label": "磁化",
+      "symbol": "M",
+      "aliases": [
+        "磁化",
+        "磁化の大きさ",
+        "体積磁化",
+        "飽和磁化",
+        "Ms",
+        "M"
+      ],
+      "units": {
+        "A/m": 1,
+        "kA/m": 1000,
+        "MA/m": 1000000,
+        "emu/cm3": 1000
+      },
+      "unit": "kA/m",
+      "domain": "signed"
+    },
+    "hd": {
+      "label": "反磁場",
+      "symbol": "Hd",
+      "aliases": [
+        "反磁場",
+        "反磁界",
+        "Hd",
+        "減磁界"
+      ],
+      "units": {
+        "A/m": 1,
+        "kA/m": 1000,
+        "MA/m": 1000000,
+        "emu/cm3": 1000
+      },
+      "unit": "kA/m",
+      "domain": "signed"
+    },
+    "h0": {
+      "label": "外部磁場",
+      "symbol": "Hext",
+      "aliases": [
+        "外部磁場",
+        "外場",
+        "印加磁場",
+        "外部磁界",
+        "Hext",
+        "Ha"
+      ],
+      "units": {
+        "A/m": 1,
+        "kA/m": 1000,
+        "MA/m": 1000000,
+        "emu/cm3": 1000
+      },
+      "unit": "kA/m",
+      "domain": "signed"
+    },
+    "hi": {
+      "label": "内部磁場",
+      "symbol": "Hint",
+      "aliases": [
+        "内部磁場",
+        "内部磁界",
+        "試料内の磁場",
+        "Hint",
+        "H内部"
+      ],
+      "units": {
+        "A/m": 1,
+        "kA/m": 1000,
+        "MA/m": 1000000,
+        "emu/cm3": 1000
+      },
+      "unit": "kA/m",
+      "domain": "signed"
+    },
+    "B": {
+      "label": "μ₀Hd",
+      "symbol": "μ₀Hd",
+      "aliases": [
+        "μ₀Hd",
+        "μ0Hd",
+        "μ0H_d",
+        "反磁場の磁束密度換算"
+      ],
+      "units": {
+        "T": 1,
+        "mT": 0.001
+      },
+      "unit": "mT",
+      "domain": "signed"
+    },
+    "energy": {
+      "label": "静磁エネルギー密度",
+      "symbol": "u",
+      "aliases": [
+        "静磁エネルギー密度",
+        "反磁場エネルギー密度",
+        "反磁界エネルギー密度",
+        "エネルギー密度"
+      ],
+      "units": {
+        "J/m3": 1,
+        "kJ/m3": 1000,
+        "MJ/m3": 1000000
+      },
+      "unit": "kJ/m3",
+      "domain": "nonnegative"
+    },
+    "volume": {
+      "label": "体積",
+      "symbol": "V",
+      "aliases": [
+        "体積",
+        "試料体積",
+        "磁性体積"
+      ],
+      "units": {
+        "m3": 1,
+        "cm3": 0.000001,
+        "mm3": 1e-9,
+        "μm3": 1e-18,
+        "nm3": 1e-27
+      },
+      "unit": "mm3",
+      "domain": "positive"
+    },
+    "sheet": {
+      "label": "シート抵抗",
+      "symbol": "Rs",
+      "aliases": [
+        "シート抵抗",
+        "面抵抗",
+        "シート抵抗値",
+        "Rs"
+      ],
+      "units": {
+        "Ω/□": 1,
+        "Ω": 1,
+        "mΩ/□": 0.001
+      },
+      "unit": "Ω/□",
+      "domain": "positive"
+    },
+    "applied": {
+      "label": "印加磁場",
+      "symbol": "H",
+      "aliases": [
+        "印加磁場",
+        "外部磁界",
+        "H"
+      ],
+      "units": {
+        "A/m": 1,
+        "kA/m": 1000,
+        "MA/m": 1000000,
+        "emu/cm3": 1000
+      },
+      "unit": "kA/m",
+      "domain": "signed"
+    },
+    "induction": {
+      "label": "磁場のテスラ表示",
+      "symbol": "μ₀H",
+      "aliases": [
+        "磁場のテスラ表示",
+        "μ0H",
+        "外場のテスラ表示"
+      ],
+      "units": {
+        "T": 1,
+        "mT": 0.001,
+        "μT": 0.000001
+      },
+      "unit": "mT",
+      "domain": "signed"
+    },
+    "exDensity": {
+      "label": "交換エネルギー密度",
+      "symbol": "uex",
+      "aliases": [
+        "交換エネルギー密度",
+        "平均交換エネルギー密度"
+      ],
+      "units": {
+        "J/m3": 1,
+        "kJ/m3": 1000,
+        "MJ/m3": 1000000
+      },
+      "unit": "J/m3",
+      "domain": "nonnegative"
+    },
+    "moment": {
+      "label": "磁気モーメント",
+      "symbol": "m",
+      "aliases": [
+        "磁気モーメント",
+        "モーメント"
+      ],
+      "units": {
+        "Am2": 1,
+        "emu": 0.001
+      },
+      "unit": "Am2",
+      "domain": "signed"
+    },
+    "massMag": {
+      "label": "質量磁化",
+      "symbol": "σm",
+      "aliases": [
+        "質量磁化",
+        "質量当たりの磁化",
+        "質量あたりの磁化",
+        "質量当たりの飽和磁化"
+      ],
+      "units": {
+        "emu/g": 1,
+        "Am2/kg": 1
+      },
+      "unit": "emu/g",
+      "domain": "signed"
+    },
+    "density": {
+      "label": "質量密度",
+      "symbol": "d",
+      "aliases": [
+        "質量密度",
+        "試料密度",
+        "密度"
+      ],
+      "units": {
+        "kg/m3": 1,
+        "g/cm3": 1000
+      },
+      "unit": "g/cm3",
+      "domain": "positive"
+    },
+    "period": {
+      "label": "周期",
+      "symbol": "T",
+      "aliases": [
+        "周期",
+        "1周期の時間",
+        "一周期の長さ",
+        "周期の長さ"
+      ],
+      "units": {
+        "s": 1,
+        "ms": 0.001,
+        "μs": 0.000001,
+        "ns": 1e-9,
+        "ps": 1e-12,
+        "fs": 1e-15
+      },
+      "unit": "ps",
+      "domain": "positive"
+    },
+    "duration": {
+      "label": "計算時間",
+      "symbol": "t",
+      "aliases": [
+        "計算時間",
+        "総計算時間",
+        "合計時間",
+        "シミュレーション時間",
+        "経過時間",
+        "時間幅"
+      ],
+      "units": {
+        "s": 1,
+        "ms": 0.001,
+        "μs": 0.000001,
+        "ns": 1e-9,
+        "ps": 1e-12,
+        "fs": 1e-15
+      },
+      "unit": "ps",
+      "domain": "positive"
+    },
+    "dt": {
+      "label": "時間刻み",
+      "symbol": "Δt",
+      "aliases": [
+        "時間刻み",
+        "刻み時間",
+        "ステップ幅",
+        "刻み幅",
+        "dt",
+        "Δt"
+      ],
+      "units": {
+        "s": 1,
+        "ms": 0.001,
+        "μs": 0.000001,
+        "ns": 1e-9,
+        "ps": 1e-12,
+        "fs": 1e-15
+      },
+      "unit": "ps",
+      "domain": "positive"
+    },
+    "steps": {
+      "label": "ステップ数",
+      "symbol": "n",
+      "aliases": [
+        "ステップ数",
+        "何ステップ",
+        "積分回数"
+      ],
+      "units": {
+        "": 1
+      },
+      "unit": "",
+      "domain": "integer"
+    },
+    "side": {
+      "label": "一辺",
+      "symbol": "L",
+      "aliases": [
+        "一辺",
+        "長辺",
+        "辺の長さ",
+        "面内寸法",
+        "試料幅"
+      ],
+      "units": {
+        "m": 1,
+        "cm": 0.01,
+        "mm": 0.001,
+        "μm": 0.000001,
+        "um": 0.000001,
+        "nm": 1e-9
+      },
+      "unit": "nm",
+      "domain": "positive"
+    },
+    "m": {
+      "label": "規格化平均磁化",
+      "symbol": "m",
+      "aliases": [
+        "規格化平均磁化",
+        "規格化磁化",
+        "磁化の規格化成分",
+        "mx",
+        "my",
+        "mz",
+        "平均mx",
+        "平均my",
+        "平均mz"
+      ],
+      "units": {
+        "": 1
+      },
+      "unit": "",
+      "domain": "normalized"
+    },
+    "avg": {
+      "label": "平均磁化",
+      "symbol": "Mavg",
+      "aliases": [
+        "平均磁化",
+        "実際の磁化",
+        "平均磁化のx成分",
+        "平均磁化のy成分",
+        "平均磁化のz成分"
+      ],
+      "units": {
+        "A/m": 1,
+        "kA/m": 1000,
+        "MA/m": 1000000,
+        "emu/cm3": 1000
+      },
+      "unit": "kA/m",
+      "domain": "signed"
+    },
+    "Ks": {
+      "label": "界面異方性",
+      "symbol": "Ks",
+      "aliases": [
+        "界面異方性",
+        "界面異方性定数",
+        "界面垂直異方性",
+        "Ks"
+      ],
+      "units": {
+        "mJ/m2": 0.001,
+        "J/m2": 1
+      },
+      "unit": "mJ/m2",
+      "domain": "signed"
+    },
+    "ku": {
+      "label": "異方性エネルギー密度",
+      "symbol": "Ku",
+      "aliases": [
+        "異方性エネルギー密度",
+        "界面項のエネルギー密度差",
+        "エネルギー密度差",
+        "体積異方性"
+      ],
+      "units": {
+        "J/m3": 1,
+        "kJ/m3": 1000,
+        "MJ/m3": 1000000
+      },
+      "unit": "kJ/m3",
+      "domain": "signed"
+    }
+  },
+  "laws": [
+    {
+      "tool": "skin-depth",
+      "id": "sheet",
+      "y": "rho",
+      "inputs": {
+        "sheet": 1,
+        "thick": 1
+      },
+      "factor": 1,
+      "formula": "ρ = Rs t",
+      "why": "均一な矩形の抵抗 R = ρL/(wt) で L = w として Rs = ρ/t を得ます。",
+      "scope": "面内で均質、膜厚一定、厚さ全体に電流の流れる条件です。",
+      "source": "surface",
+      "inverse": {
+        "thick": "t = ρ/Rs",
+        "sheet": "Rs = ρ/t"
+      }
+    },
+    {
+      "tool": "micromagnetics",
+      "id": "applied",
+      "y": "induction",
+      "inputs": {
+        "applied": 1
+      },
+      "factor": 0.0000012566370614359173,
+      "formula": "μ₀H = μ₀ × H",
+      "why": "テスラ表示の外部磁場を μ₀ で割ると H（A/m）です。",
+      "scope": "真空透磁率を用いた外場換算。磁性体内の全磁束密度とは区別します。",
+      "source": "llg",
+      "inverse": {
+        "applied": "H = (μ₀H)/μ₀"
+      }
+    },
+    {
+      "tool": "micromagnetics",
+      "id": "exchange-total",
+      "y": "total",
+      "inputs": {
+        "exDensity": 1,
+        "volume": 1
+      },
+      "factor": 1,
+      "formula": "Eex = ⟨uex⟩ V",
+      "why": "体積平均に磁性部分の体積を掛けると全体の交換エネルギーです。",
+      "scope": "空隙や非磁性領域は磁性体積に含めません。",
+      "source": "mesh",
+      "inverse": {
+        "volume": "V = Eex/⟨uex⟩",
+        "exDensity": "⟨uex⟩ = Eex/V"
+      }
+    },
+    {
+      "tool": "skin-depth",
+      "id": "conductivity",
+      "y": "rho",
+      "inputs": {
+        "sigma": -1
+      },
+      "factor": 1,
+      "formula": "ρ = 1/σ",
+      "why": "J = σE と E = ρJ から互いに逆数です。",
+      "scope": "等方的な線形導体。抵抗 R（Ω）と抵抗率 ρ（Ω·m）は異なります。",
+      "source": "skin",
+      "inverse": {
+        "sigma": "σ = 1/ρ"
+      }
+    },
+    {
+      "tool": "skin-depth",
+      "id": "skin",
+      "y": "depth",
+      "inputs": {
+        "rho": 0.5,
+        "f": -0.5,
+        "mur": -0.5
+      },
+      "factor": 503.2921210448704,
+      "formula": "δ = √(ρ/(π f μ₀ μr))",
+      "why": "良導体の減衰定数は √(ωμσ/2)。逆数をとり ω = 2πf、μ = μ₀μr を代入します。",
+      "scope": "均質で厚い良導体。磁気損失と変位電流を無視し、使用周波数での物性値を使います。",
+      "source": "skin",
+      "inverse": {
+        "f": "f = ρ/(π μ₀ μr δ²)",
+        "rho": "ρ = π f μ₀ μr δ²",
+        "mur": "μr = ρ/(π f μ₀ δ²)"
+      }
+    },
+    {
+      "tool": "skin-depth",
+      "id": "thickness",
+      "y": "layers",
+      "inputs": {
+        "thick": 1,
+        "depth": -1
+      },
+      "factor": 1,
+      "formula": "t/δ = 板厚 / 表皮深さ",
+      "why": "同じ単位で割れば表皮深さ何個分の厚さかが分かります。",
+      "scope": "厚さの比だけから遮蔽性能や交流抵抗は決まりません。",
+      "source": "surface",
+      "inverse": {
+        "thick": "t = (t/δ) δ",
+        "depth": "δ = t/(t/δ)"
+      }
+    },
+    {
+      "tool": "domain-wall",
+      "id": "wall-scale",
+      "y": "delta",
+      "inputs": {
+        "A": 0.5,
+        "K": -0.5
+      },
+      "factor": 1,
+      "formula": "Δ = √(A/Keff)",
+      "why": "交換と異方性のエネルギーをつり合わせます。A/Keff の単位は m² です。",
+      "scope": "一次元の180°磁壁で、A > 0、Keff > 0 の有効一軸異方性を仮定します。",
+      "source": "wall",
+      "inverse": {
+        "A": "A = Keff Δ²",
+        "K": "Keff = A/Δ²"
+      }
+    },
+    {
+      "tool": "domain-wall",
+      "id": "wall-width",
+      "y": "width",
+      "inputs": {
+        "delta": 1
+      },
+      "factor": 3.141592653589793,
+      "formula": "δ = πΔ",
+      "why": "中心の角度勾配 1/Δ で回転角 π を割った幅です。",
+      "scope": "一次元の180°磁壁で、A > 0、Keff > 0 の有効一軸異方性を仮定します。",
+      "source": "wall",
+      "inverse": {
+        "delta": "Δ = δ/π"
+      }
+    },
+    {
+      "tool": "domain-wall",
+      "id": "wall-energy",
+      "y": "gamma",
+      "inputs": {
+        "A": 0.5,
+        "K": 0.5
+      },
+      "factor": 4,
+      "formula": "γ = 4√(A Keff)",
+      "why": "面積当たりの交換と異方性がそれぞれ 2√(A Keff) です。",
+      "scope": "一次元の180°磁壁で、A > 0、Keff > 0 の有効一軸異方性を仮定します。",
+      "source": "wall",
+      "inverse": {
+        "A": "A = γ²/(16 Keff)",
+        "K": "Keff = γ²/(16 A)"
+      }
+    },
+    {
+      "tool": "domain-wall",
+      "id": "wall-total",
+      "y": "total",
+      "inputs": {
+        "gamma": 1,
+        "area": 1
+      },
+      "factor": 1,
+      "formula": "E = γ S",
+      "why": "面積密度を実際の磁壁面積で積分します。",
+      "scope": "一様な面エネルギーをもつ磁壁の合計面積が必要です。",
+      "source": "wall",
+      "inverse": {
+        "gamma": "γ = E/S",
+        "area": "S = E/γ"
+      }
+    },
+    {
+      "tool": "domain-wall",
+      "id": "exchange",
+      "y": "exchange",
+      "inputs": {
+        "A": 0.5,
+        "Ms": -1
+      },
+      "factor": 1261.56626101008,
+      "formula": "ℓex = √(2A/(μ₀ Ms²))",
+      "why": "交換エネルギー密度の目安 A/ℓ² と静磁エネルギー密度 μ₀Ms²/2 をつり合わせます。",
+      "scope": "静磁交換長の定義です。異方性を含む長さとは区別します。",
+      "source": "length",
+      "inverse": {
+        "A": "A = μ₀ Ms² ℓex²/2",
+        "Ms": "Ms = √(2A/μ₀)/ℓex"
+      }
+    },
+    {
+      "tool": "domain-wall",
+      "id": "cells",
+      "y": "count",
+      "inputs": {
+        "width": 1,
+        "cell": -1
+      },
+      "factor": 1,
+      "formula": "n = δ/h",
+      "why": "磁壁幅とセル幅を同じ単位で比較します。",
+      "scope": "格子軸に沿う長さの比です。収束にはさらに細分化した結果との比較が必要です。",
+      "source": "length",
+      "inverse": {
+        "width": "δ = nh",
+        "cell": "h = δ/n"
+      }
+    },
+    {
+      "tool": "demag",
+      "id": "field",
+      "y": "hd",
+      "inputs": {
+        "N": 1,
+        "M": 1
+      },
+      "factor": -1,
+      "formula": "Hd = −N M",
+      "why": "自己磁場は主軸上で磁化と逆向きです。未飽和ならその時点の M を使います。",
+      "scope": "SI規約の主軸方向で一様磁化を仮定します。直方体は体積平均です。",
+      "source": "osborn",
+      "inverse": {
+        "N": "N = −Hd/M",
+        "M": "M = −Hd/N"
+      }
+    },
+    {
+      "tool": "demag",
+      "id": "tesla",
+      "y": "B",
+      "inputs": {
+        "hd": 1
+      },
+      "factor": 0.0000012566370614359173,
+      "formula": "μ₀Hd = μ₀ × Hd",
+      "why": "反磁場に真空の透磁率を掛けてテスラに換算します。",
+      "scope": "内部の全磁束密度ではありません。",
+      "source": "osborn",
+      "inverse": {
+        "hd": "Hd = (μ₀Hd)/μ₀"
+      }
+    },
+    {
+      "tool": "demag",
+      "id": "mag-energy",
+      "y": "energy",
+      "inputs": {
+        "N": 1,
+        "M": 2
+      },
+      "factor": 6.283185307179586e-7,
+      "formula": "u = μ₀ N M²/2",
+      "why": "自己相互作用の二重計数を避けるため −μ₀MHd/2 とします。",
+      "scope": "SI規約の主軸方向で一様磁化を仮定します。直方体は体積平均です。",
+      "source": "aharoni",
+      "inverse": {
+        "N": "N = 2u/(μ₀M²)",
+        "M": "|M| = √(2u/(μ₀N))"
+      }
+    },
+    {
+      "tool": "demag",
+      "id": "total",
+      "y": "total",
+      "inputs": {
+        "energy": 1,
+        "volume": 1
+      },
+      "factor": 1,
+      "formula": "E = u V",
+      "why": "平均エネルギー密度に体積を掛けます。",
+      "scope": "体積を m³ で指定します。",
+      "source": "aharoni",
+      "inverse": {
+        "energy": "u = E/V",
+        "volume": "V = E/u"
+      }
+    },
+    {
+      "tool": "demag",
+      "id": "moment",
+      "y": "M",
+      "inputs": {
+        "moment": 1,
+        "volume": -1
+      },
+      "factor": 1,
+      "formula": "M = m/V",
+      "why": "体積磁化は磁気モーメントを磁性体積で割った量です。",
+      "scope": "試料台等を補正したモーメントを用います。",
+      "source": "osborn",
+      "inverse": {
+        "moment": "m = MV",
+        "volume": "V = m/M"
+      }
+    },
+    {
+      "tool": "demag",
+      "id": "mass",
+      "y": "M",
+      "inputs": {
+        "massMag": 1,
+        "density": 1
+      },
+      "factor": 1,
+      "formula": "M = σm d",
+      "why": "質量当たりの磁化に質量密度を掛けます。1 emu/g = 1 A·m²/kg。",
+      "scope": "磁化と密度は同じ試料・同じ体積基準が必要です。",
+      "source": "osborn",
+      "inverse": {
+        "density": "d = M/σm",
+        "massMag": "σm = M/d"
+      }
+    },
+    {
+      "tool": "micromagnetics",
+      "id": "cycle",
+      "y": "period",
+      "inputs": {
+        "f": -1
+      },
+      "factor": 1,
+      "formula": "T = 1/f",
+      "why": "周波数は1秒当たりの周期数です。",
+      "scope": "正弦波または三角波の1周期。単発パルスの継続時間と区別します。",
+      "source": "llg",
+      "inverse": {
+        "f": "f = 1/T"
+      }
+    },
+    {
+      "tool": "micromagnetics",
+      "id": "time",
+      "y": "duration",
+      "inputs": {
+        "dt": 1,
+        "steps": 1
+      },
+      "factor": 1,
+      "formula": "t = Δt × n",
+      "why": "等間隔の積分刻みを合計します。",
+      "scope": "固定刻みの場合。保存点数と積分ステップ数は区別します。",
+      "source": "llg",
+      "inverse": {
+        "steps": "n = t/Δt",
+        "dt": "Δt = t/n"
+      }
+    },
+    {
+      "tool": "micromagnetics",
+      "id": "mesh",
+      "y": "count",
+      "inputs": {
+        "side": 1,
+        "cell": -1
+      },
+      "factor": 1,
+      "formula": "n = L/h",
+      "why": "各辺の長さをセル幅で割ります。",
+      "scope": "一辺の分割数です。整数でなければ格子の調整が必要です。",
+      "source": "mesh",
+      "inverse": {
+        "side": "L = nh",
+        "cell": "h = L/n"
+      }
+    },
+    {
+      "tool": "micromagnetics",
+      "id": "average",
+      "y": "avg",
+      "inputs": {
+        "Ms": 1,
+        "m": 1
+      },
+      "factor": 1,
+      "formula": "Mavg = Ms ⟨m⟩",
+      "why": "単位磁化の成分の体積平均に飽和磁化を掛けます。",
+      "scope": "飽和磁化が一様で同じ成分を比較する場合です。",
+      "source": "llg",
+      "inverse": {
+        "Ms": "Ms = Mavg/⟨m⟩",
+        "m": "⟨m⟩ = Mavg/Ms"
+      }
+    },
+    {
+      "tool": "micromagnetics",
+      "id": "interface",
+      "y": "ku",
+      "inputs": {
+        "Ks": 1,
+        "thick": -1
+      },
+      "factor": 1,
+      "formula": "Ku = Ks/t",
+      "why": "界面当たりの面積密度を膜厚で割って体積密度に直します。",
+      "scope": "Ks は両界面の合計値。反磁場や結晶異方性を含みません。",
+      "source": "mesh",
+      "inverse": {
+        "Ks": "Ks = Ku t",
+        "thick": "t = Ks/Ku"
+      }
+    }
+  ],
+  "examples": [
+    {
+      "tool": "skin-depth",
+      "law": "sheet",
+      "target": "sheet",
+      "inputs": {
+        "thick": 0.000035,
+        "rho": 0.000007
+      },
+      "value": 0.2,
+      "text": "t = 35 μm、ρ = 0.000007 Ω·m のとき シート抵抗 Rs ≈ 0.2 Ω/□。"
+    },
+    {
+      "tool": "skin-depth",
+      "law": "sheet",
+      "target": "thick",
+      "inputs": {
+        "sheet": 0.2,
+        "rho": 0.000007
+      },
+      "value": 0.000035,
+      "text": "Rs = 0.2 Ω/□、ρ = 0.000007 Ω·m のとき 板厚 t ≈ 35 μm。"
+    },
+    {
+      "tool": "skin-depth",
+      "law": "sheet",
+      "target": "rho",
+      "inputs": {
+        "sheet": 0.2,
+        "thick": 0.000035
+      },
+      "value": 0.000007,
+      "text": "Rs = 0.2 Ω/□、t = 35 μm のとき 抵抗率 ρ ≈ 0.000007 Ω·m。"
+    },
+    {
+      "tool": "micromagnetics",
+      "law": "applied",
+      "target": "applied",
+      "inputs": {
+        "induction": 0.10053096491487339
+      },
+      "value": 80000,
+      "text": "μ₀H = 100.531 mT のとき 印加磁場 H ≈ 80 kA/m。"
+    },
+    {
+      "tool": "micromagnetics",
+      "law": "applied",
+      "target": "induction",
+      "inputs": {
+        "applied": 80000
+      },
+      "value": 0.10053096491487339,
+      "text": "H = 80 kA/m のとき 磁場のテスラ表示 μ₀H ≈ 100.531 mT。"
+    },
+    {
+      "tool": "micromagnetics",
+      "law": "exchange-total",
+      "target": "exDensity",
+      "inputs": {
+        "volume": 1e-9,
+        "total": 0.0000010000000000000002
+      },
+      "value": 1000.0000000000001,
+      "text": "V = 1 mm³、E = 0.000001 J のとき 交換エネルギー密度 uex ≈ 1000 J/m³。"
+    },
+    {
+      "tool": "micromagnetics",
+      "law": "exchange-total",
+      "target": "volume",
+      "inputs": {
+        "exDensity": 1000,
+        "total": 0.0000010000000000000002
+      },
+      "value": 1.0000000000000003e-9,
+      "text": "uex = 1000 J/m³、E = 0.000001 J のとき 体積 V ≈ 1 mm³。"
+    },
+    {
+      "tool": "micromagnetics",
+      "law": "exchange-total",
+      "target": "total",
+      "inputs": {
+        "exDensity": 1000,
+        "volume": 1e-9
+      },
+      "value": 0.0000010000000000000002,
+      "text": "uex = 1000 J/m³、V = 1 mm³ のとき 総エネルギー E ≈ 0.000001 J。"
+    },
+    {
+      "tool": "skin-depth",
+      "law": "conductivity",
+      "target": "sigma",
+      "inputs": {
+        "rho": 1.724137931034483e-8
+      },
+      "value": 57999999.99999999,
+      "text": "ρ = 1.724138e-8 Ω·m のとき 導電率 σ ≈ 58 MS/m。"
+    },
+    {
+      "tool": "skin-depth",
+      "law": "conductivity",
+      "target": "rho",
+      "inputs": {
+        "sigma": 58000000
+      },
+      "value": 1.724137931034483e-8,
+      "text": "σ = 58 MS/m のとき 抵抗率 ρ ≈ 1.724138e-8 Ω·m。"
+    },
+    {
+      "tool": "skin-depth",
+      "law": "skin",
+      "target": "rho",
+      "inputs": {
+        "f": 1000000,
+        "mur": 1,
+        "depth": 0.0000660828496282111
+      },
+      "value": 1.724e-8,
+      "text": "f = 1 MHz、μr = 1、δ = 66.08285 μm のとき 抵抗率 ρ ≈ 1.724e-8 Ω·m。"
+    },
+    {
+      "tool": "skin-depth",
+      "law": "skin",
+      "target": "f",
+      "inputs": {
+        "rho": 1.724e-8,
+        "mur": 1,
+        "depth": 0.0000660828496282111
+      },
+      "value": 1000000,
+      "text": "ρ = 1.724e-8 Ω·m、μr = 1、δ = 66.08285 μm のとき 周波数 f ≈ 1 MHz。"
+    },
+    {
+      "tool": "skin-depth",
+      "law": "skin",
+      "target": "mur",
+      "inputs": {
+        "rho": 1.724e-8,
+        "f": 1000000,
+        "depth": 0.0000660828496282111
+      },
+      "value": 1,
+      "text": "ρ = 1.724e-8 Ω·m、f = 1 MHz、δ = 66.08285 μm のとき 比透磁率 μr ≈ 1。"
+    },
+    {
+      "tool": "skin-depth",
+      "law": "skin",
+      "target": "depth",
+      "inputs": {
+        "rho": 1.724e-8,
+        "f": 1000000,
+        "mur": 1
+      },
+      "value": 0.0000660828496282111,
+      "text": "ρ = 1.724e-8 Ω·m、f = 1 MHz、μr = 1 のとき 表皮深さ δ ≈ 66.08285 μm。"
+    },
+    {
+      "tool": "skin-depth",
+      "law": "thickness",
+      "target": "thick",
+      "inputs": {
+        "depth": 0.00001,
+        "layers": 3.499999999999999
+      },
+      "value": 0.000035,
+      "text": "δ = 10 μm、t/δ = 3.5 のとき 板厚 t ≈ 35 μm。"
+    },
+    {
+      "tool": "skin-depth",
+      "law": "thickness",
+      "target": "depth",
+      "inputs": {
+        "thick": 0.000035,
+        "layers": 3.499999999999999
+      },
+      "value": 0.00001,
+      "text": "t = 35 μm、t/δ = 3.5 のとき 表皮深さ δ ≈ 10 μm。"
+    },
+    {
+      "tool": "skin-depth",
+      "law": "thickness",
+      "target": "layers",
+      "inputs": {
+        "thick": 0.000035,
+        "depth": 0.00001
+      },
+      "value": 3.499999999999999,
+      "text": "t = 35 μm、δ = 10 μm のとき 表皮深さに対する厚さの比 t/δ ≈ 3.5。"
+    },
+    {
+      "tool": "domain-wall",
+      "law": "wall-scale",
+      "target": "A",
+      "inputs": {
+        "K": 100000,
+        "delta": 1e-8
+      },
+      "value": 1e-11,
+      "text": "Keff = 100 kJ/m³、Δ = 10 nm のとき 交換スティフネス A ≈ 10 pJ/m。"
+    },
+    {
+      "tool": "domain-wall",
+      "law": "wall-scale",
+      "target": "K",
+      "inputs": {
+        "A": 1e-11,
+        "delta": 1e-8
+      },
+      "value": 100000,
+      "text": "A = 10 pJ/m、Δ = 10 nm のとき 有効異方性 Keff ≈ 100 kJ/m³。"
+    },
+    {
+      "tool": "domain-wall",
+      "law": "wall-scale",
+      "target": "delta",
+      "inputs": {
+        "A": 1e-11,
+        "K": 100000
+      },
+      "value": 1e-8,
+      "text": "A = 10 pJ/m、Keff = 100 kJ/m³ のとき 磁壁幅パラメータ Δ ≈ 10 nm。"
+    },
+    {
+      "tool": "domain-wall",
+      "law": "wall-width",
+      "target": "delta",
+      "inputs": {
+        "width": 3.141592653589793e-8
+      },
+      "value": 1e-8,
+      "text": "δ = 31.41593 nm のとき 磁壁幅パラメータ Δ ≈ 10 nm。"
+    },
+    {
+      "tool": "domain-wall",
+      "law": "wall-width",
+      "target": "width",
+      "inputs": {
+        "delta": 1e-8
+      },
+      "value": 3.141592653589793e-8,
+      "text": "Δ = 10 nm のとき 磁壁幅 δ ≈ 31.41593 nm。"
+    },
+    {
+      "tool": "domain-wall",
+      "law": "wall-energy",
+      "target": "A",
+      "inputs": {
+        "K": 100000,
+        "gamma": 0.004
+      },
+      "value": 1e-11,
+      "text": "Keff = 100 kJ/m³、γ = 4 mJ/m² のとき 交換スティフネス A ≈ 10 pJ/m。"
+    },
+    {
+      "tool": "domain-wall",
+      "law": "wall-energy",
+      "target": "K",
+      "inputs": {
+        "A": 1e-11,
+        "gamma": 0.004
+      },
+      "value": 100000.00000000001,
+      "text": "A = 10 pJ/m、γ = 4 mJ/m² のとき 有効異方性 Keff ≈ 100 kJ/m³。"
+    },
+    {
+      "tool": "domain-wall",
+      "law": "wall-energy",
+      "target": "gamma",
+      "inputs": {
+        "A": 1e-11,
+        "K": 100000
+      },
+      "value": 0.004,
+      "text": "A = 10 pJ/m、Keff = 100 kJ/m³ のとき 磁壁エネルギー密度 γ ≈ 4 mJ/m²。"
+    },
+    {
+      "tool": "domain-wall",
+      "law": "wall-total",
+      "target": "gamma",
+      "inputs": {
+        "area": 1e-12,
+        "total": 4e-15
+      },
+      "value": 0.004,
+      "text": "S = 1 μm²、E = 4e-15 J のとき 磁壁エネルギー密度 γ ≈ 4 mJ/m²。"
+    },
+    {
+      "tool": "domain-wall",
+      "law": "wall-total",
+      "target": "area",
+      "inputs": {
+        "gamma": 0.004,
+        "total": 4e-15
+      },
+      "value": 1e-12,
+      "text": "γ = 4 mJ/m²、E = 4e-15 J のとき 磁壁面積 S ≈ 1 μm²。"
+    },
+    {
+      "tool": "domain-wall",
+      "law": "wall-total",
+      "target": "total",
+      "inputs": {
+        "gamma": 0.004,
+        "area": 1e-12
+      },
+      "value": 4e-15,
+      "text": "γ = 4 mJ/m²、S = 1 μm² のとき 総エネルギー E ≈ 4e-15 J。"
+    },
+    {
+      "tool": "domain-wall",
+      "law": "exchange",
+      "target": "A",
+      "inputs": {
+        "Ms": 800000,
+        "exchange": 4.986778505017909e-9
+      },
+      "value": 1.0000000000000001e-11,
+      "text": "Ms = 800 kA/m、ℓex = 4.986779 nm のとき 交換スティフネス A ≈ 10 pJ/m。"
+    },
+    {
+      "tool": "domain-wall",
+      "law": "exchange",
+      "target": "Ms",
+      "inputs": {
+        "A": 1e-11,
+        "exchange": 4.986778505017909e-9
+      },
+      "value": 799999.9999999999,
+      "text": "A = 10 pJ/m、ℓex = 4.986779 nm のとき 飽和磁化 Ms ≈ 800 kA/m。"
+    },
+    {
+      "tool": "domain-wall",
+      "law": "exchange",
+      "target": "exchange",
+      "inputs": {
+        "A": 1e-11,
+        "Ms": 800000
+      },
+      "value": 4.986778505017909e-9,
+      "text": "A = 10 pJ/m、Ms = 800 kA/m のとき 静磁交換長 ℓex ≈ 4.986779 nm。"
+    },
+    {
+      "tool": "domain-wall",
+      "law": "cells",
+      "target": "width",
+      "inputs": {
+        "cell": 2e-9,
+        "count": 15.707963267948964
+      },
+      "value": 3.141592653589793e-8,
+      "text": "h = 2 nm、n = 15.70796 のとき 磁壁幅 δ ≈ 31.41593 nm。"
+    },
+    {
+      "tool": "domain-wall",
+      "law": "cells",
+      "target": "cell",
+      "inputs": {
+        "width": 3.141592653589793e-8,
+        "count": 15.707963267948964
+      },
+      "value": 2e-9,
+      "text": "δ = 31.41593 nm、n = 15.70796 のとき セル幅 h ≈ 2 nm。"
+    },
+    {
+      "tool": "domain-wall",
+      "law": "cells",
+      "target": "count",
+      "inputs": {
+        "width": 3.141592653589793e-8,
+        "cell": 2e-9
+      },
+      "value": 15.707963267948964,
+      "text": "δ = 31.41593 nm、h = 2 nm のとき 分割数 n ≈ 15.70796。"
+    },
+    {
+      "tool": "demag",
+      "law": "field",
+      "target": "N",
+      "inputs": {
+        "M": 600000,
+        "hd": -200000
+      },
+      "value": 0.3333333333333333,
+      "text": "M = 600 kA/m、Hd = -200 kA/m のとき 反磁場係数 N ≈ 0.3333333。"
+    },
+    {
+      "tool": "demag",
+      "law": "field",
+      "target": "M",
+      "inputs": {
+        "N": 0.3333333333333333,
+        "hd": -200000
+      },
+      "value": 600000,
+      "text": "N = 0.3333333、Hd = -200 kA/m のとき 磁化 M ≈ 600 kA/m。"
+    },
+    {
+      "tool": "demag",
+      "law": "field",
+      "target": "hd",
+      "inputs": {
+        "N": 0.3333333333333333,
+        "M": 600000
+      },
+      "value": -200000,
+      "text": "N = 0.3333333、M = 600 kA/m のとき 反磁場 Hd ≈ -200 kA/m。"
+    },
+    {
+      "tool": "demag",
+      "law": "tesla",
+      "target": "hd",
+      "inputs": {
+        "B": -0.25132741228718347
+      },
+      "value": -200000,
+      "text": "μ₀Hd = -251.3274 mT のとき 反磁場 Hd ≈ -200 kA/m。"
+    },
+    {
+      "tool": "demag",
+      "law": "tesla",
+      "target": "B",
+      "inputs": {
+        "hd": -200000
+      },
+      "value": -0.25132741228718347,
+      "text": "Hd = -200 kA/m のとき μ₀Hd ≈ -251.3274 mT。"
+    },
+    {
+      "tool": "demag",
+      "law": "mag-energy",
+      "target": "N",
+      "inputs": {
+        "M": 600000,
+        "energy": 75398.22368615503
+      },
+      "value": 0.3333333333333333,
+      "text": "M = 600 kA/m、u = 75.39822 kJ/m³ のとき 反磁場係数 N ≈ 0.3333333。"
+    },
+    {
+      "tool": "demag",
+      "law": "mag-energy",
+      "target": "energy",
+      "inputs": {
+        "N": 0.3333333333333333,
+        "M": 600000
+      },
+      "value": 75398.22368615503,
+      "text": "N = 0.3333333、M = 600 kA/m のとき 静磁エネルギー密度 u ≈ 75.39822 kJ/m³。"
+    },
+    {
+      "tool": "demag",
+      "law": "total",
+      "target": "energy",
+      "inputs": {
+        "volume": 1e-9,
+        "total": 0.0001
+      },
+      "value": 100000,
+      "text": "V = 1 mm³、E = 0.0001 J のとき 静磁エネルギー密度 u ≈ 100 kJ/m³。"
+    },
+    {
+      "tool": "demag",
+      "law": "total",
+      "target": "volume",
+      "inputs": {
+        "energy": 100000,
+        "total": 0.0001
+      },
+      "value": 1e-9,
+      "text": "u = 100 kJ/m³、E = 0.0001 J のとき 体積 V ≈ 1 mm³。"
+    },
+    {
+      "tool": "demag",
+      "law": "total",
+      "target": "total",
+      "inputs": {
+        "energy": 100000,
+        "volume": 1e-9
+      },
+      "value": 0.0001,
+      "text": "u = 100 kJ/m³、V = 1 mm³ のとき 総エネルギー E ≈ 0.0001 J。"
+    },
+    {
+      "tool": "demag",
+      "law": "moment",
+      "target": "moment",
+      "inputs": {
+        "volume": 1e-9,
+        "M": 599999.9999999999
+      },
+      "value": 0.0006,
+      "text": "V = 1 mm³、M = 600 kA/m のとき 磁気モーメント m ≈ 0.0006 Am²。"
+    },
+    {
+      "tool": "demag",
+      "law": "moment",
+      "target": "volume",
+      "inputs": {
+        "moment": 0.0006,
+        "M": 599999.9999999999
+      },
+      "value": 1e-9,
+      "text": "m = 0.0006 Am²、M = 600 kA/m のとき 体積 V ≈ 1 mm³。"
+    },
+    {
+      "tool": "demag",
+      "law": "moment",
+      "target": "M",
+      "inputs": {
+        "moment": 0.0006,
+        "volume": 1e-9
+      },
+      "value": 599999.9999999999,
+      "text": "m = 0.0006 Am²、V = 1 mm³ のとき 磁化 M ≈ 600 kA/m。"
+    },
+    {
+      "tool": "demag",
+      "law": "mass",
+      "target": "massMag",
+      "inputs": {
+        "density": 7500,
+        "M": 600000
+      },
+      "value": 80,
+      "text": "d = 7.5 g/cm³、M = 600 kA/m のとき 質量磁化 σm ≈ 80 emu/g。"
+    },
+    {
+      "tool": "demag",
+      "law": "mass",
+      "target": "density",
+      "inputs": {
+        "massMag": 80,
+        "M": 600000
+      },
+      "value": 7500,
+      "text": "σm = 80 emu/g、M = 600 kA/m のとき 質量密度 d ≈ 7.5 g/cm³。"
+    },
+    {
+      "tool": "demag",
+      "law": "mass",
+      "target": "M",
+      "inputs": {
+        "massMag": 80,
+        "density": 7500
+      },
+      "value": 600000,
+      "text": "σm = 80 emu/g、d = 7.5 g/cm³ のとき 磁化 M ≈ 600 kA/m。"
+    },
+    {
+      "tool": "micromagnetics",
+      "law": "cycle",
+      "target": "f",
+      "inputs": {
+        "period": 1e-9
+      },
+      "value": 999999999.9999999,
+      "text": "T = 1000 ps のとき 周波数 f ≈ 1000 MHz。"
+    },
+    {
+      "tool": "micromagnetics",
+      "law": "cycle",
+      "target": "period",
+      "inputs": {
+        "f": 1000000000
+      },
+      "value": 1e-9,
+      "text": "f = 1000 MHz のとき 周期 T ≈ 1000 ps。"
+    },
+    {
+      "tool": "micromagnetics",
+      "law": "time",
+      "target": "dt",
+      "inputs": {
+        "steps": 5000,
+        "duration": 1e-10
+      },
+      "value": 2e-14,
+      "text": "n = 5000、t = 100 ps のとき 時間刻み Δt ≈ 0.02 ps。"
+    },
+    {
+      "tool": "micromagnetics",
+      "law": "time",
+      "target": "steps",
+      "inputs": {
+        "dt": 2e-14,
+        "duration": 1e-10
+      },
+      "value": 5000,
+      "text": "Δt = 0.02 ps、t = 100 ps のとき ステップ数 n ≈ 5000。"
+    },
+    {
+      "tool": "micromagnetics",
+      "law": "time",
+      "target": "duration",
+      "inputs": {
+        "dt": 2e-14,
+        "steps": 5000
+      },
+      "value": 1e-10,
+      "text": "Δt = 0.02 ps、n = 5000 のとき 計算時間 t ≈ 100 ps。"
+    },
+    {
+      "tool": "micromagnetics",
+      "law": "mesh",
+      "target": "side",
+      "inputs": {
+        "cell": 2e-9,
+        "count": 47.99999999999999
+      },
+      "value": 9.6e-8,
+      "text": "h = 2 nm、n = 48 のとき 一辺 L ≈ 96 nm。"
+    },
+    {
+      "tool": "micromagnetics",
+      "law": "mesh",
+      "target": "cell",
+      "inputs": {
+        "side": 9.6e-8,
+        "count": 47.99999999999999
+      },
+      "value": 2e-9,
+      "text": "L = 96 nm、n = 48 のとき セル幅 h ≈ 2 nm。"
+    },
+    {
+      "tool": "micromagnetics",
+      "law": "mesh",
+      "target": "count",
+      "inputs": {
+        "side": 9.6e-8,
+        "cell": 2e-9
+      },
+      "value": 47.99999999999999,
+      "text": "L = 96 nm、h = 2 nm のとき 分割数 n ≈ 48。"
+    },
+    {
+      "tool": "micromagnetics",
+      "law": "average",
+      "target": "Ms",
+      "inputs": {
+        "m": -0.25,
+        "avg": -200000
+      },
+      "value": 800000,
+      "text": "m = -0.25、Mavg = -200 kA/m のとき 飽和磁化 Ms ≈ 800 kA/m。"
+    },
+    {
+      "tool": "micromagnetics",
+      "law": "average",
+      "target": "m",
+      "inputs": {
+        "Ms": 800000,
+        "avg": -200000
+      },
+      "value": -0.25,
+      "text": "Ms = 800 kA/m、Mavg = -200 kA/m のとき 規格化平均磁化 m ≈ -0.25。"
+    },
+    {
+      "tool": "micromagnetics",
+      "law": "average",
+      "target": "avg",
+      "inputs": {
+        "Ms": 800000,
+        "m": -0.25
+      },
+      "value": -200000,
+      "text": "Ms = 800 kA/m、m = -0.25 のとき 平均磁化 Mavg ≈ -200 kA/m。"
+    },
+    {
+      "tool": "micromagnetics",
+      "law": "interface",
+      "target": "Ks",
+      "inputs": {
+        "thick": 2e-9,
+        "ku": 200000
+      },
+      "value": 0.0004000000000000001,
+      "text": "t = 0.002 μm、Ku = 200 kJ/m³ のとき 界面異方性 Ks ≈ 0.4 mJ/m²。"
+    },
+    {
+      "tool": "micromagnetics",
+      "law": "interface",
+      "target": "thick",
+      "inputs": {
+        "Ks": 0.0004,
+        "ku": 200000
+      },
+      "value": 2e-9,
+      "text": "Ks = 0.4 mJ/m²、Ku = 200 kJ/m³ のとき 板厚 t ≈ 0.002 μm。"
+    },
+    {
+      "tool": "micromagnetics",
+      "law": "interface",
+      "target": "ku",
+      "inputs": {
+        "Ks": 0.0004,
+        "thick": 2e-9
+      },
+      "value": 200000,
+      "text": "Ks = 0.4 mJ/m²、t = 0.002 μm のとき 異方性エネルギー密度 Ku ≈ 200 kJ/m³。"
+    }
+  ],
+  "sources": {
+    "skin": [
+      "S. W. Ellingson, Electromagnetics II §3.12",
+      "https://phys.libretexts.org/Bookshelves/Electricity_and_Magnetism/Electromagnetics_II_%28Ellingson%29/03%3A_Wave_Propagation_in_General_Media/3.12%3A_Skin_Depth",
+      "良導体の表皮深さと振幅の減衰"
+    ],
+    "surface": [
+      "S. W. Ellingson, Electromagnetics II §4.3",
+      "https://phys.libretexts.org/Bookshelves/Electricity_and_Magnetism/Electromagnetics_II_%28Ellingson%29/04%3A_Current_Flow_in_Imperfect_Conductors/4.03%3A_Surface_Impedance",
+      "表面インピーダンスと導体寸法"
+    ],
+    "wall": [
+      "O. Fruchart, European School on Magnetism (2018)",
+      "https://magnetism.eu/esm/2018/abs/fruchart-practical-answers2.pdf#page=3",
+      "磁壁の幅とエネルギーの定義"
+    ],
+    "length": [
+      "NIST, OOMMF Tutorial p.17",
+      "https://math.nist.gov/oommf/oommf_tutorial/oommf_tutorial-20200602.pdf#page=17",
+      "交換長の定義と格子選択"
+    ],
+    "osborn": [
+      "J. A. Osborn, Phys. Rev. 67, 351 (1945)",
+      "https://doi.org/10.1103/PhysRev.67.351",
+      "楕円体の主軸と反磁場係数。単位系の規約に注意"
+    ],
+    "aharoni": [
+      "A. Aharoni, J. Appl. Phys. 83, 3432 (1998)",
+      "https://doi.org/10.1063/1.367113",
+      "一様磁化した直方体の磁気モーメント法による反磁場係数"
+    ],
+    "llg": [
+      "NIST, OOMMF User’s Guide §7.3.4",
+      "https://math.nist.gov/oommf/doc/userguide21a3/userguide-xml/sec_oxsEvolvers.html",
+      "LLG方程式と減衰係数"
+    ],
+    "mesh": [
+      "C. Abert et al., arXiv:1411.7188",
+      "https://arxiv.org/abs/1411.7188",
+      "マイクロ磁気の有限差分法と反磁場計算"
+    ]
+  },
+  "topics": [
+    {
+      "tool": "skin-depth",
+      "name": "絶縁体での限界",
+      "pattern": "絶縁体|誘電体|プラスチック|樹脂|ガラス",
+      "flags": "",
+      "answer": "良導体の表皮深さの式は σ ≫ ωε を仮定しています。絶縁体では変位電流を無視できず、抵抗率を大きくするだけでは求まりません。周波数、誘電率とその損失、透磁率、導電率から伝搬定数を評価します。",
+      "source": "skin",
+      "ask": false
+    },
+    {
+      "tool": "skin-depth",
+      "name": "目標深さの維持",
+      "pattern": "同じ表皮深さ|表皮深さを(?:同じ|一定)|浸透深さを一定",
+      "flags": "",
+      "answer": "δ を一定に保つには f = ρ/(π μ₀ μr δ²) です。比透磁率が同じなら、抵抗率が高いほど周波数を同じ倍率で上げます。",
+      "source": "skin",
+      "ask": false
+    },
+    {
+      "tool": "skin-depth",
+      "name": "高周波の材料比較",
+      "pattern": "どちら.*(?:鋼|材料|電流|深)|直流抵抗率.*大小",
+      "flags": "",
+      "answer": "直流抵抗率の大小だけでは決まりません。使用周波数での両材料の抵抗率と比透磁率、磁気損失は分かりますか？ 低損失なら ρ/μr が大きい方が深く浸透します。",
+      "source": "skin",
+      "ask": true
+    },
+    {
+      "tool": "domain-wall",
+      "name": "界面とバルクの異方性",
+      "pattern": "界面異方性|界面垂直異方性",
+      "flags": "",
+      "answer": "界面の面積当たりの定数だけから有効異方性は決まりません。膜厚、片面か両面合計か、体積の異方性、飽和磁化と形状を教えてください。面直を正とする広い薄膜では Keff ≈ Kv + Ks/t − μ₀Ms²/2 です。すでに含まれる項は重複させません。",
+      "source": "wall",
+      "ask": true
+    },
+    {
+      "tool": "domain-wall",
+      "name": "DMIの寄与",
+      "pattern": "DMI|ジャロシンスキー",
+      "flags": "i",
+      "answer": "4√(A Keff) は交換と一軸異方性の寄与です。界面DMIがある場合は回転の向きと壁の型によってエネルギーが変わるため、DMI項や必要な静磁項を含むモデルで評価します。",
+      "source": "wall",
+      "ask": false
+    },
+    {
+      "tool": "demag",
+      "name": "見かけの磁化率",
+      "pattern": "初期の?傾き|見かけの磁化率|外部磁化率",
+      "flags": "",
+      "answer": "線形・一様で M = χ Hint、Hint = Hext − NM なら M/Hext = χ/(1 + Nχ) です。正の磁化率では N が大きいほど内部磁場が抑えられ、外場に対する傾きは小さくなります。",
+      "source": "osborn",
+      "ask": false
+    },
+    {
+      "tool": "demag",
+      "name": "磁束閉路",
+      "pattern": "リング|環状|輪に沿|トロイド",
+      "flags": "",
+      "answer": "磁化が環状に回る場合は向きが空間変化し、一様磁化の楕円体の仮定を満たしません。閉磁路では漏れ磁場が小さくなる傾向があります。実形状と磁化分布で反磁場を求めてください。",
+      "source": "osborn",
+      "ask": false
+    },
+    {
+      "tool": "demag",
+      "name": "異方性の比較",
+      "pattern": "形状異方性.*結晶|結晶.*形状異方性",
+      "flags": "",
+      "answer": "飽和磁化 Ms、二軸の反磁場係数、結晶異方性定数と結晶方位を教えてください。二軸の形状によるエネルギー密度差 μ₀(N₂−N₁)Ms²/2 と、その方位間の結晶異方性エネルギー差を同じ単位で比較します。",
+      "source": "osborn",
+      "ask": true
+    },
+    {
+      "tool": "micromagnetics",
+      "name": "ゼーマン項の角度依存性",
+      "pattern": "ゼーマン.*(?:向き|ゼロ|最小|最大|最低|角度)",
+      "flags": "",
+      "answer": "ゼーマンエネルギー密度は −μ₀ M H cos θ。磁化と外場が垂直なときゼロ、平行なとき最小、反平行なとき最大です。ほかのエネルギー項は別に評価します。",
+      "source": "mesh",
+      "ask": false
+    },
+    {
+      "tool": "micromagnetics",
+      "name": "原子スピンとの違い",
+      "pattern": "原子間隔|原子一個|原子スピン|原子一つ",
+      "flags": "",
+      "answer": "マイクロ磁気は連続な磁化場を離散化した近似です。セルを原子間隔に近づけても個別のスピンを記述する模型にはなりません。原子配置と交換相互作用を持つ原子スピン模型が必要です。",
+      "source": "mesh",
+      "ask": false
+    },
+    {
+      "tool": "micromagnetics",
+      "name": "パルス後の状態",
+      "pattern": "パルス.*(?:切|残|反転|保)|残留磁化",
+      "flags": "",
+      "answer": "パルスの強さだけでは決まりません。幅・波形と方向、初期磁化、材料定数、減衰、試料形状と寸法を教えてください。磁場を除いた後も緩和まで追い、反転が維持されるかを確認します。",
+      "source": "llg",
+      "ask": true
+    },
+    {
+      "tool": "micromagnetics",
+      "name": "温度依存",
+      "pattern": "加熱.*交換長|交換長.*温度",
+      "flags": "",
+      "answer": "温度だけから倍率は決まりません。両温度での交換スティフネス A と飽和磁化 Ms を教えてください。交換長の比は √(A₂/A₁) Ms₁/Ms₂ です。",
+      "source": "length",
+      "ask": true
+    },
+    {
+      "tool": "skin-depth",
+      "name": "抵抗と抵抗率",
+      "pattern": "テスター|抵抗値|抵抗.*Ωのまま|Ωをそのまま",
+      "flags": "",
+      "answer": "抵抗 R（Ω）から抵抗率 ρ（Ω·m）を求めるには試料の形が必要です。均一な棒なら ρ = R × 断面積 / 電圧端子間距離。断面積、端子間距離と接触抵抗の補正方法を教えてください。",
+      "source": "surface",
+      "ask": true
+    },
+    {
+      "tool": "skin-depth",
+      "name": "めっき・積層膜",
+      "pattern": "めっき|メッキ|積層|多層|二層",
+      "flags": "",
+      "answer": "一層の式をそのまま全体に使うことはできません。各層の厚さと表皮深さを比べ、表面層が十分厚い場合だけその層の物性で近似します。各層の導電率と透磁率、膜厚、周波数を教えてください。",
+      "source": "skin",
+      "ask": true
+    },
+    {
+      "tool": "skin-depth",
+      "name": "交流抵抗",
+      "pattern": "交流抵抗|高周波抵抗",
+      "flags": "",
+      "answer": "周波数の上昇で表皮深さが減ると、電流の流れる実効断面積が減って交流抵抗は増えます。数値には導体の長さ・断面形状・導電率・周波数が必要です。コイルでは巻き方や近接効果も確認してください。",
+      "source": "surface",
+      "ask": true
+    },
+    {
+      "tool": "skin-depth",
+      "name": "遮蔽の限界",
+      "pattern": "遮[蔽へ]|シールド",
+      "flags": "",
+      "answer": "表皮深さは導体内部の減衰の目安です。反射や開口からの漏れもあるので遮蔽性能を単独では決められません。周波数帯、電界と磁界の別、発生源までの距離、板厚、継ぎ目や開口、目標の減衰量を教えてください。",
+      "source": "surface",
+      "ask": true
+    },
+    {
+      "tool": "skin-depth",
+      "name": "導線寸法",
+      "pattern": "導線.*太|直径.*深さ|断面積.*表皮",
+      "flags": "",
+      "answer": "同じ材質・周波数で ρ と μ が一定なら表皮深さ自体は線径に依存しません。半径が表皮深さと同程度以下では、断面全体の分布を平面の指数減衰で近似できません。",
+      "source": "surface",
+      "ask": false
+    },
+    {
+      "tool": "domain-wall",
+      "name": "磁区周期と磁壁幅",
+      "pattern": "磁区.*周期|縞.*間隔|ストライプ.*周期",
+      "flags": "",
+      "answer": "磁区周期は磁区の繰り返し間隔、磁壁幅は磁化が回転する境界の幅です。周期には静磁エネルギー、磁壁面エネルギー、膜厚なども関わり、幅だけでは決まりません。",
+      "source": "wall",
+      "ask": false
+    },
+    {
+      "tool": "domain-wall",
+      "name": "回転角の異なる壁",
+      "pattern": "90(?:度|°).*磁壁|磁壁.*90(?:度|°)",
+      "flags": "",
+      "answer": "180°磁壁の幅を単純に半分にできません。90°壁では異方性エネルギーの角度依存性と両側の境界条件を指定して、平衡プロファイルと幅の定義を確認してください。",
+      "source": "wall",
+      "ask": false
+    },
+    {
+      "tool": "domain-wall",
+      "name": "顕微鏡での幅",
+      "pattern": "明暗|写真|画像.*幅|分解能.*太|コントラスト",
+      "flags": "",
+      "answer": "像の見かけの太さには分解能、測定する磁化成分、観察角度や画像処理が効きます。測定法、画素寸法、点広がり関数と幅の定義を教えてください。磁化プロファイルに測定系の応答を含めて比較します。",
+      "source": "wall",
+      "ask": true
+    },
+    {
+      "tool": "domain-wall",
+      "name": "壁の型",
+      "pattern": "ブロッホ.*ネール|ネール.*ブロッホ|磁壁の種類|壁の型",
+      "flags": "",
+      "answer": "幅だけで磁壁の型は決まりません。磁壁に対する磁化の回転面、磁化の各成分、膜厚、異方性と界面DMIの情報を教えてください。",
+      "source": "wall",
+      "ask": true
+    },
+    {
+      "tool": "domain-wall",
+      "name": "格子の選択",
+      "pattern": "格子|メッシュ|セル.*十分|分割.*交換長",
+      "flags": "",
+      "answer": "交換長以下は格子選択の目安です。磁壁幅に対しても複数セルが必要です。さらに格子を細かくして磁化分布と磁壁エネルギーが許容差内で収束するか確かめてください。",
+      "source": "length",
+      "ask": false
+    },
+    {
+      "tool": "domain-wall",
+      "name": "幅と面エネルギーの関係",
+      "pattern": "幅.*エネルギー|エネルギー.*幅|狭.*エネルギー",
+      "flags": "",
+      "answer": "A が一定なら、正の Keff を大きくすると δ = π√(A/Keff) は狭まり、γ = 4√(A Keff) は増えます。積 δγ = 4πA は一定です。",
+      "source": "wall",
+      "ask": false
+    },
+    {
+      "tool": "demag",
+      "name": "斜めの磁化",
+      "pattern": "斜め|非主軸|主軸以外|主軸から",
+      "flags": "",
+      "answer": "楕円体では主軸ごとに Hd,i = −Ni Mi です。係数が異なると成分の比が変わるので、斜めの磁化と反磁場は一般には反平行になりません。主軸上や関与する係数が等しい場合は反平行です。",
+      "source": "osborn",
+      "ask": false
+    },
+    {
+      "tool": "demag",
+      "name": "未飽和の試料",
+      "pattern": "未飽和|飽和していない|飽和前|まだ飽和",
+      "flags": "",
+      "answer": "飽和磁化を一律に使わず、その測定点での M を使って Hd = −NM を計算します。磁区がある場合や非一様な試料では単一の係数から局所場を再現できません。",
+      "source": "osborn",
+      "ask": false
+    },
+    {
+      "tool": "demag",
+      "name": "体積と全エネルギー",
+      "pattern": "相似.*(?:全体|総|エネルギー)|全体.*相似",
+      "flags": "",
+      "answer": "相似で磁化も同じなら N とエネルギー密度 μ₀NM²/2 は一定です。総エネルギーは密度に体積を掛けるため、長さを一律に r 倍すると r³ 倍になります。",
+      "source": "osborn",
+      "ask": false
+    },
+    {
+      "tool": "demag",
+      "name": "円柱の近似",
+      "pattern": "円柱|円筒",
+      "flags": "",
+      "answer": "円柱と回転楕円体は同じ縦横比でも端面の形が異なります。楕円体の内部反磁場は一様ですが、円柱の値としては近似です。円柱の体積平均か局所場かに応じて専用の式や数値計算が必要です。",
+      "source": "osborn",
+      "ask": false
+    },
+    {
+      "tool": "demag",
+      "name": "軸の選択",
+      "pattern": "どの値|どの係数|どの軸|どれを使|どれを選",
+      "flags": "",
+      "answer": "補正には磁化方向に対応する係数が必要です。試料の主軸と測定磁場・磁化の向き、各係数に対応する軸を教えてください。斜めなら主軸成分ごとに扱います。",
+      "source": "osborn",
+      "ask": true
+    },
+    {
+      "tool": "micromagnetics",
+      "name": "平均磁化の相殺",
+      "pattern": "平均.*(?:1未満|小さ|ゼロ|相殺|長さ)|規格化.*平均",
+      "flags": "",
+      "answer": "各セルの単位磁化の長さは1でも、向きの異なるベクトルは相殺します。平均ベクトルの長さは1以下で、反対向きの等体積の磁区ではゼロになり得ます。",
+      "source": "llg",
+      "ask": false
+    },
+    {
+      "tool": "micromagnetics",
+      "name": "減衰のない運動",
+      "pattern": "減衰.*(?:ゼロ|0に|なし)|α=0",
+      "flags": "",
+      "answer": "LLG方程式で α = 0 なら緩和項は消えます。一定の有効磁場のまわりで歳差運動し、初めの角度を保ちます。完全な平行・反平行ならトルクはゼロです。",
+      "source": "llg",
+      "ask": false
+    },
+    {
+      "tool": "micromagnetics",
+      "name": "一様回転",
+      "pattern": "そろって回転|一様回転|一斉に回転|全.*同じ向き",
+      "flags": "",
+      "answer": "一様な回転では隣り合う磁化の相対角が変わらず、交換項 A|∇m|² は増えません。異方性、反磁場、ゼーマンの各項は向きによって変わり得ます。",
+      "source": "mesh",
+      "ask": false
+    },
+    {
+      "tool": "micromagnetics",
+      "name": "保磁力の比較",
+      "pattern": "保磁力.*比較|静的.*保磁|保磁.*準静的",
+      "flags": "",
+      "answer": "高速駆動では緩和の遅れや初期過程を含む動的な保磁力です。準静的な実験値と直接同一視できません。波形、温度、掃引速度をそろえ、低周波側での変化と収束を確認してください。",
+      "source": "llg",
+      "ask": false
+    },
+    {
+      "tool": "micromagnetics",
+      "name": "格子依存性",
+      "pattern": "縞模様|格子の影響|人工的|アーティファクト",
+      "flags": "",
+      "answer": "格子だけの影響かは一枚の画像で断定できません。交換長、試料寸法、セル幅と時間刻みを教えてください。初期条件と物理時間をそろえ、格子幅と時間刻みを別々に半減して模様の周期やエネルギーを比較します。",
+      "source": "length",
+      "ask": true
+    },
+    {
+      "tool": "micromagnetics",
+      "name": "周波数の推定",
+      "pattern": "ピーク.*(?:出|周波数)|共鳴周波数.*(?:何|求|読)",
+      "flags": "",
+      "answer": "時系列の数値が必要です。磁化の成分、保存間隔、観測時間、励起波形を教えてください。平均値や過渡成分を検討してスペクトルを調べます。時間間隔 Δt で識別できる上限は 1/(2Δt)、周波数分解能の目安は 1/観測時間 です。",
+      "source": "llg",
+      "ask": true
+    }
+  ],
+  "pitfalls": [
+    {
+      "tool": "skin-depth",
+      "error": "抵抗率に抵抗値を入力",
+      "help": "Ω と Ω·m は次元が異なります。試料形状から抵抗率へ換算します。"
+    },
+    {
+      "tool": "skin-depth",
+      "error": "直流を指定",
+      "help": "f = 0 は適用外です。正の周波数を指定します。"
+    },
+    {
+      "tool": "skin-depth",
+      "error": "比透磁率に絶対透磁率を入力",
+      "help": "μr = μ/μ₀ は無次元です。使用周波数での値を確認します。"
+    },
+    {
+      "tool": "skin-depth",
+      "error": "ミリとメガを混同",
+      "help": "mHz と MHz は10⁹倍異なります。接頭辞を確認します。"
+    },
+    {
+      "tool": "domain-wall",
+      "error": "Keff にゼロまたは負値を入力",
+      "help": "正の有効一軸異方性の式です。絶対値に置き換えず異方性モデルを選び直します。"
+    },
+    {
+      "tool": "domain-wall",
+      "error": "幅と幅パラメータを混同",
+      "help": "この定義では δ = πΔ です。"
+    },
+    {
+      "tool": "domain-wall",
+      "error": "Ms と μ₀Ms を混同",
+      "help": "A/m と T の違いを確認し、μ₀ で換算します。"
+    },
+    {
+      "tool": "domain-wall",
+      "error": "壁の面エネルギーをそのまま J と解釈",
+      "help": "J/m² に磁壁面積を掛けます。"
+    },
+    {
+      "tool": "demag",
+      "error": "SIの反磁場係数の和が4π",
+      "help": "元の規約を確認し、和が4πなら各係数を4πで割ります。"
+    },
+    {
+      "tool": "demag",
+      "error": "半径を全長欄に入力",
+      "help": "楕円体の全長は半軸の2倍です。"
+    },
+    {
+      "tool": "demag",
+      "error": "磁気モーメントを磁化として入力",
+      "help": "体積で割ってから A/m へ換算します。"
+    },
+    {
+      "tool": "demag",
+      "error": "直方体の平均値を端部の磁場に使用",
+      "help": "局所磁場には空間分布の計算が必要です。"
+    },
+    {
+      "tool": "micromagnetics",
+      "error": "膜厚方向の変化を面内分割だけで解像",
+      "help": "厚さ方向1層のモデルです。厚さ方向に分割できる方法を選びます。"
+    },
+    {
+      "tool": "micromagnetics",
+      "error": "保存点数を積分回数に使用",
+      "help": "保存間隔と積分時間刻みは別です。両端を含む点数からは1を引いて区間数にします。"
+    },
+    {
+      "tool": "micromagnetics",
+      "error": "初期磁化と実効磁場が厳密に反平行",
+      "help": "トルクがゼロです。初期の傾きと乱数シードを確認します。"
+    },
+    {
+      "tool": "micromagnetics",
+      "error": "時間刻みを大きくして発散",
+      "help": "安定上限以下で時間刻みを半減し、同じ物理時間まで比較します。"
+    }
+  ],
+  "synonyms": [
+    {
+      "tool": "skin-depth",
+      "label": "表皮深さ",
+      "terms": [
+        "スキンデプス",
+        "スキンディプス",
+        "スキンデプスの深さ",
+        "スキン効果",
+        "交流のしみ込み深さ",
+        "電流のもぐりこみ",
+        "電流が入る深さ",
+        "電流が流れる深さ",
+        "電流の侵入深さ",
+        "表皮の厚み",
+        "皮相深さ",
+        "skin depth"
+      ]
+    },
+    {
+      "tool": "skin-depth",
+      "label": "抵抗率",
+      "terms": [
+        "電気抵抗率",
+        "比抵抗",
+        "固有抵抗"
+      ]
+    },
+    {
+      "tool": "skin-depth",
+      "label": "導電率",
+      "terms": [
+        "電気伝導率",
+        "電気伝導度",
+        "導電度",
+        "伝導率"
+      ]
+    },
+    {
+      "tool": "skin-depth",
+      "label": "比透磁率",
+      "terms": [
+        "相対透磁率",
+        "relative permeability"
+      ]
+    },
+    {
+      "tool": "domain-wall",
+      "label": "磁壁幅",
+      "terms": [
+        "磁壁の広がり",
+        "磁壁の厚み",
+        "磁壁の厚さ",
+        "磁区の境目の幅",
+        "磁区の境界の厚み",
+        "磁区壁幅",
+        "磁区壁の厚み",
+        "壁の厚み",
+        "domain wall width"
+      ]
+    },
+    {
+      "tool": "domain-wall",
+      "label": "交換スティフネス",
+      "terms": [
+        "交換剛性",
+        "交換スティッフネス",
+        "交換定数",
+        "exchange stiffness"
+      ]
+    },
+    {
+      "tool": "domain-wall",
+      "label": "有効異方性",
+      "terms": [
+        "実効一軸異方性定数",
+        "実効異方性定数",
+        "実効異方性",
+        "有効磁気異方性"
+      ]
+    },
+    {
+      "tool": "domain-wall",
+      "label": "静磁交換長",
+      "terms": [
+        "静磁気交換長",
+        "交換相互作用の長さ",
+        "exchange length"
+      ]
+    },
+    {
+      "tool": "domain-wall",
+      "label": "磁壁エネルギー",
+      "terms": [
+        "壁を作るエネルギー",
+        "磁壁の形成エネルギー",
+        "磁壁面のエネルギー"
+      ]
+    },
+    {
+      "tool": "demag",
+      "label": "反磁場係数",
+      "terms": [
+        "反磁界係数",
+        "消磁率",
+        "脱磁係数",
+        "減磁係数",
+        "脱磁率",
+        "反磁場因子",
+        "反磁界因子",
+        "反磁場の係数",
+        "demagnetizing factor"
+      ]
+    },
+    {
+      "tool": "demag",
+      "label": "反磁場",
+      "terms": [
+        "反磁界",
+        "減磁界",
+        "自己反磁場",
+        "試料自身が作る磁場"
+      ]
+    },
+    {
+      "tool": "demag",
+      "label": "楕円体",
+      "terms": [
+        "だ円体",
+        "回転だ円体",
+        "楕円球"
+      ]
+    },
+    {
+      "tool": "demag",
+      "label": "直方体",
+      "terms": [
+        "角柱状試料",
+        "箱型試料"
+      ]
+    },
+    {
+      "tool": "micromagnetics",
+      "label": "マイクロ磁気",
+      "terms": [
+        "マイクロマグネティクス",
+        "マイクロ磁化",
+        "マイクロ磁性",
+        "micromagnetics"
+      ]
+    },
+    {
+      "tool": "micromagnetics",
+      "label": "磁化反転",
+      "terms": [
+        "磁化のスイッチング",
+        "磁化をひっくり返す",
+        "磁化の向きが逆になる",
+        "磁化スイッチング",
+        "磁化の反転"
+      ]
+    },
+    {
+      "tool": "micromagnetics",
+      "label": "分割数",
+      "terms": [
+        "メッシュ数",
+        "格子の分割数",
+        "分割の数"
+      ]
+    },
+    {
+      "tool": "micromagnetics",
+      "label": "セル幅",
+      "terms": [
+        "セルの辺の長さ",
+        "セルのサイズ",
+        "メッシュサイズ",
+        "格子の幅"
+      ]
+    },
+    {
+      "tool": "micromagnetics",
+      "label": "時間刻み",
+      "terms": [
+        "タイムステップ",
+        "時間の刻み",
+        "刻み時間",
+        "時間ステップ幅"
+      ]
+    },
+    {
+      "tool": "micromagnetics",
+      "label": "減衰定数",
+      "terms": [
+        "ダンピング定数",
+        "ギルバートダンピング",
+        "緩和の強さ"
+      ]
+    }
+  ]
+}
