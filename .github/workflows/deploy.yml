@@ -23,6 +23,16 @@ jobs:
           # VitePress uses the last commit for each page's lastUpdated timestamp.
           fetch-depth: 0
           persist-credentials: false
+      # This single release adds the chat to the last successfully deployed Tools.
+      # Keep the pending material-simulation edits on main for their own release.
+      - name: Assemble the first four-tool LLM release
+        if: github.event_name == 'push' && github.event.before == '52851acc036c7b8ed805380d30f93fe98e206081' && startsWith(github.event.head_commit.message, 'Release Bussei LLM on the deployed Tools baseline')
+        run: |
+          base=d246bc876c07ef1f0e7044653673b9d0ef780c40
+          git merge-base --is-ancestor "$base" HEAD
+          git restore --source="$base" --worktree -- .vitepress/theme/tools/
+          git diff --exit-code "$base" -- . ':(exclude).github/workflows/deploy.yml' ':(exclude).vitepress/theme/index.ts' ':(exclude)src/public/llm/'
+          printf 'base=%s\nllm=%s\n' "$base" "$GITHUB_SHA" > src/public/llm/release.txt
       - name: Install Japanese fonts for social cards
         run: sudo apt-get update -qq && sudo apt-get install -y fonts-noto-cjk
       - name: Setup Node
