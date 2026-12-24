@@ -23,3 +23,13 @@ nav{display:flex;gap:16px;overflow:auto;white-space:nowrap;margin:0 6px;height:3
 nav a,nav a:last-child{border:0;padding:0 0 6px}
 [data-llm-main]{height:max(385px,calc(100dvh - 104px))}footer{order:3;padding:14px}
 }
+body.embedded{padding:0;margin:0;background:transparent}
+body.embedded>header,body.embedded main>aside{display:none}
+body.embedded main{display:block;margin:0;padding:0}
+body.embedded [data-llm-main]{height:100dvh}
+.sites{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px}
+.sites a{white-space:nowrap}
+footer .sites{margin-top:12px}
+body:not(.embedded)>header{flex-wrap:wrap;height:auto;padding:14px 0;gap:10px 21px}
+body:not(.embedded)>header strong{display:none}
+@media(max-width:740px){header .sites{order:3;flex-basis:100%;font-size:13px;justify-content:space-between;gap:4px}}

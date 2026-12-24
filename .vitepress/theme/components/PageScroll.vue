@@ -31,7 +31,7 @@ function jump(direction: 'up' | 'down') {
   --bussei-scroll-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   --bussei-scroll-size: 44px;
   --bussei-scroll-gap: 8px;
-  --bussei-launch-bottom: calc(var(--bussei-scroll-bottom) + 2 * var(--bussei-scroll-size) + var(--bussei-scroll-gap) + 12px);
+  --bussei-launch-bottom: var(--bussei-scroll-bottom);
 }
 .page-scroll {
   position: fixed;
@@ -41,6 +41,9 @@ function jump(direction: 'up' | 'down') {
   display: grid;
   gap: var(--bussei-scroll-gap);
   pointer-events: none;
+}
+body:has(#bussei-chat:not([data-inline])) .page-scroll {
+  bottom: calc(var(--bussei-scroll-bottom) + 64px);
 }
 .page-scroll button {
   display: grid;
