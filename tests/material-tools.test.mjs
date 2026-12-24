@@ -25,7 +25,7 @@ test('Tools の順序と分野',()=>{
     ['gst225','sqs','rietveld','trajectory'],
     ['interface','film-stress','mean-free-path'],
     ['elements','composition','mixing','kinetics','ellingham'],
-    ['neb','crystal-ai','dft','md','monte-carlo','nano','micromagnetics','phase-field','fdtd','plasma','electromagnetics']
+    ['crystal-ai','dft','neb','md','monte-carlo','nano','micromagnetics','phase-field','fdtd','plasma','electromagnetics']
   ])
   assert.equal(new Set(tools.map(t=>t.link)).size,38)
 })
