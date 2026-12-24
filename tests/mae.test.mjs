@@ -27,13 +27,22 @@ test('Direct-space arcs preserve all waypoints, including non-cubic directions',
 test('Free d shell splits into j = 3/2 and 5/2, independent of quantization axis',()=>{
   for(const {m} of path)ionLevels(new Float64Array(25),0,1,m).forEach((e,i)=>close(e,i<4?-1.5:1))
 })
-test('All six cells close, cubic equivalents agree and removing SOC eliminates anisotropy',()=>{
+test('Equiatomic B2 FeCo uses two explicit sites and the cubic magnetization path',()=>{
+  const raw=example('FeCo')
+  assert.deepEqual(raw.atoms.map(({s,p})=>[s,p]),[['Fe',[0,0,0]],['Co',[.5,.5,.5]]])
+  close(det(raw.base),2.86**3)
+  assert.equal(suggestedPath(raw.base),'cubic')
+  assert.deepEqual(route(raw.base,4).map(p=>p.label),['[100]','[001]','[111]','[100]'])
+  const p=settings(raw,{mesh:2,cut:600,moment:4.8,xc:'PBE',smear:.15})
+  assert.deepEqual(cell(p).atoms.map(a=>a.symbol),['Fe','Co'])
+})
+test('All example cells close, cubic equivalents agree and removing SOC eliminates anisotropy',()=>{
   for(const key of Object.keys(names)){
     const raw=check(example(key)),p=route(raw.base,8,suggestedPath(raw.base,['Fe','Ni'].includes(key)),['Fe','Ni'].includes(key)),yig=key==='YIG'
     const es=localScan(raw,p,yig)
     close(es.at(-1),es[0])
     assert.ok(Math.max(...es)-Math.min(...es)>1e-8)
-    if(['Fe','Ni','YIG'].includes(key))close(es[0],es[p.findIndex(x=>x.label==='[001]')])
+    if(['Fe','Ni','FeCo','YIG'].includes(key))close(es[0],es[p.findIndex(x=>x.label==='[001]')])
     localScan(raw,p,yig,0).forEach((e,i,a)=>close(e,a[0]))
     if(yig){
       assert.equal(raw.atoms.length,160)

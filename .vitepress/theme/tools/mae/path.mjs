@@ -1,9 +1,12 @@
 import {cart,det,dot,norm,unit,scale,add,cell,standard,reciprocal,parameters} from '../../../../src/public/tools/crystal/cell.mjs'
 import {lattice,materials,transform} from '../dft/crystal.mjs'
 
-export const names={Fe:'Fe · bcc',Co:'Co · hcp',Ni:'Ni · fcc',Fe3GeTe2:'Fe₃GeTe₂ · P6₃/mmc',Fe3GaTe2:'Fe₃GaTe₂ · P6₃/mmc',YIG:'YIG · Y₃Fe₅O₁₂'}
+export const names={Fe:'Fe · bcc',Co:'Co · hcp',Ni:'Ni · fcc',FeCo:'FeCo（Fe₅₀Co₅₀）· B2',Fe3GeTe2:'Fe₃GeTe₂ · P6₃/mmc',Fe3GaTe2:'Fe₃GaTe₂ · P6₃/mmc',YIG:'YIG · Y₃Fe₅O₁₂'}
 const identity=[[1,0,0],[0,1,0],[0,0,1]]
 export function example(key){
+  // Ordered B2 cell with distinct Fe and Co sites, separate from the DFT page's VCA.
+  if(key==='FeCo')return cell(identity.map(v=>scale(v,2.86)),
+    [{s:'Fe',p:[0,0,0]},{s:'Co',p:[.5,.5,.5]}],null,names[key])
   if(key==='Fe3GaTe2'){
     // SC-XRD, Table 1, doi:10.1107/S160057672600230X. Idealize both Fe sites as fully occupied.
     const a=4.0794

@@ -66,8 +66,8 @@ function use(data,name,id=''){
   if(!data)return
   try{
     raw.value=check(data);title.value=name
-    model.value=!id?'none':['Fe','Ni','YIG'].includes(id)?'cubic':'axial'
-    options.moment=({Fe:2.2,Ni:.6,Co:3.2,Fe3GeTe2:10,Fe3GaTe2:10,YIG:40})[id]||2
+    model.value=!id?'none':['Fe','Ni','FeCo','YIG'].includes(id)?'cubic':'axial'
+    options.moment=({Fe:2.2,Ni:.6,Co:3.2,FeCo:4.8,Fe3GeTe2:10,Fe3GaTe2:10,YIG:40})[id]||2
     const layered=['Fe3GeTe2','Fe3GaTe2'].includes(id)
     options.mesh=layered?1:id==='Ni'?3:2
     options.cut=layered?200:600
@@ -167,6 +167,7 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('storage',refresh)})
      </template>
      <p v-if="raw" class="hint">{{title}}　{{raw.atoms.length}} 原子 · {{Math.abs(det(raw.base)).toFixed(3)}} Å³</p>
      <p v-if="key==='YIG'" class="hint">フェリ磁性 · Fe (16a) ↓ / Fe (24d) ↑</p>
+     <p v-if="key==='FeCo'" class="hint">Fe 50 at%・Co 50 at% の B2 規則合金です。立方体の頂点に Fe、体心に Co を配置します（a = 2.86 Å）。</p>
      <label class="field">計算方法<select v-model="mode"><option v-for="(name,id) in methods" :key="id" :value="id" :disabled="id==='force'&&key==='YIG'">{{name}}</option></select></label>
      <p class="hint">スピン偏極あり · ノンコリニア · {{soc===0?'SOC なし':'SOC'}}</p>
      <p class="hint" v-if="mode==='local'">局所結晶場と交換分裂の教材用模型です。SCF は行いません。{{key==='YIG'?'YIG は 160 原子のため局所模型のみです。':''}}</p>
