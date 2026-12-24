@@ -3,6 +3,7 @@ import {computed,ref} from 'vue'
 const props=defineProps({result:Object,index:Number})
 const emit=defineEmits(['select'])
 const metric=ref('delta')
+const start=computed(()=>props.result.rows[0].label)
 const graph=computed(()=>{
   const rows=props.result.rows
   const total=metric.value==='energy',offset=total?rows[0].energy:0
@@ -15,7 +16,7 @@ const graph=computed(()=>{
     const value=lo+i*span/4
     return {y:224-46.5*i,text:total?(offset+value/1e6).toFixed(decimals):Number(value.toPrecision(4))}
   })
-  const tight=points.filter(p=>p.label).some((p,i,a)=>i&&p.x-a[i-1].x<62)
+  const tight=points.filter(p=>p.label).some((p,i,a)=>i&&p.x-a[i-1].x<80)
   return {points,left,total,ticks,tight}
 })
 function select(e){
@@ -27,10 +28,10 @@ function select(e){
 </script>
 <template>
  <div class="switch">
-  <button v-for="(label,id) in {delta:'異方性 ΔE',relative:'[100] 基準',energy:'全エネルギー'}" :key="id" :aria-pressed="metric===id" @click="metric=id">{{label}}</button>
+  <button v-for="(label,id) in {delta:'異方性 ΔE',relative:start+' 基準',energy:'全エネルギー'}" :key="id" :aria-pressed="metric===id" @click="metric=id">{{label}}</button>
  </div>
  <svg viewBox="0 0 580 294" role="img" aria-label="磁化方向とエネルギー" @pointerdown="select" @pointermove="e=>{if(e.buttons)select(e)}">
-  <text x="15" y="21">{{graph.total?'E (eV/cell)':metric==='relative'?'E − E[100] (µeV/cell)':'E − Eₘᵢₙ (µeV/cell)'}}</text>
+  <text x="15" y="21">{{graph.total?'E (eV/cell)':metric==='relative'?'E − E'+start+' (µeV/cell)':'E − Eₘᵢₙ (µeV/cell)'}}</text>
   <g v-for="t in graph.ticks" :key="t.y">
    <line :x1="graph.left" x2="546" :y1="t.y" :y2="t.y"/>
    <text :x="graph.left-9" :y="t.y+5" text-anchor="end" :style="graph.total?'font-size:15px':''">{{t.text}}</text>

@@ -1,9 +1,17 @@
-import {cart,det,dot,norm,unit,scale,add,cell,standard,reciprocal} from '../../../../src/public/tools/crystal/cell.mjs'
+import {cart,det,dot,norm,unit,scale,add,cell,standard,reciprocal,parameters} from '../../../../src/public/tools/crystal/cell.mjs'
 import {lattice,materials,transform} from '../dft/crystal.mjs'
 
-export const names={Fe:'Fe · bcc',Co:'Co · hcp',Ni:'Ni · fcc',Fe3GeTe2:'Fe₃GeTe₂ · P6₃/mmc',YIG:'YIG · Y₃Fe₅O₁₂'}
+export const names={Fe:'Fe · bcc',Co:'Co · hcp',Ni:'Ni · fcc',Fe3GeTe2:'Fe₃GeTe₂ · P6₃/mmc',Fe3GaTe2:'Fe₃GaTe₂ · P6₃/mmc',YIG:'YIG · Y₃Fe₅O₁₂'}
 const identity=[[1,0,0],[0,1,0],[0,0,1]]
 export function example(key){
+  if(key==='Fe3GaTe2'){
+    // SC-XRD, Table 1, doi:10.1107/S160057672600230X. Idealize both Fe sites as fully occupied.
+    const a=4.0794
+    return cell([[a,0,0],[-a/2,a*Math.sqrt(.75),0],[0,0,16.09040]],[
+      {s:'Fe',p:[0,0,.67296]},{s:'Fe',p:[2/3,1/3,.75]},
+      {s:'Ga',p:[1/3,2/3,.75]},{s:'Te',p:[2/3,1/3,.59053]}
+    ],standard[193].ops,names[key])
+  }
   if(key==='YIG'){
     // Gorbatov et al., Phys. Rev. B 104, 174401 (2021), Table I.
     return cell(identity.map(v=>scale(v,12.376)),[
@@ -25,12 +33,38 @@ export function check(raw){
   if(Math.abs(det(base))<atoms.length||dual.some(v=>norm(v)>1))throw Error('セル体積または格子ベクトルの傾きを確認してください。')
   return raw
 }
-// Crystallographic directions refer to direct axes, not reciprocal plane normals.
-// Fe and Ni use conventional cubic indices even when the SCF cell is primitive.
-export function route(base,count,cubicAxes=false){
+// Direct indices. For hexagonal directions use a3 = −a1 − a2.
+export const paths={
+  cubic:{name:'立方晶 · 基本',indices:[[1,0,0],[0,0,1],[1,1,1]]},
+  diagonal:{name:'立方晶 · 面対角',indices:[[1,0,0],[1,1,0],[1,1,1]]},
+  hex:{name:'六方晶 · c 軸と底面',indices:[[0,0,0,1],[1,0,-1,0],[1,1,-2,0]]},
+  tetragonal:{name:'正方晶 · c 軸と底面',indices:[[0,0,1],[1,0,0],[1,1,0]]},
+  axes:{name:'実格子の三軸',indices:[[1,0,0],[0,1,0],[0,0,1]]}
+}
+// Infer a conventional setting from the metric only. Do not infer a point
+// group or impose a fitting symmetry on arbitrary user-provided structures.
+export function suggestedPath(base,conventional=false){
+  if(conventional)return 'cubic'
+  const [a,b,c,alpha,beta,gamma]=parameters(base)
+  const equal=(x,y)=>Math.abs(x-y)<1e-4*Math.max(x,y)
+  if(equal(alpha,90)&&equal(beta,90)&&equal(a,b)){
+    if(equal(gamma,120)||equal(gamma,60))return 'hex'
+    if(equal(gamma,90))return equal(b,c)?'cubic':'tetragonal'
+  }
+  return 'axes'
+}
+export function route(base,count,kind=suggestedPath(base),conventional=false){
   if(!Number.isInteger(count)||count<4||count>181)throw Error('点数は 4〜181 の整数で指定してください。')
-  const labels=['[100]','[001]','[111]','[100]']
-  const vertices=[[1,0,0],[0,0,1],[1,1,1],[1,0,0]].map(v=>unit(cart(cubicAxes?identity:base,v)))
+  const {indices}=paths[kind]
+  const labels=indices.map(v=>'['+v.join('').replace('-','−')+']')
+  const axes=conventional?identity:base
+  if(kind==='hex'&&suggestedPath(axes)!=='hex')throw Error('六方晶の格子が必要です。')
+  const sign=dot(axes[0],axes[1])>0?-1:1
+  const vertices=indices.map(v=>{
+    const [u,w,t,z]=v
+    return unit(cart(axes,v.length===4?[u-t,sign*(w-t),z]:v))
+  })
+  vertices.push(vertices[0])
   const angles=vertices.slice(1).map((v,i)=>Math.acos(Math.max(-1,Math.min(1,dot(vertices[i],v)))))
   if(angles.some(x=>Math.sin(x)<1e-8))throw Error('磁化方向を定義できません。格子を確認してください。')
   const steps=[1,1,1]
@@ -48,7 +82,7 @@ export function route(base,count,cubicAxes=false){
     }
     arc+=a
   })
-  return [...rows,{m:vertices[0],angle:arc*180/Math.PI,label:labels[3]}]
+  return [...rows,{m:vertices[0],angle:arc*180/Math.PI,label:labels[0]}]
 }
 
 export function analyze(path,energies,base,model){
@@ -74,6 +108,7 @@ export function analyze(path,energies,base,model){
   return {...result,k,rms}
 }
 export function csv(result){
-  return ['index,direction,arc_deg,mx,my,mz,total_eV_cell,E_minus_min_ueV_cell,E_minus_100_ueV_cell,volume_A3',
+  const start=result.rows[0].label.slice(1,-1)
+  return ['index,direction,arc_deg,mx,my,mz,total_eV_cell,E_minus_min_ueV_cell,E_minus_'+start+'_ueV_cell,volume_A3',
     ...result.rows.map(({label,angle,m,energy,delta,relative},i)=>[i+1,label,angle,...m,energy,delta,relative,result.volume].join(','))].join('\n')
 }

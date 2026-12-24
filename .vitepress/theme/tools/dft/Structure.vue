@@ -1,7 +1,7 @@
 <script setup>
 import {computed,toRefs,onMounted,onBeforeUnmount,ref,watch} from 'vue'
 import {geometry} from './geometry.mjs'
-const props=defineProps({p:Object,view:Object,compact:Boolean,direction:Array})
+const props=defineProps({p:Object,view:Object,compact:Boolean,direction:Array,viewDirections:Array})
 const canvas=ref()
 const state=props.view||{primitive:ref(false),links:ref(true),labels:ref(false),az:-.62,el:.44}
 const {primitive,links,labels}=props.view?toRefs(state):state
@@ -12,7 +12,9 @@ function release(){drag=null}
 const elements=computed(()=>[...new Set(shape.value.sites.map(x=>x.symbol))])
 function view(a=-.62,b=.44){az=state.az=a;el=state.el=b;draw()}
 function along(indices){
-  const [x,y,z]=[0,1,2].map(i=>shape.value.axes.reduce((s,a,j)=>s+indices[j]*a[i],0))
+  lookAlong([0,1,2].map(i=>shape.value.axes.reduce((s,a,j)=>s+indices[j]*a[i],0)))
+}
+function lookAlong([x,y,z]){
   view(Math.atan2(x,y),Math.atan2(z,Math.hypot(x,y)))
 }
 function move(e){
@@ -120,8 +122,13 @@ defineExpose({save})
       <button v-if="shape.alternate" class="action" :aria-pressed="!primitive" @click="primitive=false">慣用胞</button>
       <button v-if="shape.alternate" class="action" :aria-pressed="primitive" @click="primitive=true">原始胞</button>
       <button class="action" @click="view()">視点を戻す</button>
-      <button class="action" @click="along([0,0,1])">[001]</button>
-      <button class="action" @click="along([1,1,1])">[111]</button>
+      <template v-if="viewDirections">
+        <button v-for="{label,m} in viewDirections" :key="label" class="action" :title="label+' 方向から見る'" @click="lookAlong(m)">{{label}}</button>
+      </template>
+      <template v-else>
+        <button class="action" @click="along([0,0,1])">[001]</button>
+        <button class="action" @click="along([1,1,1])">[111]</button>
+      </template>
       <button class="action" :aria-pressed="links" @click="links=!links">近接線</button>
       <button class="action" :aria-pressed="labels" @click="labels=!labels">元素記号</button>
     </div>

@@ -10,27 +10,33 @@ import {loadFavorites,storageKey} from '../crystal-ai/favorites.mjs'
 import {formula,subscript} from '../crystal-ai/analysis.mjs'
 import {det} from '../../../../src/public/tools/crystal/cell.mjs'
 import {download} from '../path-export.mjs'
-import {example,names,check,route,analyze,csv} from './path.mjs'
+import {example,names,check,paths,suggestedPath,route,analyze,csv} from './path.mjs'
 import initial from './fe.json'
-import {inputs,parseOutput} from './qe.mjs'
+import Plot from '../dft/Plot.vue'
 import Curve from './Curve.vue'
 
 const sources=['物質例','ファイル','手入力','お気に入り']
-const methods={local:'局所 d 軌道模型',force:'平面波 DFT ＋ SOC（磁気力定理）',qe:'Quantum ESPRESSO（外部 SCF）'}
+const methods={local:'局所 d 軌道模型',force:'平面波 DFT ＋ SOC（磁気力定理）'}
 const source=ref(0),key=ref('Fe'),raw=shallowRef(example('Fe')),title=ref(names.Fe)
 const text=ref(''),parameters=ref(''),favorites=shallowRef([]),favorite=ref(-1),storageIssue=ref('')
 const mode=ref('force'),count=ref(initial.count),model=ref('cubic'),soc=ref(initial.soc),index=ref(0)
-const options=reactive({...initial.options,k:12,ry:90,lambda:1})
+const options=reactive({...initial.options})
+const preset=ref('auto'),live=ref([]),showHistory=ref(false)
+const latest=computed(()=>live.value.at(-1))
+const energyChange=computed(()=>live.value.length>1?Math.abs(latest.value.energy-live.value.at(-2).energy):null)
 const error=ref(''),busy=ref(false),status=ref(''),step=shallowRef(initial.step)
 const cubicAxes=computed(()=>['Fe','Ni'].includes(key.value))
 const preview=computed(()=>cubicAxes.value?{material:key.value,a:materials[key.value][1]}:raw.value&&sourceCell(raw.value))
+const suggested=computed(()=>raw.value?suggestedPath(raw.value.base,cubicAxes.value):'axes')
+const kind=computed(()=>preset.value==='auto'?suggested.value:preset.value)
 const path=computed(()=>{
   if(!raw.value)return []
-  try{return route(raw.value.base,count.value,cubicAxes.value)}catch{return []}
+  try{return route(raw.value.base,count.value,kind.value,cubicAxes.value)}catch{return []}
 })
 const energies=shallowRef(initial.energies)
 const result=computed(()=>energies.value&&path.value.length?analyze(path.value,energies.value,raw.value.base,model.value):null)
 const selected=computed(()=>path.value[index.value])
+const waypoints=computed(()=>path.value.filter(p=>p.label))
 const point=computed(()=>result.value?.rows[index.value])
 const fmt=x=>Number(x.toPrecision(6))
 const direction=i=>path.value[i].label||path.value[i].angle.toFixed(2)+'°'
@@ -40,9 +46,8 @@ const minima=computed(()=>{
   const labels=rows.slice(0,-1).flatMap((p,i)=>p.delta<1e-5?[direction(i)]:[])
   return labels.slice(0,2).join(' · ')+(labels.length>2?' ほか':'')
 })
-const packet=()=>inputs(raw.value,path.value,key.value==='YIG',options)
 const issues={memory:'メモリ上限を超えます。カットオフか k 点分割を下げてください。',basis:'平面波不足です。カットオフを上げてください。',
- size:'平面波 DFT は 24 原子までです。局所模型または外部 SCF を選択してください。',numeric:'数値計算が不安定です。条件を見直してください。',
+ size:'平面波 DFT は 24 原子までです。局所模型 を選択してください。',numeric:'数値計算が不安定です。条件を見直してください。',
  shape:'格子形状または原子間距離を確認してください。',occupancy:'部分占有は扱えません。',format:'構造ファイルの形式を確認してください。'}
 function message(code){
   return code.startsWith('element:')?'GTH 未対応元素　'+code.slice(8):issues[code]||code
@@ -53,19 +58,21 @@ function stop(){
 }
 function clear(){
   stop();error.value='';energies.value=null;step.value=null;index.value=0
+  live.value=[];showHistory.value=false
 }
-watch([mode,count,soc,options],clear,{flush:'sync'})
+watch([mode,count,soc,options,preset],clear,{flush:'sync'})
 function use(data,name,id=''){
-  clear();raw.value=null;key.value=id
+  clear();raw.value=null;key.value=id;preset.value='auto'
   if(!data)return
   try{
     raw.value=check(data);title.value=name
     model.value=!id?'none':['Fe','Ni','YIG'].includes(id)?'cubic':'axial'
-    options.moment=({Fe:2.2,Ni:.6,Co:3.2,Fe3GeTe2:10,YIG:40})[id]||2
-    options.k=id==='YIG'?3:12
-    options.mesh=id==='Fe3GeTe2'?1:id==='Ni'?3:2
-    options.cut=id==='Fe3GeTe2'?200:600
-    options.smear=id==='Ni' ? .04 : .15
+    options.moment=({Fe:2.2,Ni:.6,Co:3.2,Fe3GeTe2:10,Fe3GaTe2:10,YIG:40})[id]||2
+    const layered=['Fe3GeTe2','Fe3GaTe2'].includes(id)
+    options.mesh=layered?1:id==='Ni'?3:2
+    options.cut=layered?200:600
+    options.gaQ3=id==='Fe3GaTe2'
+    options.smear=id==='Ni' ? .04 : options.gaQ3 ? .10 : .15
     if(id==='YIG'&&mode.value==='force')mode.value='local'
   }catch(e){error.value=message(e.message)}
 }
@@ -106,7 +113,7 @@ async function file(event){
 }
 function reset(){
   clear();source.value=0;count.value=initial.count;mode.value='force';soc.value=initial.soc;text.value='';parameters.value=''
-  choose('Fe');Object.assign(options,initial.options,{ry:90,lambda:1})
+  choose('Fe');Object.assign(options,initial.options)
   energies.value=initial.energies;step.value=initial.step
 }
 function run(){
@@ -116,41 +123,13 @@ function run(){
   worker=new Worker(new URL('./scan.worker.mjs',import.meta.url),{type:'module'})
   worker.onerror=()=>{stop();error.value='計算を開始できません。再読み込みしてください。'}
   worker.onmessage=({data})=>{
-    if(data.stage==='iteration'){status.value='SCF '+data.step.it+' / 100　残差 '+data.step.residual.toExponential(2);return}
-    if(data.stage==='soc'){status.value='SOC '+data.index+' / '+count.value;return}
+    if(data.stage==='iteration'){live.value.push(data.step);status.value='SCF '+data.step.it+' / 100　残差 '+data.step.residual.toExponential(2);return}
+    if(data.stage==='soc'){index.value=data.index-1;status.value='SOC '+data.index+' / '+count.value;return}
     stop()
     if(data.error)error.value=message(data.error)
-    else{energies.value=data.energies;step.value=data.step}
+    else{index.value=0;energies.value=data.energies;step.value=data.step}
   }
   worker.postMessage(JSON.parse(JSON.stringify({raw:raw.value,path:path.value,yig:key.value==='YIG',mode:mode.value,options,soc:soc.value})))
-}
-async function saveInputs(){
-  error.value=''
-  try{
-    const files=packet()
-    const {zipSync,strToU8}=await import('fflate')
-    const entries=Object.fromEntries(files.map(f=>[f.name+'.in',strToU8(f.text)]))
-    entries['run.sh']=strToU8('set -eu\n'+files.map(({name})=>'pw.x -in '+name+'.in > '+name+'.out').join('\n')+'\n')
-    download('mae-qe.zip',zipSync(entries))
-  }catch(e){error.value=message(e.message)}
-}
-async function outputs(event){
-  const files=Array.from(event.target.files)
-  event.target.value=''
-  if(!files.length)return
-  clear();busy.value=true
-  try{
-    const values=[]
-    for(const {name} of packet()){
-      const f=files.find(t=>t.name===name+'.out')
-      if(!f)throw Error('現在の入力条件と一致する '+name+'.out が必要です。')
-      if(f.size>50000000)throw Error('出力は 1 点 50 MB までです。')
-      try{values.push(parseOutput(await f.text(),path.value[values.length].m))}
-      catch(e){throw Error(f.name+'　'+e.message)}
-    }
-    energies.value=values
-  }catch(e){error.value=message(e.message)}
-  finally{busy.value=false}
 }
 onMounted(()=>{refresh();window.addEventListener('storage',refresh)})
 onBeforeUnmount(()=>{stop();window.removeEventListener('storage',refresh)})
@@ -161,7 +140,7 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('storage',refresh)})
  <header class="tool-hero"><div class="tool-wrap">
   <p class="tool-label">Tools</p>
   <h1>結晶磁気異方性の計算</h1>
-  <p class="tool-desc">磁化を [100] → [001] → [111] → [100] と回転させ、全エネルギーの変化から異方性エネルギーと異方性定数を求めます。</p>
+  <p class="tool-desc">結晶系に応じた代表方位に沿って磁化を回転させ、全エネルギーの変化から異方性エネルギーと異方性定数を求めます。</p>
  </div></header>
  <main class="tool-wrap tool-body">
   <ToolGuide @reset="reset"/>
@@ -189,39 +168,36 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('storage',refresh)})
      <p v-if="raw" class="hint">{{title}}　{{raw.atoms.length}} 原子 · {{Math.abs(det(raw.base)).toFixed(3)}} Å³</p>
      <p v-if="key==='YIG'" class="hint">フェリ磁性 · Fe (16a) ↓ / Fe (24d) ↑</p>
      <label class="field">計算方法<select v-model="mode"><option v-for="(name,id) in methods" :key="id" :value="id" :disabled="id==='force'&&key==='YIG'">{{name}}</option></select></label>
-     <p class="hint">スピン偏極あり · ノンコリニア · {{mode!=='qe'&&soc===0?'SOC なし':'SOC'}}</p>
-     <p class="hint" v-if="mode==='local'">局所結晶場と交換分裂の教材用模型です。エネルギーは模型内の値です。{{key==='YIG'?'YIG の DFT には外部 SCF を使用します。':''}}</p>
-     <p class="hint" v-else-if="mode==='force'">スピン偏極 SCF 後、固定ポテンシャルで各方向のスピノルを解きます。SOC は d 軌道への近似です。初期値は試算用です。k 点とカットオフにより容易方向も変わります。</p>
-     <p class="hint" v-else>全相対論的 UPF と pw.x が必要です。磁化ベクトルを拘束し、各方向で独立に SCF を実行します。</p>
+     <p class="hint">スピン偏極あり · ノンコリニア · {{soc===0?'SOC なし':'SOC'}}</p>
+     <p class="hint" v-if="mode==='local'">局所結晶場と交換分裂の教材用模型です。SCF は行いません。{{key==='YIG'?'YIG は 160 原子のため局所模型のみです。':''}}</p>
+     <p class="hint" v-else>DFT ページ共通の平面波エンジン（JavaScript・WebAssembly）を使用します。スピン偏極 SCF 後、固定ポテンシャルで各方向のスピノルを解きます。</p>
+     <p v-if="mode==='force'&&options.gaQ3" class="hint">Fe₃GaTe₂ の例では Ga の 3d 電子を内殻に含めます（GTH q3）。</p>
+     <template v-if="raw">
+      <label class="field">磁化経路<select v-model="preset" aria-label="磁化経路">
+       <option value="auto">自動 · {{paths[suggested].name}}</option>
+       <option v-for="(p,id) in paths" :key="id" :value="id" :disabled="id==='hex'&&suggested!=='hex'">{{p.name}}</option>
+      </select></label>
+      <p v-if="path.length" class="route">{{waypoints.map(p=>p.label).join(' → ')}}</p>
+      <p v-if="kind==='hex'" class="hint">c 軸 → 底面内の 2 方位（間隔 30°）→ c 軸</p>
+     </template>
      <div class="field bar"><label for="count">経路の点数（終点を含む）</label><input id="count" v-model.number="count" type="number" min="4" max="181"></div>
      <div class="quick"><button v-for="n in [4,8,12,16]" :key="n" class="action" :aria-pressed="count===n" @click="count=n">{{n}} 点</button></div>
      <p v-if="raw&&!path.length" class="problem">点数は 4〜181 の整数で指定し、格子も確認してください。</p>
      <p class="hint">{{cubicAxes?'方向は慣用立方軸、エネルギーは原始胞基準です。':'方向は入力セルの実格子ベクトルを基準にします。'}}</p>
      <div class="fields">
-      <label v-if="mode!=='qe'">SOC 強度倍率<input v-model.number="soc" type="number" min="0" max="3" step=".1"></label>
-      <label v-if="mode!=='local'">{{mode==='qe'?'拘束':'初期'}}磁化 (μB/cell)<input v-model.number="options.moment" type="number" min=".01" step=".1"></label>
+      <label>SOC 強度倍率<input v-model.number="soc" type="number" min="0" max="3" step=".1"></label>
+      <label v-if="mode==='force'">初期磁化 (μB/cell)<input v-model.number="options.moment" type="number" min=".01" step=".1"></label>
       <template v-if="mode==='force'">
        <label>交換相関<select v-model="options.xc"><option>PBE</option><option>LDA</option></select></label>
        <label>カットオフ (eV)<input v-model.number="options.cut" type="number" min="150" max="4000"></label>
        <label>k 点分割 (n³)<input v-model.number="options.mesh" type="number" min="1" max="8"></label>
        <label>スメアリング (eV)<input v-model.number="options.smear" type="number" min=".005" max=".5" step=".005"></label>
       </template>
-      <template v-if="mode==='qe'">
-       <label>波動関数 (Ry)<input v-model.number="options.ry" type="number" min="10" max="1000"></label>
-       <label>k 点分割 (n³)<input v-model.number="options.k" type="number" min="1" max="100"></label>
-       <label>拘束強度 λ<input v-model.number="options.lambda" type="number" min=".001" max="100" step=".1"></label>
-      </template>
      </div>
-     <template v-if="mode==='qe'">
-      <button class="run" :disabled="!path.length" @click="saveInputs">全点の入力を保存（ZIP）</button>
-      <label class="field">出力ファイル（全点の .out）<input type="file" multiple :disabled="!path.length" @change="outputs"></label>
-     </template>
-     <template v-else>
       <p v-if="!Number.isFinite(soc)||soc<0||soc>3" class="problem">SOC 強度倍率は 0〜3 です。</p>
       <button class="run" :disabled="!path.length||!Number.isFinite(soc)||soc<0||soc>3" @click="run">計算開始</button>
-     </template>
     </fieldset>
-    <button v-if="worker&&busy" class="action" @click="stop">計算を中止</button>
+    <button v-if="worker&&busy" class="action" @click="stop();status='計算を中止しました。'">計算を中止</button>
     <p role="status" class="hint">{{status}}</p><p v-if="error" role="alert" class="problem">{{error}}</p>
     <a href="/tools/dft">第一原理計算（DFT）へ →</a>
    </div>
@@ -236,14 +212,29 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('storage',refresh)})
      <Curve :result="result" :index="index" @select="index=$event"/>
      <p class="hint" v-if="mode==='force'">固定ポテンシャルでの試算です。容易方向の判定には計算条件に対する収束確認が必要です。</p>
     </template>
-    <p v-else class="hint">{{busy?'計算中です。':raw?'計算後に各点のエネルギーを表示します。':'結晶構造を選択してください。'}}</p>
+    <p v-else-if="!live.length" class="hint">{{busy?'計算中です。':raw?'計算後に各点のエネルギーを表示します。':'結晶構造を選択してください。'}}</p>
+    <section v-if="live.length" class="history">
+     <div class="bar">
+      <h3>SCF 収束履歴</h3>
+      <button v-if="result" class="action" :aria-expanded="showHistory" @click="showHistory=!showHistory">{{showHistory?'閉じる':'グラフを表示'}}</button>
+     </div>
+     <template v-if="!result||showHistory">
+      <p class="hint">上段は全エネルギー、下段は前回との差の絶対値です。</p>
+      <Plot kind="total" :history="live" title="SCF 全エネルギーと前回との差"/>
+      <div class="bar readout">
+       <b>SCF {{latest.it}} / 100</b><span>E = {{latest.energy.toFixed(6)}} eV</span>
+       <span v-if="energyChange!=null">|ΔE| = {{energyChange.toExponential(3)}} eV</span>
+       <span>M = {{latest.moment.toFixed(4)}} μB</span><span>密度残差 {{latest.residual.toExponential(2)}}</span>
+      </div>
+     </template>
+    </section>
     <template v-if="selected">
-     <div class="bar readout"><b>{{index+1}} / {{count}}　{{direction(index)}}</b><span>m = ({{selected.m.map(x=>x.toFixed(3)).join(', ')}})</span></div>
+     <div class="bar readout"><b>{{index+1}} / {{count}}　{{selected.label}}　{{selected.angle.toFixed(2)}}°</b><span>m = ({{selected.m.map(x=>x.toFixed(3)).join(', ')}})</span></div>
      <input class="slider" aria-label="磁化方向" type="range" min="0" :max="path.length-1" v-model.number="index">
      <div v-if="point" class="bar readout"><span>E = {{point.energy.toFixed(10)}} eV/cell</span><span>ΔE = {{fmt(point.delta)}} µeV/cell</span></div>
     </template>
-    <Structure v-if="preview" :p="preview" compact :direction="selected?.m"/>
-    <p v-if="preview" class="hint">赤い矢印は磁化方向です。構造をドラッグすると視点が変わります。</p>
+    <Structure v-if="preview" :p="preview" compact :direction="selected?.m" :view-directions="waypoints.slice(0,-1)"/>
+    <p v-if="preview" class="hint">赤い矢印は磁化方向です。構造のドラッグや下の方位ボタンで視点を変更できます。</p>
    </section>
   </div>
   <section v-if="result" class="details">
@@ -255,11 +246,11 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('storage',refresh)})
     <div v-if="result.k!=null"><dt>{{model==='cubic'?'K₁':'Kᵤ'}}（一次項のみ）</dt><dd>{{fmt(result.k)}} <span>kJ/m³</span></dd></div>
     <div v-if="result.k!=null"><dt>フィットの RMS 残差</dt><dd>{{fmt(result.rms)}} <span>kJ/m³</span></dd></div>
     <div><dt>経路上の最大差 / 体積</dt><dd>{{fmt(result.density)}} <span>kJ/m³</span></dd></div>
-    <div><dt>[100] の終点 − 始点</dt><dd>{{fmt(result.closure)}} <span>µeV/cell</span></dd></div>
+    <div><dt>{{path[0].label}} の終点 − 始点</dt><dd>{{fmt(result.closure)}} <span>µeV/cell</span></dd></div>
    </dl>
    <p class="hint">最低点は計算した方向の中で選びます。定数は仮定した対称性に依存します。{{mode==='local'?'局所模型の値を実物質の定数として使用しないでください。':''}}</p>
    <details><summary>全 {{count}} 点の計算結果</summary><div class="scroll"><table>
-    <thead><tr><th>点</th><th>方向</th><th>累積角 (°)</th><th>mₓ, mᵧ, m𝓏</th><th>E (eV/cell)</th><th>ΔE (µeV/cell)</th><th>E − E[100] (µeV/cell)</th></tr></thead>
+    <thead><tr><th>点</th><th>方向</th><th>累積角 (°)</th><th>mₓ, mᵧ, m𝓏</th><th>E (eV/cell)</th><th>ΔE (µeV/cell)</th><th>E − E{{path[0].label}} (µeV/cell)</th></tr></thead>
     <tbody><tr v-for="(p,i) in result.rows" :key="i"><td>{{i+1}}</td><td>{{p.label}}</td><td>{{p.angle.toFixed(3)}}</td><td>{{p.m.map(x=>x.toFixed(4)).join(', ')}}</td><td>{{p.energy.toFixed(10)}}</td><td>{{fmt(p.delta)}}</td><td>{{fmt(p.relative)}}</td></tr></tbody>
    </table></div></details>
   </section>
@@ -279,6 +270,9 @@ button[aria-pressed=true],.run{color:var(--vp-c-bg);background:var(--accent)}
 .run{width:100%;font-weight:650;margin:14px 0 8px;padding:12px;border-radius:9px}
 textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font:14px monospace}
 .hint{margin:8px 0;overflow-wrap:anywhere}.editor a,summary{color:var(--accent);font-size:14px;cursor:pointer}
+.route{font-weight:650;color:var(--accent);font-size:15px;line-height:1.7;margin:8px 0}
+.history{background:var(--vp-c-bg);border-radius:12px;padding:14px;margin:12px 0}
+.history .bar{margin:0}.history h3{font-weight:650}.history .readout{justify-content:flex-start;gap:6px 16px}
 .method{font-size:14px;color:var(--muted);overflow-wrap:anywhere}
 .summary div{font-size:13px;color:var(--muted)}
 .summary strong{display:block;font-size:clamp(19px,2vw,26px);line-height:1.5;color:var(--accent);overflow-wrap:anywhere}

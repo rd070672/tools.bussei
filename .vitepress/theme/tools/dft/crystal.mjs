@@ -65,7 +65,7 @@ const moduloZero=x=>Math.abs(x-Math.round(x))<1e-9
 export function cell(settings){
   const {material,xc,a,structure}=settings
   const {type,A,B,m,sites}=lattice(material,structure)
-  const atoms=sites.map(([symbol,p])=>({symbol,p,...gth[xc][symbol]}))
+  const atoms=sites.map(([symbol,p])=>({symbol,p,...(settings.gaQ3&&symbol==='Ga'?gallium[xc]:gth[xc][symbol])}))
   const spec=alloys[material]
   if(spec){
     const {site,key,from,to,symbol}=spec,p=sites[site][1],x=(settings[key]??0)/100

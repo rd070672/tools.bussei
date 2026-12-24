@@ -3,11 +3,11 @@ import {prepareStructure} from '../dft/import.mjs'
 import {projector} from '../dft/projection.mjs'
 import {frame,angular,spectrum,shells} from './spinor.mjs'
 
-export function settings(raw,{cut,mesh,moment,xc,smear}){
+export function settings(raw,{cut,mesh,moment,xc,smear,gaQ3=false}){
   if(!Number.isFinite(cut)||cut<150||cut>4000||!Number.isInteger(mesh)||mesh<1||mesh>8||
     !Number.isFinite(moment)||moment<=0||!Number.isFinite(smear)||smear<.005||smear>.5)throw Error('設定範囲を確認してください。')
   const p={...prepareStructure(raw,false),cut:cutoffRy(cut),mesh,spin:true,fullMesh:true,
-    moment,xc,smear,iterations:100,tolerance:1e-6,task:'scf'}
+    moment,xc,smear,gaQ3,iterations:100,tolerance:1e-6,task:'scf'}
   const {c,mb,nb,pw}=plan(p)
   if(moment>=c.ne)throw Error('初期磁気モーメントは価電子数未満にしてください。')
   if(!c.atoms.some(a=>shells[a.symbol]))throw Error('d 軌道の SOC に対応する元素が必要です。')
