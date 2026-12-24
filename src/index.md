@@ -4,7 +4,7 @@ pageClass: series-entrance
 markdownStyles: false
 hero:
   text: Bussei Tools
-  tagline: "物性・材料研究に役立つツール<br>データ検索、単位換算、計算と可視化"
+  tagline: "物性・材料研究に役立つツール<br>物性計算とシミュレーション"
   actions:
     - theme: brand
       text: 分野別ツール
