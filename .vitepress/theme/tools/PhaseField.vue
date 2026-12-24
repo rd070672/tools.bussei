@@ -5,7 +5,9 @@ import ToolFooter from './ToolFooter.vue'
 import PhaseExperiment from './PhaseExperiment.vue'
 import {modes} from './phase-models.mjs'
 import {alloys,parameters,settings,simulation} from './solidification.mjs'
-import {csv,evaluate} from './analysis.mjs'
+import SimulationFiles from './SimulationFiles.vue'
+import {file,jsonFile,canvasPng,plotFile} from './simulation-files.mjs'
+import {evaluate} from './analysis.mjs'
 const p=ref(parameters()),frames=shallowRef([]),pos=ref(0),busy=ref(false),play=ref(false),err=ref('')
 const read=ref(null),maps=[],adaptive=ref(true)
 const mode=ref('solid'),expanded=ref(false),experiment=ref(null)
@@ -104,14 +106,17 @@ function saveMap(i){
  a.href=maps[i].toDataURL()
  a.click()
 }
-function exportFrame(){
- const {n}=p.value,{step,fields:[a,b,c]}=frame.value
- csv(p.value.key+'-'+step,[['x_cell','y_cell','phi',alloy.value.solute+'_pct','temperature_K','step'],...Array.from(a,(v,i)=>[i%n,n-1-Math.floor(i/n),v,b[i],c[i],step])])
-}
-function history(){
- const keys=Object.keys(p.value)
- csv(p.value.key+'-history',[['step','scaled_time','solid_fraction','mean_solute_pct','mean_T_K',...keys],...frames.value.map(r=>[r.step,r.time,r.solid,r.mean,r.temp,...Object.values(p.value)])])
-}
+const timePlot=ref(null)
+const files=computed(()=>{
+ const {n,key}=p.value,{step,fields:[a,b,c]}=frame.value,params=Object.keys(p.value)
+ return [
+  ...['phi','concentration','temperature'].map((field,i)=>file(key+'-'+field+'-'+step+'.png','',()=>canvasPng(maps[i]))),
+  file(key+'-'+step+'.csv','分布をCSVで保存',()=>[['x_cell','y_cell','phi',alloy.value.solute+'_pct','temperature_K','step'],...Array.from(a,(v,i)=>[i%n,n-1-Math.floor(i/n),v,b[i],c[i],step])]),
+  file(key+'-history.csv','時系列をCSVで保存',()=>[['step','scaled_time','solid_fraction','mean_solute_pct','mean_T_K',...params],...frames.value.map(r=>[r.step,r.time,r.solid,r.mean,r.temp,...params.map(k=>p.value[k])])]),
+  plotFile('history.png','固相率 PNG',()=>timePlot.value,'固相率の推移'),
+  jsonFile('conditions.json','条件 JSON',()=>({settings:p.value,step,limits:limits.value}))
+ ]
+})
 </script>
 <template>
  <div class="physics-tool">
@@ -155,7 +160,7 @@ function history(){
        <div><dt>平均{{alloy.solute}}濃度</dt><dd>{{frame.mean.toFixed(5)}} %</dd></div>
        <div><dt>平均温度</dt><dd>{{frame.temp.toFixed(3)}} K</dd></div>
       </dl>
-      <svg viewBox="0 0 430 122" aria-label="固相率の推移">
+      <svg ref="timePlot" viewBox="0 0 430 122" aria-label="固相率の推移">
        <path d="M44 8V95H413" stroke="currentColor" fill="none" opacity=".5"/>
        <text x="0" y="15">100%</text><text x="20" y="99">0%</text><text x="180" y="117">ステップ</text><text x="383" y="117">{{p.steps}}</text>
        <polyline stroke="var(--accent)" stroke-width="3" fill="none" :points="frames.map(a=>[44+369*a.step/p.steps,95-87*a.solid].join(',')).join(' ')"/>
@@ -187,8 +192,8 @@ function history(){
     <p v-else>格子点 ({{read%p.n}}, {{p.n-1-Math.floor(read/p.n)}})　φ = {{fmt(frame.fields[0][read])}}　{{alloy.solute}} {{fmt(frame.fields[1][read])}} %　{{fmt(frame.fields[2][read])}} K</p>
     <h3 class="save-title">計算結果を以下の形式で保存</h3>
     <div class="tools"><label><input type="checkbox" v-model="adaptive"> 濃度・温度の色範囲を時刻ごとに調整</label>
-     <button @click="exportFrame">分布をCSVで保存</button><button @click="history">時系列をCSVで保存</button>
     </div>
+    <SimulationFiles :name="'phase-'+p.key+'-'+frame.step" :items="files"/>
    </section>
    </template>
    <div v-show="mode==='solid'" class="vp-doc notes"><slot/></div>

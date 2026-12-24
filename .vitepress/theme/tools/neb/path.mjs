@@ -28,7 +28,7 @@ function uniform(points){
   return along(points[j-1],sub(points[j],points[j-1]),(s-d[j-1])/(d[j]-d[j-1]))
  })
 }
-function tangent(a,b,left,right){
+export function tangent(a,b,left,right){
  // Energy-weighted tangent at a local extremum, uphill segment elsewhere.
  const hi=Math.max(Math.abs(left),Math.abs(right)),lo=Math.min(Math.abs(left),Math.abs(right))
  let v=left<0&&right>0?b:left>0&&right<0?a:

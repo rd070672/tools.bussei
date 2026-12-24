@@ -4,6 +4,7 @@ import {alloys,compositionDefaults,compositions} from './composition.mjs'
 import {relaxationPlan} from './relaxation.mjs'
 import {velocity} from './response.mjs'
 import {projector,siteOptions} from './projection.mjs'
+import {electronicForces} from './forces.mjs'
 
 // Wavefunction trials in Ry for the shipped GTH sets. See tool-dft.md for
 // the literature range and Cu volume scan. These are starting points only.
@@ -150,9 +151,14 @@ function seededOccupations(levels,ne,smear,moment){
   return {sum:up.sum+down.sum,entropy:up.entropy+down.entropy,mu:null,muUp:up.mu,muDown:down.mu,
     moment:up.moment+down.moment,err:Math.max(up.err,down.err),tail:Math.max(up.tail,down.tail)}
 }
-export function calculate(wasm,p,emit=()=>{},fixed=null,retainBelow=Infinity){
+export function calculate(wasm,p,emit=()=>{},fixed=null,retainBelow=Infinity,withForces=false){
   if((!materials[p.material]&&!p.structure)||!['LDA','PBE'].includes(p.xc))throw Error('input')
-  const {c,n,spin,ops,points,nb,pw,mb}=plan(p)
+  const {c,n,spin,ops,points,nb,pw,mb}=plan(p,withForces)
+  // Keep individual complex site phases even at inversion-symmetric images.
+  if(withForces){
+    if(p.material!=='Custom'||fixed)throw Error('input')
+    c.complex=true
+  }
   if(!n||mb>300)throw Error('memory')
   if(pw<nb*1.4)throw Error('basis')
   const w=new WebAssembly.Instance(wasm,{env:Math}).exports
@@ -178,7 +184,8 @@ export function calculate(wasm,p,emit=()=>{},fixed=null,retainBelow=Infinity){
     a.set(view(init,m));sym(a)
     normalize(a,total*(1+(spin===2?(s?-1:1)*p.moment/c.ne:0))/spin)
   }
-  const nuclei=ewald(c)
+  const forces=withForces?c.atoms.map(()=>[0,0,0]):undefined
+  const nuclei=ewald(c,forces)
   function blocks({k,weight},bands=nb){
     const {size,count,indices,kin,beta,betaH,waves}=basis(c,k,p.cut,n)
     if(size<bands+1)throw Error('basis')
@@ -188,7 +195,7 @@ export function calculate(wasm,p,emit=()=>{},fixed=null,retainBelow=Infinity){
     return Array.from({length:spin},(_,s)=>{
       const eig=w.buffer(bands),err=w.buffer(bands),occ=w.buffer(bands)
       const states=w.buffer(parts*size*bands),ptr=w.create(...common,states,eig,err)
-      return {s,ptr,eig,err,occ,k,weight,size,states,indices,waves,D:common[6],count}
+      return {s,ptr,eig,err,occ,k,weight,size,states,indices,waves,B:common[5],D:common[6],count}
     })
   }
   function eigenvalues(route){
@@ -273,6 +280,10 @@ export function calculate(wasm,p,emit=()=>{},fixed=null,retainBelow=Infinity){
     emit({stage:'iteration',step})
     converged=it>=seedSteps+2&&residual<p.tolerance&&delta<p.tolerance*c.atoms.length&&o.err<Math.max(.0001,5*p.tolerance)&&o.tail<1e-4
     if(converged)break
+  }
+  if(withForces){
+    if(converged)electronicForces(forces,c,n,xyz,jobs,nb,spin,w,view,input,output,init)
+    return {step,converged,forces:converged?forces:null}
   }
   // Only coordinate-search trials that can replace the best structure need
   // density transfer, PDOS projections and transport matrix elements.

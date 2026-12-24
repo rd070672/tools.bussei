@@ -6,6 +6,7 @@ import Atoms from './Atoms.vue'
 
 const props=defineProps({p:Object,meta:Object,frame:Object})
 const result=shallowRef(null),error=ref(''),busy=ref(false)
+defineExpose({result})
 const first=computed(()=>result.value.trace[0]),last=computed(()=>result.value.trace.at(-1))
 let worker
 function stop(){

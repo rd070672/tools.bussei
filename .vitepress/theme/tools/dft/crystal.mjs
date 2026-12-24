@@ -222,7 +222,7 @@ function erfc(x){
   for(let i=64;i>0;i--)f=i*(.5-i)/(t+2*i+.5+f)
   return factor/(t+.5+f)
 }
-export function ewald({A,B,length,volume,atoms,ne}){
+export function ewald({A,B,length,volume,atoms,ne},forces){
   const eta=3/Math.cbrt(volume)
   let e=-pi*ne**2/(2*eta**2*volume)
   for(const a of atoms)e-=a.q*a.q*eta/sqrt(pi)
@@ -231,17 +231,32 @@ export function ewald({A,B,length,volume,atoms,ne}){
     6*sqrt(norm2(B[i]))/(eta*length)+2,12*eta*length*sqrt(norm2(v))/tau))):[7,7,7]
   const [u,v,w]=bounds
   for(let i=-u;i<=u;i++)for(let j=-v;j<=v;j++)for(let k=-w;k<=w;k++){
-    const h=[i,j,k], g2=norm2(transform(B,h,tau/length))
+    const h=[i,j,k],g=transform(B,h,tau/length),g2=norm2(g)
     let re=0,im=0
     for(const a of atoms){
       const phase=tau*dot(a.p,h)
       re+=a.q*cos(phase); im+=a.q*sin(phase)
       for(const b of atoms){
-        const r=sqrt(norm2(transform(A,h.map((v,d)=>v+a.p[d]-b.p[d]),length)))
-        if(r && eta*r<6)e+=.5*a.q*b.q*erfc(eta*r)/r
+        const dr=transform(A,h.map((v,d)=>v+a.p[d]-b.p[d]),length),r=sqrt(norm2(dr))
+        if(r && eta*r<6){
+          const screened=erfc(eta*r)/r
+          e+=.5*a.q*b.q*screened
+          if(forces){
+            const f=a.q*b.q*(screened+2*eta/sqrt(pi)*exp(-eta*eta*r*r))/(r*r)
+            const row=forces[atoms.indexOf(a)]
+            for(let d=0;d<3;d++)row[d]+=f*dr[d]
+          }
+        }
       }
     }
-    if(g2)e+=tau/volume*(re*re+im*im)*exp(-g2/(4*eta*eta))/g2
+    if(g2){
+      const factor=tau/volume*exp(-g2/(4*eta*eta))/g2
+      e+=factor*(re*re+im*im)
+      if(forces)atoms.forEach(({q,p},i)=>{
+        const t=tau*dot(p,h),f=2*factor*q*(re*sin(t)-im*cos(t))
+        for(let d=0;d<3;d++)forces[i][d]+=f*g[d]
+      })
+    }
   }
   return e
 }
@@ -253,6 +268,11 @@ export function gridSize({length,A},cut){
   }
   return [8,12,16,24,32,36,48,64,72,96].find(n=>n>4*length*sqrt(norm2(A)*cut)/tau)
 }
+export function localPotential({q,r,c:[a=0,b=0,c=0,d=0]},g2){
+  const t=g2*r*r
+  const poly=a+b*(3-t)+c*(15-10*t+t*t)+d*(105-105*t+21*t*t-t**3)
+  return exp(-t/2)*((g2?-2*tau*q/g2:tau*q*r*r)+tau**1.5*r**3*poly)
+}
 export function fields({atoms,volume,B,length,complex},n){
   const m=gridCount(n),xyz=new Float64Array(m*3),ionic=new Float64Array(m),initial=new Float64Array(m)
   const ionIm=complex?new Float64Array(m):null,initIm=complex?new Float64Array(m):null
@@ -261,10 +281,9 @@ export function fields({atoms,volume,B,length,complex},n){
     const h=waveIndex(i,n)
     const g=transform(B,h,tau/length),g2=norm2(g)
     for(let j=0;j<3;j++)xyz[m*j+i]=g[j]
-    for(const {q,r,c:[a=0,b=0,c=0,d=0],p,w=1} of ions){
-      const s=w*cos(tau*dot(h,p))/volume,t=g2*r*r
-      const poly=a+b*(3-t)+c*(15-10*t+t*t)+d*(105-105*t+21*t*t-t**3)
-      const local=exp(-t/2)*((g2?-2*tau*q/g2:tau*q*r*r)+tau**1.5*r**3*poly)
+    for(const ion of ions){
+      const {q,p,w=1}=ion
+      const s=w*cos(tau*dot(h,p))/volume,local=localPotential(ion,g2)
       const core=q>=16?8:0
       const seed=core*exp(-.08*g2)+(q-core)*exp(-.45*g2)
       ionic[i]+=s*local;initial[i]+=s*seed

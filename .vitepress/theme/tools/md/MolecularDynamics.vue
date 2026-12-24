@@ -11,8 +11,9 @@ import {modes,materials,potentials,defaults,choices,ensembles,limits,options,con
 import {minimumCount} from './structure.mjs'
 import {simulation} from './engine.mjs'
 import {name,potentialCurve,radial,speedDistribution} from './observables.mjs'
-import {download,inspection,xyz,dump,canExportInput,lammps} from './outputs.mjs'
-import {csv} from '../analysis.mjs'
+import {inspection,xyz,dump,canExportInput,lammps} from './outputs.mjs'
+import SimulationFiles from '../SimulationFiles.vue'
+import {file,jsonFile,canvasPng,plotFile} from '../simulation-files.mjs'
 
 const p=ref(defaults()),keys=Object.keys(modes),active=ref('motion')
 const bulk=computed(()=>isBulk(p.value.mode))
@@ -164,17 +165,43 @@ async function inspect(){
  const content=inspection(p.value,meta.value,frames.value,pos.value)
  try{await openTrajectory(content)}catch{error.value='軌跡を渡せませんでした。XYZを保存し、原子構造・軌跡データ解析で開いてください。'}
 }
-function exportStats(){
- const keys=metrics.value
- csv('md-'+p.value.mode,[['step','time_ps',...keys],...frames.value.map(f=>[f.step,f.time,...keys.map(k=>f.stats[k])])])
-}
-function save(kind){
- const par=p.value,m=meta.value,rows=frames.value
- if(kind==='xyz')download('trajectory.xyz',xyz(par,m,rows))
- else if(kind==='dump')download('trajectory.dump',dump(m,rows))
- else if(kind==='json')download('settings.json',JSON.stringify(par,null,2))
- else download(kind==='data'?'structure.data':'in.lammps',lammps(par,m,rows[0])[kind])
-}
+const timePlot=ref(null),pairPlot=ref(null),speedPlot=ref(null),potentialPlot=ref(null),relaxation=ref(null)
+const files=computed(()=>{
+ const par=p.value,m=meta.value,rows=frames.value,now=frame.value,keys=metrics.value
+ const graph=(id,label,plot,title,referenceLabel)=>plotFile(id+'.png',label+' PNG',()=>plot.value.svg,title,
+  referenceLabel?[{label:'計算値',color:'#2978ac'},{label:referenceLabel,color:'#e98c36',dash:[6,3]}]:[])
+ const result=[
+  file('md-'+par.mode+'-'+now.step+'.png','原子配置 PNG',()=>canvasPng(scene.value.canvas)),
+  file('md-'+par.mode+'.csv','時系列 CSV',()=>[['step','time_ps',...keys],...rows.map(f=>[f.step,f.time,...keys.map(k=>f.stats[k])])]),
+  graph('time','時間変化',timePlot,name(metric.value,par.dim),compare.value?reference.value.label:overlay.value?'目標温度':''),
+  file('atoms.csv','表示時点の原子 CSV',()=>[['step','id','element','x_A','y_A','z_A','vx_A_fs','vy_A_fs','vz_A_fs','speed_m_s','displacement_A','potential_eV'],
+   ...Array.from(m.types,(t,i)=>[now.step,i+1,mat.value.species[t],...now.r.slice(i*3,i*3+3),...now.velocities.slice(i*3,i*3+3),now.speed[i],now.disp[i],now.atomEnergy[i]])]),
+  file('trajectory.xyz','軌跡 XYZ',()=>xyz(par,m,rows)),
+  jsonFile('settings.json','条件 JSON',()=>par),
+  jsonFile('view.json','表示条件 JSON',()=>({step:now.step,lastStep:rows.at(-1).step,metric:metric.value,pair:which.value,reference:reference.value?.label}))
+ ]
+ if(overlay.value)result.push(file('reference.csv','比較曲線 CSV',()=>[['time_ps',metric.value],...overlay.value]))
+ if(['strain','crack'].includes(par.mode)){
+  result.push(file('stress-strain.csv','応力–ひずみ CSV',()=>[[name('strain',par.dim),name('stress',par.dim)],...rows.map(f=>[f.stats.strain,f.stats.stress])]),
+   graph('stress-strain','応力–ひずみ',pairPlot,name('stress',par.dim)))
+ }else{
+  result.push(file('md-radial.csv','距離分布 CSV',()=>[['r_A',bulk.value?'g_r':'pairs'],...rdf.value]),
+   graph('md-radial','距離分布',pairPlot,bulk.value?'動径分布関数 g(r)':'距離別の原子対数'))
+ }
+ if(bulk.value)result.push(file('speed.csv','速さの分布 CSV',()=>[['speed_m_s','observed_pct','maxwell_boltzmann_pct'],...speeds.value.rows.map((v,i)=>[...v,speeds.value.theory[i][1]])]),
+  graph('speed','速さの分布',speedPlot,'速さの分布 (%)','Maxwell–Boltzmann 分布'))
+ if(par.potential!=='sc')result.push(file('potential.csv','ポテンシャル CSV',()=>[['r_A','potential_eV'],...curve.value]),
+  graph('potential','ポテンシャル',potentialPlot,'原子対ポテンシャル (eV)'))
+ if(par.dim===3&&bulk.value)result.push(file('trajectory.dump','LAMMPS dump',()=>dump(m,rows)))
+ if(canExportInput(par,m))for(const key of ['input','data']){
+  const filename=key==='data'?'structure.data':'in.lammps'
+  result.push(file(filename,filename,()=>lammps(par,m,rows[0])[key]))
+ }
+ const relaxed=relaxation.value?.result
+ if(relaxed)result.push(file('relaxed.xyz','',()=>xyz(par,m,[relaxed.after])),
+  file('relaxation.csv','',()=>[['iteration','potential_eV','max_force_eV_per_A'],...relaxed.trace]))
+ return result
+})
 </script>
 <template>
  <div class="physics-tool md">
@@ -268,7 +295,7 @@ function save(kind){
     <div class="graphs">
      <section>
       <label>時間変化<select v-model="metric" name="metric"><option v-for="k in metrics" :value="k" :key="k">{{name(k,p.dim)}}</option></select></label>
-      <Plot :points="data" :reference="overlay" :index="pos" axis="t (ps)"/>
+      <Plot ref="timePlot" :points="data" :reference="overlay" :index="pos" axis="t (ps)"/>
       <div class="bar">
        <button :disabled="busy||frames.length<2" @click="retain">比較用に時系列を保持</button>
        <button v-if="reference" @click="reference=null">比較を解除</button>
@@ -278,39 +305,29 @@ function save(kind){
      </section>
      <section v-if="p.mode==='strain'||p.mode==='crack'">
       <h3>{{name('stress',p.dim)}}</h3>
-      <Plot :points="frames.map(f=>[f.stats.strain,f.stats.stress])" :index="pos" :axis="name('strain',p.dim)"/>
+      <Plot ref="pairPlot" :points="frames.map(f=>[f.stats.strain,f.stats.stress])" :index="pos" :axis="name('strain',p.dim)"/>
      </section>
      <section v-else>
       <h3>{{bulk?'動径分布関数 g(r)':'距離別の原子対数'}}</h3>
-      <Plot :points="rdf" axis="r (Å)"/>
-      <button @click="csv('md-radial',[['r_A',bulk?'g_r':'pairs'],...rdf])">距離分布をCSVで保存</button>
+      <Plot ref="pairPlot" :points="rdf" axis="r (Å)"/>
      </section>
      <section v-if="bulk">
       <h3>速さの分布 (%)</h3>
-      <Plot :points="speeds.rows" :reference="speeds.theory" axis="v (m/s)"/>
+      <Plot ref="speedPlot" :points="speeds.rows" :reference="speeds.theory" axis="v (m/s)"/>
       <small>破線は同じ温度の Maxwell–Boltzmann 分布です。</small>
      </section>
      <section v-if="p.potential!=='sc'">
       <div class="bar"><h3>原子対ポテンシャル (eV)</h3>
        <select aria-label="原子対" v-if="mat.frac" v-model="which"><option v-for="(ab,i) in ['AA','AB','BB']" :key="ab" :value="i">{{ab}}</option></select>
       </div>
-      <Plot :points="curve" axis="r (Å)"/>
+      <Plot ref="potentialPlot" :points="curve" axis="r (Å)"/>
      </section>
     </div>
-    <FilmRelax v-if="active==='film'&&frame&&!busy&&!playing" :p="p" :meta="meta" :frame="frame"/>
+    <FilmRelax ref="relaxation" v-if="active==='film'&&frame&&!busy&&!playing" :p="p" :meta="meta" :frame="frame"/>
     <section class="save">
      <h2>計算結果を以下の形式で保存</h2>
      <p>PNG は表示中の配置、CSV は熱力学量と変位、XYZ は全保存時刻の連続座標、JSON は入力条件です。</p>
-     <div class="buttons">
-      <button @click="scene.save()">原子配置 PNG</button>
-      <button @click="exportStats">時系列 CSV</button>
-      <button @click="save('xyz')">軌跡 XYZ</button>
-      <button @click="save('json')">条件 JSON</button>
-      <button v-if="p.dim===3&&bulk" @click="save('dump')">LAMMPS dump</button>
-      <template v-if="canExportInput(p,meta)">
-       <button @click="save('input')">in.lammps</button><button @click="save('data')">structure.data</button>
-      </template>
-     </div>
+     <SimulationFiles :name="'md-'+p.mode+'-'+frame.step" :items="files"/>
      <p v-if="canExportInput(p,meta)" class="hint">LAMMPS では入力と初期構造の両方を保存し、EXTRA-PAIR を有効にしてください。熱浴の実装や乱数列は異なります。</p>
      <button class="inspect" :disabled="busy" @click="inspect">計算結果を軌跡解析へ →</button>
     </section>

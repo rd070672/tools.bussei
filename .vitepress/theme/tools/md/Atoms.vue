@@ -100,7 +100,7 @@ function save(){
  const a=document.createElement('a')
  a.download='md-'+props.p.mode+'-'+props.frame.step+'.png';a.href=canvas.value.toDataURL();a.click()
 }
-defineExpose({save})
+defineExpose({save,canvas})
 </script>
 <template>
  <canvas ref="canvas" width="1000" height="760" aria-label="原子の配置" @pointerdown="start" @pointermove="move" @pointerup="end" @pointercancel="drag=null"/>

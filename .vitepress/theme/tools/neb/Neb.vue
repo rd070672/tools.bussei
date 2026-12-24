@@ -2,16 +2,19 @@
 import {ref,computed,reactive,shallowRef,onMounted,watch} from 'vue'
 import {defaults,solvePath,saddle,arc,walk} from './path.mjs'
 import {discover} from './discover.mjs'
-import {csv} from '../path-export.mjs'
+import SimulationFiles from '../SimulationFiles.vue'
+import {file,jsonFile,plotFile,canvasPng} from '../simulation-files.mjs'
 import ToolGuide from '../ToolGuide.vue'
 import ToolFooter from '../ToolFooter.vue'
 import PathPlot from '../PathPlot.vue'
 import Landscape from './Landscape.vue'
 import Endpoints from './Endpoints.vue'
+import CrystalPath from './CrystalPath.vue'
 
-const tabs=['経路の比較','オンザフライ KMC','Off-lattice KMC','DFT と実データ']
+const tabs=['モデル経路の比較','オンザフライ KMC','Off-lattice KMC','GST225 と ASE','結晶構造と DFT']
+const generation=ref(0),busy=ref(false)
 const methods=['NEB','CI-NEB','String']
-const tab=ref(0),which=ref(1),index=ref(0),error=ref('')
+const tab=ref(4),which=ref(1),index=ref(0),error=ref('')
 const p=reactive({...defaults}),applied=shallowRef({...defaults})
 const km=reactive({temperature:600,steps:60,seed:225,trials:80})
 const results=shallowRef([]),events=shallowRef([])
@@ -40,7 +43,7 @@ function run(){
   if(tab.value===0){
    results.value=['neb','ci','string'].map(m=>solvePath(applied.value,m))
    select(which.value)
-  }else if(tab.value!==3){
+  }else if(tab.value<3){
    const {temperature,steps,seed,trials}=km
    if(seed<0||seed>4294967295)throw Error('range')
    events.value=tab.value===1?walk(applied.value,temperature,steps,seed):discover(temperature,steps,seed,trials)
@@ -49,16 +52,31 @@ function run(){
 }
 function reset(){
  Object.assign(p,defaults);Object.assign(km,{temperature:600,steps:60,seed:225,trials:80})
- tab.value=0;which.value=1;run()
+ generation.value++;busy.value=false;tab.value=4;which.value=1;run()
 }
-function save(){
- if(!tab.value)csv(methods[which.value]+'-iter'+snap.value.iter,[['s_A','energy_eV'],...profile.value])
- else csv(['','kmc','off-lattice'][tab.value],[['step','time_s','wait_s','from_x','from_y','to_x','to_y','barrier_eV','rate_per_s'],
-  ...events.value.map((e,i)=>{
-   const exit=e.exits?e:e.to>e.from?e.right:e.left
-   return [i+1,e.time,e.wait,...(e.exits?[...e.from,...e.to]:[e.from,'',e.to,'']),exit.barrier,exit.k]
-  })])
-}
+const answers=ref(null)
+const files=computed(()=>{
+ const current=snap.value
+ const items=[
+  jsonFile('conditions.json','条件 JSON',()=>({mode:tabs[tab.value],path:tab.value===2?undefined:applied.value,kmc:tab.value?km:undefined,method:current?methods[which.value]:undefined,index:index.value})),
+  plotFile('profile.png',current?'エネルギー PNG':'軌跡 PNG',()=>answers.value.querySelector('svg'),current?methods[which.value]+' · '+current.iter+' it.':tabs[tab.value])
+ ]
+ if(current||event.value?.exits)items.push(file('landscape.png','経路 PNG',()=>canvasPng(answers.value.querySelector('canvas'))))
+ if(current){
+  items.push(file(methods[which.value]+'-iter'+current.iter+'.csv','表示経路 CSV',()=>[['s_A','energy_eV'],...profile.value]))
+  results.value.forEach((r,i)=>items.push(file(methods[i]+'.csv',methods[i]+' 履歴 CSV',()=>[
+   ['iteration','image','x_A','y_A','s_A','energy_eV','residual_eV_A','climbing','converged'],
+   ...r.history.flatMap(h=>arc(h.points).map((s,j)=>[h.iter,j,...h.points[j],s,h.energies[j],h.residual,h.climb,r.converged&&h===r.history.at(-1)]))
+  ])))
+ }else{
+  items.push(file('events.csv','遷移 CSV',()=>[['step','time_s','wait_s','from_x','from_y','to_x','to_y','barrier_eV','rate_per_s'],
+   ...events.value.map((e,i)=>{
+    const exit=e.exits?e:e.to>e.from?e.right:e.left
+    return [i+1,e.time,e.wait,...(e.exits?[...e.from,...e.to]:[e.from,'',e.to,'']),exit.barrier,exit.k]
+   })]),jsonFile('exits.json','遷移候補 JSON',()=>events.value))
+ }
+ return items
+})
 watch([p,km],()=>{results.value=[];events.value=[];error.value=''})
 onMounted(()=>{if(new URLSearchParams(location.search).get('from')==='gst225')tab.value=3;run()})
 </script>
@@ -66,13 +84,14 @@ onMounted(()=>{if(new URLSearchParams(location.search).get('from')==='gst225')ta
  <div class="physics-tool lab">
   <header class="tool-hero"><div class="tool-wrap">
    <p class="tool-label">Tools</p><h1>反応経路とエネルギー障壁</h1>
-   <p class="tool-desc">NEB・CI-NEB・ストリング法で反応経路を比較し、障壁から遷移速度を求めます。</p>
+   <p class="tool-desc">2つの結晶構造を結ぶ経路を生成し、DFT で各点のエネルギーを求め、NEB・CI-NEB で経路を緩和します。</p>
   </div></header>
   <main class="tool-wrap tool-body">
    <ToolGuide @reset="reset"/>
-   <div class="workbench">
+   <div class="choices modes"><button v-for="i in [4,0,1,2,3]" :key="i" :disabled="busy&&i!==4" :aria-pressed="tab===i" @click="tab=i;run()">{{tabs[i]}}</button></div>
+   <CrystalPath v-show="tab===4" :key="generation" @busy="busy=$event"/>
+   <div v-if="tab!==4" class="workbench">
     <section class="editor">
-     <div class="choices"><button v-for="(label,i) in tabs" :key="i" :aria-pressed="tab===i" @click="tab=i;run()">{{label}}</button></div>
      <template v-if="tab!==3">
       <h2>{{tab===0?'連続座標の二重井戸':tab===1?'左右の障壁を逐次計算':'格子を仮定せず鞍点を探索'}}</h2>
       <p v-if="tab===0">直線から出発し、両端を固定して経路を緩和します。H は山の高さの係数、Δ は終点の相対エネルギー、b は谷の曲がりです。</p>
@@ -100,9 +119,9 @@ onMounted(()=>{if(new URLSearchParams(location.search).get('from')==='gst225')ta
      </template>
      <p v-else>選んだ原子の動きを確認してから、外部計算の準備に進みます。</p>
     </section>
-    <section v-if="tab!==3" class="answers">
+    <section ref="answers" v-if="tab!==3" class="answers">
      <template v-if="snap">
-      <div class="bar"><h2>{{methods[which]}} · {{snap.climb?'CI':'U(x,y)'}}</h2><button class="action" @click="save">CSV ↓</button></div>
+      <div class="bar"><h2>{{methods[which]}} · {{snap.climb?'CI':'U(x,y)'}}</h2></div>
       <Landscape :p="applied" :snap="snap"/>
       <div class="row">反復 {{snap.iter}}<input type="range" min="0" :max="chosen.history.length-1" v-model.number="index" aria-label="Iteration"></div>
       <p class="minor">黄は経路の最高点、緑は始点、橙は終点です。</p>
@@ -111,7 +130,7 @@ onMounted(()=>{if(new URLSearchParams(location.search).get('from')==='gst225')ta
       <PathPlot :series="[{data:profile,color:'#17999b',dots:true}]" :cursor="profile[snap.peak][0]" xlabel="s (Å)" ylabel="ΔE (eV)"/>
      </template>
      <template v-else-if="event">
-      <div class="bar"><h2>{{coords(event.from)}} → {{coords(event.to)}}</h2><button class="action" @click="save">CSV ↓</button></div>
+      <div class="bar"><h2>{{coords(event.from)}} → {{coords(event.to)}}</h2></div>
       <Landscape v-if="event.exits" :event="event"/>
       <div class="row">{{index+1}} / {{events.length}}<input type="range" min="0" :max="events.length-1" v-model.number="index" aria-label="Jump"></div>
       <div class="strip">t = {{event.time.toExponential(4)}} s · Δt = {{event.wait.toExponential(3)}} s<br>
@@ -121,6 +140,7 @@ onMounted(()=>{if(new URLSearchParams(location.search).get('from')==='gst225')ta
       <PathPlot :series="graph" :cursor="event.time*1e9" xlabel="t (ns)" :ylabel="tab===1?'Site':'x, y (Å)'"/>
      </template>
      <p v-else>条件を指定し、計算を実行してください。</p>
+     <SimulationFiles v-if="snap||event" :name="['neb','kmc','off-lattice'][tab]" :items="files"/>
     </section>
     <section v-else class="answers"><h2>GST225 → ASE → profile.csv</h2><p>計算は手元の環境で実行します。下の欄でエネルギーの推移を確認できます。</p></section>
    </div>
@@ -136,4 +156,5 @@ onMounted(()=>{if(new URLSearchParams(location.search).get('from')==='gst225')ta
 <style scoped>
 .method{display:flex;justify-content:space-between;width:100%;padding:9px 12px;gap:6px;border-radius:8px;font-variant-numeric:tabular-nums}
 .extra{margin-top:16px}
+.lab .modes{background:var(--vp-c-bg);padding:8px;border-radius:14px;border:1px solid var(--line)}
 </style>

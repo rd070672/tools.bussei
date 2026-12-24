@@ -3,7 +3,8 @@ import {computed,h,ref,shallowRef,onBeforeUnmount,onMounted,watch} from 'vue'
 import {createModel,defaults,modes,inputs,controls,maximum} from './phase-models.mjs'
 import {scalarPotential,coefficients} from './phase-core.mjs'
 import {paint,labels,maps,ramp,hints} from './phase-display.mjs'
-import {csv} from './analysis.mjs'
+import SimulationFiles from './SimulationFiles.vue'
+import {file,jsonFile,canvasPng,plotFile} from './simulation-files.mjs'
 
 const props=defineProps({mode:String})
 const formulas=__PHASE_EQUATIONS__
@@ -79,23 +80,33 @@ function save(i){
  a.download=[props.mode,names.value[i][0],frame.value.step].join('-')+'.png'
  a.href=canvases[i].toDataURL();a.click()
 }
-function spatial(){
- const {fields,step}=frame.value,n=p.value.n
- csv(props.mode+'-'+step,[['x_cell','y_cell',...names.value.map(a=>a[0]),'step'],
-  ...Array.from(fields[0],(_,i)=>[i%n,n-1-Math.floor(i/n),...fields.slice(0,names.value.length).map(a=>a[i]),step])])
-}
-function history(){
+const timePlot=ref(null),potentialPlot=ref(null)
+const files=computed(()=>{
+ const {fields:grids,step}=frame.value,n=p.value.n,mode=props.mode
  const params=['mode',...fields.value],stats=Object.keys(frame.value.metrics)
- csv(props.mode+'-history',[['step','scaled_time',...stats,...params],
-  ...frames.value.map(f=>[f.step,f.time,...stats.map(k=>f.metrics[k]),...params.map(k=>p.value[k])])])
-}
+ const keys=names.value.map(a=>a[0])
+ const items=[
+  ...keys.map((k,i)=>file([mode,k,step].join('-')+'.png','',()=>canvasPng(canvases[i]))),
+  file(mode+'-'+step+'.csv','分布をCSVで保存',()=>[['x_cell','y_cell',...keys,'step'],
+   ...Array.from(grids[0],(_,i)=>[i%n,n-1-Math.floor(i/n),...keys.map((_,j)=>grids[j][i]),step])]),
+  file(mode+'-history.csv','時系列をCSVで保存',()=>[['step','scaled_time',...stats,...params],
+   ...frames.value.map(f=>[f.step,f.time,...stats.map(k=>f.metrics[k]),...params.map(k=>p.value[k])])]),
+  plotFile('history.png','時間変化 PNG',()=>timePlot.value,labels[metric.value]+' · 0 – '+p.value.steps+' ステップ'),
+  jsonFile('conditions.json','条件 JSON',()=>({settings:p.value,step,limits:limits.value,metric:metric.value}))
+ ]
+ if(potentialPlot.value)items.push(
+  plotFile('potential.png','自由エネルギー PNG',()=>potentialPlot.value,'化学自由エネルギー密度（弾性項を除く）'),
+  file('potential.csv','自由エネルギー CSV',()=>[['v','f'],...potentialRows.value]))
+ return items
+})
 function plot(values,x){
  const lo=Math.min(...values),hi=Math.max(...values),span=hi-lo
  const points=values.map((v,i)=>[12+336*x(i),span>1e-12?105-96*(v-lo)/span:57])
  return {lo,hi,points,line:points.map(a=>a.join(',')).join(' ')}
 }
 const chart=computed(()=>plot(frames.value.map(f=>f.metrics[metric.value]),i=>frames.value[i].step/p.value.steps))
-const potential=computed(()=>plot(Array.from({length:121},(_,i)=>scalarPotential(p.value,(i-60)/48)),i=>i/120))
+const potentialRows=computed(()=>Array.from({length:121},(_,i)=>[(i-60)/48,scalarPotential(p.value,(i-60)/48)]))
+const potential=computed(()=>plot(potentialRows.value.map(row=>row[1]),i=>i/120))
 const histogram=computed(()=>{
  const ds=frame.value.areas.filter(v=>v>0).map(v=>2*Math.sqrt(v/Math.PI))
  const width=Math.ceil(Math.max(...ds)/10)||1,bins=Array(10).fill(0)
@@ -141,7 +152,7 @@ const grain=computed(()=>{
     <div data-playback class="trend">
      <label>時間変化を表示する量<select v-model="metric"><option v-for="k in keys" :key="k" :value="k">{{labels[k]}}</option></select></label>
      <div class="axes"><span>{{fmt(chart.hi)}}</span><span>{{fmt(chart.lo)}}</span></div>
-     <svg viewBox="0 0 360 118" :aria-label="labels[metric]">
+     <svg ref="timePlot" viewBox="0 0 360 118" :aria-label="labels[metric]">
       <path d="M12 9V105H348" fill="none" stroke="currentColor" opacity=".4"/>
       <polyline :points="chart.line" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
       <circle :cx="chart.points[pos][0]" :cy="chart.points[pos][1]" r="4" fill="var(--accent)"/>
@@ -186,7 +197,7 @@ const grain=computed(()=>{
   </div>
   <h3>計算結果を以下の形式で保存</h3>
   <p>PNG は各図の画像、分布 CSV は左下原点の格子データ、時系列 CSV は統計量と入力条件です。</p>
-  <div class="tools"><button @click="spatial">分布をCSVで保存</button><button @click="history">時系列をCSVで保存</button></div>
+  <SimulationFiles :name="'phase-'+mode+'-'+frame.step" :items="files"/>
  </section>
  <article class="notes vp-doc" data-model>
   <h2><span>{{modes[mode]}}</span> · <span>計算の原理</span></h2>
@@ -247,7 +258,7 @@ const grain=computed(()=>{
    </template>
    <figure v-if="frame" class="potential">
     <figcaption>化学自由エネルギー密度（弾性項を除く）</figcaption>
-    <svg viewBox="0 0 360 118" aria-label="f(v)">
+    <svg ref="potentialPlot" viewBox="0 0 360 118" aria-label="f(v)">
      <path d="M12 9V105H348M180 9V105" fill="none" stroke="currentColor" opacity=".4"/>
      <polyline :points="potential.line" stroke="var(--accent)" stroke-width="2.5" fill="none"/>
     </svg>

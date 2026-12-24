@@ -2,7 +2,7 @@
 import {ref} from 'vue'
 import Archive from './dft/Archive.vue'
 import {download,prepareFiles,singleFile} from './simulation-files.mjs'
-const props=defineProps({name:String,items:Array,disabled:Boolean})
+const props=defineProps({name:String,items:Array,singleOnly:Boolean,disabled:Boolean})
 const error=ref('')
 async function save(entry){
  error.value=''
@@ -12,7 +12,7 @@ async function save(entry){
 </script>
 <template>
  <div class="sim-files" v-if="items.length">
-  <Archive :name="name" :disabled="disabled" :prepare="()=>prepareFiles(props.items)" hint="表示中の図と、計算済みの数値・条件をまとめて保存します。"/>
+  <Archive v-if="!singleOnly" :name="name" :disabled="disabled" :prepare="()=>prepareFiles(props.items)" hint="表示中の図と、計算済みの数値・条件をまとめて保存します。"/>
   <button v-for="entry in items.filter(e=>e.label)" :key="entry.name" type="button" :disabled="disabled" @click="save(entry)">{{entry.label}}</button>
   <small v-if="error" role="alert">{{error}}</small>
  </div>

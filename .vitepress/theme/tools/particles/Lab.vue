@@ -10,7 +10,9 @@ import {sites} from './grid.mjs'
 import {plasma as plasmaMenu,plasmaDefaults,plasmaControls,checkPlasma} from './plasma-models.mjs'
 import {scales} from './plasma.mjs'
 import {name,inputs,fmt,horizontal,subAxis,legend,drawPlasma,drawMC} from './display.mjs'
-import {restore,save} from './io.mjs'
+import SimulationFiles from '../SimulationFiles.vue'
+import {file,plotFile} from '../simulation-files.mjs'
+import {restore,resultFiles} from './io.mjs'
 const props=defineProps({plasma:Boolean}),plasma=props.plasma,menu=plasma?plasmaMenu:mc,defaults=plasma?plasmaDefaults:mcDefaults
 const p=ref(defaults()),canvas=ref(),busy=ref(false),paused=ref(false),playing=ref(false),progress=ref(0),task=ref(''),error=ref(''),ready=ref(false)
 const r=shallowRef(),initial=shallowRef(),live=shallowRef(),scan=shallowRef(),restart=shallowRef(),reference=shallowRef()
@@ -28,8 +30,8 @@ const other=computed(()=>{
  if(mode.value==='sheath')return Object.keys(v.profile[0]).slice(1)
  return ['histogram','corr','structure','history','distribution','angles','profile',...(mode.value==='pic'?['density','field']:[])].filter(k=>v[k]||f.value?.[k])
 })
-const second=computed(()=>{
- const k=secondary.value
+const second=computed(()=>analysisFor(secondary.value))
+function analysisFor(k){
  if(!r.value||!k)return null
  let rows
  if(mode.value==='sheath')rows=r.value.profile.map(row=>[row.distance,row[k]])
@@ -37,7 +39,7 @@ const second=computed(()=>{
  else rows=r.value[k]
  if(!rows?.length)return null
  return {rows,key:k,axis:subAxis(p.value,k)}
-})
+}
 const metricLabel=k=>name(p.value,k)
 // Keep long SI inputs legible on small screens. Preserve the user's notation
 // during editing and when the shared settings are restored.
@@ -140,7 +142,20 @@ async function load(e,npy=false){
  }catch{error.value='ファイルの形式、配列サイズ、計算条件を確認してください。'}
  e.target.value=''
 }
-const output=kind=>save(kind,p.value,r.value,f.value,canvas.value,second.value)
+const timePlot=ref(null),analysisPlot=ref(null)
+const files=computed(()=>{
+ const items=resultFiles(p.value,r.value,f.value,canvas.value,plasma,canExtend.value,mode.value==='alloy'&&is3(p.value))
+ if(hasFrames.value)items.push(plotFile('time.png','時間変化 PNG',()=>timePlot.value.svg,metricLabel(key.value)))
+ if(reference.value?.id===seriesID.value)items.push(file('reference.csv','比較曲線 CSV',()=>[[horizontal(p.value),key.value],...reference.value.rows]))
+ for(const k of other.value){
+  const data=analysisFor(k)
+  if(data)items.push(file(p.value.model+'-'+k+'.csv',metricLabel(k)+' CSV',()=>[[data.axis,k],...data.rows]))
+ }
+ if(second.value)items.push(plotFile('analysis.png','解析 PNG',()=>analysisPlot.value.svg,metricLabel(secondary.value)))
+ const sw=scan.value
+ if(sw)items.push(file('scan.csv','',()=>[[sw.x.key,sw.y.key||'unused',sw.key,'SE'],...sw.rows]))
+ return items
+})
 onMounted(()=>{
  const url=new URL(location.href),m=url.searchParams.get('mode'),k=url.searchParams.get('model')
  if(Object.hasOwn(menu,m)&&!location.hash.startsWith('#settings='))change(m,Object.hasOwn(menu[m][1],k)?k:undefined)
@@ -239,35 +254,21 @@ onBeforeUnmount(()=>{stop();clearTimeout(previewTimer)})
     <div class="plots">
      <section v-if="hasFrames">
       <label>時間変化<select v-model="key" name="metric"><option v-for="k in quantities" :key="k" :value="k">{{metricLabel(k)}}</option></select></label>
-      <Plot precise :points="series" :axis="horizontal(p)" :reference="reference?.id===seriesID?reference.rows:null" :index="pos"/>
+      <Plot ref="timePlot" precise :points="series" :axis="horizontal(p)" :reference="reference?.id===seriesID?reference.rows:null" :index="pos"/>
       <p><span>{{metricLabel(key)}}</span>　{{fmt(f.stats[key])}}</p>
       <button @click="reference={id:seriesID,rows:series}">比較用に時系列を保持</button>
       <button v-if="reference" @click="reference=null">比較を解除</button>
      </section>
      <section v-if="second">
       <label>追加解析<select v-model="secondary" name="analysis"><option v-for="k in other" :key="k" :value="k">{{metricLabel(k)}}</option></select></label>
-      <Plot precise :axis="second.axis" :points="second.rows"/>
+      <Plot ref="analysisPlot" precise :axis="second.axis" :points="second.rows"/>
       <p v-if="!plasma" class="caption">最終配置で評価します。</p>
      </section>
     </div>
     <section class="save">
      <h2>計算結果を以下の形式で保存</h2>
      <p>{{plasma?'PNG は表示図、CSV は計算系列や分布、JSON は条件と評価量です。':'PNG と NPY は表示時点、再開ファイルは最終時点です。多層の格子は断面順に縦に連結します。'}}</p>
-     <div class="tools">
-      <button @click="output('png')">PNG</button>
-      <button v-if="hasFrames" @click="output('series')">時系列 CSV</button>
-      <button v-if="second" @click="output('analysis')">解析 CSV</button>
-      <button v-if="r.path" @click="output('path')">軌道 CSV</button>
-      <button v-if="f?.points" @click="output('phase')">位相空間 CSV</button>
-      <button v-if="r.profile&&plasma" @click="output('profile')">シース CSV</button>
-      <button v-if="r.ions" @click="output('ions')">入射粒子 CSV</button>
-      <button v-if="!plasma" @click="output('npy')">NPY</button>
-      <button v-if="!plasma" @click="output('vtk')">VTK</button>
-      <button v-if="mode==='alloy'&&p.lattice!=='honey'" @click="output('xyz')">XYZ</button>
-      <button v-if="mode==='alloy'&&is3(p)" @click="output('poscar')">POSCAR</button>
-      <button @click="output('json')">条件 JSON</button>
-      <button v-if="canExtend" @click="output('restart')">再開 JSON</button>
-     </div>
+     <SimulationFiles :name="(plasma?'plasma-':'mc-')+p.model" :items="files"/>
     </section>
     <Scan :p="p" :plasma="plasma" :inputs="groups.flat()" :result="r" :busy="busy" :scan="scan" @run="run"/>
     <div v-if="busy&&task==='scan'" class="tools">{{Math.round(progress*100)}}% <button @click="stop">停止</button></div>

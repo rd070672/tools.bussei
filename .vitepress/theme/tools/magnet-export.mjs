@@ -1,15 +1,15 @@
 import {standard,timing,waveform,isCycle} from './magnetics.mjs'
 import {seriesFor,sweepRows} from './magnet-sweep.mjs'
 import {keys} from './magnetoelastic.mjs'
+import {csvLines} from './simulation-files.mjs'
+export {csvLines,download,csvBlob,canvasPng,chartPng} from './simulation-files.mjs'
 
 const strainColumns=['strain_ppm','stress_MPa','free_strain_ppm'].flatMap(label=>keys.map(k=>k.slice(1)+'_'+label))
 const strainValues=m=>[...m.strain.map(v=>v*1e6),...m.stress.map(v=>v/1e6),...m.spontaneous.map(v=>v*1e6)]
 const coordinates=['time_ps','x_nm','y_nm','mx','my','mz','applied_Bx_mT']
 const fields=['applied_Bx_mT','applied_By_mT','applied_Bz_mT']
 const averages=['mx','my','mz']
-import {csvLines} from './simulation-files.mjs'
-export {csvLines,download,csvBlob,canvasPng,chartPng} from './simulation-files.mjs'
-
+// Export the current frame and all samples received up to the click.
 export function exportData(p,frames,index,cells){
  const current=frames[index],last=frames.at(-1),swept=isCycle(p)
  const series=seriesFor(p),terms=series.slice(1).map(s=>s.key)

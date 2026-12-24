@@ -1,4 +1,6 @@
 <script setup>
+import SimulationFiles from '../SimulationFiles.vue'
+import {file,jsonFile,plotFile,canvasPng} from '../simulation-files.mjs'
 import {ref,shallowRef,shallowReactive,computed,onMounted,onBeforeUnmount,watch} from 'vue'
 import CrystalEnergy from './CrystalEnergy.vue'
 import {energyColumns,energyFields} from './energy.mjs'
@@ -289,19 +291,43 @@ function transfer(target){
     error.value=''
   }catch{error.value='別タブを開けません。ポップアップを許可して再度お試しください。'}
 }
-function save(type){
-  const {model,seed:id}=selected.value
-  const link=document.createElement('a')
-  const csv=['id,cell_formula,seed,density_g_cm3,volume_A3_per_atom,min_distance_A,energy_eV_per_atom,mean_abs_moment_muB,max_force_eV_A,gap_eV,abs_mag_density_muB_A3,bulk_GPa,target_gap,tol_gap,target_mag,tol_mag,target_bulk,tol_bulk,target_density,tol_density,within_targets,steps,space_group,required_element,mode,'+crystalColumns+','+energyColumns,
+function candidatesCSV(){
+  return ['id,cell_formula,seed,density_g_cm3,volume_A3_per_atom,min_distance_A,energy_eV_per_atom,mean_abs_moment_muB,max_force_eV_A,gap_eV,abs_mag_density_muB_A3,bulk_GPa,target_gap,tol_gap,target_mag,tol_mag,target_bulk,tol_bulk,target_density,tol_density,within_targets,steps,space_group,required_element,mode,'+crystalColumns+','+energyColumns,
     ...rows.value.map(({model,seed,stats,info,values,targets,match,frames,steps,group,required,origin},i)=>[i+1,formula(model),seed??(info?(info.seed??20261204):null),stats.density,stats.v,stats.distance,info?.energy,info?.moment,info?.force,...(values?.slice(0,3)??['','','']),...properties.flatMap((_,k)=>{
       const t=targets?.find(t=>t.key===k)
       return [t?.value,t?.tolerance]
     }),match,frames?.at(-1).step??steps??(info?256:null),group,required?symbols[required-1]:'',origin??'example',...crystalFields(model,lookup(model),tolerance.value),...energyFields(energies.get(model))].join(','))].join('\n')
-  const data=type==='csv'?csv:type==='cif'?exportCIF(model,selected.value.group?standard[selected.value.group-1]:undefined):exportPOSCAR(model)
+}
+function save(type){
+  const {model,seed:id}=selected.value
+  const link=document.createElement('a')
+  const data=type==='csv'?candidatesCSV():type==='cif'?exportCIF(model,selected.value.group?standard[selected.value.group-1]:undefined):exportPOSCAR(model)
   link.download=type==='csv'?'candidates.csv':formula(model)+'-'+(id??index.value+1)+'.'+type
   link.href=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}))
   link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)
 }
+const xrdPlot=ref(null)
+const files=computed(()=>{
+ const items=[
+  file('candidates.csv','',candidatesCSV),
+  jsonFile('conditions.json','条件 JSON',()=>({mode:mode.value,selected:index.value+1,tolerance_A:tolerance.value,wavelength_A:1.54056,fwhm_deg:.15,visible:curves.value.map(s=>s.id+1)})),
+  file('structure.png','結晶構造 PNG',()=>canvasPng(canvas.value))
+ ]
+ rows.value.forEach(({model,group},i)=>{
+  const base='candidate-'+(i+1)
+  if(model.atoms.every(a=>symbols.includes(a.s)))items.push(file(base+'.cif','',()=>exportCIF(model,group?standard[group-1]:undefined)))
+  if(!model.atoms.some(a=>a.occ!=null))items.push(file(base+'.vasp','',()=>exportPOSCAR(model)))
+ })
+ const spectra=[...generated.value,...standards.value].filter(s=>s.spectrum)
+ const label=s=>(s.id<0?'参照 '+(-s.id):'候補 '+(s.id+1))+' '+s.label
+ if(spectra.length)items.push(file('xrd.csv','粉末XRD CSV',()=>{
+  const {curve,step}=spectra[0].spectrum.pattern
+  return [['2theta_deg',...spectra.map(label)],...Array.from(curve,(_,i)=>[10+i*step,...spectra.map(s=>s.spectrum.pattern.curve[i])])]
+ }))
+ if(curves.value.length)items.push(plotFile('xrd.png','粉末XRD PNG',()=>xrdPlot.value,'粉末X線回折 · 2θ = 10° – 90° · Cu Kα₁',curves.value.map(s=>({label:label(s),color:s.color}))))
+ if(matches.value.length)items.push(file('matches.csv','相候補の照合 CSV',()=>[['reference','peak_deg','similarity','scale'],...matches.value.map(m=>[label(m),m.spectrum.max,m.score,m.scale])]))
+ return items
+})
 </script>
 <template>
 <div class="physics-tool">
@@ -531,6 +557,7 @@ function save(type){
       </section>
     </div>
     <template v-if="selected && !watching">
+    <SimulationFiles name="crystal-ai" :items="files" :disabled="analyzing||busy||pending||!shown"/>
     <section class="box">
       <div class="bar">
         <h2>粉末X線回折の比較</h2>
@@ -553,7 +580,7 @@ function save(type){
           <b><span>参照</span>　{{s.label}}</b>
         </label>
       </div>
-      <svg v-if="curves.length" viewBox="0 0 800 108" preserveAspectRatio="none" role="img" aria-label="粉末X線回折の比較">
+      <svg ref="xrdPlot" v-if="curves.length" viewBox="0 0 800 108" preserveAspectRatio="none" role="img" aria-label="粉末X線回折の比較">
         <path d="M0 54H800 M0 104H800" stroke="var(--line)" fill="none"/>
         <polyline v-for="s in curves" :key="s.id" :points="s.spectrum.points" transform="translate(0,4)"
           fill="none" :stroke="s.color" :stroke-dasharray="s.id<0?'5 3':undefined" stroke-width="1.6" vector-effect="non-scaling-stroke"/>

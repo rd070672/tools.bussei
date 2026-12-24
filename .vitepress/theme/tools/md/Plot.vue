@@ -1,5 +1,7 @@
 <script setup>
-import {computed} from 'vue'
+import {computed,ref} from 'vue'
+const svg=ref(null)
+defineExpose({svg})
 const p=defineProps({points:Array,reference:Array,index:Number,axis:String,precise:Boolean})
 const view=computed(()=>{
  const all=p.points.concat(p.reference||[])
@@ -12,7 +14,7 @@ const view=computed(()=>{
 })
 </script>
 <template>
- <svg viewBox="0 0 470 200" role="img" :aria-label="axis">
+ <svg ref="svg" viewBox="0 0 470 200" role="img" :aria-label="axis">
   <path d="M85 21V153H447M85 21H447M85 87H447" fill="none" stroke="currentColor" opacity=".2"/>
   <polyline v-if="view.ref" :points="view.ref" stroke="#e98c36" stroke-dasharray="6 3"/>
   <polyline :points="view.line" stroke="var(--accent)"/>

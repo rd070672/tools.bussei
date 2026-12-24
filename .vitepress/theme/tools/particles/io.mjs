@@ -1,11 +1,9 @@
-import {download} from '../md/outputs.mjs'
-import {saveGrid} from '../em/export.mjs'
-import {csv} from '../analysis.mjs'
+import {file,jsonFile,canvasPng} from '../simulation-files.mjs'
+import {gridContent} from '../em/export.mjs'
 import {bases,sites} from './grid.mjs'
 import {mc,mcDefaults,mcControls} from './models.mjs'
 import {checkMC} from './mc.mjs'
 import {plasma as plasmaMenu,plasmaDefaults,plasmaControls,checkPlasma} from './plasma-models.mjs'
-const array=(_,v)=>ArrayBuffer.isView(v)?Array.from(v):v
 function crystal(p,data,poscar){
  const basis=bases[p.lattice]||[[0,0,0]],depth=bases[p.lattice]?p.nz:1
  const coords=Array.from(data,(a,i)=>{
@@ -20,17 +18,26 @@ function crystal(p,data,poscar){
  return ['Model alloy; assign species and lattice constant before DFT','1.0',p.n+' 0 0','0 '+p.h+' 0','0 0 '+depth,names.filter((_,i)=>counts[i]).join(' '),counts.filter(Boolean).join(' '),'Direct',
   ...coords.sort((a,b)=>a.a-b.a).map(q=>[q.x/p.n,q.y/p.h,q.z/depth].join(' '))].join('\n')+'\n'
 }
-export function save(kind,p,r,f,canvas,second){
- if(kind==='png')canvas.toBlob(b=>download(p.model+'.png',b))
- else if(kind==='json'||kind==='restart')download(p.model+'-'+kind+'.json',JSON.stringify({version:1,p,metrics:r.metrics,checkpoint:kind==='restart'?r.checkpoint:undefined},array))
- else if(kind==='series')csv(p.model,[['step',...Object.keys(f.stats)],...r.frames.map(v=>[v.step,...Object.values(v.stats)])])
- else if(kind==='analysis')csv(p.model+'-'+second.key,[[second.axis,second.key],...second.rows])
- else if(kind==='path')csv('orbit',[['x_mm','y_mm','z_mm','t_ns'],...r.path])
- else if(kind==='phase')csv('phase',[['x_lambdaD','v_thermal'],...Array.from({length:f.points.length/2},(_,i)=>[f.points[2*i],f.points[2*i+1]])])
- else if(kind==='ions')csv('impacts',[['energy_eV','angle_deg'],...r.ions])
- else if(kind==='profile')csv('sheath',[Object.keys(r.profile[0]),...r.profile.map(Object.values)])
- else if(kind==='xyz'||kind==='poscar')download(kind==='xyz'?'alloy.xyz':'POSCAR',crystal(p,f.data,kind==='poscar'))
- else saveGrid(kind,{n:p.n,h:f.data.length/p.n,dx:1000},f.data,p.mode)
+export function resultFiles(p,r,f,canvas,plasma,restart,poscar){
+ const items=[
+  file(p.model+'.png','PNG',()=>canvasPng(canvas)),
+  jsonFile(p.model+'-json.json','条件 JSON',()=>({version:1,p,metrics:r.metrics,step:f?.step}))
+ ]
+ if(restart&&r.checkpoint)items.push(jsonFile(p.model+'-restart.json','再開 JSON',()=>({version:1,p,metrics:r.metrics,checkpoint:r.checkpoint})))
+ if(r.frames.length){
+  const keys=Object.keys(f.stats)
+  items.push(file(p.model+'.csv','時系列 CSV',()=>[['step',...keys],...r.frames.map(v=>[v.step,...keys.map(k=>v.stats[k])])]))
+ }
+ if(r.path)items.push(file('orbit.csv','軌道 CSV',()=>[['x_mm','y_mm','z_mm','t_ns'],...r.path]))
+ if(f?.points)items.push(file('phase.csv','位相空間 CSV',()=>[['x_lambdaD','v_thermal'],...Array.from({length:f.points.length/2},(_,i)=>[f.points[2*i],f.points[2*i+1]])]))
+ if(r.ions)items.push(file('impacts.csv','入射粒子 CSV',()=>[['energy_eV','angle_deg'],...r.ions]))
+ if(r.profile&&plasma)items.push(file('sheath.csv','シース CSV',()=>[Object.keys(r.profile[0]),...r.profile.map(Object.values)]))
+ if(!plasma){
+  for(const ext of ['npy','vtk'])items.push(file(p.mode+'.'+ext,ext.toUpperCase(),()=>gridContent(ext,{n:p.n,h:f.data.length/p.n,dx:1000},f.data,p.mode)))
+  if(p.mode==='alloy'&&p.lattice!=='honey')items.push(file('alloy.xyz','XYZ',()=>crystal(p,f.data,false)))
+  if(poscar)items.push(file('POSCAR','POSCAR',()=>crystal(p,f.data,true)))
+ }
+ return items
 }
 // Accept the same fields as the form, never arbitrary extra state.
 export function restore(text,plasma){

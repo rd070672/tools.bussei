@@ -87,10 +87,16 @@ export async function singleFile(entry){
 // Read live views synchronously at the click. Large immutable tables can stay
 // lazy until the ZIP writer consumes their rows.
 export function prepareFiles(entries){
- const snapshot=entries.map(({name,read})=>({name,data:read()}))
+ const snapshot=entries.map(({name,read})=>{
+  // Image encoders run concurrently. Observe failures even if a user cancels
+  // the export before this file reaches the writer.
+  const data=Promise.resolve(read()).then(value=>({value}),error=>({error}))
+  return {name,data}
+ })
  return async({add})=>{
   for(const {name,data} of snapshot){
-   const value=await data
+   const {value,error}=await data
+   if(error)throw error
    await add(name,value instanceof Blob?new Uint8Array(await value.arrayBuffer()):
     name.endsWith('.csv')&&typeof value!=='string'?csvLines(value):value)
   }

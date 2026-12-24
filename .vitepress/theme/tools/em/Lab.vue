@@ -3,15 +3,15 @@ import {ref,shallowRef,computed,watch,onMounted,onBeforeUnmount,nextTick} from '
 import ToolGuide from '../ToolGuide.vue'
 import ToolFooter from '../ToolFooter.vue'
 import Plot from '../md/Plot.vue'
-import {csv} from '../analysis.mjs'
-import {download} from '../md/outputs.mjs'
+import SimulationFiles from '../SimulationFiles.vue'
+import {file,jsonFile,canvasPng,plotFile} from '../simulation-files.mjs'
 import Settings from './Settings.vue'
 import Sweep from './Sweep.vue'
 import {waves,waveDefault,waveGrid,c,units as hz} from './wave-models.mjs'
 import {fields,fieldDefault,fieldGrid,isAxis} from './field-models.mjs'
 import {validate} from './controls.mjs'
 import {heat,fmt,metricName,units,waveArray,phaseArray} from './view.mjs'
-import {saveGrid,saveImage} from './export.mjs'
+import {gridContent,fieldImage} from './export.mjs'
 const props=defineProps({high:Boolean})
 const high=props.high,menu=high?waves:fields,defaults=high?waveDefault:fieldDefault
 const p=ref(defaults()),version=ref(0),grid=shallowRef(),r=shallowRef(),scan=shallowRef(),canvas=ref()
@@ -26,7 +26,9 @@ const phaseable=computed(()=>p.value.mode==='ac'&&['J','Bx','By','flux','A'].inc
 const values=computed(()=>{
  if(!grid.value)return null
  if(!r.value||field.value==='geometry')return grid.value.tag
- return high?waveArray(frame.value,p.value,field.value,grid.value):phaseArray(r.value,field.value,pos.value,repr.value)
+ if(high)return waveArray(frame.value,p.value,field.value,grid.value)
+ // Only AC phasors have an amplitude. Preserve the sign of DC components.
+ return phaseable.value?phaseArray(r.value,field.value,pos.value,repr.value):r.value.values[field.value]
 })
 const viewName=k=>axis.value&&k==='Bx'?'Br (T)':axis.value&&k==='By'?'Bz (T)':units[k]
 const title=computed(()=>phaseable.value&&repr.value==='phase'?field.value+' (°)':viewName(field.value))
@@ -159,14 +161,33 @@ function probe(){
  p.value.probeX=(i+.5)*100/g.n;p.value.probeY=(j+.5)*100/g.h
  nextTick(()=>calculate())
 }
-function save(kind){
- const g=grid.value,d=values.value
- if(kind==='csv')csv('profile',[[length.value,field.value],...profile.value])
- else if(kind==='trace')csv('waveform',[['time_'+timeUnit.value,te.value?'Hz':'Ez'],...Array.from(r.value.trace,(v,i)=>[(i+1)*duration.value,v])])
- else if(kind==='spec')csv('spectrum',[Object.keys(r.value.spec[0]),...r.value.spec.map(Object.values)])
- else if(kind==='png')saveImage(canvas.value,modelName.value+' · '+title.value,fmt(scale.value.lo)+' … '+fmt(scale.value.hi)+'    '+g.n+' × '+g.h)
- else if(kind==='json')download('conditions.json',JSON.stringify({settings:p.value,metrics:r.value.metrics,step:frame.value?.step,steps:r.value.steps,phase:high?undefined:pos.value,field:field.value,dx:g.dx,dt:g.dt},null,2))
- else saveGrid(kind,g,d,field.value)
+const profilePlot=ref(null),tracePlot=ref(null),spectrumPlot=ref(null)
+const files=computed(()=>{
+ const g=grid.value,d=values.value,key=field.value,a=r.value,sw=scan.value
+ const items=[
+  file('field.png','分布 PNG',()=>canvasPng(fieldImage(canvas.value,modelName.value+' · '+title.value,fmt(scale.value.lo)+' … '+fmt(scale.value.hi)+'    '+g.n+' × '+g.h))),
+  file('grid.csv','分布 CSV',()=>gridRows(g,d,key,length.value)),
+  file('profile.csv','断面 CSV',()=>[[length.value,key],...profile.value]),
+  plotFile('profile.png','断面 PNG',()=>profilePlot.value.svg,'断面プロファイル · '+title.value),
+  jsonFile('conditions.json','条件 JSON',()=>({settings:p.value,metrics:a.metrics,step:frame.value?.step,steps:a.steps,phase:high?undefined:pos.value,field:key,representation:phaseable.value?repr.value:undefined,dx:g.dx,dx_unit:length.value,dt:g.dt,cross:cross.value,vertical:vertical.value,spectrum:high?specKey.value:undefined})),
+  ...['npy','vtk'].map(ext=>file(key+'.'+ext,ext.toUpperCase(),()=>gridContent(ext,g,d,key)))
+ ]
+ if(high)items.push(
+  file('waveform.csv','波形 CSV',()=>[['time_'+timeUnit.value,te.value?'Hz':'Ez'],...Array.from(a.trace,(v,i)=>[(i+1)*duration.value,v])]),
+  plotFile('waveform.png','波形 PNG',()=>tracePlot.value.svg,te.value?'Hz (A/m)':'Ez (V/m)'),
+  file('spectrum.csv','スペクトル CSV',()=>[Object.keys(a.spec[0]),...a.spec.map(Object.values)]),
+  plotFile('spectrum.png','スペクトル PNG',()=>spectrumPlot.value.svg,'スペクトル · '+specKey.value))
+ if(sw)items.push(file('sweep.csv','',()=>[[sw.x.key,sw.y.key||'unused',sw.metric],...sw.rows]))
+ const prev=retained.value
+ if(prev?.key===keepKey.value){
+  items.push(file('profile-reference.csv','比較断面 CSV',()=>[[length.value,key],...prev.profile]))
+  if(high&&prev.specKey===specKey.value)items.push(file('spectrum-reference.csv','比較スペクトル CSV',()=>[[p.value.band,prev.specKey],...prev.spectrum]))
+ }
+ return items
+})
+function* gridRows(g,d,key,unit){
+ yield ['x_'+unit,'depth_'+unit,key]
+ for(let i=0;i<d.length;i++)yield [(i%g.n+.5)*g.dx,(Math.floor(i/g.n)+.5)*g.dx,d[i]]
 }
 </script>
 <template>
@@ -231,7 +252,7 @@ function save(kind){
      <section>
       <div class="bar"><h2>断面プロファイル</h2><button v-if="!layer" @click="vertical=!vertical">{{vertical?'↕':'↔'}}</button></div>
       <p>{{title}}</p>
-      <Plot :precise="high" :points="profile" :axis="(vertical?'↓ ':'→ ')+length" :reference="retained?.key===keepKey?retained.profile:null"/>
+      <Plot ref="profilePlot" :precise="high" :points="profile" :axis="(vertical?'↓ ':'→ ')+length" :reference="retained?.key===keepKey?retained.profile:null"/>
       <button @click="retained={key:keepKey,profile,spectrum,specKey,model:modelName}">この結果を比較用に保持</button>
       <button v-if="retained" @click="retained=null">比較を解除</button>
       <p v-if="retained?.key===keepKey"><span>破線は保持した結果です。</span> {{retained.model}}</p>
@@ -240,23 +261,17 @@ function save(kind){
       <h2>{{layer?'多層膜スペクトル（伝達行列法）':'観測点のスペクトル'}}</h2>
       <select v-if="layer" v-model="specKey" name="spectrum"><option v-for="k in ['R','T','A','RL',...(p.back==='pec'?[]:['SE'])]" :key="k" :value="k">{{metricName(k,p)}}</option></select>
       <p v-else>{{te?'Hz (A/m)':'Ez (V/m)'}}</p>
-      <Plot :precise="high" :points="spectrum" :axis="p.band" :reference="retained?.specKey===specKey&&retained.key===keepKey?retained.spectrum:null"/>
+      <Plot ref="spectrumPlot" :precise="high" :points="spectrum" :axis="p.band" :reference="retained?.specKey===specKey&&retained.key===keepKey?retained.spectrum:null"/>
      </section>
      <section v-if="high">
       <h2>観測点の時間波形</h2>
       <p>{{te?'Hz (A/m)':'Ez (V/m)'}} · {{fmt(p.probeX)}}% {{layer?'':' / '+fmt(p.probeY)+'%'}}</p>
-      <Plot :precise="high" :points="trace" :axis="timeUnit"/>
+      <Plot ref="tracePlot" :precise="high" :points="trace" :axis="timeUnit"/>
      </section>
      <section class="save">
       <h2>計算結果を以下の形式で保存</h2>
       <p>PNG は表示図、NPY と VTK は表示量の格子データ、JSON は条件と評価量です。</p>
-      <div class="tools">
-       <button @click="save('png')">分布 PNG</button>
-       <button @click="save('csv')">断面 CSV</button>
-       <button v-if="high" @click="save('trace')">波形 CSV</button>
-       <button v-if="high" @click="save('spec')">スペクトル CSV</button>
-       <button @click="save('npy')">NPY</button><button @click="save('vtk')">VTK</button><button @click="save('json')">条件 JSON</button>
-      </div>
+      <SimulationFiles :name="(high?'fdtd-':'em-')+p.model" :items="files"/>
      </section>
     </div>
     <Sweep class="sweep" :p="p" :r="r" :busy="busy" :scan="scan" @run="calculate"/>

@@ -22,7 +22,7 @@ export function sourceCell({base,atoms}){
   return {material:'Custom',a,structure:{A:base.map(v=>v.map(x=>x/a)),a,
     sites:atoms.map(({s,p})=>[s,p]),original:atoms.length}}
 }
-export function prepareStructure(raw,reduce=true){
+export function validateStructure(raw,reduce=false){
   const missing=[...new Set(raw.atoms.map(x=>x.s).filter(s=>!elements.includes(s)))]
   if(missing.some(s=>/^X\d+$/.test(s)))throw Error('species')
   if(missing.length)throw Error('element:'+missing.join(', '))
@@ -35,6 +35,10 @@ export function prepareStructure(raw,reduce=true){
     const d=atoms[i].p.map((v,k)=>v-atoms[j].p[k])
     if(norm(cart(base,d.map(x=>x-Math.round(x))))<.65)throw Error('shape')
   }
+  return {base,atoms,a}
+}
+export function prepareStructure(raw,reduce=true){
+  const {base,atoms,a}=validateStructure(raw,reduce)
   const sites=atoms.map(t=>[t.s,t.p.map(x=>x-Math.round(x))])
   const structure={A:base.map(v=>v.map(x=>x/a)),a,sites,original:raw.atoms.length}
   const mag=atoms.filter(t=>['Fe','Co','Ni','Mn','Cr','Nd','Sm','Gd'].includes(t.s)).length

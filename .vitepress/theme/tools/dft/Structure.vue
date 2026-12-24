@@ -6,7 +6,7 @@ const canvas=ref()
 const state=props.view||{primitive:ref(false),links:ref(true),labels:ref(false),az:-.62,el:.44}
 const {primitive,links,labels}=props.view?toRefs(state):state
 const shape=computed(()=>geometry(props.p,primitive.value,props.compact&&props.p.material==='Custom'))
-const colors={Hf:'#5f9ed0',Sb:'#836ac2',Pd:'#66a7af',FeCo:'#9a529c','Ge/Ga':'#4b87b8',Cu:'#bd6936',Mn:'#b16593',Ga:'#28819c',Te:'#bf923a',Si:'#4673cf',Ge:'#507d86',C:'#46516b',Na:'#7958d8',Cl:'#239b74',Mg:'#2187b9',O:'#d74456',Fe:'#c45c37',N:'#3168dc',Al:'#7085a4',Ni:'#148684',Co:'#684cb6'}
+const colors={Pb:'#516ab0',Ti:'#189978',Zr:'#d59a32',H:'#9cabc6',Hf:'#5f9ed0',Sb:'#836ac2',Pd:'#66a7af',FeCo:'#9a529c','Ge/Ga':'#4b87b8',Cu:'#bd6936',Mn:'#b16593',Ga:'#28819c',Te:'#bf923a',Si:'#4673cf',Ge:'#507d86',C:'#46516b',Na:'#7958d8',Cl:'#239b74',Mg:'#2187b9',O:'#d74456',Fe:'#c45c37',N:'#3168dc',Al:'#7085a4',Ni:'#148684',Co:'#684cb6'}
 let {az,el}=state,drag,resize,theme
 function release(){drag=null}
 const elements=computed(()=>[...new Set(shape.value.sites.map(x=>x.symbol))])

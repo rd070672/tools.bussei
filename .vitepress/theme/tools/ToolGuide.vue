@@ -11,7 +11,7 @@ const refs = computed(() => frontmatter.value.toolReferences || [])
 const id = computed(() => frontmatter.value.tool || frontmatter.value.toolPath?.split('/').filter(Boolean).at(-1))
 const tips = {
   gst225: '原子を選ぶか、環の変化を選んで前後のフレームを比較します。図をドラッグすると回転します。',
-  neb: '経路上の点の数を変え、最高点と解析解の差を比較します。反復を戻すと経路の緩和を確認できます。',
+  neb: '例題を選ぶか、初状態と終状態を入力してください。各点の構造を確認してから計算を開始します。',
   rietveld: '実測図と構造を指定します。相が不明な場合は「相候補を検索」、既知の場合は構造モデルを選びます。',
   'monte-carlo':'モデルを選び、計算後にスライダーで変化を確認します。同じ条件でシードを変え、結果のばらつきを比べてください。',
   plasma:'モデルを選び、磁場、密度、バイアスなどを変えて結果を比較します。各モデルの近似と単位を下に示します。',

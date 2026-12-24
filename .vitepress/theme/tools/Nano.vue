@@ -2,7 +2,8 @@
 import {computed, onBeforeUnmount, onMounted, ref, shallowRef, watch, watchEffect} from 'vue'
 import ToolGuide from './ToolGuide.vue'
 import ToolFooter from './ToolFooter.vue'
-import {csv} from './analysis.mjs'
+import SimulationFiles from './SimulationFiles.vue'
+import {file,jsonFile,canvasPng,plotFile} from './simulation-files.mjs'
 import {defaults, geometry, measure, targetTime, fraction} from './nano.mjs'
 import {paint, labels, npy, range} from './nano-image.mjs'
 import {report, summary} from './nano-report.mjs'
@@ -113,13 +114,7 @@ const curve=computed(()=>{
   })
 })
 const name=computed(()=>'nano-'+p.value.mode+'-'+p.value.seed+'-'+fmt(Math.max(0,time.value)))
-function save(blob,suffix,base=name.value){
-  const a=document.createElement('a')
-  a.href=URL.createObjectURL(blob);a.download=base+suffix;a.click()
-  setTimeout(()=>URL.revokeObjectURL(a.href),5000)
-}
-function image(kind){
-  const base=name.value
+function imageCanvas(kind){
   let el=canvas.value
   if(kind==='report'){
     el=document.createElement('canvas')
@@ -131,27 +126,36 @@ function image(kind){
     el=document.createElement('canvas')
     paint(el,model.value,time.value,stats.value,'binary','off',true)
   }
-  el.toBlob(blob=>save(blob,kind?'-'+kind+'.png':'.png',base))
-}
-function exportSummary(){
-  const row=summary(model.value,time.value,stats.value)
-  csv(name.value+'-summary',[Object.keys(row),Object.values(row)])
-}
-function table(){
-  const g=model.value.g
-  csv(name.value,[['id','x_nm','y_nm','area_nm2','core_nm2','diameter_nm','angle_deg','speed_nm_s','birth_s'],
-    ...stats.value.grains.map(s=>[s.id,(s.x+.5)*g.dx,(s.y+.5)*g.dy,s.area,s.core,s.d,s.angle,s.v,s.birth])])
-}
-function history(){
-  csv(name.value+'-history',[['time_s','transformed_percent'],...curve.value.filter(([t])=>t>0).map(([t,f])=>[t,100*f])])
+  return el
 }
 function settings(){
   const g=model.value.g
-  const obj={...p.value,height:g.h,boundary:round.value?'open':p.value.boundary,stop:nano.value?stop.value:'fraction',
+  return {...p.value,height:g.h,boundary:round.value?'open':p.value.boundary,stop:nano.value?stop.value:'fraction',
     goal:nano.value?goal.value:100,seconds:seconds.value,frame_s:Math.max(0,time.value),fraction:stats.value.filled/model.value.area,
     pixel_nm:[g.dx,g.dy],view:view.value,markers:markers.value,edges:edges.value}
-  save(new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}),'.json')
-}
+ }
+const histPlot=ref(null),timePlot=ref(null)
+const files=computed(()=>{
+ const base=name.value,g=model.value.g,h=histogram.value
+ const label={d:'円相当径',v:'成長速度',birth:'核生成時刻'}[series.value]+' ('+units[series.value]+')'
+ return [
+  file(base+'-report.png','結果を保存 PNG',()=>canvasPng(imageCanvas('report'))),
+  file(base+'.png','組織像 PNG',()=>canvasPng(canvas.value)),
+  file(base+'-summary.csv','集計 CSV',()=>{
+   const row=summary(model.value,time.value,stats.value)
+   return [Object.keys(row),Object.values(row)]
+  }),
+  file(base+'-core.png','粒内の二値画像 PNG',()=>canvasPng(imageCanvas('core'))),
+  file(base+'.csv','結晶粒 CSV',()=>[['id','x_nm','y_nm','area_nm2','core_nm2','diameter_nm','angle_deg','speed_nm_s','birth_s'],
+   ...stats.value.grains.map(s=>[s.id,(s.x+.5)*g.dx,(s.y+.5)*g.dy,s.area,s.core,s.d,s.angle,s.v,s.birth])]),
+  file(base+'-history.csv','時系列 CSV',()=>[['time_s','transformed_percent'],...curve.value.map(([t,f])=>[t,100*f])]),
+  plotFile('history.png','時系列 PNG',()=>timePlot.value,'面積率の時間変化'),
+  file('histogram.csv','粒度分布 CSV',()=>[[label+' 下限',label+' 上限','count'],...Array.from(h.bins,(n,i)=>[h.max*i/h.bins.length,h.max*(i+1)/h.bins.length,n])]),
+  plotFile('histogram.png','粒度分布 PNG',()=>histPlot.value,label),
+  file(base+'.npy','粒番号マップ NPY',()=>npy(labels(model.value,time.value),g)),
+  jsonFile(base+'.json','条件 JSON',settings)
+ ]
+})
 </script>
 <template>
 <div class="physics-tool">
@@ -248,11 +252,7 @@ function settings(){
             <div><span>結晶粒数</span><b>{{stats.count}}</b></div>
           </div>
           <h3 class="save-heading" id="frame-save">表示中の結果を保存</h3>
-          <div class="quick-save" role="group" aria-labelledby="frame-save">
-            <button class="run" @click="image('report')">結果を保存 PNG</button>
-            <button class="action" @click="image()">組織像 PNG</button>
-            <button class="action" @click="exportSummary">集計 CSV</button>
-          </div>
+          <SimulationFiles :name="name" :items="files.slice(0,3)" single-only/>
           <p class="hint save-tip">結果画像にはスケールバー、計算条件、集計値とグラフが入ります。</p>
           <div class="options">
             <select v-model="markers" aria-label="核の表示"><option value="off">印なし</option><option value="dot">核の位置</option><option value="id">粒番号</option></select>
@@ -276,7 +276,7 @@ function settings(){
               <h3>分布（粒数）</h3>
               <select v-model="series" aria-label="分布の横軸"><option value="d">円相当径</option><option v-if="nano" value="v">成長速度</option><option v-if="nano" value="birth">核生成時刻</option></select>
             </div>
-            <svg viewBox="0 0 360 145" role="img" aria-label="結晶粒のヒストグラム">
+            <svg ref="histPlot" viewBox="0 0 360 145" role="img" aria-label="結晶粒のヒストグラム">
               <path d="M38 12V118H350" stroke="currentColor" fill="none" opacity=".45"/>
               <text x="33" y="17" text-anchor="end">{{histogram.peak}}</text>
               <rect v-for="(n,i) in histogram.bins" :key="i" :x="40+i*22" :y="118-106*n/histogram.peak" width="20" :height="106*n/histogram.peak" rx="2" fill="var(--accent)">
@@ -288,7 +288,7 @@ function settings(){
           </div>
           <div>
             <div class="bar"><h3>{{nano?'結晶化率の時間変化':'充填率の時間変化'}}</h3></div>
-            <svg viewBox="0 0 360 145" role="img" aria-label="面積率の時間変化">
+            <svg ref="timePlot" viewBox="0 0 360 145" role="img" aria-label="面積率の時間変化">
               <path d="M41 12V118H350" stroke="currentColor" fill="none" opacity=".45"/>
               <text x="0" y="17">100%</text><text x="12" y="119">0%</text>
               <text x="38" y="139">0</text><text x="350" y="139" text-anchor="end">{{fmt(model.end)}} s</text>
@@ -300,11 +300,7 @@ function settings(){
         </div>
         <h3 class="save-heading" id="data-save">計算結果を以下の形式で保存</h3>
         <p class="hint save-tip" id="format-guide">PNG は画像、CSV は表データ、NPY は粒番号の配列、JSON は計算条件です。</p>
-        <div class="exports" role="group" aria-labelledby="data-save" aria-describedby="format-guide">
-          <button @click="image('report')">結果を保存 PNG</button><button @click="exportSummary">集計 CSV</button>
-          <button @click="image()">組織像 PNG</button><button @click="image('core')">粒内の二値画像 PNG</button><button @click="table">結晶粒 CSV</button>
-          <button @click="history">時系列 CSV</button><button @click="save(npy(labels(model,time),model.g),'.npy')">粒番号マップ NPY</button><button @click="settings">条件 JSON</button>
-        </div>
+        <SimulationFiles :name="name" :items="files" aria-labelledby="data-save" aria-describedby="format-guide"/>
       </section>
     </template>
     <div class="vp-doc notes"><slot/></div><ToolFooter/>
