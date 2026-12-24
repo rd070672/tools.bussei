@@ -31,13 +31,16 @@ function xyz(){
 }
 const profile=shallowRef(null),error=ref(false),fileName=ref('')
 const peak=computed(()=>Math.max(...profile.value.map(r=>r[1])))
+let request=0
 async function read(file){
  if(!file)return
+ const id=++request
  profile.value=null;error.value=false
  try{
   if(file.size>500000)throw Error('size')
-  profile.value=readProfile(await file.text());fileName.value=file.name
- }catch{error.value=true}
+  const rows=readProfile(await file.text())
+  if(id===request){profile.value=rows;fileName.value=file.name}
+ }catch{if(id===request)error.value=true}
 }
 const chart=ref(null)
 const files=computed(()=>{

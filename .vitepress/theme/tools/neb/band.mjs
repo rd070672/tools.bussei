@@ -1,9 +1,10 @@
 import {cart,sub,add,scale,dot,norm,fraction} from '../../../../src/public/tools/crystal/cell.mjs'
 import {tangent} from './path.mjs'
 import {checkImage,parameters} from './images.mjs'
+import {kineticDefaults,isKinetic,kineticBudget,runKinetics} from './kinetics.mjs'
 import {calculate,plan,cutoffRy,cutoffEV,maxCutoffEV} from '../dft/scf.mjs'
 
-export const defaults={method:'scan',spring:2,tol:.05,steps:12,xc:'PBE',ev:200,mesh:1,
+export const defaults={...kineticDefaults,method:'scan',spring:2,tol:.05,steps:12,xc:'PBE',ev:200,mesh:1,
   smear:.08,bands:6,mix:.25,tolerance:1e-5,iterations:80,spin:false,moment:0}
 
 export function setup(images,options){
@@ -11,11 +12,11 @@ export function setup(images,options){
   const within=(x,a,b)=>Number.isFinite(x)&&x>=a&&x<=b
   const integer=(x,a,b)=>Number.isInteger(x)&&within(x,a,b)
   const moving=method!=='scan'
-  if(!['scan','neb','ci'].includes(method)||!['PBE','LDA'].includes(xc)||
+  if(!['scan','neb','ci'].includes(method)&&!isKinetic(method)||!['PBE','LDA'].includes(xc)||
     !within(ev,cutoffEV(8),maxCutoffEV)||!integer(mesh,1,8)||!within(smear,.005,1)||
     !integer(bands,2,12)||!within(mix,.05,.9)||!within(tolerance,1e-6,1e-3)||
     !integer(iterations,2,120)||moving&&(!within(spring,.01,20)||!within(tol,.001,1)||
-      !integer(steps,method==='ci'?2:1,200)))throw Error('settings')
+      !integer(steps,method==='neb'?1:2,200)))throw Error('settings')
   const settings={xc,cut:cutoffRy(ev),mesh,smear,bands,mix,tolerance,iterations,spin,moment:spin?moment:0}
   let memory=0
   for(const image of images){
@@ -26,7 +27,8 @@ export function setup(images,options){
     if(pw<nb*1.4)throw Error('basis')
     memory=Math.max(memory,mb)
   }
-  return {settings,memory,limit:images.length+(moving?(images.length-2)*steps:0)}
+  const limit=images.length+(moving?(images.length-2)*steps:0)
+  return {settings,memory,limit:isKinetic(method)?kineticBudget(options,limit):limit}
 }
 
 // All vectors are Cartesian 3N-vectors in a common, unwrapped cell.
@@ -101,11 +103,13 @@ export function runBand(images,options,evaluate,emit){
   }
 }
 
-export function runDFT(wasm,images,options,emit){
+export function runDFT(wasm,images,options,emit,extra=[]){
   const {settings}=setup(images,options)
-  return runBand(images,options,(image,forces)=>{
+  const evaluate=(image,forces,report=emit)=>{
     const p=parameters(image,settings)
-    const {step,converged,forces:f}=calculate(wasm,p,emit,null,-Infinity,forces)
+    const {step,converged,forces:f}=calculate(wasm,p,report,null,-Infinity,forces)
     return {step,converged,forces:f}
-  },emit)
+  }
+  if(isKinetic(options.method))return runKinetics(images,options,extra,evaluate,runBand,emit)
+  return runBand(images,options,evaluate,emit)
 }

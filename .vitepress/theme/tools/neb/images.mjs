@@ -31,9 +31,17 @@ export function checkImage(image){
   }
 }
 const lerp=(a,b,t)=>add(a,scale(sub(b,a),t))
+export function endpoint(text){
+  if(!text.trim())throw Error('empty')
+  const image=validateStructure(readStructure(text))
+  checkImage(image)
+  return image
+}
 export function interpolate(texts,count=8,mode='linear'){
+  return connect(...texts.map(endpoint),count,mode)
+}
+export function connect(start,end,count,mode='linear',rotatePair=false){
   if(!Number.isInteger(count)||count<3||count>31||!['linear','initial','final'].includes(mode))throw Error('count')
-  const [start,end]=texts.map(text=>validateStructure(readStructure(text)))
   if(start.atoms.length!==end.atoms.length)throw Error('pair')
   const same=norm(sub(start.base.flat(),end.base.flat()))<1e-7
   if(det(start.base)*det(end.base)<0)throw Error('hand')
@@ -47,10 +55,26 @@ export function interpolate(texts,count=8,mode='linear'){
     return nearest(base,sub(target.p,p))
   })
   if(!variable&&norm(offsets.flat())<1e-9)throw Error('identical')
+  // A chord between relaxed diatomic orientations can collapse the bond.
+  // Interpolate its length and normalize its direction about the pair centre.
+  let bond
+  if(rotatePair&&start.atoms.length===2&&!variable){
+    const a=nearest(base,sub(start.atoms[1].p,start.atoms[0].p))
+    const b=add(a,sub(offsets[1],offsets[0]))
+    bond=[a,b]
+  }
   const images=Array.from({length:count},(_,i)=>{
     const t=i/(count-1)
     const image={base:variable?base.map((v,j)=>lerp(v,end.base[j],t)):base,
       atoms:start.atoms.map(({s,p},j)=>({s,p:add(p,scale(offsets[j],t))}))}
+    if(bond&&i>0&&i<count-1){
+      const v=lerp(...bond,t),r=norm(cart(base,v))
+      if(r<1e-8)throw Error('shape')
+      const length=bond.reduce((s,x,j)=>s+(j?t:1-t)*norm(cart(base,x)),0)
+      const shift=scale(v,(length/r-1)/2)
+      image.atoms[0].p=sub(image.atoms[0].p,shift)
+      image.atoms[1].p=add(image.atoms[1].p,shift)
+    }
     if(det(image.base)*det(base)<=0)throw Error('hand')
     checkImage(image)
     return image

@@ -97,20 +97,27 @@ export function computeMC(p,progress=()=>{},checkpoint=null,brief=false){
  }
  return {...engine.finish(last),frames}
 }
-export function readNpy(buffer){
+export function readNpy(buffer,resize=false){
  const bytes=new Uint8Array(buffer)
- const bad=()=>{throw Error('2次元の整数 NPY（最大192 × 192）を選んでください。')}
+ const bad=()=>{throw Error('2 次元の int32 NPY（C 順、リトルエンディアン）を選んでください。')}
  if(bytes[0]!==147||String.fromCharCode(...bytes.slice(1,6))!=='NUMPY'||bytes[6]!==1)bad()
  const off=10+bytes[8]+256*bytes[9],head=new TextDecoder().decode(bytes.slice(10,off))
- const shape=head.match(/'shape':\s*\((\d+),\s*(\d+)/)
- if(!shape||!head.includes("'<i4'")||!head.includes('False')||off%4)bad()
- const h=+shape[1],n=+shape[2]
- if(n<8||h<8||n>192||h>192||off+n*h*4!==bytes.length)bad()
- const labels=new Map(),imported=Array.from(new Int32Array(buffer,off),v=>{
+ const shape=head.match(/'shape':\s*\((\d+),\s*(\d+),?\)/)
+ if(!shape||!/'descr':\s*'<i4'/.test(head)||!/'fortran_order':\s*False/.test(head)||off%4)bad()
+ const height=+shape[1],width=+shape[2]
+ if(height<8||width<8||height>2048||width>2048||off+width*height*4!==bytes.length)bad()
+ const ratio=Math.min(1,192/Math.max(height,width))
+ const h=Math.round(height*ratio),n=Math.round(width*ratio)
+ if(h<8||n<8)throw Error('縮小後の短辺が 8 格子未満です。縦横比を調整してください。')
+ if(ratio<1&&!resize)throw Object.assign(Error(width+' × '+height+' を '+n+' × '+h+' に縮小できます。最近傍法では小さな粒や粒界が消える場合があります。'),{resize:true})
+ const raw=new Int32Array(buffer,off)
+ const labels=new Map(),imported=Array.from({length:n*h},(_,i)=>{
+  const x=Math.floor((i%n+.5)*width/n),y=Math.floor((Math.floor(i/n)+.5)*height/h)
+  const v=raw[x+y*width]
   if(v<=0)return -1
   if(!labels.has(v))labels.set(v,labels.size+1)
   return labels.get(v)
  })
- if(labels.size<2||labels.size>1500)bad()
+ if(labels.size<2||labels.size>1500)throw Error('正の粒番号が 2 ～ 1,500 種類の配列を指定してください。')
  return {n,h,imported,grains:labels.size}
 }

@@ -106,8 +106,8 @@ export function walk(p,temperature,steps,seed){
 }
 export function readProfile(text){
  const rows=text.trim().split(/\r?\n/).filter(s=>s.trim()&&!s.trim().startsWith('#'))
- if(/^s_A,energy_eV/.test(rows[0]))rows.shift()
- const data=rows.map(s=>s.trim().split(/[,\s]/).map(v=>v===''?NaN:Number(v)))
+ if(/^\s*s_A(?:\s*,\s*|\s+)energy_eV\s*$/i.test(rows[0]))rows.shift()
+ const data=rows.map(s=>s.trim().split(/\s*,\s*|\s+/).map(v=>v===''?NaN:Number(v)))
  if(data.length<3||data.length>5000||data.some((r,i)=>r.length!==2||!r.every(Number.isFinite)||i>0&&r[0]<=data[i-1][0]))throw Error('profile')
  return data.map(([s,e])=>[s,e-data[0][1]])
 }

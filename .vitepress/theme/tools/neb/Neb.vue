@@ -11,7 +11,7 @@ import Landscape from './Landscape.vue'
 import Endpoints from './Endpoints.vue'
 import CrystalPath from './CrystalPath.vue'
 
-const tabs=['モデル経路の比較','オンザフライ KMC','Off-lattice KMC','GST225 と ASE','結晶構造と DFT']
+const tabs=['二重井戸 · NEB / CI-NEB / String','一次元鎖 · オンザフライ KMC','四つの谷 · Off-lattice KMC','GST225 と ASE · 外部計算','結晶構造と DFT']
 const generation=ref(0),busy=ref(false)
 const methods=['NEB','CI-NEB','String']
 const tab=ref(4),which=ref(1),index=ref(0),error=ref('')
@@ -84,11 +84,19 @@ onMounted(()=>{if(new URLSearchParams(location.search).get('from')==='gst225')ta
  <div class="physics-tool lab">
   <header class="tool-hero"><div class="tool-wrap">
    <p class="tool-label">Tools</p><h1>反応経路とエネルギー障壁</h1>
-   <p class="tool-desc">2つの結晶構造を結ぶ経路を生成し、DFT で各点のエネルギーを求め、NEB・CI-NEB で経路を緩和します。</p>
+   <p class="tool-desc">共通の結晶構造と DFT 条件で、エネルギー経路、鞍点、状態間の遷移と待ち時間を調べます。</p>
   </div></header>
   <main class="tool-wrap tool-body">
    <ToolGuide @reset="reset"/>
-   <div class="choices modes"><button v-for="i in [4,0,1,2,3]" :key="i" :disabled="busy&&i!==4" :aria-pressed="tab===i" @click="tab=i;run()">{{tabs[i]}}</button></div>
+   <label class="target">計算対象
+    <select v-model.number="tab" :disabled="busy" @change="run">
+     <option :value="4">{{tabs[4]}}</option>
+     <optgroup label="解析ポテンシャルによる演習">
+      <option v-for="i in [0,1,2]" :key="i" :value="i">{{tabs[i]}}</option>
+     </optgroup>
+     <option :value="3">{{tabs[3]}}</option>
+    </select>
+   </label>
    <CrystalPath v-show="tab===4" :key="generation" @busy="busy=$event"/>
    <div v-if="tab!==4" class="workbench">
     <section class="editor">
@@ -156,5 +164,6 @@ onMounted(()=>{if(new URLSearchParams(location.search).get('from')==='gst225')ta
 <style scoped>
 .method{display:flex;justify-content:space-between;width:100%;padding:9px 12px;gap:6px;border-radius:8px;font-variant-numeric:tabular-nums}
 .extra{margin-top:16px}
-.lab .modes{background:var(--vp-c-bg);padding:8px;border-radius:14px;border:1px solid var(--line)}
+.target{display:flex;align-items:center;gap:14px;font-weight:650;margin:4px 0 14px}
+.target select{max-width:min(365px,calc(100% - 82px));font-weight:500}
 </style>

@@ -57,6 +57,7 @@ const coordinate=computed(()=>{
  const [i,j]=pick.value
  return [i,j,fmt(f.value.data[(slice.value*p.value.h+j)*p.value.n+i])]
 })
+const pendingMap=shallowRef(null),loadIssue=ref(''),loading=ref(false)
 let worker,timer,mounted=false,previewTimer
 function pause(){clearInterval(timer);playing.value=false}
 function stop(){pause();worker?.terminate();worker=null;busy.value=false;paused.value=false;live.value=null}
@@ -66,6 +67,7 @@ function play(){
  timer=setInterval(()=>{pos.value=(pos.value+1)%r.value.frames.length},85)
 }
 function clear(){
+ pendingMap.value=null;loadIssue.value=''
  stop();clearTimeout(previewTimer);error.value='';r.value=null;initial.value=null;restart.value=null;ready.value=false
  scan.value=null;pos.value=0;slice.value=0;voltage.value=false;pick.value=null
  try{
@@ -126,21 +128,30 @@ function inspect(e){
  const box=canvas.value.getBoundingClientRect()
  pick.value=[Math.floor((e.clientX-box.left)*p.value.n/box.width),Math.floor((e.clientY-box.top)*p.value.h/box.height)]
 }
-async function load(e,npy=false){
- const file=e.target.files[0];if(!file)return
+function applyMap(buffer,resize=false){
  try{
-  if(file.size>12000000)throw Error()
+  const map=readNpy(buffer,resize)
+  p.value={...p.value,...map}
+ }catch(e){pendingMap.value=e.resize?buffer:null;loadIssue.value=e.message}
+}
+async function load(e,npy=false){
+ const file=e.target.files[0];if(!file||loading.value)return
+ const target=p.value
+ loading.value=true;pendingMap.value=null;loadIssue.value=''
+ try{
+  if(file.size>(npy?17_000_000:12_000_000))throw Error()
   if(npy){
-   const a=readNpy(await file.arrayBuffer())
-   p.value={...p.value,...a}
+   const buffer=await file.arrayBuffer()
+   if(p.value===target)applyMap(buffer)
   }else{
    const data=restore(await file.text(),plasma)
+   if(p.value!==target)return
    change(data.p.mode,data.p.model,data.p)
    restart.value=data.checkpoint
    if(restart.value){clearTimeout(previewTimer);const q=monteCarlo(p.value,restart.value);initial.value=p.value.mode==='perc'?q.advance():q.frame()}
   }
- }catch{error.value='ファイルの形式、配列サイズ、計算条件を確認してください。'}
- e.target.value=''
+ }catch{if(p.value===target)loadIssue.value='ファイルの形式、配列サイズ、計算条件を確認してください。'}
+ finally{loading.value=false;e.target.value=''}
 }
 const timePlot=ref(null),analysisPlot=ref(null)
 const files=computed(()=>{
@@ -204,9 +215,13 @@ onBeforeUnmount(()=>{stop();clearTimeout(previewTimer)})
       </template>
      </div>
      <div class="files">
-      <label v-if="mode==='grain'">初期粒番号 NPY<input type="file" accept=".npy" @change="load($event,true)"></label>
-      <label>{{plasma?'条件 JSON を読込':'条件・再開 JSON を読込'}}<input type="file" accept=".json" @change="load($event)"></label>
+      <label v-if="mode==='grain'">初期粒番号 NPY<input type="file" :disabled="loading||busy" accept=".npy" @change="load($event,true)"></label>
+      <label>{{plasma?'条件 JSON を読込':'条件・再開 JSON を読込'}}<input type="file" :disabled="loading||busy" accept=".json" @change="load($event)"></label>
      </div>
+     <p v-if="loadIssue" role="alert" class="problem">{{loadIssue}}
+      <button v-if="pendingMap" class="action" @click="applyMap(pendingMap,true)">最近傍法で縮小して読込</button>
+      <button class="action" @click="pendingMap=null;loadIssue=''">前の条件に戻す</button>
+     </p>
      <p v-if="!plasma&&ready" class="hint">{{p.n}} × {{p.h}} {{dims>1?'× '+dims:''}} · {{sites(p)}} <span>格子点</span></p>
      <p class="hint" v-if="thermal(p)&&p.schedule==='fixed'"><span>平衡化 / 測定</span>　{{Math.floor(p.steps*p.warm/100)}} / {{p.steps-Math.floor(p.steps*p.warm/100)}} {{horizontal(p)}}</p>
      <p v-if="mode==='spin'&&p.model==='ferro'&&p.lattice==='square'&&p.field===0&&p.j2===0&&p.j>0" class="hint"><span>無限正方格子の厳密解</span>　kBTc = {{fmt(2.269185314*p.j)}}</p>
@@ -217,7 +232,7 @@ onBeforeUnmount(()=>{stop();clearTimeout(previewTimer)})
     <section class="answers">
      <div class="bar"><h2>{{model}}</h2>
       <div class="tools" v-if="busy"><button v-if="!plasma&&task==='run'" @click="togglePause">{{paused?'再開':'一時停止'}}</button><button class="action" @click="stop">停止 {{Math.round(progress*100)}}%</button></div>
-      <button v-else class="action run" :disabled="!ready" @click="run()">{{restart?'再開':'計算開始'}}</button>
+      <button v-else class="action run" :disabled="!ready||loading||!!loadIssue" @click="run()">{{restart?'再開':'計算開始'}}</button>
      </div>
      <progress v-if="busy" max="1" :value="progress"/>
      <p v-if="error" role="alert" class="problem">{{error}}</p>

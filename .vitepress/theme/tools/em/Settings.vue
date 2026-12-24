@@ -19,15 +19,22 @@ function resize(list,n,create){
  list.splice(n)
 }
 const problem=ref('')
+let request=0
 async function upload(e,key,size){
  const file=e.target.files[0];if(!file)return
+ const id=++request
+ e.target.value=''
+ p[key]=[]
  try{
   if(file.size>200000)throw Error()
-  const rows=(await file.text()).trim().split(/\r?\n/).map(line=>line.trim().split(/[,;\s]+/).map(Number))
-  if(Number.isNaN(rows[0][0]))rows.shift()
-  if(rows.some(a=>a.length!==size||!a.every(Number.isFinite)))throw Error()
+  const text=await file.text()
+  if(id!==request)return
+  const rows=text.split(/\r?\n/).map(s=>s.trim()).filter(s=>s&&!s.startsWith('#')).map(s=>
+   (/[,;]/.test(s)?s.split(/[,;]/):s.split(/\s+/)).map(x=>x.trim()?Number(x):NaN))
+  if(rows.length&&rows[0].every(Number.isNaN))rows.shift()
+  if(rows.length<2||rows.some(a=>a.length!==size||!a.every(Number.isFinite)))throw Error()
   p[key]=rows;problem.value=''
- }catch{p[key]=[];problem.value='CSV の列数と容量（200 kB 以下）を確認してください。'}
+ }catch{if(id===request)problem.value='CSV の列数・空欄・容量（200 kB 以下）を確認してください。'}
 }
 </script>
 <template>
