@@ -10,7 +10,11 @@ const bounds=computed(()=>{
 })
 const X=x=>64+510*(x-bounds.value[0][0])/bounds.value[0][1]
 const Y=y=>201-167*(y-bounds.value[1][0])/bounds.value[1][1]
-const tick=(k,i)=>Number((bounds.value[k][0]+bounds.value[k][1]*i/4).toPrecision(3))
+function tick(k,i){
+ const value=Number((bounds.value[k][0]+bounds.value[k][1]*i/4).toPrecision(3))
+ // Keep the sign visible for small density changes and force residuals.
+ return String(value).length>7?value.toExponential(1).replace('e+','e'):value
+}
 function pick(e){
  const r=e.currentTarget.getBoundingClientRect()
  emit('pick',Math.round(((e.clientX-r.left)/r.width*600-64)/510*bounds.value[0][1]+bounds.value[0][0]))
@@ -21,7 +25,7 @@ function pick(e){
   <text x="6" y="18">{{ylabel}}</text>
   <g v-for="i in [0,1,2,3,4]" :key="i">
    <path :d="'M64 '+(201-i*167/4)+'h510'" stroke="currentColor" opacity=".18"/>
-   <text text-anchor="end" x="58" :y="206-i*167/4">{{tick(1,i)}}</text>
+   <text text-anchor="end" x="58" :y="206-i*167/4" :font-size="String(tick(1,i)).length>6?12:14">{{tick(1,i)}}</text>
    <text text-anchor="middle" :x="64+510*i/4" y="221">{{tick(0,i)}}</text>
   </g>
   <text x="318" y="245" text-anchor="middle">{{xlabel}}</text>

@@ -3,6 +3,7 @@ export const destinations = {
   crystal:'結晶構造Viewer', xrd:'粉末XRD', dft:'第一原理計算（DFT）',
   rietveld:'相同定・リートベルト解析', md:'分子動力学（MD）', tem:'TEM・電子回折'
 }
+export const viewerSources = ['crystal','crystal-ai','xrd','tem']
 export function openStructure(target,structure,source,settings) {
   if(!Object.hasOwn(destinations,target) || typeof structure!=='string' || !structure || structure.length>1_000_000)
     throw Error('invalid structure')

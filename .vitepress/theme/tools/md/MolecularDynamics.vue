@@ -1,5 +1,6 @@
 <script setup>
 import {computed,ref,markRaw,shallowRef,watch,onMounted,onBeforeUnmount} from 'vue'
+import {viewerSources} from '../structure-transfer.mjs'
 import ToolGuide from '../ToolGuide.vue'
 import ToolFooter from '../ToolFooter.vue'
 import {openTrajectory} from '../trajectory-transfer.mjs'
@@ -15,13 +16,13 @@ import {inspection,xyz,dump,canExportInput,lammps} from './outputs.mjs'
 import SimulationFiles from '../SimulationFiles.vue'
 import {file,jsonFile,canvasPng,plotFile} from '../simulation-files.mjs'
 
-const p=ref(defaults()),keys=Object.keys(modes),active=ref('motion')
+const draft=ref(defaults()),p=shallowRef({...draft.value}),keys=Object.keys(modes),active=ref('motion')
 const bulk=computed(()=>isBulk(p.value.mode))
 const incoming=ref('')
 const pendingXYZ=shallowRef(null),readError=ref(''),loading=ref(false)
 function cancelFile(){pendingXYZ.value=null;readError.value=''}
-const fields=computed(()=>controls(p.value).filter(k=>!p.value.viewerCell||!['dim','structure','count','spacing'].includes(k))),mat=computed(()=>materials[p.value.material])
-const countMin=computed(()=>minimumCount(p.value))
+const fields=computed(()=>controls(draft.value).filter(k=>!draft.value.viewerCell||!['dim','structure','count','spacing'].includes(k))),mat=computed(()=>materials[p.value.material])
+const countMin=computed(()=>minimumCount(draft.value))
 const targetNames={NVE:'NVE',NVT:'NVT · Langevin',NPT:'NPT · Langevin + MC'}
 const hints={
  motion:'温度履歴と材料系を選び、融解・凝固、拡散や急冷後の構造を調べます。',
@@ -44,15 +45,15 @@ const rdf=computed(()=>radial(frame.value,meta.value,p.value))
 const speeds=computed(()=>speedDistribution(frame.value,p.value,meta.value))
 const curve=computed(()=>potentialCurve(p.value,which.value))
 const fmt=v=>Number(v.toPrecision(5))
-const pressureLabel=computed(()=>p.value.dim===2?'目標圧力 (N/m)':limits.pressure[0])
-const dynamic=computed(()=>cycle(p.value))
+const pressureLabel=computed(()=>draft.value.dim===2?'目標圧力 (N/m)':limits.pressure[0])
+const dynamic=computed(()=>cycle(draft.value))
 const averages=computed(()=>{
  const last=frames.value.slice(Math.ceil(frames.value.length/2))
  const mean=k=>fmt(last.reduce((sum,f)=>sum+f.stats[k],0)/last.length)
  return last.length?{T:mean('temperature'),P:bulk.value?mean('pressure'):null}:null
 })
 function lattice(){
- const a=p.value
+ const a=draft.value
  if(a.dim===2&&a.structure==='bcc')a.structure='close'
 }
 const urlMode=()=>new URL(location.href).searchParams.get('mode')
@@ -61,20 +62,33 @@ function stop(){
  clearInterval(timer);playing.value=false
  worker?.terminate();worker=null;busy.value=false
 }
-function preview(){
- stop();error.value='';pos.value=0;which.value=0
+const dirty=computed(()=>Object.keys({...draft.value,...p.value}).some(k=>draft.value[k]!==p.value[k]))
+const state=computed(()=>busy.value?'計算中':frames.value.length<2?'初期構造':frames.value.at(-1).step===p.value.steps?'計算完了':'途中結果')
+const saved=ref()
+function preview(commit=false){
+ stop();error.value=''
  try{
-  const model=simulation({...p.value})
+  const next={...draft.value}
+  const model=simulation({...next})
+  if(!commit&&frames.value.length>1)return
+  const first=model.frame()
+  p.value=next
+  pos.value=0;which.value=0
   meta.value=model.meta
-  frames.value=[model.frame()]
-  metric.value=({strain:'stress',crack:'advance',boundary:'potential',nano:'potential',film:'substrate',friction:'force'})[p.value.mode]||'temperature'
- }catch(e){frames.value=[];meta.value=null;error.value=e.message}
+  frames.value=[first]
+  metric.value=({strain:'stress',crack:'advance',boundary:'potential',nano:'potential',film:'substrate',friction:'force'})[next.mode]||'temperature'
+ }catch(e){
+  if(frames.value.length<2){frames.value=[];meta.value=null}
+  error.value=e.message
+  return false
+ }
+ return true
 }
-watch(p,preview,{deep:true,immediate:true})
+watch(draft,()=>preview(),{deep:true,immediate:true})
 function change(key){
  if(key===active.value)return
  stop();cancelFile();incoming.value='';active.value=key
- if(p.value.mode!==key){p.value=defaults(key);reference.value=null}
+ if(draft.value.mode!==key){draft.value=defaults(key);reference.value=null}
  if(typeof window!=='undefined'&&urlMode()!==key){
   const url=new URL(location.href)
   url.searchParams.set('mode',key)
@@ -88,7 +102,8 @@ async function importCell(text,parameters,name){
  cancelFile()
  if(data.motion){
   markRaw(data.motion.viewerCell)
-  p.value=data.motion
+  incoming.value=''
+  draft.value=data.motion
   reference.value=null
  }else{
   if(name)data.source=name+' · '+data.source
@@ -113,7 +128,8 @@ function chooseFile(e){
  readStructure(file)
 }
 onMounted(async()=>{
- if(['crystal','crystal-ai'].includes(new URL(location.href).searchParams.get('from'))){
+ if(viewerSources.includes(new URL(location.href).searchParams.get('from'))){
+  incoming.value='loading'
   try{
    const text=sessionStorage.getItem('bussei:md:input')
    sessionStorage.removeItem('bussei:md:input')
@@ -126,20 +142,19 @@ onMounted(async()=>{
  if(key==='analysis')return location.replace(location.pathname.replace(/md\/?$/, 'trajectory'))
  if(Object.hasOwn(modes,key))change(key)
  else if(key==='melt'||key==='glass'){
-  p.value=defaults('motion',key==='glass'?'KA':'Ar')
-  p.value.schedule='ramp'
-  if(key==='glass')p.value.initial=p.value.hot
- }else if(key==='diffusion')p.value.initial=p.value.target=Math.round(p.value.hot*.84)
+  draft.value=defaults('motion',key==='glass'?'KA':'Ar')
+  draft.value.schedule='ramp'
+  if(key==='glass')draft.value.initial=draft.value.hot
+ }else if(key==='diffusion')draft.value.initial=draft.value.target=Math.round(draft.value.hot*.84)
 })
 onBeforeUnmount(stop)
 function reset(){
- cancelFile()
+ stop();frames.value=[];cancelFile()
  incoming.value=''
- p.value=defaults(active.value);reference.value=null
+ draft.value=defaults(active.value);reference.value=null
 }
 function run(){
- preview()
- if(!frame.value)return
+ if(incoming.value||readError.value||loading.value||!preview(true))return
  const w=new Worker(new URL('./md.worker.mjs',import.meta.url),{type:'module'})
  worker=w;busy.value=true
  w.onmessage=({data})=>{
@@ -214,18 +229,24 @@ const files=computed(()=>{
   <main class="tool-wrap tool-body">
    <ToolGuide @reset="reset" hide-sources/>
    <p class="transfer">記録済みの XYZ・LAMMPS dump は <a href="/tools/trajectory">原子構造・軌跡データ解析 →</a> で開けます。</p>
-   <p v-if="incoming==='error'" role="alert">構造を読み込めませんでした。結晶構造Viewerからもう一度送ってください。</p>
-   <div data-conditions data-settings-version="2">
+   <p v-if="incoming==='error'" role="alert">構造を読み込めませんでした。送信元からもう一度送るか、ファイルを選択してください。<button class="link" @click="reset">初期材料に戻す</button></p>
+   <div data-conditions data-settings-version="2" :data-private-input="draft.viewerCell||incoming||readError?'true':null">
     <select class="hidden" tabindex="-1" aria-hidden="true" aria-label="現象" :value="active" @change="change($event.target.value)">
      <option v-for="(item,k) in modes" :value="k" :key="k">{{item[0]}}</option>
     </select>
      <div class="modes">
       <button v-for="k in keys" :key="k" :aria-pressed="active===k" :disabled="loading" @click="change(k)">{{modes[k][0]}}</button>
      </div>
+     <div class="run-panel" data-playback>
+      <strong>{{draft.material}} · {{incoming?'構造を確認':dirty?'条件変更済み・再計算待ち':state}}</strong>
+      <button class="action" v-if="busy" @click="stop">停止</button>
+      <button class="action run" v-else :disabled="!frame||loading||!!readError||!!incoming" @click="run">計算開始</button>
+      <button class="action" v-if="saved&&!incoming" @click="saved.scrollIntoView({block:'start'})">保存へ</button>
+     </div>
      <div class="workbench">
       <section class="editor">
-       <div class="bar"><h2>{{modes[p.mode][0]}}</h2><button class="link" @click="reset">初期値に戻す</button></div>
-       <p class="intro">{{hints[p.mode]}}</p>
+       <div class="bar"><h2>{{modes[draft.mode][0]}}</h2><button class="link" @click="reset">初期値に戻す</button></div>
+       <p class="intro">{{hints[draft.mode]}}</p>
        <details v-if="active==='motion'" class="structure-reader" :open="!!readError">
         <summary id="structure-file-label">入力ファイルを選ぶ<span class="file-formats">（CIF / POSCAR / CONTCAR / XYZ など）</span></summary>
         <p class="hint">Cu・Ni・Ar・Kr の単元素直交セルは運動を計算できます。その他の結晶は座標を解析します。複数フレームは「原子構造・軌跡データ解析」で開いてください。</p>
@@ -233,49 +254,49 @@ const files=computed(()=>{
         <XYZCell v-if="pendingXYZ" :file="pendingXYZ" @apply="readStructure"/>
         <p v-if="readError" class="problem" role="alert">{{readError}} <button class="link" @click="cancelFile">前の構造に戻す</button></p>
        </details>
-       <p v-if="p.viewerCell" class="intro">入力構造を周期複製しました。材料系の変更や初期化で通常の格子に戻ります。<br>{{p.viewerCell.repeats.join(' × ')}} · {{p.count}} atoms</p>
+       <p v-if="draft.viewerCell" class="intro">入力構造を周期複製しました。材料系の変更や初期化で通常の格子に戻ります。<br>{{draft.viewerCell.repeats.join(' × ')}} · {{draft.count}} atoms</p>
        <div class="fields">
         <label class="wide">材料系
-         <select name="material" :value="p.material" @change="cancelFile();p=defaults(p.mode,$event.target.value)">
-          <option v-for="id in modes[p.mode][1]" :key="id" :value="id">{{materials[id].name}}</option>
+         <select name="material" :value="draft.material" @change="cancelFile();draft=defaults(draft.mode,$event.target.value)">
+          <option v-for="id in modes[draft.mode][1]" :key="id" :value="id">{{materials[id].name}}</option>
          </select>
         </label>
-        <label>原子間ポテンシャル<select name="potential" v-model="p.potential"><option v-for="k in choices(p.material)" :value="k" :key="k">{{potentials[k]}}</option></select></label>
-        <label>アンサンブル・熱浴<select name="ensemble" v-model="p.ensemble"><option v-for="k in ensembles(p.mode)" :key="k" :value="k">{{!bulk&&k==='NVE'?'熱浴なし':!bulk&&k==='NVT'?'Langevin 熱浴':targetNames[k]}}</option></select></label>
+        <label>原子間ポテンシャル<select name="potential" v-model="draft.potential"><option v-for="k in choices(draft.material)" :value="k" :key="k">{{potentials[k]}}</option></select></label>
+        <label>アンサンブル・熱浴<select name="ensemble" v-model="draft.ensemble"><option v-for="k in ensembles(draft.mode)" :key="k" :value="k">{{!bulk&&k==='NVE'?'熱浴なし':!bulk&&k==='NVT'?'Langevin 熱浴':targetNames[k]}}</option></select></label>
        </div>
        <template v-for="(group,i) in [fields.slice(0,fields.indexOf('seed')),fields.slice(fields.indexOf('seed'))]" :key="i">
         <component :is="i?'details':'div'">
          <summary v-if="i">原子配置・ポテンシャルの詳細</summary>
          <div class="fields">
-          <label v-for="k in group" :key="k"><span><span>{{k==='pressure'?pressureLabel:k==='count'&&p.mode==='film'?'基板原子数':limits[k][0]}}</span>
+          <label v-for="k in group" :key="k"><span><span>{{k==='pressure'?pressureLabel:k==='count'&&draft.mode==='film'?'基板原子数':limits[k][0]}}</span>
            <small v-if="k==='count'||k==='incident'||k==='steps'">{{k==='count'?countMin:limits[k][1]}} – {{limits[k][2]}}</small></span>
-           <select v-if="options[k]" :name="k" v-model="p[k]" @change="lattice">
-            <option v-for="(s,v) in options[k]" :key="v" :value="k==='dim'?Number(v):v" :disabled="v==='bcc'&&p.dim===2">{{s}}</option>
+           <select v-if="options[k]" :name="k" v-model="draft[k]" @change="lattice">
+            <option v-for="(s,v) in options[k]" :key="v" :value="k==='dim'?Number(v):v" :disabled="v==='bcc'&&draft.dim===2">{{s}}</option>
            </select>
-           <input v-else :name="k" type="number" :min="k==='count'?countMin:limits[k][1]" :max="limits[k][2]" :step="limits[k][3]" v-model.number="p[k]">
+           <input v-else :name="k" type="number" :min="k==='count'?countMin:limits[k][1]" :max="limits[k][2]" :step="limits[k][3]" v-model.number="draft[k]">
           </label>
          </div>
         </component>
        </template>
-       <p class="hint" v-if="meta?.flightSteps>p.steps"><span>最後の原子が等速で基板に届くまでの目安（ステップ）</span>　{{meta.flightSteps}}</p>
-       <p class="hint" v-if="meta?.vacancies"><span>周期セルの空孔数</span>　{{meta.vacancies}} / {{meta.types.length+meta.vacancies}} <span>格子点</span></p>
-       <p class="hint" v-if="p.mode==='crack'&&p.potential!=='sc'">1 で均質な結晶、1 未満で中央の界面を弱くします。</p>
-       <p class="hint" v-if="p.ensemble==='NVE'">{{bulk?'熱浴を使わず、初期速度を初期温度から設定します。':'熱浴なし。外部から仕事が加わる場合はエネルギーが変化します。'}}</p>
-       <p class="hint" v-else-if="p.ensemble==='NPT'">10ステップごとにセルの等方的な伸縮を試みます。瞬間圧力は変動するため、平衡化後の時間平均で比較してください。</p>
+       <p class="hint" v-if="!dirty&&meta?.flightSteps>draft.steps"><span>最後の原子が等速で基板に届くまでの目安（ステップ）</span>　{{meta.flightSteps}}</p>
+       <p class="hint" v-if="!dirty&&meta?.vacancies"><span>周期セルの空孔数</span>　{{meta.vacancies}} / {{meta.types.length+meta.vacancies}} <span>格子点</span></p>
+       <p class="hint" v-if="draft.mode==='crack'&&draft.potential!=='sc'">1 で均質な結晶、1 未満で中央の界面を弱くします。</p>
+       <p class="hint" v-if="draft.ensemble==='NVE'">{{isBulk(draft.mode)?'熱浴を使わず、初期速度を初期温度から設定します。':'熱浴なし。外部から仕事が加わる場合はエネルギーが変化します。'}}</p>
+       <p class="hint" v-else-if="draft.ensemble==='NPT'">10ステップごとにセルの等方的な伸縮を試みます。瞬間圧力は変動するため、平衡化後の時間平均で比較してください。</p>
        <p class="hint" v-if="dynamic">加熱・保持・冷却の順に温度を制御します。加熱には残りの時間を使います。</p>
-       <p class="hint" v-if="p.potential==='morse'">結合距離と井戸の深さを調整した比較用モデルです。材料ごとの実測値へのフィットは行っていません。</p>
-       <p class="hint" v-if="p.potential==='sc'">a = {{mat.a}} Å · ε = {{mat.e}} eV · n = 9 · m = 6</p>
-       <p class="hint" v-if="meta">m<sub>A</sub> = {{mat.mass}} u · r<sub>cut,max</sub> = {{fmt(meta.cutoff)}} Å</p>
-       <p class="hint">材料系を変えると推奨条件に戻ります。条件変更前に必要な結果を保存してください。</p>
+       <p class="hint" v-if="draft.potential==='morse'">結合距離と井戸の深さを調整した比較用モデルです。材料ごとの実測値へのフィットは行っていません。</p>
+       <p class="hint" v-if="draft.potential==='sc'">a = {{materials[draft.material].a}} Å · ε = {{materials[draft.material].e}} eV · n = 9 · m = 6</p>
+       <p class="hint" v-if="!dirty&&meta">m<sub>A</sub> = {{materials[draft.material].mass}} u · r<sub>cut,max</sub> = {{fmt(meta.cutoff)}} Å</p>
+       <p class="hint">材料系を変えると推奨条件に戻ります。再計算すると前の結果が置き換わります。</p>
       </section>
       <section class="answers" data-playback>
        <div class="bar">
         <h2>原子配置</h2>
-        <button class="action" v-if="busy" @click="stop">停止</button>
-        <button class="action" v-else :disabled="!frame||loading||!!readError" @click="run">計算開始</button>
+
        </div>
        <p v-if="error" role="alert" class="problem">{{error}}</p>
-       <template v-if="frame">
+       <p v-if="dirty&&frame" class="problem" role="status">条件を変更しました。再計算まで、図と保存データは前回の条件（{{p.material}} · {{p.steps}} ステップ）です。</p>
+       <template v-if="frame&&!incoming">
         <div class="bar meta"><span>{{meta.types.length}} <span>原子</span> · <span>{{bulk?'周期境界':'自由表面'}}</span></span><span>{{frame.L.slice(0,p.dim).map(x=>x.toFixed(2)).join(' × ')}} Å</span></div>
         <Atoms ref="scene" :meta="meta" :p="p" :frame="frame" :history="frames"/>
         <div class="timing">
@@ -292,7 +313,7 @@ const files=computed(()=>{
       </section>
      </div>
    </div>
-   <template v-if="frame">
+   <template v-if="frame&&!incoming">
     <div class="graphs">
      <section>
       <label>時間変化<select v-model="metric" name="metric"><option v-for="k in metrics" :value="k" :key="k">{{name(k,p.dim)}}</option></select></label>
@@ -324,9 +345,10 @@ const files=computed(()=>{
       <Plot ref="potentialPlot" :points="curve" axis="r (Å)"/>
      </section>
     </div>
-    <FilmRelax ref="relaxation" v-if="active==='film'&&frame&&!busy&&!playing" :p="p" :meta="meta" :frame="frame"/>
-    <section class="save">
-     <h2>計算結果を以下の形式で保存</h2>
+    <FilmRelax ref="relaxation" v-if="p.mode==='film'&&frame&&!busy&&!playing" :p="p" :meta="meta" :frame="frame"/>
+    <section class="save" ref="saved">
+     <h2>{{state}} · {{p.material}} · {{frames.at(-1).step}} ステップまで保存</h2>
+     <p v-if="dirty" class="problem">変更前の条件とその結果を保存します。</p>
      <p>PNG は表示中の配置、CSV は熱力学量と変位、XYZ は全保存時刻の連続座標、JSON は入力条件です。</p>
      <SimulationFiles :name="'md-'+p.mode+'-'+frame.step" :items="files"/>
      <p v-if="canExportInput(p,meta)" class="hint">LAMMPS では入力と初期構造の両方を保存し、EXTRA-PAIR を有効にしてください。熱浴の実装や乱数列は異なります。</p>
@@ -334,7 +356,7 @@ const files=computed(()=>{
      <button v-if="p.dim===3" class="inspect" :disabled="busy" @click="inspect(true)">局所構造を切り出す · DFT / NEB →</button>
     </section>
    </template>
-   <div class="notes vp-doc"><slot :mode="active" :p="p"/></div>
+   <div class="notes vp-doc"><slot :mode="active" :p="draft"/></div>
    <ToolFooter/>
   </main>
  </div>
@@ -361,7 +383,7 @@ summary{margin:12px 0}.intro,.save p,.meta,.timing{font-size:14px;line-height:1.
 .fields{margin-bottom:6px}.wide{grid-column:1/-1}
 label{display:flex;flex-direction:column;justify-content:flex-end;min-width:0;font-size:14px}
 .fields small{display:inline-block;margin-left:5px;font-size:12px;color:var(--muted);line-height:1.3}
-label select,label input{margin-top:4px}.bar{margin-bottom:12px}.timing{align-items:center}
+label select,label input{margin-top:4px;min-width:0;max-width:100%}.fields label{overflow-wrap:anywhere}.save{scroll-margin-top:76px}.bar{margin-bottom:12px}.timing{align-items:center}
 .timing input{min-width:85px;flex:1;padding:0;accent-color:var(--accent)}.metrics>div{padding:8px 0;border-top:1px solid var(--line)}
 .metrics span,.graphs small{display:block;font-size:13px;color:var(--muted)}
 .metrics strong{font-size:21px;color:var(--accent);font-variant-numeric:tabular-nums}

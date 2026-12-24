@@ -1,5 +1,6 @@
 <script setup>
 import {reactive,shallowReactive,defineAsyncComponent, ref, computed, shallowRef, onBeforeUnmount, onMounted} from 'vue'
+import {viewerSources} from '../structure-transfer.mjs'
 import ToolGuide from '../ToolGuide.vue'
 import ToolFooter from '../ToolFooter.vue'
 import Results from './Results.vue'
@@ -349,14 +350,14 @@ onMounted(async()=>{
   const from=new URLSearchParams(location.search).get('from')
   if(new URLSearchParams(location.search).get('mode')==='hall')taskChanged('hall')
   else if(new URLSearchParams(location.search).get('mode')==='gst')taskChanged('phonon')
-  else if(['crystal','interface','crystal-ai','local-md','neb'].includes(from)){
+  else if([...viewerSources,'interface','local-md','neb'].includes(from)){
     try{
       const input=sessionStorage.getItem('bussei:dft:input')
       if(!input)throw Error()
       sessionStorage.removeItem('bussei:dft:input')
       reduce.value=false
       const local=from==='local-md'||from==='neb'
-      const name=local?input.split('\n',1)[0]:from==='interface'?'POSCAR · Interface':from==='crystal-ai'?'POSCAR · Chemeleon':'POSCAR · Viewer'
+      const name=local?input.split('\n',1)[0]:from==='interface'?'POSCAR · Interface':from==='crystal-ai'?'POSCAR · Chemeleon':'POSCAR · '+({xrd:'XRD',tem:'TEM'}[from]||'Viewer')
       if(local)taskChanged('scf')
       await importStructure(new File([input],name))
       if(from==='neb'&&!fileError.value){
@@ -389,7 +390,13 @@ onBeforeUnmount(()=>{stop();screenQuery?.removeEventListener('change',updateLayo
     </div>
     <Hall v-if="p.task==='hall'"/>
     <Phonons v-else-if="p.task==='phonon'" ref="phonon" :en="en" :initial="p.material" :relaxed="relaxed?.params"/>
-    <template v-else>
+    <div v-else>
+    <div class="run-panel">
+          <strong>{{fileError?'構造を確認':reading?'読込中':p.material+' · '+p.xc}} {{running?'· 計算中':''}}</strong>
+          <button class="action run" @click="start" :disabled="running||reading||!!invalid||!!fileError">計算開始</button>
+          <button class="action" @click="stop" :disabled="!running">停止</button>
+          <button v-if="result&&!running" class="action" @click="output?.scrollIntoView({block:'start'})">計算結果へ</button>
+        </div>
     <div class="workbench">
       <fieldset class="editor" :disabled="running||reading" @input="clear" @change="clear">
         <div class="bar"><h2>結晶と計算条件</h2></div>
@@ -424,6 +431,9 @@ onBeforeUnmount(()=>{stop();screenQuery?.removeEventListener('change',updateLayo
             <label>{{p.material==='FeCo'?'組成刻み (at%)':'置換率の刻み (%)'}}<select v-model="p[spec.step]"><option v-for="i in increments" :key="i" :value="i">{{i}}</option></select></label>
           </template>
           <label>格子定数 a (Å)<input type="number" v-model.number="p.a" step="any"></label>
+        </div>
+        <div ref="mobileAnchor" class="mobile-preview"></div>
+        <div class="fields">
           <label>交換相関汎関数<select v-model="p.xc"><option>PBE</option><option>LDA</option></select></label>
           <label>スピン<select v-model="p.spin"><option :value="false">非分極</option><option :value="true">スピン分極</option></select></label>
           <label v-if="p.spin">初期磁気モーメント (μB)<input type="number" v-model.number="p.moment" step=".1"></label>
@@ -452,7 +462,6 @@ onBeforeUnmount(()=>{stop();screenQuery?.removeEventListener('change',updateLayo
         <p v-if="p.material==='FeCo'" class="hint">bcc を固定し、仮想結晶近似で局所・非局所ポテンシャルと価電子数を組成平均します。合金散乱や局所緩和を含みません。</p>
         <p v-if="p.material==='Custom'" class="hint">{{filename}} · {{p.structure.original}} → {{p.structure.sites.length}} <br>格子定数 a を変えると全軸が同じ比率で伸縮します。バンド経路の 1・2・3 は各逆格子ベクトルの中点です。</p>
         <p v-if="p.material==='Fe3GeTe2'" class="hint">Fe サイトを全占有とした理想組成です。スピン軌道相互作用は含みません。<br>c = {{fmt(axialC)}} Å</p>
-        <div ref="mobileAnchor" class="mobile-preview"></div>
         <p class="pseudo"><b>擬ポテンシャル</b><br>
           {{potentials(p)}}
         </p>
@@ -464,12 +473,15 @@ onBeforeUnmount(()=>{stop();screenQuery?.removeEventListener('change',updateLayo
           </label>
           <label>k点分割<select v-model="p.mesh"><option v-for="x in 8" :key="x" :value="x">{{x}} × {{x}} × {{x}}</option></select><span>{{p.shift&&p.mesh%2===0?'Monkhorst–Pack':'Γ-centered'}}</span></label>
           <label v-if="p.material==='Fe4N'&&p.mesh%2===0">k点の配置<select v-model="p.shift"><option :value="true">Monkhorst–Pack</option><option :value="false">Γ-centered</option></select></label>
+        </div>
+        <details class="reader"><summary>SCF 収束条件・占有幅・空バンド</summary>
+        <div class="fields">
           <label>占有幅 kBT (eV)<input type="number" v-model.number="p.smear" min=".005" max="1" step=".005"><span>0.005 – 1 eV · フェルミ準位付近の占有を滑らかにします。</span></label>
           <label>追加の空バンド数<input type="number" v-model.number="p.bands" min="2" max="12"><span>2 – 12 · 非占有側に追加する準位の数です。</span></label>
           <label>密度混合率<input type="number" v-model.number="p.mix" min=".05" max=".9" step=".01"><span>0.05 – 0.9</span></label>
           <label>収束しきい値<select v-model="p.tolerance"><option v-for="i in [3,4,5,6]" :key="i" :value="Number('1e-'+i)">1e−{{i}}</option></select></label>
           <label>SCF 最大反復数<input type="number" v-model.number="p.iterations" min="2" max="120"><span>2 – 120</span></label>
-        </div>
+        </div></details>
       </fieldset>
       <section class="answers">
         <Teleport :to="mobileAnchor||'body'" :disabled="!mobile||!mobileAnchor">
@@ -505,11 +517,6 @@ onBeforeUnmount(()=>{stop();screenQuery?.removeEventListener('change',updateLayo
           </div>
         <p v-if="invalid||error" role="alert" class="problem">{{errors[invalid]||error}}</p>
         <button v-if="invalid==='memory'" class="action" :disabled="running||reading" @click="fitMemory">メモリに合わせてk点、次にカットオフを下げる</button>
-        <div class="actions">
-          <button class="run" @click="start" :disabled="running||reading||!!invalid||!!fileError">計算開始</button>
-          <button class="action" @click="stop" :disabled="!running">停止</button>
-          <button v-if="result&&!running" class="action" @click="output?.scrollIntoView({block:'start'})">計算結果へ</button>
-        </div>
         <p role="status" class="state">{{status}}</p>
         <p v-if="p.task==='alloy'&&preview" class="hint">{{spec.element}} {{p[spec.key]}} → {{p[spec.end]}} % · {{Math.ceil((p[spec.end]-p[spec.key])/p[spec.step])+1}} SCF</p>
         <template v-if="running&&active">
@@ -662,7 +669,7 @@ onBeforeUnmount(()=>{stop();screenQuery?.removeEventListener('change',updateLayo
       </div></template>
       </Results>
     </section>
-    </template>
+    </div>
     <label v-if="sections.length" class="theory-index"><span>{{en?'Theory and settings':'計算原理と設定'}}</span>
       <select @change="jumpToSection">
         <option value="">解説の目次</option>
@@ -691,7 +698,7 @@ label input,label select{margin:5px 0 1px}
 .modes,.actions,.inline{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:18px 0}
 .modes button,.run{padding:10px 17px;border-radius:10px;font-weight:600;font-size:15px;color:var(--accent);background:var(--vp-c-brand-soft)}
 .modes button:hover,.physics-tool button[aria-pressed=true],.run{background:var(--accent);color:var(--vp-c-bg)}
-.run{flex:1}
+.run-panel .run{flex:none}
 .pseudo{font-size:14px;color:var(--muted);background:var(--vp-c-bg-soft);padding:12px 16px;border-radius:9px;margin:16px 0}
 .state,.fit{color:var(--accent);font-weight:600}
 .relax-info{font-size:14px;padding:12px 15px;margin:12px 0;line-height:1.8;background:var(--vp-c-bg-soft);border-radius:9px;overflow-wrap:anywhere}

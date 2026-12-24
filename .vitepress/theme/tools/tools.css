@@ -156,3 +156,25 @@ nav a span { color: var(--accent); }
   .bar { margin-bottom: 12px; }
   .bar h2 { font-size: 18px; }
 }
+/* Keep controls accessible while editing tall forms, within the calculator. */
+.run-panel {
+  position: sticky;
+  top: calc(var(--vp-nav-height) + var(--vp-layout-top-height, 0px));
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 0;
+  background: var(--vp-c-bg);
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.run-panel strong { margin-right: auto; overflow-wrap: anywhere; }
+.run-panel .action { padding: 8px 14px; border-radius: 9px; }
+.run-panel button.run { color: white; background: var(--vp-c-brand-3); }
+@media (max-width: 600px) {
+  .run-panel { font-size: 13px; gap: 6px; }
+  .run-panel .action { padding: 7px 10px; }
+}
+@media (max-height: 480px) { .run-panel { position: static; } }
