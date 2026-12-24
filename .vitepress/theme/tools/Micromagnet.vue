@@ -5,7 +5,9 @@ import MagnetTimeline from './MagnetTimeline.vue'
 import MagnetSweep from './MagnetSweep.vue'
 import {standard,disk,cycle,materials,mesh,flipStep,timing,isCycle,waveform,frequencies} from './magnetics.mjs'
 import {seriesFor,sweepRows} from './magnet-sweep.mjs'
-import {evaluate,csv} from './analysis.mjs'
+import {evaluate} from './analysis.mjs'
+import MagnetSave from './MagnetSave.vue'
+import {exportData,download,csvBlob,canvasPng,chartPng,archive} from './magnet-export.mjs'
 const defaults={...cycle,steps:disk.steps}
 const MagnetChat=defineAsyncComponent(()=>import('./ask/MagnetChat.vue'))
 const chatEnabled=ref(false),chatOpen=ref(false),chatButton=ref()
@@ -44,6 +46,7 @@ const grid=computed(()=>evaluate(()=>{
  return {...g,...timing(p.value),rows}
 }))
 const current=computed(()=>frames.value[idx.value])
+const complete=computed(()=>frames.value.at(-1)?.step===grid.value.steps)
 const range=computed(()=>Math.max(1,...frames.value.map(r=>Math.abs(r.mechanical?.strain[component.value]||0)*1e6)))
 const flip=computed(()=>flipStep(p.value))
 const fitDt=()=>{if(!grid.value.error&&p.value.dt>grid.value.limit)p.value.dt=Math.floor(grid.value.limit*1e5)/1e5}
@@ -85,7 +88,7 @@ function commitChat(next,expected){
  previousRun.value=saved
  return true
 }
-onBeforeUnmount(clear)
+onBeforeUnmount(()=>{clear();exportController?.abort()})
 function run(){
  clear()
  if(mode.value!=='single'||grid.value.error||grid.value.dt>grid.value.limit)return
@@ -122,21 +125,42 @@ function draw(){
 }
 watch([grid,current,canvas,component,arrows],draw,{flush:'post'})
 onMounted(draw)
-function output(series){
- const conditions=[...Object.keys(standard),'waveform'],settings={...p.value,...timing(p.value),waveform:drive.value}
- const params=conditions.map(k=>settings[k])
- const coupled=!!current.value.mechanical
- const columns=coupled?['strain_ppm','stress_MPa','free_strain_ppm'].flatMap(label=>strains.map(([key])=>key.slice(1)+'_'+label)):[]
- const values=r=>coupled?[...r.mechanical.strain.map(e=>e*1e6),...r.mechanical.stress.map(s=>s/1e6),...r.mechanical.spontaneous.map(e=>e*1e6)]:[]
- const terms=seriesFor(p.value).map(s=>s.key),parts=terms.slice(1)
- const energyColumns=parts.map(k=>k+'_J_m3')
- const derivatives=swept.value?terms.map(k=>'d_'+k+'_dBx_J_m3_T'):[]
- const data=series?[['time_ps','mx','my','mz','energy_J_m3','applied_Bx_mT',...columns,...energyColumns,...derivatives],
-  ...frames.value.map((r,i)=>[r.time,...r.avg,r.E,r.hx,...values(r),...parts.map(k=>r.energies[k]),...(swept.value?terms.map(k=>sweep.value[i].slope[k]??''):[])])]:
- [['time_ps','x_nm','y_nm','mx','my','mz','applied_Bx_mT'],...grid.value.cells.map(({x,y},i)=>[current.value.time,x,y,...current.value.m.slice(3*i,3*i+3),current.value.hx])]
- csv(series?'trajectory':'magnetization',data.map((r,i)=>[...r,...(i?params:conditions)]))
+const timePlot=ref(),energyPlot=ref(),mxPlot=ref(),fieldPlot=ref(),slopePlot=ref(),strainPlot=ref()
+const saving=ref(''),saveError=ref('')
+let exportController
+function cancelExport(){exportController?.abort()}
+async function save(id,format){
+ if(!current.value||saving.value)return
+ pause()
+ saveError.value=''
+ saving.value=format.toUpperCase()
+ exportController=new AbortController()
+ const plots={
+  'magnetization-time':timePlot.value,'energy-time':energyPlot.value,
+  'mx-field':mxPlot.value,'energy-field':fieldPlot.value,'energy-derivative':slopePlot.value,
+  mechanics:{svg:strainPlot.value,title:'実ひずみの時間変化 (ppm)',legend:[{label:strains[component.value][1],color:colors[component.value]}]}
+ }
+ const filename=id==='magnetization'&&format==='png'?id+'-m'+axes[component.value]+'-'+current.value.step:id
+ try{
+  const data=exportData({...p.value},frames.value,idx.value,grid.value.cells)
+  data.settings.display_component=axes[component.value]
+  data.settings.in_plane_arrows=arrows.value
+  if(format==='csv')download(filename+'.csv',csvBlob(data.table(id)))
+  else if(format==='png'){
+   const image=id==='magnetization'?canvasPng(canvas.value):chartPng(plots[id],data.stamp)
+   download(filename+'.png',await image)
+  }else{
+   // Capture all graphs before awaiting ZIP compression or another worker update.
+   const entries=[['magnetization',canvasPng(canvas.value)]]
+   for(const key of data.charts)if(plots[key]?.svg)entries.push([key,chartPng(plots[key],data.stamp)])
+   const images=Object.fromEntries(await Promise.all(entries.map(async([key,blob])=>[key,await blob])))
+   const zip=await archive(data,images,exportController.signal,name=>{saving.value=name})
+   download(data.settings.complete?'micromagnetics.zip':'micromagnetics-partial.zip',zip)
+  }
+ }catch(e){
+  if(e.name!=='AbortError')saveError.value='保存できませんでした。'+e.message
+ }finally{saving.value='';exportController=null}
 }
-function png(){const a=document.createElement('a');a.download='magnetization-m'+axes[component.value]+'-'+current.value.step+'.png';a.href=canvas.value.toDataURL();a.click()}
 </script>
 <template>
  <LabPanel label="薄膜の計算条件" :result="mode==='single'?grid:{rows:[]}" @reset="example(defaults)">
@@ -275,6 +299,7 @@ function png(){const a=document.createElement('a');a.download='magnetization-m'+
     <span>{{current?fmt(current.time):0}} / {{fmt(grid.steps*grid.dt)}} ps</span>
    </div>
    <button v-if="grid.dt>grid.limit" class="sample" @click="fitDt"><span>時間刻みを調整</span> → {{Math.floor(grid.limit*1e5)/1e5}} ps</button>
+   <p v-if="grid.steps>1000000" class="warn">100 万ステップを超えるため、計算に時間がかかります。途中で停止して保存できます。</p>
    <p v-if="error" role="alert">{{error}}</p>
    <div class="legend">
     <b>色で示す成分</b>
@@ -288,21 +313,36 @@ function png(){const a=document.createElement('a');a.download='magnetization-m'+
      <button :disabled="busy||frames.length<2" @click="play">{{playing?'一時停止':'再生'}}</button>
      <input v-model.number="idx" type="range" min="0" :max="frames.length-1" aria-label="表示時刻" :disabled="busy" @input="pause">
     </div>
-    <p v-if="p.zeeman">μ₀Hₓ = {{fmt(current.hx)}} mT</p>
+    <p v-if="p.zeeman">μ₀Hₓ = {{fmt(current.hx)}} mT<span v-if="p.hy">　μ₀Hᵧ = {{p.hy}} mT</span><span v-if="p.hz">　μ₀H𝓏 = {{p.hz}} mT</span></p>
     <p><span>平均磁化 / Mₛ</span>　{{current.avg.map(fmt).join(' , ')}}</p>
     <p><span>エネルギー密度</span>　{{fmt(current.E/1000)}} kJ/m³</p>
+    <div class="run exports">
+     <button :disabled="!!saving" @click="save('magnetization','csv')">磁化分布CSV</button>
+     <button :disabled="!!saving" @click="save('magnetization','png')">磁化分布PNG</button>
+     <button :disabled="!!saving" @click="save('trajectory','csv')">時系列CSV</button>
+     <button :disabled="!!saving" @click="save('all','zip')">一括ダウンロード（ZIP）</button>
+    </div>
+    <p v-if="!complete" class="warn">{{busy?'計算中':'計算未完了'}}　{{fmt(frames.at(-1).time)}} ps までのデータを保存します。</p>
+    <p class="hint">CSV は計算した全項、PNG は表示中の曲線を保存します。ZIP には計算条件と全保存時刻の磁化分布も含まれます。</p>
+    <p v-if="saving" role="status">保存中　{{saving}} <button class="sample" @click="cancelExport">中止</button></p>
+    <p v-if="saveError" role="alert">{{saveError}}</p>
     <template v-if="swept&&!busy&&frames.length>1">
-     <p class="hint">実線は増磁、破線は減磁、● は表示中の時刻です。{{drive==='sinc'?'単発パルスへの応答です。':'初期状態からの第 1 周期を示します。'}}</p>
-     <MagnetSweep :rows="sweep" :series="series" :amplitude="p.hx" :index="idx" kind="mx" title="平均 mₓ の動的ヒステリシス"/>
-     <MagnetSweep :rows="sweep" :series="series" :amplitude="p.hx" :index="idx" kind="energy" title="エネルギー密度の磁場依存性" unit="J/m³"/>
-     <MagnetSweep :rows="sweep" :series="series" :amplitude="p.hx" :index="idx" kind="slope" title="磁場微分 df/d(μ₀Hₓ)" unit="A/m"/>
+     <p class="hint">実線は増磁、破線は減磁、● は表示中の時刻です。<span v-if="complete">{{drive==='sinc'?'単発パルスへの応答です。':'初期状態からの第 1 周期を示します。'}}</span></p>
+     <MagnetSweep ref="mxPlot" :rows="sweep" :series="series" :amplitude="p.hx" :index="idx" kind="mx" title="平均 mₓ の動的ヒステリシス"/>
+     <MagnetSave plot="mx-field" label="動的ヒステリシス" :png="!!mxPlot?.svg" :disabled="!!saving" @save="save"/>
+     <MagnetSweep ref="fieldPlot" :rows="sweep" :series="series" :amplitude="p.hx" :index="idx" kind="energy" title="エネルギー密度の磁場依存性" unit="J/m³"/>
+     <MagnetSave plot="energy-field" label="エネルギー密度の磁場依存性" :png="!!fieldPlot?.svg" :disabled="!!saving" @save="save"/>
+     <MagnetSweep ref="slopePlot" :rows="sweep" :series="series" :amplitude="p.hx" :index="idx" kind="slope" title="磁場微分 df/d(μ₀Hₓ)" unit="A/m"/>
+     <MagnetSave plot="energy-derivative" label="磁場微分" :png="!!slopePlot?.svg" :disabled="!!saving" @save="save"/>
      <p class="hint">掃引経路に沿った数値微分です。両端と折り返し点は除きます。有効磁場は磁化に関する変分から求めます。</p>
     </template>
    </template>
-   <MagnetTimeline :p="p" :grid="grid" :frames="frames" :index="idx" :component="component" :names="names" :colors="colors"/>
+   <MagnetTimeline ref="timePlot" :p="p" :grid="grid" :frames="frames" :index="idx" :component="component" :names="names" :colors="colors"/>
    <template v-if="current">
-    <MagnetSweep v-if="frames.length>1" :rows="sweep" :series="series" :index="idx" kind="energy"
+    <MagnetSave plot="magnetization-time" label="平均磁化の時間変化" :png="!!timePlot?.svg" :disabled="!!saving" @save="save"/>
+    <MagnetSweep ref="energyPlot" v-if="frames.length>1" :rows="sweep" :series="series" :index="idx" kind="energy"
      :duration="grid.steps*grid.dt" :flip-time="flip===null?null:flip*grid.dt" title="エネルギー密度の時間変化" unit="J/m³"/>
+    <MagnetSave v-if="frames.length>1" plot="energy-time" label="エネルギー密度の時間変化" :png="!!energyPlot?.svg" :disabled="!!saving" @save="save"/>
     <section v-if="current.mechanical" class="mechanics">
      <h3>磁歪と弾性応答</h3>
      <p class="hint">自由磁歪は拘束がない場合の平均値です。基板拘束では面内の実ひずみが固定され、応力が変化します。</p>
@@ -312,7 +352,7 @@ function png(){const a=document.createElement('a');a.download='magnetization-m'+
      <td>{{+(current.mechanical.strain[i]*1e6).toFixed(3)}}</td>
      <td>{{+(current.mechanical.stress[i]/1e6).toFixed(4)}}</td></tr></tbody></table>
      <p>実ひずみ {{strains[component][1]}} の時間変化（ppm）</p>
-     <svg viewBox="0 0 420 132" aria-label="実ひずみの時間変化">
+     <svg ref="strainPlot" viewBox="0 0 420 132" aria-label="実ひずみの時間変化">
       <path d="M52 12V116H408 M52 64H408" stroke="currentColor" opacity=".35" fill="none"/>
       <text x="0" y="16">{{fmt(range)}}</text><text x="0" y="117">{{-fmt(range)}}</text>
       <polyline :stroke="colors[component]" stroke-width="2.4" fill="none" :points="frames.map(r=>(52+356*r.step/grid.steps)+','+(64-52*r.mechanical.strain[component]*1e6/range)).join(' ')"/>
@@ -320,7 +360,7 @@ function png(){const a=document.createElement('a');a.download='magnetization-m'+
       <text x="52" y="130">0</text><text x="408" y="130" text-anchor="end">{{fmt(grid.steps*grid.dt)}} ps</text>
      </svg>
     </section>
-    <div class="run"><button @click="output(false)">磁化分布CSV</button><button @click="output(true)">時系列CSV</button><button @click="png">PNG</button></div>
+    <MagnetSave plot="mechanics" label="磁歪と弾性応答" :png="!!strainPlot" :disabled="!!saving" @save="save"/>
    </template>
    </template>
   </template>
@@ -359,6 +399,7 @@ canvas{display:block;width:100%;max-height:430px;object-fit:contain;margin:20px 
 .legend i{width:110px;height:10px;background:linear-gradient(90deg,hsl(215 80% 40%),hsl(0 80% 95%),hsl(12 80% 40%))}
 .switch{margin:10px 0}.legend .switch{margin:0;min-width:158px;background:var(--vp-c-bg)}
 .run{margin:16px 0}.run button{background:var(--accent);color:var(--vp-c-bg);padding:8px 12px;font-weight:650;border-radius:8px}
+.exports{gap:6px}.exports button{font-size:13px}.exports button:not(:last-child){background:var(--vp-c-bg);color:var(--accent);border:1px solid var(--line)}
 .sample,.warn{color:var(--accent);margin-top:12px;font-size:14px}
 svg{width:100%;fill:currentColor;font-size:13px}input[type=range]{flex:1;min-width:90px;accent-color:var(--accent)}
 @media(max-width:420px){.terms{grid-template-columns:1fr}}

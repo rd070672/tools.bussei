@@ -7,6 +7,11 @@ const items=mx?[{key:'mx',label:'平均 mₓ',color:'#008778'}]:props.series
 const mechanical=items.filter(s=>['magnetoelastic','elastic'].includes(s.key)).map(s=>s.key)
 const selected=ref(!timeAxis&&mechanical.length?mechanical:items.filter(s=>s.key!=='total'||items.length===1).map(s=>s.key))
 const active=computed(()=>items.filter(s=>selected.value.includes(s.key)))
+const svg=ref()
+const legend=computed(()=>timeAxis?[
+ ...active.value,...(props.flipTime!=null?[{label:'磁場切替',color:'#e78c25',dash:[4,3]}]:[])
+]:[...active.value,{label:'増磁',color:'#4c5563'},{label:'減磁',color:'#4c5563',dash:[6,3]}])
+defineExpose({svg,legend,title:computed(()=>props.title+(props.unit?' ('+props.unit+')':''))})
 const value=(i,key)=>props.rows[i][props.kind][key]
 const fmt=x=>Number.isFinite(x)?Number(x.toPrecision(4)):'—'
 const x=v=>timeAxis?78+384*v/props.duration:270+192*v/props.amplitude
@@ -14,6 +19,9 @@ const horizontal=row=>timeAxis?row.time:row.hx
 const xTicks=computed(()=>[0,.25,.5,.75,1].map(t=>timeAxis?t*props.duration:(2*t-1)*props.amplitude))
 const chart=computed(()=>{
  const values=active.value.flatMap(s=>props.rows.map((_,i)=>value(i,s.key))).filter(Number.isFinite)
+ if(timeAxis)for(const row of props.rows)if(row.before){
+  for(const {key} of active.value)if(key in row.before)values.push(row.before[key])
+ }
  if(!values.length)return null
  let lo=mx?-1:Math.min(...values),hi=mx?1:Math.max(...values)
  if(lo===hi){const pad=Math.abs(lo)*.05||1;lo-=pad;hi+=pad}
@@ -28,6 +36,8 @@ const chart=computed(()=>{
    if(!Number.isFinite(a)||!Number.isFinite(b)){last=-1;continue}
    const h0=horizontal(props.rows[i-1]),h1=horizontal(props.rows[i]),branch=h1<h0?1:0
    if(branch!==last)paths[branch]+='M'+x(h0)+' '+y(a)
+   const before=props.rows[i].before?.[key]
+   if(timeAxis&&Number.isFinite(before))paths[branch]+='L'+x(h1)+' '+y(before)
    paths[branch]+='L'+x(h1)+' '+y(b)
    last=branch
   }
@@ -52,7 +62,7 @@ const chart=computed(()=>{
     <span v-if="selected.includes(s.key)">{{fmt(value(index,s.key))}}</span>
    </label>
   </div>
-  <svg v-if="chart" :viewBox="timeAxis?'0 0 540 229':'0 0 492 229'" role="img" :aria-label="title">
+  <svg v-if="chart" ref="svg" :viewBox="timeAxis?'0 0 540 229':'0 0 492 229'" role="img" :aria-label="title">
    <g v-for="(v,i) in chart.ticks" :key="i">
     <path :d="'M78 '+chart.y(v)+'h384'" stroke="currentColor" opacity=".13"/>
     <text x="70" :y="chart.y(v)+4" text-anchor="end">{{fmt(v)}}</text>

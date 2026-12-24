@@ -1,6 +1,6 @@
 <script setup>
 import {ref,onBeforeUnmount} from 'vue'
-const props=defineProps({collect:Function,name:String,disabled:Boolean})
+const props=defineProps({prepare:Function,hint:String,collect:Function,name:String,disabled:Boolean})
 const busy=ref(false),progress=ref(''),error=ref(false)
 let controller
 function cancel(){controller?.abort()}
@@ -11,9 +11,10 @@ async function save(){
  const {signal}=controller,name=props.name
  busy.value=true;error.value=false
  try{
+  const collect=props.prepare?props.prepare():props.collect
   const {buildZip}=await import('./archive.mjs')
   signal.throwIfAborted()
-  const blob=await buildZip(props.collect,signal,s=>progress.value=s)
+  const blob=await buildZip(collect,signal,s=>progress.value=s)
   signal.throwIfAborted()
   const a=document.createElement('a')
   a.href=URL.createObjectURL(blob)
@@ -27,7 +28,7 @@ async function save(){
 </script>
 <template>
  <button class="archive" :disabled="!busy&&disabled" @click="save">{{busy?'保存を中止':'解析結果を一括保存（ZIP）'}}</button>
- <small class="detail" role="status">{{progress||(error?'ZIPを作成できませんでした。':'選択中の条件で得られた図（PNG）・数値（CSV）・条件（JSON）を保存します。')}}</small>
+ <small class="detail" role="status">{{progress||(error?'ZIPを作成できませんでした。':hint||'選択中の条件で得られた図（PNG）・数値（CSV）・条件（JSON）を保存します。')}}</small>
 </template>
 <style scoped>
 .archive,.detail{grid-column:1/-1}

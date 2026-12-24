@@ -1,5 +1,5 @@
 <script setup>
-import {computed} from 'vue'
+import {computed,ref} from 'vue'
 import {cycleIntervals,driveFactor,flipStep,isCycle,waveform} from './magnetics.mjs'
 
 const props=defineProps({p:Object,grid:Object,frames:Array,index:Number,component:Number,names:Array,colors:Array})
@@ -38,11 +38,18 @@ const applied=computed(()=>{
  return {points:points.join(' '),value,y:y(value/f.scale)}
 })
 const cursor=computed(()=>x((current.value?.step??0)/props.grid.steps))
+const svg=ref()
+const legend=computed(()=>[
+ ...props.names.map((label,i)=>({label,color:props.colors[i]})),
+ ...(field.value?[{label:'入力予定',color:'#92959e',dash:[2,4]},{label:field.value.label+' (mT) 印加済み',color:'#586477'}]:[]),
+ ...(flip.value===null?[]:[{label:'磁場切替',color:'#e78c25',dash:[4,3]}])
+])
+defineExpose({svg,legend,title:'平均磁化の時間変化'})
 </script>
 <template>
  <section class="timeline">
   <h3>平均磁化の時間変化</h3>
-  <svg viewBox="0 0 540 214" role="img" aria-label="規格化平均磁化の時間変化">
+  <svg ref="svg" viewBox="0 0 540 214" role="img" aria-label="規格化平均磁化の時間変化">
    <text x="78" y="13">M / Mₛ</text>
    <path d="M78 21V165H462 M78 93H462" stroke="currentColor" opacity=".45" fill="none"/>
    <text v-for="m in [1,0,-1]" :key="m" x="69" :y="y(m)+4" text-anchor="end">{{m}}</text>

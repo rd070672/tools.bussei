@@ -46,7 +46,7 @@ test('1 GHz drive samples 0, both extrema and one full period, including nondivi
  assert.ok(dt<=p.dt)
  assert.equal(flipStep(p),null)
  assert.throws(()=>mesh({...p,hx:0}))
- assert.throws(()=>mesh({...p,dt:.0001}))
+ assert.throws(()=>mesh({...p,dt:.000001}))
  const sim=solver(p),frames=[sim.snapshot()]
  for(let i=1;i<=steps;i++){
   sim.tick()
@@ -61,6 +61,17 @@ test('1 GHz drive samples 0, both extrema and one full period, including nondivi
   close(r.E,-p.ms*r.hx)
   if(i%100===0&&i!==200)assert.equal(rows[i].slope.zeeman,undefined)
   else close(rows[i].slope.zeeman,-p.ms*1000,.001)
+ }
+})
+
+test('100 MHz runs on fine meshes preserve the stable step and 401 samples',()=>{
+ for(const waveform of ['sine','triangle','sinc'])for(const n of [24,32,64]){
+  const p={...cycle,waveform,n,frequencyGHz:.1}
+  p.dt=Math.floor(mesh(p).limit*1e5)/1e5
+  const {steps,dt}=timing(p)
+  assert.ok(dt<=mesh(p).limit&&steps>1000000)
+  assert.equal(steps%cycleIntervals,0)
+  close(steps*dt,waveform==='sinc'?20000:10000)
  }
 })
 

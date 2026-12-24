@@ -14,7 +14,8 @@ export function seriesFor(p){
 }
 
 export function sweepRows(frames,series){
- const rows=frames.map(r=>({time:r.time,hx:r.hx,energy:{...r.energies,total:r.E},slope:{},mx:{mx:r.avg[0]}}))
+ const rows=frames.map(r=>({time:r.time,hx:r.hx,energy:{...r.energies,total:r.E},slope:{},mx:{mx:r.avg[0]},
+  before:r.jump?{total:r.E-r.jump,zeeman:r.energies.zeeman-r.jump}:null}))
  // Three-point derivative on a nonuniform B grid, only within a monotone branch.
  for(let i=1;i<rows.length-1;i++){
   const a=rows[i-1],b=rows[i],c=rows[i+1]

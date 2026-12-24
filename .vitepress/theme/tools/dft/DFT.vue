@@ -272,7 +272,12 @@ function start(){
     w.postMessage(JSON.parse(JSON.stringify(p.value)))
   }catch{fail('wasm')}
 }
+function structureRows(r){
+  return [['element','u','v','w'],...cell(r.p).atoms.map(x=>[x.symbol,...x.p])]
+}
 function contentFor(key){
+  if(key==='structure')return structureRows(result.value).map(row=>row.join(',')).join('\n')
+  if(key==='scf-levels')return csv('levels',raw.value,rows.value,sigma.value).map(row=>row.join(',')).join('\n')
   const r=result.value
   return key==='json'?JSON.stringify({settings:raw.value.p,equilibrium:fit.value||undefined,relaxation:report.value||undefined,analysis:settings(raw.value),cutoff_eV:cutoffEV(r.p.cut),cutoff_Ry:r.p.cut,atoms:cell(r.p).atoms,summary:r.step,converged:r.converged,
     difference:differences.value?.record,spinDOSatMu:polarization.value,grid:r.n,meshPoints:r.kCount,dosSigma_eV:sigma.value,displayRange_eV:energyRange.value,series:rawRows.value.map((x,i)=>({p:x.p,analysis:settings(x),step:x.step,converged:x.converged,composition:sweep.value[i]}))},null,2)
@@ -292,7 +297,7 @@ async function bundle({add,figure,skipped}){
   const trace=report.value,paths=scans.value
   await add('conditions.json',contentFor('json'))
   if(trace)await add('relaxation.csv',relaxationCSV(trace))
-  await add('structure.csv',[['element','u','v','w'],...cell(r.p).atoms.map(x=>[x.symbol,...x.p])])
+  await add('structure.csv',structureRows(r))
   for(const key of ['scf','levels','dos'])await add(key+'.csv',csv(key,r,rowsNow,s))
   if(r.scf)await add('scf-levels.csv',csv('levels',original,rowsNow,s))
   if(rowsNow.length>1)await add('series.csv',csv('series',r,rowsNow,s))
@@ -630,6 +635,8 @@ onBeforeUnmount(()=>{stop();screenQuery?.removeEventListener('change',updateLayo
         </template>
         </template>
         <button v-if="report" class="action" @click="save('relax')">緩和履歴 CSV</button>
+        <button class="action" @click="save('structure')">結晶構造 CSV</button>
+        <button v-if="result.scf" class="action" @click="save('scf-levels')">SCF 固有値 CSV</button>
         <button class="action" @click="save('scf')">SCF CSV</button>
         <button class="action" @click="save('levels')">固有値 CSV</button>
         <button class="action" @click="save('dos')">DOS CSV</button>

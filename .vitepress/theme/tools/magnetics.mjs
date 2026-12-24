@@ -84,12 +84,12 @@ export function driveFactor(mode,u){
 export const cycleIntervals=400
 export function timing(p){
  if(!isCycle(p))return {steps:p.steps,dt:p.dt}
- if(!Number.isFinite(p.dt)||p.dt<=0)throw Error('正の時間刻みを指定してください。')
+ if(!Number.isFinite(p.dt)||p.dt<.00001||p.dt>1)throw Error('時間刻みは 0.00001 ～ 1 ps で指定してください。')
  const f=p.frequencyGHz??1
  if(!frequencies.includes(f))throw Error('周波数を選択してください。')
  const duration=(waveform(p)==='sinc'?2000:1000)/f
  const steps=cycleIntervals*Math.ceil(duration/(p.dt*cycleIntervals))
- if(steps>1000000)throw Error('100 万ステップを超えます。時間刻みまたはセル寸法を大きくしてください。')
+ // Only 401 frames are retained, independent of the number of integration steps.
  return {steps,dt:duration/steps}
 }
 
@@ -263,7 +263,9 @@ export function solver(p,forceFFT=false){
  function snapshot(){
   const avg=[0,0,0]
   for(let i=0;i<m.length;i++)avg[i%3]+=m[i]/n
-  return {step,time:step*dt,avg,E,energies,mechanical,hx:field[0]*1000,m:m.slice()}
+  // At reversal m is continuous. Only the x Zeeman term jumps, in J/m³.
+  const jump=step===flip?-2*Ms*field[0]*avg[0]:0
+  return {step,time:step*dt,avg,E,energies,mechanical,hx:field[0]*1000,jump,m:m.slice()}
  }
  return {tick,snapshot}
 }

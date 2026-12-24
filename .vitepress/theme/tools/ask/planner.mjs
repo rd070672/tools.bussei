@@ -1,4 +1,4 @@
-import { disk, cycle, standard, materials, mesh, timing, flipStep } from '../magnetics.mjs'
+import { disk, cycle, standard, materials, mesh, timing, flipStep, waveform, isCycle } from '../magnetics.mjs'
 import { answer, sources } from './guide.mjs'
 
 const names = {Fe:'Fe',Ni:'Ni',Py:'パーマロイ'}
@@ -36,10 +36,19 @@ function baseFor(goal,base) {
   return {...disk,boundary:'free'}
 }
 
+function fieldSummary(p) {
+  if(!p.zeeman)return '外部磁場は無効です。'
+  const mode=waveform(p),flip=flipStep(p)
+  const name={sine:'正弦波',triangle:'三角波',sinc:'Sinc 波（単発）'}[mode]
+  const f=p.frequencyGHz??1
+  const frequency=(mode==='sinc'?'遮断周波数 ':'周波数 ')+(f===.1?'100 MHz':f+' GHz')
+  const drive=isCycle(p)?'x '+name+'・'+frequency+'・振幅 '+p.hx+' mT':
+    flip!==null?'x '+(-p.hx)+' → '+p.hx+' mT（'+num(p.dt*flip)+' ps）':'一定磁場 x '+p.hx+' mT'
+  return drive+((p.hy||p.hz)?'　y '+p.hy+' / z '+p.hz+' mT':'')
+}
+
 function summary(p) {
-  const g=mesh(p), {steps,dt}=timing(p), flip=flipStep(p)
-  const drive=!p.zeeman?'無効':p.sine?'x 正弦波 1 GHz・振幅 '+p.hx+' mT':
-    flip!==null?'x '+(-p.hx)+' → '+p.hx+' mT（'+num(dt*flip)+' ps）':'x '+p.hx+' mT'
+  const g=mesh(p), {steps,dt}=timing(p)
   const shape={ellipse:p.lx===p.ly?'円盤':'楕円',box:'長方形',ring:'リング'}[p.shape]
   const start={random:'ランダム（シード '+p.seed+'）',uniform:'一様 +x',vortex:'渦',wall:'180° 磁壁'}[p.start]
   return [
@@ -49,7 +58,7 @@ function summary(p) {
     ['形状',shape+'　'+[p.lx,p.ly,p.t].join(' × ')+' nm'],
     ['格子',g.nx+' × '+g.ny+' × 1　面内 '+num(g.dx)+' × '+num(g.dy)+' nm'],
     ['初期磁化',start],['減衰','α = '+p.alpha],
-    ['外部磁場',drive+(p.zeeman&&(p.hy||p.hz)?'　y '+p.hy+' / z '+p.hz+' mT':'')],
+    ['外部磁場',fieldSummary(p)],
     ['磁気弾性',p.elastic?({free:'自由膜',film:'基板拘束',fixed:'全ひずみ固定'}[p.boundary])+'　B₁ / B₂ = '+p.B1+' / '+p.B2+' MJ/m³':'無効'],
     ['時間積分',num(dt)+' ps × '+steps+' = '+num(dt*steps)+' ps']
   ]
@@ -67,8 +76,8 @@ function propose(d,base) {
     if(d.goal==='static') p.hy=d.field
     else p.hx=d.field
   }
-  if((p.sine||p.reverse)&&p.hx<=0) throw Error('磁場の大きさは正の値で指定してください。')
-  if(p.sine && ('steps' in supplied || 'switchAt' in supplied)) throw Error('正弦波は1周期に自動調整されます。切替時点・ステップ数の指定はできません。')
+  if((isCycle(p)||p.reverse)&&p.hx<=0) throw Error('磁場の大きさは正の値で指定してください。')
+  if(isCycle(p) && ('steps' in supplied || 'switchAt' in supplied)) throw Error('波形と周波数から計算時間が決まります。切替時点・ステップ数の指定はできません。')
   if('switchAt' in supplied && !p.reverse) throw Error('切替時点は磁場反転の計算で指定します。')
   if(p.elastic && !p.B1 && !p.B2 && d.goal!=='edit') throw Error('この材料の B₁ と B₂ は未指定でゼロです。磁歪の例には Fe または Ni を選んでください。')
   const adjustments=[]
@@ -91,7 +100,7 @@ function propose(d,base) {
   if(!g) throw problem
   if(g.ell && Math.max(g.dx,g.dy)>g.ell) throw Error('面内セルが交換長を超えます。64分割以内で寸法と分割数を見直してください。')
   if(timing(p).dt>g.limit && supplied.dt===undefined) {
-    if(p.sine) p.dt=Math.floor(g.limit*1e5)/1e5
+    if(isCycle(p)) p.dt=Math.floor(g.limit*1e5)/1e5
     else {
       if(supplied.steps!==undefined) throw Error('指定のステップ数では時間刻みも指定してください。上限は '+Math.floor(g.limit*1e5)/1e5+' ps です。')
       const duration=p.steps*p.dt
@@ -211,6 +220,8 @@ function prepare(q,base,previous) {
 }
 
 function explain(text,base,previous) {
+  if(/^(?:今の|現在の|設定した)?(?:外部磁場|入力磁場|印加磁場|磁場の波形|周波数|遮断周波数|振幅|波形|外部磁場の振幅)(?:は|の値は)?[？?。]*$/.test(text.trim()))
+    return note(fieldSummary(base))
   if(/今の条件|現在の条件|この条件|この設定|警告|今の設定|入力値を確認/.test(text) && !/交換長|異方性|飽和磁化|交換定数/.test(text)) {
     const rows=summary(base)
     try {validate(base)} catch(e){return {text:e.message,rows,choices:['現在の条件を調整して']}}
@@ -218,6 +229,11 @@ function explain(text,base,previous) {
   }
   if(!base.exchange && /交換長|分割|格子|セル/.test(text)) return note('交換相互作用が無効です。交換長を使った格子の判定には、交換相互作用を有効にしてください。')
   const a=answer(text,base,previous)
+  if(a.kind==='field'&&!/mT は/.test(a.title))return note(fieldSummary(base))
+  if(a.kind==='time'&&isCycle(base)&&waveform(base)!=='sine'){
+    const span=waveform(base)==='sinc'?'Sinc 波の単発パルスに':'三角波の 1 周期に'
+    a.text=a.text.replace(/正弦波では1周期に/g,span)
+  }
   const refs=a.refs.map(k=>sources[k])
   if(a.first) refs.push([a.first.site+' · '+a.first.title,a.first.url])
   return {text:[a.first?'資料の抜粋（現在の条件とは異なる場合があります）':null,a.title,a.formula,a.text,a.warning].filter(Boolean).join('\n'),refs,topic:a.topic,choices:a.suggestions}
