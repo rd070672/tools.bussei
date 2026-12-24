@@ -35,7 +35,7 @@ export const groups = [
     items: [
       { text: '結晶化過程の局所構造解析', link: '/tools/gst225', keywords: 'Ge2Sb2Te5 GST225 結晶化 局所秩序 環構造 GAP MD CNA Te6 配位 空孔 4員環 6員環 前駆 核生成 相変化メモリ', summary: '相変化材料 Ge₂Sb₂Te₅（GST225）を例に、結晶化に伴う原子の配位、空孔候補、4員環・6員環の変化を追跡します。' },
       { text: '合金の原子配列と短距離秩序', link: '/tools/sqs', keywords: '短範囲規則度 合金の原子配置 二元合金 三元合金 不規則合金 ランダム合金 固溶体 SQS SRO α モンテカルロ法 Warren Cowley POSCAR CIF Fe-Si Co-Mn-Al Co2MnAl ホイスラー L21 B2 A2', summary: 'Fe–Si などの二元合金で目標の短範囲規則度に近い配置を生成し、Co₂MnAl の規則・不規則配置も比較できます。' },
-      { text: '粉末XRDの相同定・リートベルト解析', link: '/tools/rietveld', keywords: '相同定 精密化 Rietveld bcc Fe Fe4N 窒化鉄 リードベルト X線回折 結晶構造 精密化 格子定数 ペロブスカイト', summary: '実測図と構造モデルを照合し、格子定数やピーク形状を精密化して差曲線を調べます。' },
+      { text: '相同定・リートベルト解析', link: '/tools/rietveld', keywords: '粉末XRD 相同定 精密化 Rietveld bcc Fe Fe4N 窒化鉄 リードベルト X線回折 結晶構造 精密化 格子定数 ペロブスカイト', summary: '実測図と構造モデルを照合し、格子定数やピーク形状を精密化して差曲線を調べます。' },
       { text: '原子構造・軌跡データ解析', link: '/tools/trajectory', keywords: 'MD 軌跡解析 GST225 LAMMPS XYZ CNA RDF MSD PTM CSP 結合角 配位多面体 リング 結晶核 ボロノイ 拡散係数 局所ひずみ 結晶粒 構造因子', summary: '記録済みの原子配置を再生し、局所構造や結晶粒、原子の移動を解析します。' },
     ]
   },

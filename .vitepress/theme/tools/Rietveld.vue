@@ -227,7 +227,7 @@ onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
 <div class="physics-tool">
   <header class="tool-hero"><div class="tool-wrap">
     <p class="tool-label">Tools</p>
-    <h1>粉末XRDの相同定・リートベルト解析</h1>
+    <h1>相同定・リートベルト解析</h1>
     <p class="tool-desc">実測した回折図から格子定数とピーク形状を精密化し、計算で説明できない部分を差曲線で調べます。</p>
   </div></header>
   <main class="tool-wrap tool-body">

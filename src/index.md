@@ -10,11 +10,8 @@ hero:
       text: 分野別ツール
       link: "#catalog"
     - theme: alt
-      text: 使い方
-      link: /about#guide
-    - theme: alt
-      text: 活用例
-      link: /about#examples
+      text: シミュレーション
+      link: "#simulations"
 sidebar: false
 aside: false
 title: Bussei Tools

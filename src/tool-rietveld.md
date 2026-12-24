@@ -2,7 +2,7 @@
 layout: page
 sidebar: false
 aside: false
-title: 粉末XRDの相同定・リートベルト解析
+title: 相同定・リートベルト解析
 description: LaB₆、Y₂O₃、マンガン酸化物、α-Fe、γ′-Fe₄N の実測XRDで格子定数やピーク形状を精密化します。
 toolPath: /tools/rietveld
 ---
