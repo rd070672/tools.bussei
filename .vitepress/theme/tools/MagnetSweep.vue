@@ -52,7 +52,7 @@ const chart=computed(()=>{
     <span v-if="selected.includes(s.key)">{{fmt(value(index,s.key))}}</span>
    </label>
   </div>
-  <svg v-if="chart" viewBox="0 0 492 229" role="img" :aria-label="title">
+  <svg v-if="chart" :viewBox="timeAxis?'0 0 540 229':'0 0 492 229'" role="img" :aria-label="title">
    <g v-for="(v,i) in chart.ticks" :key="i">
     <path :d="'M78 '+chart.y(v)+'h384'" stroke="currentColor" opacity=".13"/>
     <text x="70" :y="chart.y(v)+4" text-anchor="end">{{fmt(v)}}</text>

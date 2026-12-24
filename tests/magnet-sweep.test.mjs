@@ -1,8 +1,44 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {cycle,cycleIntervals,solver,timing,flipStep,mesh} from '../.vitepress/theme/tools/magnetics.mjs'
+import {cycle,cycleIntervals,solver,timing,flipStep,mesh,driveFactor} from '../.vitepress/theme/tools/magnetics.mjs'
 import {seriesFor,sweepRows} from '../.vitepress/theme/tools/magnet-sweep.mjs'
 const close=(a,b,tol=1e-7)=>assert.ok(Math.abs(a-b)<tol,a+' vs '+b)
+
+test('all pulse widths and frequencies match the field used by LLG and Zeeman energy',()=>{
+ for(const waveform of ['sine','triangle','sinc'])for(const frequencyGHz of [.1,1,2,200]){
+  const p={...cycle,waveform,frequencyGHz,n:8,dt:.83,demag:false,exchange:false,crystal:false,elastic:false,start:'uniform'}
+  const {steps,dt}=timing(p),duration=(waveform==='sinc'?2000:1000)/frequencyGHz
+  assert.equal(steps%cycleIntervals,0)
+  assert.ok(dt<=p.dt)
+  close(dt*steps,duration)
+  const sim=solver(p)
+  for(let i=0;i<=steps;i++){
+   if(i)sim.tick()
+   if(i%(steps/cycleIntervals))continue
+   const r=sim.snapshot(),u=i/steps,t=2*Math.PI*u,z=2*Math.PI*(2*u-1)
+   const target=waveform==='sinc'?(z===0?1:Math.sin(z)/z):
+    waveform==='triangle'?2/Math.PI*Math.asin(Math.sin(t)):Math.sin(t)
+   close(r.time,duration*u)
+   close(r.hx,p.hx*target)
+   close(r.energies.zeeman,-p.ms*r.hx)
+  }
+ }
+ assert.throws(()=>mesh({...cycle,frequencyGHz:0}))
+ assert.throws(()=>mesh({...cycle,waveform:'unknown'}))
+})
+
+test('second Heun stage sees the new field even on the first step',()=>{
+ for(const waveform of ['sine','triangle','sinc']){
+  const p={...cycle,waveform,frequencyGHz:200,n:8,dt:.01,demag:false,exchange:false,crystal:false,elastic:false}
+  const sim=solver(p),{dt,steps}=timing(p),[x,y,z]=sim.snapshot().m
+  const B=p.hx/1000*driveFactor(waveform,1/steps)
+  const k=-.17608596*dt*B/(2*(1+p.alpha**2))
+  const v=[x-k*p.alpha*(y*y+z*z),y+k*(z+p.alpha*x*y),z+k*(-y+p.alpha*x*z)]
+  sim.tick()
+  const r=sim.snapshot()
+  v.forEach((a,i)=>close(r.m[i],a/Math.hypot(...v),1e-12))
+ }
+})
 
 test('1 GHz drive samples 0, both extrema and one full period, including nondivisible dt',()=>{
  const p={...cycle,dt:.023,demag:false,exchange:false,crystal:false,elastic:false,start:'uniform',reverse:true}

@@ -57,23 +57,40 @@ export const materials={
 export const standard={
  material:'Py',...materials.Py,exchange:true,demag:true,crystal:true,zeeman:true,
  dmi:false,D:1,elastic:false,boundary:'fixed',exx:.1,eyy:0,ezz:0,exy:0,eyz:0,ezx:0,
- surface:false,Ks:.4,reverse:false,sine:false,switchAt:30,includeElastic:true,
+ surface:false,Ks:.4,reverse:false,sine:false,frequencyGHz:1,switchAt:30,includeElastic:true,
  shape:'ellipse',lx:96,ly:64,t:4,n:32,axis:'x',hx:0,hy:2000,hz:0,alpha:0.25,start:'random',seed:42,steps:600,dt:.025}
 export const disk={...standard,ly:96,t:3,n:24,hy:0,hx:2000,reverse:true,switchAt:20,steps:4200,dt:.04}
 export const cycle={...standard,...materials.Fe,material:'Fe',elastic:true,boundary:'free',
  lx:36,ly:24,t:3,n:12,hx:500,hy:0,sine:true,dt:.025,steps:40000}
-export const isCycle=p=>p.zeeman!==false&&p.sine
-export const flipStep=p=>p.zeeman!==false&&!p.sine&&p.reverse?
+// Older presets specify only sine/reverse. New inputs use one explicit waveform.
+export const waveform=p=>p.waveform??(p.sine?'sine':p.reverse?'reverse':'constant')
+export const frequencies=[.1,1,2,200]
+export const isCycle=p=>p.zeeman!==false&&['sine','triangle','sinc'].includes(waveform(p))
+export const flipStep=p=>p.zeeman!==false&&waveform(p)==='reverse'?
  Math.min(p.steps-1,Math.max(1,Math.round(p.steps*p.switchAt/100))):null
 
-// 1 GHz, exactly 1000 ps. Align all four quarter periods with stored samples.
+// Normalized time u runs from 0 to 1. For sinc, t - t0 spans [-1/f, 1/f].
+export function driveFactor(mode,u){
+ if(mode==='triangle')return 1-4*Math.abs(((u+.25)%1)-.5)
+ if(mode==='sinc'){
+  const q=4*u-2
+  if(q===0)return 1
+  return Number.isInteger(q)?0:Math.sin(PI*q)/(PI*q)
+ }
+ if(mode==='sine')return u===0||u===.5||u===1?0:Math.sin(2*PI*u)
+ return 1
+}
+// Align the extrema of sine and triangle and all sinc zeros with saved samples.
 export const cycleIntervals=400
 export function timing(p){
  if(!isCycle(p))return {steps:p.steps,dt:p.dt}
  if(!Number.isFinite(p.dt)||p.dt<=0)throw Error('正の時間刻みを指定してください。')
- const steps=cycleIntervals*Math.ceil(1000/(p.dt*cycleIntervals))
- if(steps>1000000)throw Error('1 周期が 100 万ステップを超えます。時間刻みまたはセル寸法を大きくしてください。')
- return {steps,dt:1000/steps}
+ const f=p.frequencyGHz??1
+ if(!frequencies.includes(f))throw Error('周波数を選択してください。')
+ const duration=(waveform(p)==='sinc'?2000:1000)/f
+ const steps=cycleIntervals*Math.ceil(duration/(p.dt*cycleIntervals))
+ if(steps>1000000)throw Error('100 万ステップを超えます。時間刻みまたはセル寸法を大きくしてください。')
+ return {steps,dt:duration/steps}
 }
 
 export function mesh(p){
@@ -82,8 +99,9 @@ export function mesh(p){
  if(p.crystal!==false)bounds.K=[-2000,2000]
  if(p.zeeman!==false){
   bounds.hx=bounds.hy=bounds.hz=[-2000,2000]
-  if(p.sine){bounds.hx=[.001,2000];delete bounds.steps;timing(p)}
-  else if(p.reverse){bounds.switchAt=[1,99];bounds.steps=[2,20000]}
+  if(isCycle(p)){bounds.hx=[.001,2000];delete bounds.steps;timing(p)}
+  else if(waveform(p)==='reverse'){bounds.switchAt=[1,99];bounds.steps=[2,20000]}
+  else if(waveform(p)!=='constant')throw Error('印加方法を選択してください。')
  }
  if(p.dmi)bounds.D=[-20,20]
  if(p.surface)bounds.Ks=[-10,10]
@@ -129,12 +147,12 @@ export function mesh(p){
 }
 export function solver(p,forceFFT=false){
  const {cells,index,nx,ny,dx,dy,Ms,ex,anis,field,dmi,surface,coupled,limit,initial}=mesh(p)
- const {dt,steps}=timing(p),sine=isCycle(p),amplitude=field[0]
+ const {dt,steps}=timing(p),mode=isCycle(p)?waveform(p):null,amplitude=field[0]
  if(dt>limit)throw Error('時間刻みを '+(Math.floor(limit*1e5)/1e5)+' ps 以下にしてください。')
  const n=cells.length,m=initial,axis='xyz'.indexOf(p.axis)
  const demag=p.demag!==false,cubic=p.anisotropy==='cubic',flip=flipStep(p)
  if(flip!==null)field[0]*=-1
- if(sine)field[0]=0
+ if(mode)field[0]=amplitude*driveFactor(mode,0)
  const fast=demag&&(p.n>32||forceFFT)
  const convolve=fast?demagFFT(nx,ny,cells,(x,y)=>tensor(dx,dy,p.t,x,y).map(v=>-mu0*Ms*v)):null
  // Store the translation-invariant tensor by signed displacement.
@@ -236,7 +254,7 @@ export function solver(p,forceFFT=false){
   // Continuous drives use the endpoint field in the second Heun stage.
   // For a discontinuous switch both stages still use the preceding field.
   step++
-  if(sine)field[0]=step%(steps/2)===0?0:amplitude*Math.sin(2*PI*step/steps)
+  if(mode)field[0]=amplitude*driveFactor(mode,step/steps)
   rhs(temp,k2,false);advance(m,k1,k2)
   if(step===flip)field[0]*=-1
   E=rhs(m,k1)
@@ -245,7 +263,7 @@ export function solver(p,forceFFT=false){
  function snapshot(){
   const avg=[0,0,0]
   for(let i=0;i<m.length;i++)avg[i%3]+=m[i]/n
-  return {step,time:sine?1000*step/steps:step*dt,avg,E,energies,mechanical,hx:field[0]*1000,m:m.slice()}
+  return {step,time:step*dt,avg,E,energies,mechanical,hx:field[0]*1000,m:m.slice()}
  }
  return {tick,snapshot}
 }
