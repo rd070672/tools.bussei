@@ -1,7 +1,7 @@
 <script setup>
 import {computed,toRefs,onMounted,onBeforeUnmount,ref,watch} from 'vue'
 import {geometry} from './geometry.mjs'
-const props=defineProps({p:Object,view:Object,compact:Boolean})
+const props=defineProps({p:Object,view:Object,compact:Boolean,direction:Array})
 const canvas=ref()
 const state=props.view||{primitive:ref(false),links:ref(true),labels:ref(false),az:-.62,el:.44}
 const {primitive,links,labels}=props.view?toRefs(state):state
@@ -71,6 +71,24 @@ function draw(){
       ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(b[0],b[1]);ctx.stroke()
     }
   }
+  if(props.direction){
+    const [x,y,z]=rotate(props.direction),length=Math.min(W,H)*.39
+    ctx.save()
+    ctx.translate(W/2,H/2)
+    ctx.rotate(Math.atan2(y,x))
+    const end=length*Math.hypot(x,y)
+    ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.fillStyle='#dc3859'
+    ctx.beginPath()
+    if(end<12)ctx.arc(0,0,6,0,Math.PI*2)
+    else{
+      ctx.moveTo(0,-3);ctx.lineTo(end-12,-3);ctx.lineTo(end-12,-8)
+      ctx.lineTo(end,0);ctx.lineTo(end-12,8);ctx.lineTo(end-12,3);ctx.lineTo(0,3)
+    }
+    ctx.closePath();ctx.fill();ctx.stroke()
+    ctx.restore()
+    ctx.font='bold 14px system-ui';ctx.fillStyle='#dc3859'
+    ctx.fillText('M'+(end<12?(z<0?' ⊙':' ⊗'):''),W/2+(length+12)*x,H/2+(length+12)*y+(end<12?24:4))
+  }
   ctx.font='600 13px system-ui';ctx.fillStyle=style.color
   const lengths=shape.value.axes.map(a=>Math.hypot(...a)*props.p.a)
   const metric=lengths.map((x,i)=>'abc'[i]+' = '+Number(x.toFixed(4))).join('   ')
@@ -92,7 +110,7 @@ onMounted(()=>{
   theme=new MutationObserver(draw);theme.observe(document.documentElement,{attributes:true,attributeFilter:['class']})
   draw()
 })
-watch([shape,links,labels],draw,{flush:'post'})
+watch([shape,links,labels,()=>props.direction],draw,{flush:'post'})
 onBeforeUnmount(()=>{resize?.disconnect();theme?.disconnect()})
 defineExpose({save})
 </script>

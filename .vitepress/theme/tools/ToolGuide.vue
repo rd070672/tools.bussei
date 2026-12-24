@@ -10,6 +10,7 @@ const { frontmatter } = useData()
 const refs = computed(() => frontmatter.value.toolReferences || [])
 const id = computed(() => frontmatter.value.tool || frontmatter.value.toolPath?.split('/').filter(Boolean).at(-1))
 const tips = {
+  mae: '物質と経路の点数を選んで計算します。グラフ上の点を選ぶと、結晶上の磁化方向とエネルギーを確認できます。',
   gst225: '原子を選ぶか、環の変化を選んで前後のフレームを比較します。図をドラッグすると回転します。',
   neb: '例題を選ぶか、初状態と終状態を入力してください。各点の構造を確認してから計算を開始します。',
   rietveld: '実測図と構造を指定します。相が不明な場合は「相候補を検索」、既知の場合は構造モデルを選びます。',

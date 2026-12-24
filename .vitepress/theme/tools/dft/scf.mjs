@@ -61,7 +61,8 @@ export function defaults(material='Si'){
     mix:pd ? .18 : large ? .28 : moment ? .35 : .5,iterations:heuslerSweep?90:pd||layered||moment?80:60,tolerance:1e-5,segments:4,task:'scf',range:5,points:5,relaxMode:'full',positionRange:.015,angleRange:2,cycles:1,mobile:0})
 }
 export function plan(p,allowComplex=false){
-  const c=cell(p),ops=symmetry(c),points=mesh(p.mesh,reciprocalOps(ops),c.type==='sc'&&p.shift&&p.mesh%2===0),spin=p.spin?2:1
+  // A fixed magnetization with SOC breaks the scalar k-star equivalences.
+  const c=cell(p),ops=symmetry(c),points=mesh(p.mesh,p.fullMesh?[ops[0]]:reciprocalOps(ops),c.type==='sc'&&p.shift&&p.mesh%2===0),spin=p.spin?2:1
   const n=gridSize(c,p.cut),nb=Math.ceil((c.ne+(p.spin?Math.abs(p.moment):0))/2)+p.bands
   const pw=Math.ceil(c.volume*p.cut**1.5/(6*Math.PI**2))
   const proj=c.atoms.reduce((s,a)=>s+a.channels.reduce((t,[,h,order],l)=>t+h.length*(2*(order??l)+1),0),0)
@@ -151,7 +152,7 @@ function seededOccupations(levels,ne,smear,moment){
   return {sum:up.sum+down.sum,entropy:up.entropy+down.entropy,mu:null,muUp:up.mu,muDown:down.mu,
     moment:up.moment+down.moment,err:Math.max(up.err,down.err),tail:Math.max(up.tail,down.tail)}
 }
-export function calculate(wasm,p,emit=()=>{},fixed=null,retainBelow=Infinity,withForces=false,projectionRadius=Infinity){
+export function calculate(wasm,p,emit=()=>{},fixed=null,retainBelow=Infinity,withForces=false,projectionRadius=Infinity,onStates=null){
   if((!materials[p.material]&&!p.structure)||!['LDA','PBE'].includes(p.xc))throw Error('input')
   const {c,n,spin,ops,points,nb,pw,mb}=plan(p,withForces)
   // Keep individual complex site phases even at inversion-symmetric images.
@@ -284,6 +285,10 @@ export function calculate(wasm,p,emit=()=>{},fixed=null,retainBelow=Infinity,wit
   if(withForces){
     if(converged)electronicForces(forces,c,n,xyz,jobs,nb,spin,w,view,input,output,init)
     return {step,converged,forces:converged?forces:null}
+  }
+  if(onStates){
+    if(converged)onStates({c,n,nb,jobs,levels,states:b=>view(b.states,parts*b.size*nb)})
+    return {step,converged}
   }
   // Only coordinate-search trials that can replace the best structure need
   // density transfer, PDOS projections and transport matrix elements.

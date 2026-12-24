@@ -387,6 +387,7 @@ onBeforeUnmount(()=>{stop();screenQuery?.removeEventListener('change',updateLayo
     <ToolGuide @reset="reset"/>
     <div class="modes">
       <button v-for="(title,id) in tasks" :key="id" :aria-pressed="p.task===id" :disabled="running||reading" @click="taskChanged(id)">{{title}}</button>
+      <a class="action" href="/tools/mae">結晶磁気異方性の計算 →</a>
     </div>
     <Hall v-if="p.task==='hall'"/>
     <Phonons v-else-if="p.task==='phonon'" ref="phonon" :en="en" :initial="p.material" :relaxed="relaxed?.params"/>
