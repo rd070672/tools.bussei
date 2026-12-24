@@ -1,5 +1,5 @@
 <script setup>
-import {ref,computed,shallowRef,watch,watchPostEffect,onMounted,onBeforeUnmount} from 'vue'
+import {ref,computed,shallowRef,watch,watchPostEffect,onMounted,onBeforeUnmount,nextTick} from 'vue'
 import {useData} from 'vitepress'
 import ToolGuide from '../ToolGuide.vue'
 import ToolFooter from '../ToolFooter.vue'
@@ -9,6 +9,7 @@ import {loadGST,inspect} from './analysis.mjs'
 import {render,colors,groups} from './render.mjs'
 import Reference from './Reference.vue'
 import Temperature from './Temperature.vue'
+import LocalCluster from '../LocalCluster.vue'
 
 const {frontmatter}=useData()
 const frames=shallowRef([]),scan=shallowRef(null),progress=ref(0),failed=ref(false)
@@ -31,7 +32,11 @@ const cols=computed(()=>mode.value<2?[6,7,5,8]:[2,3,4])
 const legends=['','','4員環','6員環','直角に近い4員環','Te FCC','Ge @ Te₆','Sb @ Te₆','空孔候補']
 const series=computed(()=>cols.value.map((k,i)=>({color:['#138fa0','#dc702a','#9b65d6','#b59a18'][i],data:scan.value?.data.map(r=>[r.t,r.table[k]])})))
 const focus=computed(()=>mode.value<2?q.value:v.value[0])
-const neb=computed(()=>'/tools/neb?from=gst225&frame='+pivot.value+'&ids='+v.value.map(i=>i+1).join(','))
+const cluster=ref(),pair=ref(false)
+function showLocal(i,center){
+ mode.value=0;event.value=null;q.value=center;jump(i)
+ scene.value.scrollIntoView({block:'center'})
+}
 let worker,timer,drag,disposed=false
 function run(){
  worker?.terminate()
@@ -52,6 +57,7 @@ onMounted(async()=>{
   frames.value=await loadGST()
   if(disposed)return
   const query=new URLSearchParams(location.search)
+  pair.value=query.get('pair')==='1'
   const id=Number(query.get('atom'))-1,k=Number(query.get('frame'))
   if(Number.isInteger(id)&&Number.isInteger(k)&&frames.value[k]?.atoms[id]){q.value=id;t.value=k}
   run()
@@ -73,7 +79,10 @@ function select(m,e=null){
  if(m===0)q.value=58
  jump(pivot.value)
 }
-function reset(){cut.value=3.5;tol.value=.5;teCut.value=5.2;keep.value=3;select(0)}
+function reset(){
+ cut.value=3.5;tol.value=.5;teCut.value=5.2;keep.value=3;select(0);pair.value=false
+ nextTick(()=>cluster.value?.reset())
+}
 function play(){
  if(playing.value)return stop()
  const a=mode.value<2?0:Math.max(0,pivot.value-7),b=mode.value<2?240:Math.min(240,pivot.value+7)
@@ -103,6 +112,7 @@ function save(kind){
    <ToolGuide @reset="reset"/>
    <div class="row links">
     <a href="#local">原子の近傍と環</a>
+    <a href="#extract" @click="stop">局所構造の切り出し · DFT / NEB</a>
     <a href="#temperature">600 K・610 K の結晶化</a>
     <a href="#reference">ガラスと液体の比較</a>
    </div>
@@ -137,7 +147,7 @@ function save(kind){
       <p v-else-if="mode===3">F126、127、132 を順に見てください。初期条件では二つの4員環が一度開き、同じ6原子で再び閉じます。</p>
       <p v-else>F179 と F180 の Ge の緑の縁を比較します。新しい4員環の形成と Te の FCC 判定は同時でしょうか。</p>
       <div class="row"><button class="action" v-for="k in [pivot-6,pivot-5,pivot-1,pivot,pivot+1,pivot+6].filter(x=>x>=0&&x<=240)" :key="k" @click="jump(k)">F{{k}}</button></div>
-      <p><a :href="neb">F{{pivot-1}} → F{{pivot}} · 障壁計算の端点を点検 ↗</a></p>
+      <button class="action" @click="stop();cluster.showPair(pivot-1,focus)">F{{pivot-1}} → F{{pivot}} · NEB 用に切り出す</button>
      </template>
      <h2>判定条件と環の検索</h2>
      <div class="controls">
@@ -174,6 +184,7 @@ function save(kind){
     </section>
    </div>
    <p v-else-if="!failed">軌跡を読み込み中</p>
+   <LocalCluster v-if="row" ref="cluster" :frames="frames" :frame="t" :atom="focus" :pair="pair" @show="showLocal"/>
    <div class="row links">
     <a :href="'/tools/trajectory?gstFrame='+t+'&atom='+(focus+1)">軌跡解析で開く · F{{t}} #{{focus+1}}</a>
     <a href="/tools/dft?mode=gst">結晶のフォノン（MACE）</a>

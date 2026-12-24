@@ -1,5 +1,5 @@
 <script setup>
-import {ref,computed,shallowRef,watch,onMounted,onBeforeUnmount,nextTick,watchPostEffect} from 'vue'
+import {ref,computed,shallowRef,watch,onMounted,onBeforeUnmount,nextTick,watchPostEffect,defineAsyncComponent} from 'vue'
 import ToolGuide from './ToolGuide.vue'
 import ToolFooter from './ToolFooter.vue'
 import Plot from './md/Plot.vue'
@@ -17,6 +17,18 @@ import {norm,rotate,sub} from './polytope.mjs'
 import {growth,structures,teColors,teCut} from './trajectory-gst.mjs'
 import teCache from './gst225-ptm.json'
 import {runs as gapRuns,reference as loadGap} from './gst/reference.mjs'
+const LocalCluster=defineAsyncComponent(()=>import('./LocalCluster.vue'))
+const extracting=ref(false)
+function showLocal(i,center){
+ jump(i);f.value.index=center;f.value.avg=0;f.value.near=true
+ canvas.value.scrollIntoView({block:'center'})
+}
+async function openLocal(){
+ stop()
+ extracting.value=true
+ await nextTick()
+ document.getElementById('extract')?.scrollIntoView({block:'start'})
+}
 
 const teMode='結晶化（Te）'
 const hasTe=ref(false)
@@ -92,6 +104,7 @@ function use(data){
  if(data.demo==='au147')Object.assign(f.value,{panel:'CNA',color:'CNA',adaptive:true})
  if(data.demo==='fa-rotation')Object.assign(f.value,{bonds:true,radius:.65})
  frames.value=rows;source.value=data.source;issue.value=data.warning||'';pasted.value=''
+ extracting.value=d===3&&(!!data.extract||location.hash==='#extract')
 }
 async function load(task){
  if(recording.value)return
@@ -492,6 +505,7 @@ async function record(){
     <button class="primary-btn" :disabled="recording" @click="input.click()">ファイルを開く</button>
     <span>XYZ・Extended XYZ・LAMMPS dump をドロップ</span>
     <button class="link" :disabled="recording" @click="reset">GST225 · 結晶化</button>
+    <button class="link" v-if="dim===3" :disabled="recording" @click="openLocal">局所構造の切り出し · DFT / NEB</button>
     <a class="link" v-if="hasTe&&!f.avg" :href="'/tools/gst225?frame='+f.t+'&atom='+atom.key">近傍原子と空孔候補を詳しく見る</a>
     <a class="link" href="/tools/gst225#reference">ガラスと液体の比較</a>
     <button v-for="d in examples" :key="d.id" class="link" :disabled="recording" @click="example(d)">{{d.name}}</button>
@@ -506,6 +520,11 @@ async function record(){
     <div class="bar data"><h2>{{source}}</h2><span>{{frame.atoms.length}} 原子 · {{frames.length}} フレーム · {{dim}}D</span></div>
     <p class="info" v-if="sample">結晶化の記録から250フレームごとに抽出。セル長と時間間隔が不確かなため非周期で表示し、変位・ひずみ・拡散の評価を除外しています。<a :href="sampleURL" download>XYZ を保存</a> · <a href="#gst225">出典と条件</a></p>
     <p class="info" v-else-if="variable">可変セルです。MSDにはセルの伸縮も含まれるため、拡散係数の回帰を行いません。</p>
+    <template v-if="extracting">
+     <button class="link" @click="extracting=false">切り出し画面を閉じる</button>
+     <p v-if="f.avg" class="info">切り出しには時間平均前の各時刻の座標を使います。</p>
+     <LocalCluster :frames="frames" :frame="f.t" :atom="f.index" :box="frame.L?null:box" :spacing="f.dt" @show="showLocal"/>
+    </template>
     <p v-if="demo" class="info">{{demo.info}} <a :href="'/tools/'+demo.id+'.xyz'" download>XYZ を保存</a> · <a href="#examples">出典と条件</a></p>
     <div v-if="demo" class="checks compare" :inert="recording"><button v-for="j in (f.demo==='au147'?[140,220]:[0,96])" :key="j" class="action" @click="jump(j)">フレーム {{j}}</button></div>
     <div class="workbench">

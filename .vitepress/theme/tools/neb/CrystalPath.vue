@@ -1,5 +1,5 @@
 <script setup>
-import {computed,ref,reactive,shallowRef,watch,onBeforeUnmount} from 'vue'
+import {computed,ref,reactive,shallowRef,watch,onMounted,onBeforeUnmount} from 'vue'
 import SimulationFiles from '../SimulationFiles.vue'
 import {file,jsonFile,plotFile,canvasPng} from '../simulation-files.mjs'
 import {examples} from './examples.mjs'
@@ -126,6 +126,19 @@ function choose(i){
   texts.value=i<0?['','']:[...examples[i].texts]
   mode.value=i===0&&moving.value?'initial':'linear'
 }
+onMounted(()=>{
+  if(new URLSearchParams(location.search).get('from')!=='local-md')return
+  window.history.replaceState(window.history.state,'',location.pathname)
+  choose(-1)
+  selectMethod('neb')
+  try{
+    const pair=JSON.parse(sessionStorage.getItem('bussei:neb:input'))
+    sessionStorage.removeItem('bussei:neb:input')
+    if(!Array.isArray(pair)||pair.length!==2||pair.some(t=>typeof t!=='string'||t.length>1_000_000))throw Error()
+    texts.value=pair
+    sources.value=pair.map(t=>t.split('\n',1)[0])
+  }catch{error.value='局所構造を取得できません。軌跡から2点をもう一度送ってください。'}
+})
 function light(){
   choose(3)
   Object.assign(options,{...defaults,method:options.method,steps:60})
@@ -236,6 +249,7 @@ const files=computed(()=>{
    <section class="editor">
     <fieldset :disabled="running">
      <h2>1　共通の結晶構造</h2>
+     <p><a href="/tools/gst225?frame=179&atom=167&pair=1#extract">GST225 から2点を切り出す</a> · <a href="/tools/trajectory#extract">MD 軌跡から選ぶ</a></p>
      <label>例題・手入力
       <select :value="sample" @change="choose(Number($event.target.value))">
        <option v-for="(ex,i) in examples" :key="i" :value="i">{{ex.name}}</option>

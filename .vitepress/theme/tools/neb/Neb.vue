@@ -8,13 +8,12 @@ import ToolGuide from '../ToolGuide.vue'
 import ToolFooter from '../ToolFooter.vue'
 import PathPlot from '../PathPlot.vue'
 import Landscape from './Landscape.vue'
-import Endpoints from './Endpoints.vue'
 import CrystalPath from './CrystalPath.vue'
 
-const tabs=['二重井戸 · NEB / CI-NEB / String','一次元鎖 · オンザフライ KMC','四つの谷 · Off-lattice KMC','GST225 と ASE · 外部計算','結晶構造と DFT']
+const tabs=['二重井戸 · NEB / CI-NEB / String','一次元鎖 · オンザフライ KMC','四つの谷 · Off-lattice KMC','結晶構造と DFT']
 const generation=ref(0),busy=ref(false)
 const methods=['NEB','CI-NEB','String']
-const tab=ref(4),which=ref(1),index=ref(0),error=ref('')
+const tab=ref(3),which=ref(1),index=ref(0),error=ref('')
 const p=reactive({...defaults}),applied=shallowRef({...defaults})
 const km=reactive({temperature:600,steps:60,seed:225,trials:80})
 const results=shallowRef([]),events=shallowRef([])
@@ -52,7 +51,7 @@ function run(){
 }
 function reset(){
  Object.assign(p,defaults);Object.assign(km,{temperature:600,steps:60,seed:225,trials:80})
- generation.value++;busy.value=false;tab.value=4;which.value=1;run()
+ generation.value++;busy.value=false;tab.value=3;which.value=1;run()
 }
 const answers=ref(null)
 const files=computed(()=>{
@@ -78,7 +77,7 @@ const files=computed(()=>{
  return items
 })
 watch([p,km],()=>{results.value=[];events.value=[];error.value=''})
-onMounted(()=>{if(new URLSearchParams(location.search).get('from')==='gst225')tab.value=3;run()})
+onMounted(run)
 </script>
 <template>
  <div class="physics-tool lab">
@@ -90,17 +89,15 @@ onMounted(()=>{if(new URLSearchParams(location.search).get('from')==='gst225')ta
    <ToolGuide @reset="reset"/>
    <label class="target">計算対象
     <select v-model.number="tab" :disabled="busy" @change="run">
-     <option :value="4">{{tabs[4]}}</option>
+     <option :value="3">{{tabs[3]}}</option>
      <optgroup label="解析ポテンシャルによる演習">
       <option v-for="i in [0,1,2]" :key="i" :value="i">{{tabs[i]}}</option>
      </optgroup>
-     <option :value="3">{{tabs[3]}}</option>
     </select>
    </label>
-   <CrystalPath v-show="tab===4" :key="generation" @busy="busy=$event"/>
-   <div v-if="tab!==4" class="workbench">
+   <CrystalPath v-show="tab===3" :key="generation" @busy="busy=$event"/>
+   <div v-if="tab!==3" class="workbench">
     <section class="editor">
-     <template v-if="tab!==3">
       <h2>{{tab===0?'連続座標の二重井戸':tab===1?'左右の障壁を逐次計算':'格子を仮定せず鞍点を探索'}}</h2>
       <p v-if="tab===0">直線から出発し、両端を固定して経路を緩和します。H は山の高さの係数、Δ は終点の相対エネルギー、b は谷の曲がりです。</p>
       <p v-if="tab===1">左右への移動を許した一次元鎖で、初めて訪ねた区間の障壁を CI-NEB で求め、逆方向にも同じ鞍点を使います。</p>
@@ -124,10 +121,8 @@ onMounted(()=>{if(new URLSearchParams(location.search).get('from')==='gst225')ta
        </button>
        <p>解析解　{{saddle(applied).toFixed(6)}} eV</p>
       </template>
-     </template>
-     <p v-else>選んだ原子の動きを確認してから、外部計算の準備に進みます。</p>
     </section>
-    <section ref="answers" v-if="tab!==3" class="answers">
+    <section ref="answers" class="answers">
      <template v-if="snap">
       <div class="bar"><h2>{{methods[which]}} · {{snap.climb?'CI':'U(x,y)'}}</h2></div>
       <Landscape :p="applied" :snap="snap"/>
@@ -150,9 +145,7 @@ onMounted(()=>{if(new URLSearchParams(location.search).get('from')==='gst225')ta
      <p v-else>条件を指定し、計算を実行してください。</p>
      <SimulationFiles v-if="snap||event" :name="['neb','kmc','off-lattice'][tab]" :items="files"/>
     </section>
-    <section v-else class="answers"><h2>GST225 → ASE → profile.csv</h2><p>計算は手元の環境で実行します。下の欄でエネルギーの推移を確認できます。</p></section>
    </div>
-   <div v-if="tab===3" class="workbench extra"><Endpoints/></div>
    <div class="row links"><a href="/tools/gst225">結晶化過程の局所構造解析</a><a href="/tools/dft">DFT</a><a href="/tools/md">MD</a><a href="/tools/monte-carlo">Monte Carlo</a></div>
    <div class="vp-doc notes"><slot/></div>
    <ToolFooter/>
@@ -163,7 +156,6 @@ onMounted(()=>{if(new URLSearchParams(location.search).get('from')==='gst225')ta
 <style scoped src="../path-lab.css"></style>
 <style scoped>
 .method{display:flex;justify-content:space-between;width:100%;padding:9px 12px;gap:6px;border-radius:8px;font-variant-numeric:tabular-nums}
-.extra{margin-top:16px}
 .target{display:flex;align-items:center;gap:14px;font-weight:650;margin:4px 0 14px}
 .target select{max-width:min(365px,calc(100% - 82px));font-weight:500}
 </style>

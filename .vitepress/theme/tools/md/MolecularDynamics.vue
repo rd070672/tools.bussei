@@ -161,8 +161,9 @@ function retain(){
  reference.value={dim:p.value.dim,label:p.value.material+' / '+p.value.potential+' / '+p.value.ensemble+' / '+(p.value.ensemble==='NVE'?p.value.initial:p.value.target)+' K',
   rows:frames.value.map(({time,stats})=>({time,stats}))}
 }
-async function inspect(){
+async function inspect(extract=false){
  const content=inspection(p.value,meta.value,frames.value,pos.value)
+ content.extract=extract
  try{await openTrajectory(content)}catch{error.value='軌跡を渡せませんでした。XYZを保存し、原子構造・軌跡データ解析で開いてください。'}
 }
 const timePlot=ref(null),pairPlot=ref(null),speedPlot=ref(null),potentialPlot=ref(null),relaxation=ref(null)
@@ -213,7 +214,7 @@ const files=computed(()=>{
   <main class="tool-wrap tool-body">
    <ToolGuide @reset="reset" hide-sources/>
    <p class="transfer">記録済みの XYZ・LAMMPS dump は <a href="/tools/trajectory">原子構造・軌跡データ解析 →</a> で開けます。</p>
-   <p v-if="incoming==='error'" role="alert">構造を読み込めませんでした。結晶構造ビューアからもう一度送ってください。</p>
+   <p v-if="incoming==='error'" role="alert">構造を読み込めませんでした。結晶構造Viewerからもう一度送ってください。</p>
    <div data-conditions data-settings-version="2">
     <select class="hidden" tabindex="-1" aria-hidden="true" aria-label="現象" :value="active" @change="change($event.target.value)">
      <option v-for="(item,k) in modes" :value="k" :key="k">{{item[0]}}</option>
@@ -329,7 +330,8 @@ const files=computed(()=>{
      <p>PNG は表示中の配置、CSV は熱力学量と変位、XYZ は全保存時刻の連続座標、JSON は入力条件です。</p>
      <SimulationFiles :name="'md-'+p.mode+'-'+frame.step" :items="files"/>
      <p v-if="canExportInput(p,meta)" class="hint">LAMMPS では入力と初期構造の両方を保存し、EXTRA-PAIR を有効にしてください。熱浴の実装や乱数列は異なります。</p>
-     <button class="inspect" :disabled="busy" @click="inspect">計算結果を軌跡解析へ →</button>
+     <button class="inspect" :disabled="busy" @click="inspect()">計算結果を軌跡解析へ →</button>
+     <button v-if="p.dim===3" class="inspect" :disabled="busy" @click="inspect(true)">局所構造を切り出す · DFT / NEB →</button>
     </section>
    </template>
    <div class="notes vp-doc"><slot :mode="active" :p="p"/></div>

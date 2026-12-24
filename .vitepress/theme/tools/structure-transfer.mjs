@@ -1,11 +1,19 @@
 // Keep each cell in the destination tab only. No coordinates in the URL.
 export const destinations = {
-  crystal:'結晶構造ビューア', xrd:'粉末XRD', dft:'第一原理計算（DFT）',
+  crystal:'結晶構造Viewer', xrd:'粉末XRD', dft:'第一原理計算（DFT）',
   rietveld:'相同定・リートベルト解析', md:'分子動力学（MD）', tem:'TEM・電子回折'
 }
 export function openStructure(target,structure,source,settings) {
   if(!Object.hasOwn(destinations,target) || typeof structure!=='string' || !structure || structure.length>1_000_000)
     throw Error('invalid structure')
+  openInput(target,structure,source,settings)
+}
+export function openEndpoints(texts){
+  if(!Array.isArray(texts)||texts.length!==2||texts.some(t=>typeof t!=='string'||!t.trim()||t.length>1_000_000))
+    throw Error('invalid endpoints')
+  openInput('neb',JSON.stringify(texts),'local-md')
+}
+function openInput(target,structure,source,settings){
   const next=window.open('about:blank','_blank')
   if(!next)throw Error('popup blocked')
   try {

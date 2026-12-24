@@ -23,7 +23,7 @@ export const groups = [
   {
     text: '結晶構造・回折',
     items: [
-      { text: '結晶構造ビューア', link: '/tools/crystal/', summary: 'CIF や POSCAR を読み込み、結晶構造を立体表示します。原子空孔を含む構造も作成できます。' },
+      { text: '結晶構造Viewer', link: '/tools/crystal/', keywords: '結晶構造ビューア 結晶構造ビュアー 結晶構造ビューワー Crystal Structure Viewer', summary: 'CIF や POSCAR を読み込み、結晶構造を立体表示します。原子空孔を含む構造も作成できます。' },
       { text: '逆格子とブリルアンゾーン', link: '/tools/brillouin', keywords: 'バンド構造 kパス 第一BZ 高対称点', summary: '逆格子点と第一ブリルアンゾーンを立体表示し、バンド計算に使う高対称点を結ぶ経路をたどります。' },
       { text: '結晶方位と極点図', link: '/tools/pole-figure', keywords: '結晶方位・極点図計算', summary: '結晶面や結晶方位を極点図に示し、面間隔、面同士の角度、方位間の角度を求めます。' },
       { text: '粉末X線回折シミュレーション', link: '/tools/xrd', keywords: '粉末XRDシミュレーション 粉末回折 X線回折 シミュレーション', summary: '結晶構造とX線の波長から粉末回折パターンを計算し、各ピークの面指数と面間隔を調べます。' },
@@ -60,7 +60,7 @@ export const groups = [
   {
     text: '材料シミュレーション',
     items: [
-      { text: '反応経路とエネルギー障壁', link: '/tools/neb', keywords: 'NEB CI-NEB String off-lattice オンザフライ KMC 鞍点 拡散 活性化エネルギー DFT ASE CIF POSCAR PZT HfO2 分極反転', summary: '共通の結晶構造と DFT で経路走査、NEB、CI-NEB、オンザフライ KMC、Off-lattice KMC を計算します。' },
+      { text: '反応経路とエネルギー障壁', link: '/tools/neb', keywords: 'NEB CI-NEB String off-lattice オンザフライ KMC 鞍点 拡散 活性化エネルギー DFT GST225 MD 局所構造 CIF POSCAR PZT HfO2 分極反転', summary: '共通の結晶構造と DFT で経路走査、NEB、CI-NEB、オンザフライ KMC、Off-lattice KMC を計算します。' },
       { text: '生成AIによる結晶構造予測・探索', link: '/tools/crystal-ai', keywords: 'Chemeleon2 カメレオン 拡散モデル 結晶構造予測 CSP 生成AI VAE LDM Chemeleon-DNG 逆設計 物性 バンドギャップ 化学式 空間群 お気に入り', summary: '空間群、化学式、目標物性から結晶構造を生成し、候補を保存して比較できます。' },
       { text: '第一原理計算（DFT）', link: '/tools/dft', keywords: 'DFT 密度汎関数理論 平面波 バンド構造 状態密度 電子密度 スピン 磁性 擬ポテンシャル GTH PBE LDA DOS SCF', summary: '結晶の電子状態を計算し、バンド構造、状態密度、磁気モーメントや格子定数を調べます。' },
       { text: '分子動力学（MD）シミュレーション', link: '/tools/md', keywords: 'MD 分子動力学 LAMMPS XYZ ポテンシャル 融解 凝固 拡散 アモルファス き裂進展 引張 圧縮 粒界 ナノ粒子 薄膜形成 摩擦 摩耗 NVE NVT NPT', summary: '原子間力から原子の運動を計算し、温度や圧力、構造の変化を調べます。' },

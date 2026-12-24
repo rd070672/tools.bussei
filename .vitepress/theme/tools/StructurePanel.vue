@@ -59,7 +59,7 @@ function startFrame(){
   if(generation.value||!hasLibrary())return
   const params=new URLSearchParams(location.search)
   const target=frontmatter.value.toolPath.split('/')[2]
-  if((params.get('from')==='rietveld'&&target==='crystal')||
+  if((['rietveld','local-md'].includes(params.get('from'))&&target==='crystal')||
      (params.get('from')==='crystal'&&['tem','xrd'].includes(target))||
      (params.get('from')==='crystal-ai'&&['crystal','tem','xrd'].includes(target))){
     const key='bussei:'+target+':input'

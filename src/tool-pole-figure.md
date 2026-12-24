@@ -39,6 +39,6 @@ $$
 
 三方晶・六方晶では六方軸を用いる。4 指数の面 $(h\,k\,i\,l)$ では $i=-h-k$ を省き、方向 $[u\,v\,t\,w]$ では $t=-u-v$ として $[u-t,\ v-t,\ w]$ に換算する。図と CSV は 3 指数で示す。CSV の antipode が 1 の点は反転表示である。格子定数の例は概算値であり、精密な比較には試料の測定値を入力する。
 
-[ステレオ投影とウルフネット（東北大学）](https://ceram.material.tohoku.ac.jp/~takamura/class/crystal/node14.html) ・ [ステレオ投影（IUCr）](https://www.iucr.org/what-we-do/education/pamphlets/stereographic-projection) ・ [六方晶の指数変換（ストラスクライド大学）](https://semphys.phys.strath.ac.uk/resources/crystallography/crystallographic-direction-calculator/) ・ [電子後方散乱回折法](https://notes.bussei.jp/exp/ebsd) ・ [結晶構造ビューア](/tools/crystal/)
+[ステレオ投影とウルフネット（東北大学）](https://ceram.material.tohoku.ac.jp/~takamura/class/crystal/node14.html) ・ [ステレオ投影（IUCr）](https://www.iucr.org/what-we-do/education/pamphlets/stereographic-projection) ・ [六方晶の指数変換（ストラスクライド大学）](https://semphys.phys.strath.ac.uk/resources/crystallography/crystallographic-direction-calculator/) ・ [電子後方散乱回折法](https://notes.bussei.jp/exp/ebsd) ・ [結晶構造Viewer](/tools/crystal/)
 
 </PoleFigure>

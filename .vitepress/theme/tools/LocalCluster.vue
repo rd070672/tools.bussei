@@ -1,0 +1,170 @@
+<script setup>
+import {computed,onMounted,ref,watch} from 'vue'
+import {recordedTimes,selectFrames,extractCluster} from './local-cluster.mjs'
+import {openStructure,openEndpoints} from './structure-transfer.mjs'
+import {download} from './path-export.mjs'
+import {interpolate,endpoint,parameters} from './neb/images.mjs'
+import {sourceCell} from './dft/import.mjs'
+import {plan,cutoffRy} from './dft/scf.mjs'
+import Structure from './dft/Structure.vue'
+
+const props=defineProps({frames:Array,frame:Number,atom:Number,box:Array,spacing:[Number,String],pair:Boolean})
+const emit=defineEmits(['show'])
+const panel=ref(),center=ref(0),pair=ref(false),radius=ref(4),gap=ref(5),limit=ref('')
+const unit=ref('frame'),spacing=ref(''),start=ref(0),interval=ref(1),view=ref(0),issue=ref('')
+const atoms=computed(()=>props.frames[0].atoms)
+const elements=computed(()=>[...new Set(atoms.value.map(a=>a.el))])
+const symbol=computed(()=>atoms.value[center.value]?.el)
+const candidates=computed(()=>atoms.value.flatMap((a,i)=>a.el===symbol.value?[{i,id:a.key}]:[]))
+const last=computed(()=>props.frames.length-1)
+const times=computed(()=>recordedTimes(props.frames))
+const fs=computed(()=>unit.value==='fs')
+const stamp=i=>times.value?.[i]??(spacing.value>0?Number((spacing.value*i).toFixed(8)):null)
+const fmt=x=>Number(x.toFixed(8))
+function useFrame(i){
+  start.value=fs.value?stamp(i)??0:i
+  if(fs.value&&i<last.value&&stamp(i)!=null){
+    const next=fmt(stamp(i+1)-stamp(i))
+    interval.value=times.value?.includes(fmt(start.value+100))?100:next
+  }else interval.value=fs.value?100:1
+}
+function useCurrent(){
+  center.value=props.atom
+  useFrame(pair.value&&props.frame===last.value?last.value-1:props.frame)
+}
+function reset(){
+  unit.value=times.value?'fs':'frame';spacing.value=props.spacing||''
+  pair.value=!!props.pair&&last.value>0
+  radius.value=4;gap.value=5;limit.value='';view.value=0
+  useCurrent()
+}
+function changeUnit(next){
+  const a=selection.value.rows
+  unit.value=next
+  useFrame(a?.[0].i??props.frame)
+  if(a?.length===2&&(!fs.value||a[0].time!=null))
+    interval.value=fs.value?fmt(a[1].time-a[0].time):a[1].i-a[0].i
+}
+function changePair(on){
+  if(on&&selection.value.rows?.[0].i===last.value)useFrame(last.value-1)
+  pair.value=on
+}
+function showPair(i,atom){
+  pair.value=true;unit.value='frame';center.value=atom;useFrame(i)
+  panel.value.scrollIntoView({block:'start'})
+}
+defineExpose({showPair,reset})
+const selection=computed(()=>{
+  try{return {rows:selectFrames(props.frames,{start:start.value,interval:interval.value,pair:pair.value,
+    unit:unit.value,spacing:spacing.value},times.value)}}
+  catch(e){return {error:e.message}}
+})
+const result=computed(()=>{
+  if(selection.value.error)return selection.value
+  try{
+    return extractCluster(props.frames,selection.value.rows,{center:center.value,radius:radius.value,gap:gap.value,
+      limit:limit.value===''?null:limit.value,manual:props.box})
+  }catch(e){return {error:e.message}}
+})
+const preview=computed(()=>result.value.images&&sourceCell(result.value.images[view.value]||result.value.images[0]))
+const check=computed(()=>{
+  const {members,texts}=result.value
+  if(!members)return {}
+  if(members.length>24)return {error:'内蔵 DFT は24原子までです。半径を小さくするか、近い順に原子数を絞ってください。'}
+  if(pair.value&&members.length===1)return {error:'中心原子のみです。半径を広げて周囲の原子を含めてください。'}
+  try{
+    const image=pair.value?interpolate(texts).images[0]:endpoint(texts[0])
+    const {mb}=plan(parameters(image,{xc:'PBE',cut:cutoffRy(200),mesh:1,spin:false,bands:pair.value?6:Math.max(4,Math.min(12,members.length))}),pair.value)
+    return {large:mb>300}
+  }catch(e){
+    if(e.message==='identical')return {error:'中心を重ねると両端が一致します。時刻または半径を変更してください。'}
+    if(e.message.startsWith('element:'))return {error:'擬ポテンシャルがない元素　'+e.message.slice(8)}
+    return {error:'切り出したセルまたは補間経路を確認してください。セル辺は36 Å 以下、原子間距離は0.65 Å 以上が必要です。'}
+  }
+})
+function send(target){
+  issue.value=''
+  try{
+    if(target==='neb')openEndpoints(result.value.texts)
+    else openStructure(target,result.value.texts[view.value],'local-md')
+  }catch{issue.value='新しいタブを開けません。ポップアップを許可するか POSCAR を保存してください。'}
+}
+watch(result,()=>{view.value=0;issue.value=''})
+watch(()=>props.frames,reset,{immediate:true})
+watch(()=>props.atom,i=>{center.value=i})
+onMounted(()=>{
+  if(location.hash==='#extract')panel.value.scrollIntoView({block:'start'})
+})
+</script>
+<template>
+ <div class="lab cluster" ref="panel" id="extract">
+  <div class="workbench">
+   <section class="editor">
+    <h2>局所構造の切り出し</h2>
+    <div class="choices">
+     <button :aria-pressed="!pair" @click="changePair(false)">1点 · DFT</button>
+     <button :aria-pressed="pair" :disabled="!last" @click="changePair(true)">2点 · NEB</button>
+    </div>
+    <div class="controls">
+     <label>中心元素<select :value="symbol" @change="center=atoms.findIndex(a=>a.el===$event.target.value)"><option v-for="s in elements" :key="s">{{s}}</option></select></label>
+     <label>中心原子 ID<select v-model="center"><option v-for="a in candidates" :key="a.id" :value="a.i">{{symbol}} #{{a.id}}</option></select></label>
+    </div>
+    <button class="action" @click="useCurrent">表示中の原子 #{{atoms[atom].key}} と {{pair&&frame===last?'F'+(last-1)+' → ':''}}F{{frame}} を使う</button>
+    <h3>切り出す時刻</h3>
+    <div class="controls">
+     <label>指定方法<select :value="unit" @change="changeUnit($event.target.value)"><option value="frame">フレーム番号</option><option value="fs">時刻 (fs)</option></select></label>
+     <label v-if="fs&&!times">保存間隔 (fs)<input type="number" min="0" step="any" placeholder="等間隔の場合" v-model.number="spacing"></label>
+    </div>
+    <p v-if="!times&&last" class="minor">保存時刻の記録がありません。fs 指定では F0 を 0 fs とし、入力した保存間隔を使います。</p>
+    <p v-else-if="times" class="minor">保存時刻 {{times[0]}} ～ {{times.at(-1)}} fs</p>
+    <div class="controls">
+     <label>{{fs?'開始時刻 (fs)':'開始フレーム'}}<input type="number" v-model.number="start" :step="fs?'any':1" :min="fs?stamp(0):0" :max="fs?stamp(last):last"></label>
+     <label v-if="pair">{{fs?'時間差 Δt (fs)':'フレーム差'}}<input type="number" v-model.number="interval" :step="fs?'any':1" min="0"></label>
+    </div>
+    <div class="row" v-if="selection.rows">
+     <button v-for="({i,time},j) in selection.rows" :key="i" class="action" @click="emit('show',i,center)">{{j?'終点':'始点'}} F{{i}} {{time!=null?'· '+time+' fs':''}} を表示</button>
+    </div>
+    <h3>初状態で選ぶ範囲</h3>
+    <div class="row"><button class="action" v-for="r in [2,4,6,8]" :key="r" :aria-pressed="radius===r" @click="radius=r">{{r}} Å</button></div>
+    <div class="controls">
+     <label>半径 (Å)<input type="number" min="0" max="20" step=".1" v-model.number="radius"></label>
+     <label>周期像の間隔 (Å)<input type="number" min="2" max="20" step=".5" v-model.number="gap"></label>
+    </div>
+    <label>近い順に絞る（中心を含む）<input type="number" min="1" max="24" v-model.number="limit" placeholder="空欄で半径内の全原子"></label>
+    <p class="minor">2点では始点で選んだ原子 ID を追跡し、中心原子の位置をそろえて同じ直方体セルに収めます。</p>
+   </section>
+   <section class="answers">
+    <p v-if="result.error" class="problem" role="alert">{{result.error}}</p>
+    <template v-else>
+     <h2>{{symbol}} #{{atoms[center].key}} · {{result.members.length}} / {{result.count}} 原子</h2>
+     <div class="row">
+      <button v-for="({i},j) in selection.rows" :key="i" class="action" :aria-pressed="view===j" @click="view=j">{{j?'終状態':'初状態'}} F{{i}}</button>
+      <button class="action" @click="download('local-F'+selection.rows[view].i+'.vasp',result.texts[view])">POSCAR ↓</button>
+     </div>
+     <p class="minor">セル {{result.lengths.map(x=>x.toFixed(2)).join(' × ')}} Å · {{frames[0].L||box?'周期境界を考慮':'非周期データ'}}</p>
+     <Structure v-if="result.members.length<=256" :p="preview" compact/>
+     <details><summary>原子 ID と初状態での中心からの距離</summary>
+      <div class="members"><div v-for="a in result.members" :key="a.key">{{a.el}} #{{a.key}}　{{a.distance.toFixed(3)}} Å</div></div>
+     </details>
+     <p v-if="check.error||issue" class="problem" role="alert">{{issue||check.error}}</p>
+     <p v-if="check.large" class="problem">200 eV では推定 300 MB を超えます。半径・原子数や計算条件を見直してください。</p>
+     <div class="row">
+      <button v-if="pair" class="action run" :disabled="!!check.error" @click="send('neb')">2点を反応経路へ · NEB</button>
+      <button v-else class="action run" :disabled="!!check.error" @click="send('dft')">電子状態を計算 · DFT</button>
+      <button class="action" @click="send('crystal')">結晶構造Viewer で開く</button>
+     </div>
+     <p class="minor">切断面を持つ局所モデルです。表面の未結合手や周期像の影響を受けます。MD の瞬間構造が安定な端点か確認してください。</p>
+    </template>
+   </section>
+  </div>
+ </div>
+</template>
+<style scoped src="./tools.css"></style>
+<style scoped src="./path-lab.css"></style>
+<style scoped>
+.cluster{margin:22px 0;scroll-margin-top:125px}
+.cluster .controls,.cluster .row{margin:10px 0}
+.cluster label{min-width:0}
+.cluster h3{font-size:15px;font-weight:650;margin-top:18px}
+.members{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));font-size:13px;max-height:180px;overflow:auto}
+</style>

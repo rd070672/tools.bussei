@@ -346,15 +346,22 @@ onMounted(async()=>{
     id:h.id,label:(h.tagName==='H3'?'　':'')+h.textContent.replace(/\u200b/g,'').trim()
   }))
   window.addEventListener('pagehide',stop)
+  const from=new URLSearchParams(location.search).get('from')
   if(new URLSearchParams(location.search).get('mode')==='hall')taskChanged('hall')
   else if(new URLSearchParams(location.search).get('mode')==='gst')taskChanged('phonon')
-  else if(['crystal','interface','crystal-ai'].includes(new URLSearchParams(location.search).get('from'))){
+  else if(['crystal','interface','crystal-ai','local-md'].includes(from)){
     try{
       const input=sessionStorage.getItem('bussei:dft:input')
       if(!input)throw Error()
       sessionStorage.removeItem('bussei:dft:input')
       reduce.value=false
-      await importStructure(new File([input],location.search.includes('from=interface')?'POSCAR · Interface':location.search.includes('from=crystal-ai')?'POSCAR · Chemeleon':'POSCAR · Viewer'))
+      const name=from==='local-md'?input.split('\n',1)[0]:from==='interface'?'POSCAR · Interface':from==='crystal-ai'?'POSCAR · Chemeleon':'POSCAR · Viewer'
+      if(from==='local-md')taskChanged('scf')
+      await importStructure(new File([input],name))
+      if(from==='local-md'&&!fileError.value){
+        p.value.mesh=1
+        p.value.cut=Math.min(p.value.cut,cutoffRy(200))
+      }
     }catch{fileError.value=importErrors.format}
   }
 })

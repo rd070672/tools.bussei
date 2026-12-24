@@ -7,6 +7,6 @@
   "入力例は動作確認用です。単位と近似の適用範囲を確認し、模式図や教材用のシミュレーション結果は実測値と区別してください。": "The examples illustrate how the tools work. Check units and the limits of each approximation. Distinguish schematics and teaching simulations from measurements.",
   "[Bussei.jp の運営者]": "[About the site owner]",
   "**XAFS の測定を準備する**　[X線吸収端と蛍光X線]で対象元素の吸収端を確認し、[試料厚さの計算]で試料と希釈材の秤量値を見積もります。": "**Plan an XAFS measurement.** Look up the absorption edge in [X-ray edges and emission lines], then use the [sample thickness calculator] to estimate the masses of sample and diluent.",
-  "**不規則合金の構造を調べる**　[原子配置とSQS探索]で組成と格子を決め、ペア分布を比較します。保存した POSCAR は[結晶構造ビューア]で開けます。": "**Explore a disordered alloy.** Choose the composition and lattice in the [SQS tool] and compare pair distributions. Open the saved POSCAR in the [crystal structure viewer].",
+  "**不規則合金の構造を調べる**　[原子配置とSQS探索]で組成と格子を決め、ペア分布を比較します。保存した POSCAR は[結晶構造Viewer]で開けます。": "**Explore a disordered alloy.** Choose the composition and lattice in the [SQS tool] and compare pair distributions. Open the saved POSCAR in the [crystal structure viewer].",
   "**組織が変わる過程を見る**　[デンドライト成長]で凝固に伴う偏析を、[マイクロ磁気シミュレーション]で初期磁化や外部磁場の影響を調べられます。": "**Watch a microstructure evolve.** Explore segregation during [dendritic growth] or vary the initial magnetization and applied field in a [micromagnetic simulation]."
 }

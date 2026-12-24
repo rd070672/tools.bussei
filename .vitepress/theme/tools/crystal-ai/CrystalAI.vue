@@ -428,13 +428,13 @@ const files=computed(()=>{
             <optgroup label="生成AIの構造例">
               <option v-for="f in materials" :key="f" :value="f">{{subscript(f)}}</option>
             </optgroup>
-            <optgroup label="結晶構造ビューアの構造例">
+            <optgroup label="結晶構造Viewerの構造例">
               <option v-for="(_,i) in catalog" :key="i" :value="i">{{sampleLabel(i)}}</option>
             </optgroup>
           </select></label>
           <p v-if="fromCatalog" class="hint">{{selected.model.note}}</p>
           <p v-else-if="!gallery" class="hint">組成を固定して事前に生成した候補です。収録済みの組成を選んで比較できます。</p>
-          <p class="hint">結晶構造ビューアと構造例・お気に入りを共有しています。お気に入りはこのブラウザに保存されます。サイトデータを消去すると削除されます。</p>
+          <p class="hint">結晶構造Viewerと構造例・お気に入りを共有しています。お気に入りはこのブラウザに保存されます。サイトデータを消去すると削除されます。</p>
           <p v-if="!saved.length" class="hint">生成後に「お気に入りに保存」を押すと、ここで再び開けます。</p>
         </template>
         <template v-if="rows.length">

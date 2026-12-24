@@ -27,6 +27,8 @@ H₂ は周期セルと低いカットオフを使う動作確認用です。分
 
 ## 結晶構造から経路を作る
 
+[GST225 の局所構造](/tools/gst225?frame=179&atom=167&pair=1#extract) または [MD 軌跡](/tools/trajectory#extract) で「2点」を選ぶと、開始時刻と指定した時間差に対応する2構造をそのまま NEB に渡せます。切り出した原子だけを含む周期セルで計算します。MD の時間差は端点の選択に使い、経路の各点には実時間を割り当てません。
+
 既定の8点は初状態・中間6点・終状態です。周期境界で最も近い終状態の像を選び、分率座標を7等分します。CIF の対称操作で展開した後、元素ごとの入力順に原子を対応付けます。構造を切り替え、意図した原子が動くか確認してください。POSCAR の Selective dynamics による拘束は適用しません。
 
 PZT は立方晶ペロブスカイトを母相とする規則配置モデルです。格子も変える場合は各点の全エネルギーを計算します。固定セルでの緩和を試すには格子を初状態か終状態にそろえてください。HfO₂ は [PhononDB の Pca2₁ 構造](https://mdr.nims.go.jp/datasets/2a7adb0e-fbb2-4c58-9a88-1a1208d84044?locale=en) と Hf 面に関する鏡映構造を結ぶ例です。分極値そのものは計算しません。
@@ -67,31 +69,6 @@ x と y は Å 単位の数値、U は eV です。端点は (−1, 0) と (1, 0
 
 Off-lattice KMC では U = 0.42(1 − x²)² + 0.32(1 − y²)² + 0.12xy を使います。乱数で初期位置を選び、ニュートン法で勾配ゼロ、ヘッセ行列の負固有値が一つの点を抽出します。初訪問時の探索結果を再利用するため、乱数シードと探索数を変えて見落としを調べてください。
 
-## 外部計算の手順（GST225 と ASE）
-
-ASE 3.29 と Quantum ESPRESSO を用意します。初期・最終の拡張 XYZ には、同じ周期セル、同じ元素順、整数の id 列を含めます。局所変化の前後を選び、周期像と ID の対応を目視で確認します。熱揺らぎを除くと両端が同じ構造に緩和する場合があります。
-
-```sh
-python neb-ase.py initial.extxyz final.extxyz --config qe.json --out run1
-```
-
-qe.json の例です。実行ファイルと擬ポテンシャルを指定し、交換相関汎関数、相対論効果、カットオフ、k 点、占有数と力の収束条件を対象系ごとに検証してください。下の数値は入力例です。
-
-```json
-{
-  "command": "pw.x",
-  "pseudo_dir": "/path/to/pseudo",
-  "pseudopotentials": {"Ge":"Ge.UPF","Sb":"Sb.UPF","Te":"Te.UPF"},
-  "kpts": [1, 1, 1],
-  "input_data": {
-    "system": {"ecutwfc": 60, "ecutrho": 480, "occupations": "smearing", "smearing": "mv", "degauss": 0.01},
-    "electrons": {"conv_thr": 1e-9}
-  }
-}
-```
-
-固定セルで端点緩和、IDPP 補間、NEB、CI-NEB の順で実行し、profile.csv を出力します。各像を確認し、鞍点の虚振動が一つで両方向が目的の極小につながるか検証します。核生成の自由エネルギーには温度、核サイズ、界面を含む別のサンプリングが必要です。
-
-[CI-NEB](https://doi.org/10.1063/1.1329672) · [Improved tangent](https://doi.org/10.1063/1.1323224) · [String method](https://doi.org/10.1063/1.2720838) · [Off-lattice KMC](https://doi.org/10.1063/1.1415500) · [ASE NEB](https://docs.ase-lib.org/ase/neb.html)
+[CI-NEB](https://doi.org/10.1063/1.1329672) · [Improved tangent](https://doi.org/10.1063/1.1323224) · [String method](https://doi.org/10.1063/1.2720838) · [Off-lattice KMC](https://doi.org/10.1063/1.1415500)
 
 </Neb>

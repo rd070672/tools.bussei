@@ -72,8 +72,8 @@ export function parse(text){
    sample=/\bsample=GST225_CAM26412\b/.test(meta)
    dim=/\bdim=2\b/.test(meta)?2:3
    step=Number(meta.match(/\bstep=(\d+)\b/i)?.[1]??step)
-   const ps=meta.match(/\btime_ps=([^\s]+)/i)
-   if(ps&&Number.isFinite(+ps[1]))time=+ps[1]
+   const stamp=meta.match(/\btime_(ps|fs)\s*=\s*([^\s]+)/i)
+   if(stamp&&Number.isFinite(+stamp[2]))time=+stamp[2]/(stamp[1].toLowerCase()==='fs'?1000:1)
    unwrapped=/\bunwrapped=1\b/.test(meta)
   }
   if(L)check(L.every(x=>x>0&&Number.isFinite(x)),'セルの長さを確認してください。')
