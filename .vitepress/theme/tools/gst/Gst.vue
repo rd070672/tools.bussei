@@ -147,7 +147,7 @@ function save(kind){
       <p v-else-if="mode===3">F126、127、132 を順に見てください。初期条件では二つの4員環が一度開き、同じ6原子で再び閉じます。</p>
       <p v-else>F179 と F180 の Ge の緑の縁を比較します。新しい4員環の形成と Te の FCC 判定は同時でしょうか。</p>
       <div class="row"><button class="action" v-for="k in [pivot-6,pivot-5,pivot-1,pivot,pivot+1,pivot+6].filter(x=>x>=0&&x<=240)" :key="k" @click="jump(k)">F{{k}}</button></div>
-      <button class="action" @click="stop();cluster.showPair(pivot-1,focus)">F{{pivot-1}} → F{{pivot}} · NEB 用に切り出す</button>
+      <button class="action" @click="stop();cluster.showPair(pivot-1,focus,v)">F{{pivot-1}} → F{{pivot}} · 環を含めて NEB 用に切り出す</button>
      </template>
      <h2>判定条件と環の検索</h2>
      <div class="controls">
@@ -184,7 +184,7 @@ function save(kind){
     </section>
    </div>
    <p v-else-if="!failed">軌跡を読み込み中</p>
-   <LocalCluster v-if="row" ref="cluster" :frames="frames" :frame="t" :atom="focus" :pair="pair" @show="showLocal"/>
+   <LocalCluster v-if="row" ref="cluster" :frames="frames" :frame="t" :atom="focus" :pair="pair" :ring="v" :rings="events" :order="scan?.data" @show="showLocal"/>
    <div class="row links">
     <a :href="'/tools/trajectory?gstFrame='+t+'&atom='+(focus+1)">軌跡解析で開く · F{{t}} #{{focus+1}}</a>
     <a href="/tools/dft?mode=gst">結晶のフォノン（MACE）</a>

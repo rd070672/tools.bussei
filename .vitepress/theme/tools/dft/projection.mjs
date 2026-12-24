@@ -85,8 +85,8 @@ function maps(c,ops){
     return {sites,indices:[0,...p.map(i=>i+1),...p.map(i=>i+4),pair,pair+1]}
   })
 }
-export function projector(c,cut,ops){
-  const radius=sphereRadius(c), grid=radialGrid(radius,cut), rotations=maps(c,ops)
+export function projector(c,cut,ops,maxRadius=Infinity){
+  const radius=Math.min(maxRadius,sphereRadius(c)), grid=radialGrid(radius,cut), rotations=maps(c,ops)
   const components=ops?13:9
   function project(k,indices,n,states,nb){
     const size=indices.length

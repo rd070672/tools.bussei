@@ -349,15 +349,23 @@ onMounted(async()=>{
   const from=new URLSearchParams(location.search).get('from')
   if(new URLSearchParams(location.search).get('mode')==='hall')taskChanged('hall')
   else if(new URLSearchParams(location.search).get('mode')==='gst')taskChanged('phonon')
-  else if(['crystal','interface','crystal-ai','local-md'].includes(from)){
+  else if(['crystal','interface','crystal-ai','local-md','neb'].includes(from)){
     try{
       const input=sessionStorage.getItem('bussei:dft:input')
       if(!input)throw Error()
       sessionStorage.removeItem('bussei:dft:input')
       reduce.value=false
-      const name=from==='local-md'?input.split('\n',1)[0]:from==='interface'?'POSCAR · Interface':from==='crystal-ai'?'POSCAR · Chemeleon':'POSCAR · Viewer'
-      if(from==='local-md')taskChanged('scf')
+      const local=from==='local-md'||from==='neb'
+      const name=local?input.split('\n',1)[0]:from==='interface'?'POSCAR · Interface':from==='crystal-ai'?'POSCAR · Chemeleon':'POSCAR · Viewer'
+      if(local)taskChanged('scf')
       await importStructure(new File([input],name))
+      if(from==='neb'&&!fileError.value){
+        const s=JSON.parse(sessionStorage.getItem('bussei:dft:settings'))
+        sessionStorage.removeItem('bussei:dft:settings')
+        for(const key of ['xc','cut','mesh','smear','bands','mix','tolerance','iterations','spin','moment'])
+          p.value[key]=s[key]
+        p.value.shift=false
+      }
       if(from==='local-md'&&!fileError.value){
         p.value.mesh=1
         p.value.cut=Math.min(p.value.cut,cutoffRy(200))

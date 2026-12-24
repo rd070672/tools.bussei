@@ -151,7 +151,7 @@ function seededOccupations(levels,ne,smear,moment){
   return {sum:up.sum+down.sum,entropy:up.entropy+down.entropy,mu:null,muUp:up.mu,muDown:down.mu,
     moment:up.moment+down.moment,err:Math.max(up.err,down.err),tail:Math.max(up.tail,down.tail)}
 }
-export function calculate(wasm,p,emit=()=>{},fixed=null,retainBelow=Infinity,withForces=false){
+export function calculate(wasm,p,emit=()=>{},fixed=null,retainBelow=Infinity,withForces=false,projectionRadius=Infinity){
   if((!materials[p.material]&&!p.structure)||!['LDA','PBE'].includes(p.xc))throw Error('input')
   const {c,n,spin,ops,points,nb,pw,mb}=plan(p,withForces)
   // Keep individual complex site phases even at inversion-symmetric images.
@@ -292,7 +292,7 @@ export function calculate(wasm,p,emit=()=>{},fixed=null,retainBelow=Infinity,wit
   const result={p,n,volume:c.volume*bohr**3,ne:c.ne,nb,history,step,converged,levels,density,
     sizes:jobs.map(x=>x.size),kCount:points.length,dispersion:[],pathError:0}
   if(converged){
-    const local=projector(c,p.cut,ops)
+    const local=projector(c,p.cut,ops,projectionRadius)
     result.sites=siteOptions(p.material,c)
     result.radius=local.radius
     result.transitions=[]

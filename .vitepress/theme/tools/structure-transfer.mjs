@@ -8,10 +8,10 @@ export function openStructure(target,structure,source,settings) {
     throw Error('invalid structure')
   openInput(target,structure,source,settings)
 }
-export function openEndpoints(texts){
+export function openEndpoints(texts,metadata){
   if(!Array.isArray(texts)||texts.length!==2||texts.some(t=>typeof t!=='string'||!t.trim()||t.length>1_000_000))
     throw Error('invalid endpoints')
-  openInput('neb',JSON.stringify(texts),'local-md')
+  openInput('neb',JSON.stringify(metadata?{texts,metadata}:texts),'local-md')
 }
 function openInput(target,structure,source,settings){
   const next=window.open('about:blank','_blank')
@@ -19,6 +19,7 @@ function openInput(target,structure,source,settings){
   try {
     next.opener=null
     next.sessionStorage.setItem('bussei:'+target+':input',structure)
+    if(target==='dft'&&source==='neb')next.sessionStorage.setItem('bussei:dft:settings',JSON.stringify(settings))
     if(target==='rietveld'&&settings)next.sessionStorage.setItem('bussei:rietveld:settings',JSON.stringify(settings))
     const prefix=document.documentElement.lang==='en'?'/en':''
     next.location.replace(prefix+'/tools/'+target+(target==='crystal'?'/':'')+'?from='+source)

@@ -31,31 +31,36 @@ function displace(image,vectors,step){
   return moved
 }
 // Preserve atom identities. A common translation of a periodic cell is immaterial.
-function internal(vectors){
+export function constrained(vectors,mobile){
+  return vectors.map((v,i)=>mobile[i]?v:[0,0,0])
+}
+function internal(vectors,mobile){
+  if(mobile?.includes(false))return constrained(vectors,mobile)
   const mean=scale(vectors.reduce(add,[0,0,0]),1/vectors.length)
   return vectors.map(v=>sub(v,mean))
 }
 const maxNorm=vectors=>Math.max(...vectors.map(norm))
-function equivalent(a,b,tol){
+export function equivalent(a,b,tol,mobile){
   const dual=reciprocal(a.base)
   const d=a.atoms.map(({p},i)=>cart(a.base,nearest(a.base,sub(p,b.atoms[i].p),dual)))
-  return maxNorm(internal(d))<tol
+  return maxNorm(internal(d,mobile))<tol
 }
 function perturb(image,p,random){
-  const v=internal(image.atoms.map(()=>[random()-.5,random()-.5,random()-.5]))
+  const v=internal(image.atoms.map(()=>[random()-.5,random()-.5,random()-.5]),p.mobile)
   const largest=maxNorm(v)
   if(largest<1e-10)throw Error('identical')
   return displace(image,v,p.kick/largest)
 }
 
 // Backtrack uphill steps of the zero-translation Cartesian force descent.
-function quench(start,p,evaluate,progress){
+export function quench(start,p,evaluate,progress,report=()=>{},measure=()=>{}){
   let image=start,best=null,rate=.018
   for(let i=0;i<=p.relax;i++){
-    progress(i)
-    const row=evaluate(image,true,()=>{})
+    progress(i,image)
+    const row=evaluate(image,true,report)
     if(!row.converged)return {reason:'scf',iteration:i}
-    const forces=internal(row.forces),residual=maxNorm(forces)
+    const forces=internal(row.forces,p.mobile),residual=maxNorm(forces)
+    measure({iteration:i,residual,energy:row.step.free})
     if(!Number.isFinite(residual)||!Number.isFinite(row.step.free))throw Error('unstable')
     if(best&&row.step.free>best.energy+1e-7){
       rate*=.4
@@ -102,7 +107,7 @@ export function runKinetics(images,p,extra,evaluate,band,emit){
       const trial=off?quench(candidate(),p,evaluate,iteration=>emit({stage:'quench',source,iteration})):{image:candidate()}
       const {image,...log}=trial
       if(!image){search.push({source,...log});return false}
-      const old=states.findIndex(other=>equivalent(other,image,off?p.merge:1e-6))
+      const old=states.findIndex(other=>equivalent(other,image,off?p.merge:1e-6,p.mobile))
       if(old!==-1){search.push({source,...log,state:old,reason:'duplicate'});return false}
       search.push({source,...log,state:states.length,reason:'added'})
       states.push(image)
@@ -119,7 +124,7 @@ export function runKinetics(images,p,extra,evaluate,band,emit){
     emit({stage:'edge',a,b})
     let current,rows,residual,iter
     try{
-      const path=connect(states[a],states[b],images.length,'linear',off).images
+      const path=connect(states[a],states[b],images.length,'linear',off&&!p.mobile?.includes(false)).images
       const status=band(path,{...p,method:'ci'},evaluate,d=>{
         if(d.stage==='round'){current=d.images;rows=d.rows;iter=d.iter}
         if(d.stage==='residual')residual=d.residual

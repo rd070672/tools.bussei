@@ -1,17 +1,20 @@
 <script setup>
 import {computed,onMounted,ref,watch} from 'vue'
-import {recordedTimes,selectFrames,extractCluster} from './local-cluster.mjs'
+import {recordedTimes,selectFrames,extractCluster,shellRadii,localEvents} from './local-cluster.mjs'
 import {openStructure,openEndpoints} from './structure-transfer.mjs'
 import {download} from './path-export.mjs'
 import {interpolate,endpoint,parameters} from './neb/images.mjs'
 import {sourceCell} from './dft/import.mjs'
 import {plan,cutoffRy} from './dft/scf.mjs'
+import ClusterCompare from './ClusterCompare.vue'
 import Structure from './dft/Structure.vue'
 
-const props=defineProps({frames:Array,frame:Number,atom:Number,box:Array,spacing:[Number,String],pair:Boolean})
+const props=defineProps({frames:Array,frame:Number,atom:Number,box:Array,spacing:[Number,String],pair:Boolean,ring:Array,rings:Array,order:Array})
 const emit=defineEmits(['show'])
 const panel=ref(),center=ref(0),pair=ref(false),radius=ref(4),gap=ref(5),limit=ref('')
 const unit=ref('frame'),spacing=ref(''),start=ref(0),interval=ref(1),view=ref(0),issue=ref('')
+const region=ref('union'),include=ref(''),exclude=ref(''),pin=ref(false),active=ref(3.5),cut=ref(3.5)
+const eventType=ref(''),ids=s=>s.trim()?s.trim().split(/[\s,、]+/).map(Number):[]
 const atoms=computed(()=>props.frames[0].atoms)
 const elements=computed(()=>[...new Set(atoms.value.map(a=>a.el))])
 const symbol=computed(()=>atoms.value[center.value]?.el)
@@ -36,6 +39,7 @@ function reset(){
   unit.value=times.value?'fs':'frame';spacing.value=props.spacing||''
   pair.value=!!props.pair&&last.value>0
   radius.value=4;gap.value=5;limit.value='';view.value=0
+  region.value='union';include.value='';exclude.value='';pin.value=false;active.value=3.5;cut.value=3.5;eventType.value=''
   useCurrent()
 }
 function changeUnit(next){
@@ -49,7 +53,11 @@ function changePair(on){
   if(on&&selection.value.rows?.[0].i===last.value)useFrame(last.value-1)
   pair.value=on
 }
-function showPair(i,atom){
+function addRing(group){
+  include.value=[...new Set([...ids(include.value),...group.map(j=>atoms.value[j].key)])].join(', ')
+}
+function showPair(i,atom,group=[]){
+  include.value='';exclude.value='';limit.value='';addRing(group)
   pair.value=true;unit.value='frame';center.value=atom;useFrame(i)
   panel.value.scrollIntoView({block:'start'})
 }
@@ -59,11 +67,30 @@ const selection=computed(()=>{
     unit:unit.value,spacing:spacing.value},times.value)}}
   catch(e){return {error:e.message}}
 })
+const shells=computed(()=>selection.value.rows?shellRadii(props.frames[selection.value.rows[0].i],center.value,props.box):[])
+const events=computed(()=>localEvents(props.frames,center.value,cut.value,props.box))
+const candidatesByType=computed(()=>{
+  switch(eventType.value){
+    case 'ring':return (props.rings||[]).map(e=>({i:e.t,group:e.v,text:e.direction===1?'6員環の分割':'6員環の形成'}))
+    case 'order':return (props.order||[]).slice(1).map((r,i)=>({i:i+1,n:r.table[5]-props.order[i].table[5]}))
+      .sort((a,b)=>b.n-a.n).filter(e=>e.n>0).map(e=>({...e,text:'Te FCC +'+e.n+'（全体）'}))
+    case 'move':return [...events.value].sort((a,b)=>b.dr-a.dr).map(e=>({...e,text:'中心の移動 '+e.dr.toFixed(3)+' Å'}))
+    case 'bond':return events.value.filter(e=>e.added.length||e.lost.length)
+      .sort((a,b)=>b.added.length+b.lost.length-a.added.length-a.lost.length)
+      .map(e=>({...e,text:'配位 '+e.before+' → '+e.after+' '+e.added.map(id=>'+#'+id).concat(e.lost.map(id=>'−#'+id)).join(' ')}))
+    default:return []
+  }
+})
+function pickEvent(e){
+  showPair(e.i-1,e.group?.[0]??center.value,e.group)
+  if(e.added)include.value=[...e.added,...e.lost].join(', ')
+}
 const result=computed(()=>{
   if(selection.value.error)return selection.value
   try{
     return extractCluster(props.frames,selection.value.rows,{center:center.value,radius:radius.value,gap:gap.value,
-      limit:limit.value===''?null:limit.value,manual:props.box})
+      limit:limit.value===''?null:limit.value,manual:props.box,region:pair.value?region.value:'initial',
+      include:ids(include.value),exclude:ids(exclude.value),active:pair.value&&pin.value?active.value:null})
   }catch(e){return {error:e.message}}
 })
 const preview=computed(()=>result.value.images&&sourceCell(result.value.images[view.value]||result.value.images[0]))
@@ -75,7 +102,7 @@ const check=computed(()=>{
   try{
     const image=pair.value?interpolate(texts).images[0]:endpoint(texts[0])
     const {mb}=plan(parameters(image,{xc:'PBE',cut:cutoffRy(200),mesh:1,spin:false,bands:pair.value?6:Math.max(4,Math.min(12,members.length))}),pair.value)
-    return {large:mb>300}
+    return {mb,large:mb>300}
   }catch(e){
     if(e.message==='identical')return {error:'中心を重ねると両端が一致します。時刻または半径を変更してください。'}
     if(e.message.startsWith('element:'))return {error:'擬ポテンシャルがない元素　'+e.message.slice(8)}
@@ -85,7 +112,7 @@ const check=computed(()=>{
 function send(target){
   issue.value=''
   try{
-    if(target==='neb')openEndpoints(result.value.texts)
+    if(target==='neb')openEndpoints(result.value.texts,result.value.metadata)
     else openStructure(target,result.value.texts[view.value],'local-md')
   }catch{issue.value='新しいタブを開けません。ポップアップを許可するか POSCAR を保存してください。'}
 }
@@ -124,14 +151,42 @@ onMounted(()=>{
     <div class="row" v-if="selection.rows">
      <button v-for="({i,time},j) in selection.rows" :key="i" class="action" @click="emit('show',i,center)">{{j?'終点':'始点'}} F{{i}} {{time!=null?'· '+time+' fs':''}} を表示</button>
     </div>
-    <h3>初状態で選ぶ範囲</h3>
+    <details v-if="last"><summary>変化の大きい時刻から選ぶ</summary>
+     <label>変化の種類<select v-model="eventType">
+      <option value="">選択してください</option><option value="bond">中心の結合・配位数</option><option value="move">中心の移動量</option>
+      <option v-if="rings" value="ring">環の変化</option><option v-if="order" value="order">Te FCC の増加</option>
+     </select></label>
+     <p class="minor" v-if="eventType">連続する保存フレームの候補（最大20件）。選択すると追加・除外と原子数上限をリセットします。</p>
+     <div class="events" v-if="eventType">
+      <button class="action" v-for="(e,j) in candidatesByType.slice(0,20)" :key="j" @click="pickEvent(e)">F{{e.i-1}} → {{e.i}}　{{e.text}}</button>
+      <span v-if="!candidatesByType.length">該当なし</span>
+     </div>
+    </details>
+    <h3>切り出す原子</h3>
+    <label v-if="pair">選択範囲<select v-model="region"><option value="union">始点か終点で半径内（和集合）</option><option value="initial">始点で半径内</option></select></label>
+    <div class="row" v-if="shells.length"><button v-for="(r,i) in shells" :key="r" class="action" @click="radius=r">第{{i+1}}近接まで · {{r}} Å</button></div>
+    <p class="minor" v-if="shells.length">始点の最短距離の3倍以内で、距離順に 0.28 Å 以上の空きがある箇所を境界とした目安です。半径は編集できます。</p>
     <div class="row"><button class="action" v-for="r in [2,4,6,8]" :key="r" :aria-pressed="radius===r" @click="radius=r">{{r}} Å</button></div>
     <div class="controls">
      <label>半径 (Å)<input type="number" min="0" max="20" step=".1" v-model.number="radius"></label>
      <label>周期像の間隔 (Å)<input type="number" min="2" max="20" step=".5" v-model.number="gap"></label>
     </div>
     <label>近い順に絞る（中心を含む）<input type="number" min="1" max="24" v-model.number="limit" placeholder="空欄で半径内の全原子"></label>
-    <p class="minor">2点では始点で選んだ原子 ID を追跡し、中心原子の位置をそろえて同じ直方体セルに収めます。</p>
+    <div class="row"><button class="action" v-for="n in [4,6,8,12,16,24,'']" :key="n" :aria-pressed="limit===n" @click="limit=n">{{n||'全て'}}</button></div>
+    <div class="controls">
+     <label>必ず含める ID<input v-model="include" placeholder="例　167, 241"></label>
+     <label>除外する ID<input v-model="exclude" placeholder="カンマ区切り"></label>
+    </div>
+    <button class="action" v-if="ring?.length" @click="addRing(ring)">表示中の環を追加</button>
+    <p class="minor">上限を指定すると中心・追加 ID を優先し、範囲内の近い原子から採用します。和集合では両端の短い方の距離を使います。</p>
+    <template v-if="pair">
+     <div class="controls">
+      <label>結合の判定距離 (Å)<input type="number" min=".1" step=".1" v-model.number="cut"></label>
+      <label>外周原子<select v-model="pin"><option :value="false">全原子を可動</option><option :value="true">外周を始点に固定</option></select></label>
+      <label v-if="pin">可動半径 (Å)<input type="number" min=".1" :max="radius" step=".1" v-model.number="active"></label>
+     </div>
+     <p class="minor">{{pin?'両端とも可動半径の外にある原子の平均移動を除き、その原子を始点座標に固定します。':'中心を重ねて同じ原子 ID を共通セルに配置します。'}}</p>
+    </template>
    </section>
    <section class="answers">
     <p v-if="result.error" class="problem" role="alert">{{result.error}}</p>
@@ -142,15 +197,18 @@ onMounted(()=>{
       <button class="action" @click="download('local-F'+selection.rows[view].i+'.vasp',result.texts[view])">POSCAR ↓</button>
      </div>
      <p class="minor">セル {{result.lengths.map(x=>x.toFixed(2)).join(' × ')}} Å · {{frames[0].L||box?'周期境界を考慮':'非周期データ'}}</p>
-     <Structure v-if="result.members.length<=256" :p="preview" compact/>
+     <p v-if="pair" class="minor">可動 {{result.mobile.filter(Boolean).length}} · 固定 {{result.metadata.fixed.length}} {{result.metadata.fixed.map(x=>'#'+x).join(' ')}} {{pin&&!result.metadata.fixed.length?'（固定原子なし、中心で整列）':''}}</p>
+     <ClusterCompare v-if="pair&&result.members.length<=96" :model="result" :cut="Number(cut)"/>
+     <Structure v-else-if="result.members.length<=256" :p="preview" compact/>
      <details><summary>原子 ID と初状態での中心からの距離</summary>
       <div class="members"><div v-for="a in result.members" :key="a.key">{{a.el}} #{{a.key}}　{{a.distance.toFixed(3)}} Å</div></div>
      </details>
      <p v-if="check.error||issue" class="problem" role="alert">{{issue||check.error}}</p>
+     <p v-if="check.mb" class="minor">PBE · 200 eV · Γ 点で推定 {{check.mb}} MB / 点</p>
      <p v-if="check.large" class="problem">200 eV では推定 300 MB を超えます。半径・原子数や計算条件を見直してください。</p>
      <div class="row">
       <button v-if="pair" class="action run" :disabled="!!check.error" @click="send('neb')">2点を反応経路へ · NEB</button>
-      <button v-else class="action run" :disabled="!!check.error" @click="send('dft')">電子状態を計算 · DFT</button>
+      <button class="action" :class="{run:!pair}" :disabled="!!check.error" @click="send('dft')">{{pair?'選択した点を DFT へ':'電子状態を計算 · DFT'}}</button>
       <button class="action" @click="send('crystal')">結晶構造Viewer で開く</button>
      </div>
      <p class="minor">切断面を持つ局所モデルです。表面の未結合手や周期像の影響を受けます。MD の瞬間構造が安定な端点か確認してください。</p>
@@ -166,5 +224,6 @@ onMounted(()=>{
 .cluster .controls,.cluster .row{margin:10px 0}
 .cluster label{min-width:0}
 .cluster h3{font-size:15px;font-weight:650;margin-top:18px}
+.events{display:grid;gap:4px;max-height:215px;overflow:auto}
 .members{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));font-size:13px;max-height:180px;overflow:auto}
 </style>

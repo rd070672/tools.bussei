@@ -6,7 +6,9 @@ import {examples} from './examples.mjs'
 import {connect,endpoint,poscar} from './images.mjs'
 import KineticResults from './KineticResults.vue'
 import {isKinetic} from './kinetics.mjs'
-import {defaults,setup} from './band.mjs'
+import {mobileMask,restorePath} from './checkpoint.mjs'
+import {openStructure} from '../structure-transfer.mjs'
+import {defaults,setup,validateMask} from './band.mjs'
 import {sourceCell} from '../dft/import.mjs'
 import {referenceEV} from '../dft/scf.mjs'
 import {cart,norm,sub} from '../../../../src/public/tools/crystal/cell.mjs'
@@ -21,7 +23,14 @@ const options=reactive({...defaults}),index=ref(0),metric=ref('energy'),kind=ref
 const running=ref(false),reason=ref(''),error=ref(''),active=ref(0),progress=ref(null)
 const current=shallowRef(null),rows=ref([]),histories=ref([]),round=ref(0),curve=ref([])
 const format=x=>Number.isFinite(x)?x.toFixed(6):'—'
+const comparing=ref(false),electronic=shallowRef([]),site=ref(0),spectrum=ref('total'),live=ref([])
+const compareColors=['#12858e','#cc7e25','#9273cf']
+const tracks=key=>electronic.value.map((r,i)=>({color:compareColors[i],data:r[key]}))
+const metadata=shallowRef(null),measures=ref([]),cache=new Map(),saved=ref(0),reused=ref(0),seconds=ref(0),completed=ref(0)
+let started,planned
+function clearSaved(){cache.clear();saved.value=0;seconds.value=0;reused.value=0}
 const messages={
+  scf:'電子状態の比較で SCF が収束しませんでした。',grid:'電子密度の格子が異なります。',mask:'固定する原子の ID・元素順と座標を確認してください。追加状態を含め全構造で固定原子の位置をそろえてください。',
   empty:'構造を貼り付けるか、ファイルを選んでください。',kinetics:'温度、試行周波数、乱数シードと探索条件の範囲を確認してください。',
   format:'CIF または元素名付き POSCAR の形式を確認してください。',
   species:'POSCAR に元素名の行を追加してください。',occupancy:'部分占有は扱えません。規則配置を入力してください。',
@@ -37,7 +46,7 @@ const messages={
   wasm:'DFT の計算エンジンを読み込めませんでした。',file:'ファイルを読み込めませんでした。'
 }
 const message=code=>code.startsWith('element:')?'擬ポテンシャルがない元素　'+code.slice(8):messages[code]||code
-const statuses={kinetic:'KMC 完了',noevent:'採用可能な遷移がありません。探索・収束条件を確認してください。',clock:'待ち時間を数値で表せません。温度と障壁を確認してください。',start:'初状態を緩和できませんでした。',scan:'全点で SCF 収束',converged:'経路収束',limit:'経路未収束 · 反復上限',scf:'SCF 未収束 · 条件を見直してください。',stop:'計算を中止しました。'}
+const statuses={relax:'端点の力が未収束です。経路緩和を開始せず停止しました。',merged:'緩和後の両端が同一状態の許容差内です。経路計算を停止しました。',relaxed:'両端の緩和が完了しました。',kinetic:'KMC 完了',noevent:'採用可能な遷移がありません。探索・収束条件を確認してください。',clock:'待ち時間を数値で表せません。温度と障壁を確認してください。',start:'初状態を緩和できませんでした。',scan:'全点で SCF 収束',converged:'経路収束',limit:'経路未収束 · 反復上限',scf:'SCF 未収束 · 条件を見直してください。',stop:'計算を中止しました。'}
 const methods=[
  ['scan','DFT 経路走査','補間した各点で電子状態を求め、格子変形を含む経路の E と F を比較します。'],
  ['neb','NEB','両端を固定し、中間構造を緩和します。直線補間から原子の軌跡と障壁がどう変わるかを調べます。'],
@@ -65,13 +74,16 @@ const path=computed(()=>{
       if(norm(sub(base.flat(),image.base.flat()))>1e-7)throw Error(names[i+2]+' は共通格子にそろえてください。')
       return connect(result.images[0],image,3).images.at(-1)
     })
-    return {...result,extra}
+    return {...result,extra,mobile:mobileMask(metadata.value,texts.value)}
   }catch(e){return {error:message(e.message)}}
 })
-const parameters=computed(()=>({...options,additional:path.value.extra?.length||0}))
+const parameters=computed(()=>({...options,mobile:path.value.mobile,additional:path.value.extra?.length||0}))
 const budget=computed(()=>{
   if(path.value.error)return {}
-  try{return setup(path.value.images,parameters.value)}
+  try{
+    if(path.value.mobile&&path.value.extra.length)validateMask([path.value.images[0],...path.value.extra],path.value.mobile)
+    return setup(path.value.images,parameters.value)
+  }
   catch(e){return {error:message(e.message)}}
 })
 const images=computed(()=>current.value||path.value.images||[])
@@ -81,11 +93,11 @@ const displacements=computed(()=>{
   const origin=images.value[0],to=image.value
   return to.atoms.map(({s,p},i)=>{
     const dr=sub(cart(to.base,p),cart(origin.base,origin.atoms[i].p))
-    return [s+(i+1),...dr,norm(dr)]
+    return [s+' #'+(metadata.value?.ids[i]??i+1)+(path.value.mobile?.[i]===false?' 固定':''),...dr,norm(dr)]
   })
 })
 const recommended=computed(()=>preview.value&&referenceEV(preview.value))
-const history=computed(()=>histories.value[running.value?active.value:index.value]||[])
+const history=computed(()=>comparing.value?live.value:histories.value[running.value?active.value:index.value]||[])
 const last=computed(()=>history.value.at(-1))
 const complete=computed(()=>rows.value.length>0&&rows.value.every(r=>r?.converged))
 const values=computed(()=>rows.value.map(r=>r?.converged?r.step[metric.value]:null))
@@ -104,10 +116,18 @@ const profile=computed(()=>{
 })
 const maximum=computed(()=>Math.max(...values.value))
 const peak=computed(()=>values.value.indexOf(maximum.value))
+watch(peak,()=>{electronic.value=[]})
+const estimate=computed(()=>{
+  if(!seconds.value||!running.value||kinetic.value||comparing.value)return ''
+  const remaining=Math.max(0,planned-completed.value-reused.value)*seconds.value
+  return remaining>=3600?(remaining/3600).toFixed(1)+' 時間':Math.ceil(remaining/60)+' 分'
+})
 const moving=computed(()=>options.method!=='scan')
 const limit=computed(()=>curve.value.at(-1))
 let worker,nextEdge
 function clear(){
+  electronic.value=[];site.value=Math.max(0,metadata.value?.ids.indexOf(metadata.value.center)??0)
+  measures.value=[];reused.value=0
   catalogue.value=null;phase.value='';edge.value=''
   initial.value=null;current.value=null;reason.value='';error.value='';round.value=0
   progress.value=null;rows.value=[];histories.value=[];curve.value=[]
@@ -120,6 +140,7 @@ function selectMethod(key){
   if(key!=='scan'&&mode.value==='linear'&&path.value.variable)mode.value='initial'
 }
 function choose(i){
+  metadata.value=null;clearSaved();options.preRelax=false
   sample.value=i
   for(let j=0;j<4;j++)requests[j]=Symbol()
   sources.value=[];issues.value=[];loading.value=[]
@@ -132,9 +153,12 @@ onMounted(()=>{
   choose(-1)
   selectMethod('neb')
   try{
-    const pair=JSON.parse(sessionStorage.getItem('bussei:neb:input'))
+    const input=JSON.parse(sessionStorage.getItem('bussei:neb:input'))
+    const pair=Array.isArray(input)?input:input?.texts
     sessionStorage.removeItem('bussei:neb:input')
     if(!Array.isArray(pair)||pair.length!==2||pair.some(t=>typeof t!=='string'||t.length>1_000_000))throw Error()
+    metadata.value=input.metadata||null
+    options.preRelax=!!metadata.value?.fixed?.length
     texts.value=pair
     sources.value=pair.map(t=>t.split('\n',1)[0])
   }catch{error.value='局所構造を取得できません。軌跡から2点をもう一度送ってください。'}
@@ -146,7 +170,7 @@ function light(){
 }
 function edit(i){
   requests[i]=Symbol();sources.value[i]='貼り付け・編集';issues.value[i]='';loading.value[i]=false
-  if(i<2)sample.value=-1
+  if(i<2){sample.value=-1;metadata.value=null;clearSaved()}
 }
 function removeLast(){
   const i=texts.value.length-1
@@ -168,21 +192,74 @@ async function read(e,i){
   }finally{if(requests[i]===id)loading.value[i]=false}
 }
 function stop(status='stop'){
-  worker?.terminate();worker=null;running.value=false;emit('busy',false);reason.value=status
+  worker?.terminate();worker=null;running.value=false;emit('busy',false);if(!comparing.value)reason.value=status
+  comparing.value=false;progress.value=null
 }
 onBeforeUnmount(()=>worker?.terminate())
 function fail(code){stop('');error.value=message(code)}
-function start(){
+async function restore(e){
+  const file=e.target.files[0]
+  e.target.value=''
+  if(!file)return
+  try{
+    if(file.size>64e6)throw Error('file')
+    const state=restorePath(JSON.parse(await file.text()))
+    if(running.value)return
+    choose(-1);Object.assign(options,state.settings)
+    count.value=state.count;mode.value=state.mode;metadata.value=state.metadata
+    texts.value=state.inputs
+    for(const [key,value] of state.cache)cache.set(key,value)
+    saved.value=cache.size
+    sources.value=state.inputs.map(t=>t.split('\n',1)[0])
+  }catch{error.value='経路データを復元できません。保存した経路走査・NEB の path.json を選択してください。'}
+}
+function sendDFT(){
+  const label='経路 '+(index.value+1)+' / '+count.value+(metadata.value?' · '+texts.value[0].split('\n',1)[0]:'')
+  try{openStructure('dft',poscar(image.value,label),'neb',budget.value.settings)}
+  catch{error.value='新しいタブを開けません。ポップアップを許可してください。'}
+}
+function preset(key){
+  options.preRelax=key!=='scan'
+  selectMethod(key)
+  count.value=key==='scan'?4:8
+}
+function start(endsOnly=false,compare=false){
   if(running.value||path.value.error||budget.value.error)return
-  clear();running.value=true;emit('busy',true)
-  active.value=0;index.value=0
+  comparing.value=compare
+  if(compare){electronic.value=[];error.value='';live.value=[]}
+  else clear()
+  running.value=true;emit('busy',true)
+  planned=endsOnly?2*(options.relax+1):budget.value.limit
+  active.value=0;index.value=0;started=performance.now();seconds.value=0;completed.value=0
   try{
     const w=new Worker(new URL('./band.worker.mjs',import.meta.url),{type:'module'})
     worker=w
     w.onerror=()=>{if(worker===w)fail('wasm')}
     w.onmessage=({data:d})=>{
       if(worker!==w)return
-      if(d.stage==='quench'){
+      if(compare){
+        if(d.stage==='point'){active.value=index.value=d.i;live.value=[];progress.value=null}
+        if(d.stage==='iteration')live.value.push(d.step)
+        if(d.stage==='scf')progress.value=d
+        if(d.stage==='error')fail(d.code)
+        if(d.stage==='compared'){electronic.value=d.results;stop()}
+        return
+      }
+      if(d.stage==='save'){
+        cache.set(d.key,d.entry);saved.value=cache.size;completed.value++
+        seconds.value=(performance.now()-started)/1000;started=performance.now()
+      }else if(d.stage==='reuse'){
+        reused.value++
+      }else if(d.stage==='endpoint'){
+        phase.value=(d.i?'終':'初')+'状態の緩和 · 更新 '+d.iteration
+        progress.value=null;active.value=index.value=d.i
+        current.value=images.value.map((x,i)=>i===d.i?d.image:x)
+        histories.value[d.i]=[]
+      }else if(d.stage==='measure'){
+        measures.value.push(d)
+      }else if(d.stage==='relaxed'){
+        current.value=d.images
+      }else if(d.stage==='quench'){
         phase.value=d.source+' · 構造緩和 '+d.iteration;progress.value=null
       }else if(d.stage==='edge'){
         phase.value='CI-NEB';nextEdge=String.fromCharCode(65+d.a)+' → '+String.fromCharCode(65+d.b)
@@ -191,6 +268,7 @@ function start(){
       }else if(d.stage==='catalogue'){
         catalogue.value=d
       }else if(d.stage==='round'){
+        if(!kinetic.value)phase.value=''
         if(!d.iter){initial.value=null;curve.value=[];edge.value=kinetic.value?nextEdge:''}
         if(d.iter===1)initial.value=rows.value.map(r=>r.step)
         current.value=d.images;round.value=d.iter;rows.value=d.rows
@@ -204,11 +282,18 @@ function start(){
       else if(d.stage==='error')fail(d.code)
       else if(d.stage==='end'){
         stop(d.reason)
+        if(!rows.value.length)return
         if(complete.value)index.value=peak.value
         else index.value=Math.max(0,rows.value.findIndex(r=>!r?.converged))
       }
     }
-    w.postMessage({images:path.value.images,options:parameters.value,extra:path.value.extra})
+    if(compare){
+      const indices=[...new Set([0,peak.value,count.value-1])].sort((a,b)=>a-b)
+      w.postMessage({images:images.value,options:parameters.value,indices,site:site.value})
+      return
+    }
+    w.postMessage({images:path.value.images,options:{...parameters.value,endsOnly},extra:path.value.extra,
+      entries:kinetic.value?null:[...cache]})
   }catch{fail('wasm')}
 }
 const label=i=>'image-'+String(i+1).padStart(2,'0')
@@ -222,10 +307,13 @@ function pathTable(){
 const structure=ref(null),pathPlot=ref(null),relaxPlot=ref(null)
 const files=computed(()=>{
   const items=images.value.map((x,i)=>file(label(i)+'/POSCAR','',()=>poscar(x,label(i))))
-  items.push(jsonFile('path.json','条件・履歴 JSON',()=>({mode:mode.value,options,round:round.value,
+  items.push(jsonFile('path.json','条件・履歴 JSON',()=>({version:1,count:count.value,metadata:metadata.value,measures:measures.value,
+    cache:kinetic.value?[]:[...cache],mode:mode.value,options,round:round.value,
     inputs:texts.value.slice(0,entries.value.length),edge:edge.value,status:running.value?'running':reason.value||'input',image:index.value+1,metric:metric.value,
     rows:rows.value,linear:initial.value,scf:histories.value,relaxation:curve.value})),
     file(label(index.value)+'.png','選択構造 PNG',()=>canvasPng(structure.value.$el.querySelector('canvas'))))
+  if(electronic.value.length)items.push(jsonFile('electronic.json','DOS・面平均密度 JSON',()=>({
+    site:site.value+1,id:metadata.value?.ids[site.value],sigma_eV:.15,results:electronic.value})))
   if(rows.value.length)items.push(file('path.csv','各点のエネルギー CSV',pathTable))
   if(histories.value.some(h=>h?.length))items.push(file('scf.csv','SCF 履歴 CSV',()=>[
     ['image','iteration','E_eV','F_eV','delta_eV','residual'],
@@ -250,6 +338,13 @@ const files=computed(()=>{
     <fieldset :disabled="running">
      <h2>1　共通の結晶構造</h2>
      <p><a href="/tools/gst225?frame=179&atom=167&pair=1#extract">GST225 から2点を切り出す</a> · <a href="/tools/trajectory#extract">MD 軌跡から選ぶ</a></p>
+     <label>計算を復元（path.json）<input type="file" accept=".json" @change="restore"></label>
+     <p class="minor" v-if="metadata">MD 局所構造 · 中心 #{{metadata.center}} · 半径 {{metadata.radius}} Å · 固定 {{metadata.fixed.map(id=>'#'+id).join(' ')||'なし'}}。端点のテキストを編集すると ID と拘束の引き継ぎは解除されます。</p>
+     <div v-if="metadata" class="row">
+      <button class="action" @click="preset('scan')">4点走査</button>
+      <button class="action" @click="preset('neb')">端点緩和 → 8点 NEB</button>
+      <button class="action" @click="preset('ci')">端点緩和 → 8点 CI-NEB</button>
+     </div>
      <label>例題・手入力
       <select :value="sample" @change="choose(Number($event.target.value))">
        <option v-for="(ex,i) in examples" :key="i" :value="i">{{ex.name}}</option>
@@ -277,6 +372,14 @@ const files=computed(()=>{
      </div>
      <p v-if="path.images&&!path.same" class="minor">{{path.variable?'格子ベクトルと分率座標を補間します。':'共通の格子に両端の分率座標を移します。入力した一方のセルが変わります。'}}</p>
      <h2>2　{{moving?'経路緩和と DFT':'DFT 条件'}}</h2>
+     <template v-if="moving&&!kinetic">
+      <label>経路計算の前処理<select v-model="options.preRelax"><option :value="false">入力した両端を使う</option><option :value="true">DFT の力で両端を緩和</option></select></label>
+      <div class="controls" v-if="options.preRelax">
+       <label>端点ごとの更新上限<input type="number" min="1" max="200" v-model.number="options.relax"></label>
+       <label>同一状態の許容差 (Å)<input type="number" min=".001" max="1" step=".01" v-model.number="options.merge"></label>
+      </div>
+     <p class="minor" v-if="options.preRelax">下の最大力で両端の収束を判定し、緩和後の構造間を再補間します。同一状態と判定した場合は停止します。</p>
+     </template>
      <div v-if="moving" class="controls">
       <label>ばね (eV/Å²)<input type="number" v-model.number="options.spring" min=".01" max="20" step=".1"></label>
       <label>最大力 (eV/Å)<input type="number" v-model.number="options.tol" min=".001" max="1" step=".01"></label>
@@ -320,7 +423,10 @@ const files=computed(()=>{
     </fieldset>
     <p v-if="image&&options.ev<recommended" class="minor">試算用の低いカットオフです。DFT ページの目安は {{recommended}} eV です。k 点と併せて収束性を確認してください。</p>
     <p v-if="budget.limit" class="minor">最大 {{budget.limit}} 回の SCF · 推定 {{budget.memory}} MB / 点</p>
-    <button v-if="!running" class="action run" :disabled="!!(path.error||budget.error)" @click="start">計算開始</button>
+    <p v-if="saved&&!kinetic" class="minor">収束済み {{saved}} 件 · 同じ構造・DFT 条件の結果を再利用します。{{seconds>0?'直近 '+seconds.toFixed(1)+' 秒 / SCF':''}}
+     <button v-if="!running" class="action" @click="clearSaved">再利用データを消去</button></p>
+    <button v-if="moving&&!kinetic&&options.preRelax&&!running" class="action" :disabled="!!(path.error||budget.error)" @click="start(true)">両端だけ緩和</button>
+    <button v-if="!running" class="action run" :disabled="!!(path.error||budget.error)" @click="start()">計算開始</button>
     <button v-else class="action" @click="stop()">計算中止</button>
     <p v-if="error||path.error||budget.error" class="problem" role="alert">{{error||path.error||budget.error}}</p>
    </section>
@@ -330,13 +436,22 @@ const files=computed(()=>{
       <h2>{{running?'計算中':catalogue||current?'計算結果':'生成した経路'}}</h2>
      </div>
      <div v-if="running||reason" class="strip" role="status">
-      <b>{{running?'計算中':statuses[reason]}}</b>
-      <div v-if="kinetic&&running">{{phase}}</div>
+      <b>{{comparing?'電子状態の比較中':running?'計算中':statuses[reason]}}</b>
+      <div v-if="phase&&running">{{phase}}</div>
+      <div v-if="reused">SCF 再利用 {{reused}} 件</div>
+      <div v-if="estimate">直近の SCF 時間で残りの全更新を行った場合の目安　約 {{estimate}}</div>
       <span v-if="moving&&rows.length"> · 更新 {{round}} / {{options.steps}}</span>
       <span v-if="running&&rows.length"> · {{active+1}} / {{count}} 点</span>
       <div v-if="running&&progress">SCF {{progress.it}} / {{options.iterations}} · k{{options.spin?' × spin':''}} {{progress.index}} / {{progress.count}}</div>
       <div v-if="limit">{{limit.climb?'CI-NEB':'NEB'}} · {{limit.iter}} · 最大力 {{limit.residual.toExponential(3)}} eV/Å</div>
      </div>
+     <details v-if="measures.length" :open="!rows.length">
+      <summary>端点緩和 · 最大力 {{measures.at(-1).residual.toExponential(3)}} eV/Å</summary>
+      <div class="scroll" style="max-height:180px"><table>
+       <thead><tr><th>端点</th><th>更新</th><th>F (eV)</th><th>最大力 (eV/Å)</th></tr></thead>
+       <tbody><tr v-for="d in measures" :key="d.i+'-'+d.iteration"><td>{{d.i?'終':'初'}}</td><td>{{d.iteration}}</td><td>{{format(d.energy)}}</td><td>{{d.residual.toExponential(3)}}</td></tr></tbody>
+      </table></div>
+     </details>
      <KineticResults v-if="catalogue" ref="kineticView" :data="catalogue" :options="options"/>
      <h2 v-if="kinetic&&current">最後に計算した経路　{{edge}}</h2>
      <div class="rail">
@@ -345,6 +460,7 @@ const files=computed(()=>{
      <div class="row">
       <b>{{index===0?'初状態':index===count-1?'終状態':'中間構造'}}　{{index+1}} / {{count}}</b>
       <input type="range" v-model.number="index" min="0" :max="count-1" aria-label="構造を選択">
+      <button class="action" :disabled="running||!!budget.error" @click="sendDFT">選択した点を DFT へ</button>
       <button class="action" @click="download(label(index)+'.vasp',poscar(image,label(index)))">POSCAR ↓</button>
      </div>
      <div v-if="running&&last&&(!kinetic||phase==='CI-NEB')" class="live">
@@ -353,7 +469,7 @@ const files=computed(()=>{
       <p>E = {{format(last.energy)}} eV · |ΔF| = {{last.delta?.toExponential(2)??'—'}} eV · R = {{last.residual.toExponential(2)}}</p>
      </div>
      <template v-if="rows.length">
-      <div class="row"><button v-for="(name,k) in {energy:'全エネルギー E',free:'自由エネルギー F'}" :key="k" class="action" :aria-pressed="metric===k" @click="metric=k">{{name}}</button></div>
+      <div class="row"><button v-for="(name,k) in {energy:'全エネルギー E',free:'自由エネルギー F'}" :key="k" class="action" :disabled="comparing" :aria-pressed="metric===k" @click="metric=k">{{name}}</button></div>
       <PathPlot ref="pathPlot" v-if="profile.length" :series="profile" :cursor="index+1" selectable xlabel="Image" :ylabel="metric==='energy'?'ΔE (eV/cell)':'ΔF (eV/cell)'" @pick="index=Math.min(count,Math.max(1,$event))-1"/>
       <div v-if="initial" class="row key"><span v-for="line in legend" :key="line.label"><i :style="{background:line.color}"/>{{line.label}}</span></div>
       <div v-if="complete&&!kinetic" class="strip">
@@ -368,6 +484,20 @@ const files=computed(()=>{
        </table>
       </div>
      </template>
+     <div v-if="complete&&!kinetic&&(!running||comparing)&&!path.variable">
+      <h3>初状態・最高点・終状態の電子状態</h3>
+      <label>部分状態密度を調べる原子<select v-model="site" :disabled="running" @change="electronic=[]">
+       <option v-for="(a,j) in image.atoms" :key="j" :value="j">{{a.s}} #{{metadata?.ids[j]??j+1}}</option>
+      </select></label>
+      <button class="action" :disabled="running" @click="start(false,true)">同じ条件で電子状態を比較（追加 SCF）</button>
+      <template v-if="electronic.length">
+       <div class="row key"><span v-for="(r,j) in electronic" :key="j"><i :style="{background:compareColors[j]}"/>点 {{r.i+1}} · μ {{r.mu.toFixed(3)}} eV</span></div>
+       <div class="row"><button class="action" v-for="k in ['total','local']" :key="k" :aria-pressed="spectrum===k" @click="spectrum=k">{{k==='total'?'全 DOS':'原子 PDOS'}}</button></div>
+       <PathPlot :series="tracks(spectrum)" xlabel="E − μ (eV)" ylabel="DOS (1/eV)"/>
+       <PathPlot :series="tracks('delta').slice(1)" xlabel="w" ylabel="Δρ (e/Å³)"/>
+       <p class="minor">各点の μ を 0 eV とし、幅 0.15 eV で平滑化。PDOS は共通の半径 {{electronic[0].radius.toFixed(3)}} Å 内の s・p・d 成分の和です。Δρ は同じ格子での価電子密度から始点を引いた ab 面平均です。原子の移動も含みます。</p>
+      </template>
+     </div>
      <Structure ref="structure" compact :p="preview"/>
      <p class="minor">{{image.atoms.length}} 原子 · a, b, c = {{image.base.map(v=>norm(v).toFixed(4)).join(', ')}} Å</p>
      <details><summary>初状態からの原子変位（Å）</summary>
@@ -385,7 +515,7 @@ const files=computed(()=>{
      <details v-if="curve.length>1"><summary>経路緩和の履歴</summary>
       <PathPlot ref="relaxPlot" :series="[{color:'#12858e',dots:true,data:curve.map(r=>[r.iter,r.residual])}]" xlabel="Iteration" ylabel="Max force (eV/Å)"/>
      </details>
-     <p class="minor">一括保存には各点の POSCAR と計算済みの履歴を含みます。</p>
+     <p class="minor">一括保存には各点の POSCAR と計算済みの履歴を含みます。{{kinetic?'':'中断後の再開には「条件・履歴 JSON」を保存し、上の「計算を復元」から読み込んでください。'}}</p>
      <SimulationFiles name="path" :items="files"/>
     </template>
     <p v-else>両端の構造を入力すると、中間構造を自動生成します。</p>
