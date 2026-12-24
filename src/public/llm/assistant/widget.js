@@ -10,7 +10,8 @@ button:disabled{cursor:default;opacity:.46}
 .primary,.launch{background:var(--tone);color:#fff;border-color:transparent}
 .primary:hover,.launch:hover{background:#163879}
 .launch,.panel{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));right:16px;z-index:10005;box-shadow:0 14px 48px #10264c30,0 2px 6px #22417b14}
-.launch{display:flex;gap:9px;align-items:center;padding:12px 19px;border-radius:28px;font-size:15px}
+.launch{display:flex;gap:9px;align-items:center;padding:12px 19px;border-radius:28px;font-size:15px;bottom:var(--bussei-launch-bottom,calc(128px + env(safe-area-inset-bottom,0px)));right:var(--bussei-scroll-right,16px)}
+@media print{.launch,.panel{display:none}}
 .icon{height:16px;width:20px;position:relative;border-radius:6px;border:2px solid currentColor}
 .icon:after{content:"";position:absolute;left:2px;bottom:-5px;height:5px;width:6px;border-left:2px solid white;transform:skew(-25deg)}
 .panel{display:flex;flex-direction:column;background:var(--paper);width:min(419px,calc(100vw - 22px));height:min(695px,calc(100dvh - 88px));border:1px solid var(--line);border-radius:18px;overflow:hidden}

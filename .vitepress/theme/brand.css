@@ -171,7 +171,6 @@ html { scroll-padding-top:calc(var(--vp-nav-height) + var(--vp-layout-top-height
 .bussei-language .unavailable {white-space:nowrap;font-size:12px;cursor:default}
 .bussei-language .unavailable span {color:var(--vp-c-text-2)}
 @media(max-width:959px) {
-  .page-scroll {display:none!important}
   .site-links nav {gap:3px 12px}
   .bussei-language .unavailable {font-size:11px}
 }
