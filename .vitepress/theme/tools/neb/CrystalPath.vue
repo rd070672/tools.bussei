@@ -423,6 +423,7 @@ const files=computed(()=>{
      </div>
      <p v-if="path.images&&!path.same" class="minor">{{path.variable?'格子ベクトルと分率座標を補間します。':'共通の格子に両端の分率座標を移します。入力した一方のセルが変わります。'}}</p>
      <h2>2　共通の DFT 条件</h2>
+     <p class="minor">擬ポテンシャル　{{options.xc==='PBE'?'GTH-PBE':'GTH-PADE'}}（CP2K 配布データ）</p>
      <div class="controls">
       <label>交換相関<select v-model="options.xc"><option>PBE</option><option>LDA</option></select></label>
       <label>k 点分割<select v-model="options.mesh"><option v-for="i in 8" :key="i" :value="i">{{i}} × {{i}} × {{i}}</option></select></label>

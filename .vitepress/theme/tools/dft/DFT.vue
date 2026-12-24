@@ -463,8 +463,9 @@ onBeforeUnmount(()=>{stop();screenQuery?.removeEventListener('change',updateLayo
         <p v-if="p.material==='FeCo'" class="hint">bcc を固定し、仮想結晶近似で局所・非局所ポテンシャルと価電子数を組成平均します。合金散乱や局所緩和を含みません。</p>
         <p v-if="p.material==='Custom'" class="hint">{{filename}} · {{p.structure.original}} → {{p.structure.sites.length}} <br>格子定数 a を変えると全軸が同じ比率で伸縮します。バンド経路の 1・2・3 は各逆格子ベクトルの中点です。</p>
         <p v-if="p.material==='Fe3GeTe2'" class="hint">Fe サイトを全占有とした理想組成です。スピン軌道相互作用は含みません。<br>c = {{fmt(axialC)}} Å</p>
-        <p class="pseudo"><b>擬ポテンシャル</b><br>
-          {{potentials(p)}}
+        <p class="pseudo"><b>擬ポテンシャル</b>（CP2K 配布データ）<br>
+          {{potentials(p)}}<br>
+          q の後の数字は原子当たりの価電子数です。
         </p>
         <p v-if="hasElement(['Nd','Sm','Gd'])" class="hint">Nd・Sm・Gd は 4f 電子を価電子に含めます。DFT+U とスピン軌道相互作用は含みません。軌道別表示は s・p・d のみです。</p>
         <p v-else-if="hasElement(['Sb','Bi','Pb','Hf','Ta','Ir','Rh'])" class="hint">この電子状態計算はスピン軌道相互作用を含みません。重元素のバンド分裂を評価する際はご注意ください。</p>

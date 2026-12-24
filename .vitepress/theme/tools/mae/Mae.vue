@@ -171,7 +171,7 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('storage',refresh)})
      <label class="field">計算方法<select v-model="mode"><option v-for="(name,id) in methods" :key="id" :value="id" :disabled="id==='force'&&key==='YIG'">{{name}}</option></select></label>
      <p class="hint">スピン偏極あり · ノンコリニア · {{soc===0?'SOC なし':'SOC'}}</p>
      <p class="hint" v-if="mode==='local'">局所結晶場と交換分裂の教材用模型です。SCF は行いません。{{key==='YIG'?'YIG は 160 原子のため局所模型のみです。':''}}</p>
-     <p class="hint" v-else>DFT ページ共通の平面波エンジン（JavaScript・WebAssembly）を使用します。スピン偏極 SCF 後、固定ポテンシャルで各方向のスピノルを解きます。</p>
+     <p class="hint" v-else>内蔵の平面波エンジン（JavaScript・WebAssembly）で、CP2K 配布の擬ポテンシャル（{{options.xc==='PBE'?'GTH-PBE':'GTH-PADE'}}）を使ってスピン偏極 SCF を行います。その後、固定ポテンシャルで各方向のスピノルを解きます。</p>
      <p v-if="mode==='force'&&options.gaQ3" class="hint">Fe₃GaTe₂ の例では Ga の 3d 電子を内殻に含めます（GTH q3）。</p>
      <template v-if="raw">
       <label class="field">磁化経路<select v-model="preset" aria-label="磁化経路">

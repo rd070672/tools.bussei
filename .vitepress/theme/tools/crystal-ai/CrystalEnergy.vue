@@ -83,6 +83,7 @@ async function run(){
     <summary>全エネルギー · DFT で単点計算 <span v-if="running">計算中</span><span v-else-if="result">{{result.atom.toFixed(5)}} eV/atom</span></summary>
   <p v-if="missing.length" class="hint">DFT の未対応元素　{{missing.join('、')}}</p>
   <template v-else>
+    <p class="hint">交換相関　PBE · 擬ポテンシャル　GTH-PBE（CP2K 配布データ）</p>
     <div class="energy-head">
       <label>k 点分割<select v-model="mesh" :disabled="running">
         <option :value="0">自動（構造に応じて設定）</option>
