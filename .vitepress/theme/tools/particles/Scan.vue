@@ -79,6 +79,7 @@ function select(e){
    </div>
   </div>
  </div>
+ <button v-if="!plasma&&get('n')" class="action" :disabled="busy" @click="x=make('n');y=make('');reps=4">有限サイズ比較を設定（4 シード）</button>
  <button class="action" :disabled="busy" @click="run">範囲を計算</button>
  <p v-if="issue" role="alert">{{issue}}</p>
  <div v-if="scan">
@@ -90,7 +91,8 @@ function select(e){
    <p v-if="selection">X · Y · Z · SE　{{selection.map(fmt).join(' · ')}}</p>
   </template>
   <template v-else>
-   <Plot precise :points="points" :axis="get(scan.x.key).name"/>
+   <Plot precise :errors="scan.reps>1?scan.rows.map(row=>row[3]):undefined" :points="points" :axis="get(scan.x.key).name"/>
+   <p v-if="scan.reps>1">帯は独立 {{scan.reps}} シードの平均 ± 標準誤差です。</p>
    <p v-if="barrier!=null"><span>見かけの活性化エネルギー（Arrhenius 近似）</span>　{{fmt(barrier)}} eV</p>
    <table><thead><tr><th>{{get(scan.x.key).name}}</th><th>{{name(p,scan.key)}}</th><th v-if="scan.reps>1">SE</th></tr></thead>
     <tbody><tr v-for="row in scan.rows" :key="row[0]"><td>{{fmt(row[0])}}</td><td>{{fmt(row[2])}}</td><td v-if="scan.reps>1">{{fmt(row[3])}}</td></tr></tbody></table>

@@ -1,4 +1,8 @@
 <script setup lang="ts">
+defineProps<{compact?:boolean}>()
+function ask(){
+  document.querySelector('#bussei-chat')?.shadowRoot?.querySelector<HTMLButtonElement>('.launch')?.click()
+}
 const controls = [
   { direction: 'up', label: 'ページの先頭へ' },
   { direction: 'down', label: 'ページの末尾へ' }
@@ -13,7 +17,8 @@ function jump(direction: 'up' | 'down') {
 </script>
 
 <template>
-  <div class="page-scroll" role="group" aria-label="ページ内の移動">
+  <div :class="compact ? 'nav-tools' : 'page-scroll'"  role="group" aria-label="ページ内の移動">
+    <button v-if="compact" type="button" class="ask" aria-label="Bussei LLM" @click="ask">LLM</button>
     <button v-for="{ direction, label } in controls" :key="direction" type="button"
       :aria-label="label" :title="label" @click="jump(direction)">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -74,7 +79,17 @@ body:has(#bussei-chat:not([data-inline])) .page-scroll {
   .page-scroll svg { width: 20px; height: 20px; }
 }
 :global(body:has(.VPNavScreen, .VPLocalSearchBox, dialog[open]) .page-scroll) { display: none; }
-@media print {
+
+.nav-tools,.nav-tools .ask{display:none}
+@media(max-width:959px){
+  .page-scroll{display:none}
+  .nav-tools{display:flex;align-items:center;gap:1px;margin-right:3px}
+  .nav-tools button{display:grid;place-items:center;height:42px;width:clamp(32px,10vw,42px);color:var(--vp-c-brand-1)}
+  :global(body:has(#bussei-chat:not([data-inline]))) .nav-tools .ask{display:grid;font:bold 12px system-ui}
+  .nav-tools button:focus-visible{outline:2px solid currentColor}
+  .nav-tools svg{width:18px}
+}
+@media print { .nav-tools{display:none}
   .page-scroll { display: none; }
 }
 </style>

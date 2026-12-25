@@ -1,9 +1,47 @@
-import { observeCell,registerPowder } from './app.mjs'
+import { observeCell,registerPowder,showPlane } from './app.mjs'
 import { powder } from './powder.mjs'
 
 const $=id=>document.getElementById(id)
 const canvas=$('xChart')
 let current,pattern,timer,selected,axis
+const overlays=[],inks=['#dd7432','#159b87','#b04684','#568641']
+function legend(){
+ $('xLegend').replaceChildren(...overlays.map(({name},i)=>{
+  const node=document.createElement('span')
+  node.textContent=' ● '+name+' ';node.style.color=inks[i]
+  return node
+ }))
+ draw()
+}
+function keep(name,rows){
+ if(overlays.length===4)overlays.shift()
+ overlays.push({name,rows});legend()
+}
+$('xKeep').onclick=()=>{if(pattern)keep((current.name||'計算')+' · '+pattern.wave+' Å',Array.from(pattern.curve,(y,i)=>[pattern.low+i*pattern.step,y]))}
+$('xClear').onclick=()=>{overlays.length=0;legend()}
+$('xImport').onchange=async e=>{
+ const f=e.target.files[0];e.target.value=''
+ if(!f)return
+ try{
+  if(f.size>5e6)throw Error()
+  const rows=[]
+  for(const line of (await f.text()).split(/\r?\n/)){
+   if(!line.trim()||/^\s*[#;]/.test(line))continue
+   const parts=line.trim().split(/[,;\s]+/)
+   const [x,y]=parts.map(Number)
+   if(!rows.length&&/^[a-zA-Z角]/.test(line)&&!Number.isFinite(x))continue
+   if(parts.length!==2||!Number.isFinite(x+y)||x<0||x>180||x<=rows.at(-1)?.[0])throw Error()
+   rows.push([x,y])
+  }
+  if(rows.length<2)throw Error()
+  const max=rows.reduce((v,r)=>Math.max(v,r[1]),0)
+  if(!max)throw Error()
+  keep(f.name,rows.map(([x,y])=>[x,100*y/max]))
+ }catch{$('xLegend').textContent='昇順の角度と強度の2列を確認してください（5 MB まで）。'}
+}
+$('xScale').onchange=$('xTags').onchange=draw
+$('xPlane').onchange=()=>showPlane($('xPlane').checked&&selected?.hkl)
+
 function draw() {
   if(!pattern || !canvas.clientWidth)return
   const w=canvas.clientWidth,h=canvas.clientHeight,r=Math.max(devicePixelRatio,2)
@@ -18,7 +56,9 @@ function draw() {
   const {low,high,curve,wave,width}=pattern
   const x=t=>41+(w-63)*(t-low)/(high-low)
   axis=px=>low+(px-41)*(high-low)/(w-63)
-  const y=t=>h-48-(h-85)*t/100
+  const method=$('xScale').value
+  const transform=method==='log'?Math.log1p:method==='sqrt'?Math.sqrt:t=>t
+  const y=t=>h-48-(h-85)*transform(Math.max(0,t))/transform(100)
   const line=(a,b,c,d,ink)=>{
     pen.strokeStyle=ink
     pen.beginPath()
@@ -31,7 +71,7 @@ function draw() {
   pen.fillText('相対強度',4,17)
   pen.textAlign='right'
   pen.fillText(wave+' Å   FWHM '+width+'°',w-6,17,w-90)
-  for(let i=0;i<=100;i+=25){
+  for(const i of method==='log'?[0,1,3,10,30,100]:method==='sqrt'?[0,4,16,36,64,100]:[0,25,50,75,100]){
     line(x(low),y(i),x(high),y(i),color('line'))
     pen.fillText(String(i),33,y(i)+4)
   }
@@ -48,28 +88,49 @@ function draw() {
   pen.beginPath()
   curve.forEach((v,i)=>pen.lineTo(41+(w-63)*i/(curve.length-1),y(v)))
   pen.stroke()
+  pen.save()
+  pen.beginPath();pen.rect(41,30,w-63,h-78);pen.clip()
+  overlays.forEach(({rows},i)=>{
+    pen.beginPath();pen.strokeStyle=inks[i]
+    for(const [a,b] of rows)pen.lineTo(x(a),y(b))
+    pen.stroke()
+  })
+  pen.restore()
+  if($('xTags').checked){
+    pen.font='11px system-ui'
+    const used=[]
+    for(const p of pattern.lines.slice().sort((a,b)=>b.intensity-a.intensity)){
+      const xx=x(p.angle),yy=Math.max(31,y(curve[Math.round((p.angle-low)/pattern.step)])-7)
+      if(xx<53||xx>w-26||used.some(z=>Math.abs(z-xx)<43))continue
+      pen.fillText('('+p.hkl.join(' ')+')',xx,yy,42);used.push(xx)
+      if(used.length>=10)break
+    }
+  }
+  if(!selected)return
   const peak=x(selected.angle)
   pen.setLineDash([4,4])
   line(peak,y(100)-7,peak,y(0),color('ink'))
   pen.setLineDash([])
-  pen.fillText('▼',peak,y(100)-9)
+  if(!$('xTags').checked)pen.fillText('▼',peak,y(100)-9)
 }
 function choose(p) {
   selected=p
+  showPlane($('xPlane').checked&&p?.hkl)
+  if(!p){$('xResult').textContent='区間内に反射中心なし（範囲外からの裾のみ）';draw();return}
   $('xPeak').value=String(pattern.lines.indexOf(p))
-  $('xResult').textContent='d = '+p.d.toFixed(4)+' Å　相対積分強度 '+Number(p.intensity.toPrecision(4))+'　重なる反射 '+p.count+' 本'
+  $('xResult').textContent='d = '+p.d.toFixed(4)+' Å　相対積分強度 '+Number(p.intensity.toPrecision(4))+'　重なる反射 '+p.count+' 本　FWHM '+p.fwhm.toFixed(3)+'°'
   draw()
 }
 function calculate(){
   try{
     if(!current)throw Error('構造の入力条件を確認してください。')
     const value=id=>$(id).valueAsNumber
-    pattern=powder(current,{wave:value('xWave'),width:value('xWidth'),low:value('xLo'),high:value('xHi')})
+    pattern=powder(current,{wave:value('xWave'),width:value('xWidth'),size:value('xSize'),strain:value('xStrain'),low:value('xLo'),high:value('xHi')})
     $('xPeak').replaceChildren(...pattern.lines.map((p,i)=>new Option(p.angle.toFixed(4)+'°　('+p.hkl.join(' ')+')',String(i))))
     $('xError').hidden=true
     $('xFiles').hidden=$('xPattern').hidden=false
     $('toRIETVELD').disabled=$('allFiles').disabled=false
-    choose(pattern.lines.reduce((a,b)=>a.intensity>b.intensity?a:b))
+    choose(pattern.lines.length?pattern.lines.reduce((a,b)=>a.intensity>b.intensity?a:b):null)
   } catch(e) {
     pattern=null
     $('xFiles').hidden=$('xPattern').hidden=true
@@ -79,6 +140,7 @@ function calculate(){
   }
 }
 function schedule(){
+  selected=null;showPlane(null)
   clearTimeout(timer)
   pattern=null
   $('xFiles').hidden=$('xPattern').hidden=true
@@ -88,6 +150,7 @@ function schedule(){
 }
 $('xPeak').onchange=()=>choose(pattern.lines[+$('xPeak').value])
 canvas.onclick=e=>{
+  if(!pattern?.lines.length)return
   const t=axis(e.offsetX)
   choose(pattern.lines.reduce((a,b)=>Math.abs(a.angle-t)<Math.abs(b.angle-t)?a:b))
 }
@@ -105,6 +168,7 @@ for(const el of $('xSettings').querySelectorAll('input'))el.oninput=()=>{
 function reset(){
   for(const el of $('xSettings').querySelectorAll('input'))el.value=el.defaultValue
   $('xLine').selectedIndex=0
+  overlays.length=0;legend()
   schedule()
 }
 $('xDefault').onclick=reset
@@ -130,9 +194,10 @@ $('defectPanel').before($('xSettings'))
 registerPowder({
   files:()=>({chart:canvas,curve:curveCSV(),peaks:peaksCSV()}),
   restore(s){
-    for(const id of ['xLine','xWave','xWidth','xLo','xHi'])$(id).value=s[id]
+    for(const id of ['xLine','xWave','xWidth','xLo','xHi','xSize','xStrain'])$(id).value=s[id]??0
     clearTimeout(timer)
     calculate()
+    if(s.peak===-1&&pattern&&!pattern.lines.length)return
     if(!pattern?.lines[s.peak])throw Error('peak')
     choose(pattern.lines[s.peak])
   }

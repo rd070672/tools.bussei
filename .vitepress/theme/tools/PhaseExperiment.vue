@@ -1,4 +1,5 @@
 <script setup>
+import DomainSpectrum from './DomainSpectrum.vue'
 import {computed,h,ref,shallowRef,onBeforeUnmount,onMounted,watch} from 'vue'
 import {createModel,defaults,modes,inputs,controls,maximum} from './phase-models.mjs'
 import {scalarPotential,coefficients} from './phase-core.mjs'
@@ -195,6 +196,7 @@ const grain=computed(()=>{
    </div></div>
    <p class="hint"><span>横軸は各区間の下限、棒の上は粒数です。区間幅</span> {{histogram.width}}</p>
   </div>
+  <DomainSpectrum v-if="!p.layout" :key="mode" :frames="frames" :pos="pos" :n="p.n" :field="mode==='corrosion'?1:0" :label="names[mode==='corrosion'?1:0][1]"/>
   <h3>計算結果を以下の形式で保存</h3>
   <p>PNG は各図の画像、分布 CSV は左下原点の格子データ、時系列 CSV は統計量と入力条件です。</p>
   <SimulationFiles :name="'phase-'+mode+'-'+frame.step" :items="files"/>

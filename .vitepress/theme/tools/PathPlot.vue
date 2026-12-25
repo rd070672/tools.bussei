@@ -1,6 +1,6 @@
 <script setup>
 import {computed} from 'vue'
-const props=defineProps({series:Array,xlabel:String,ylabel:String,cursor:Number,selectable:Boolean})
+const props=defineProps({series:Array,xlabel:String,ylabel:String,cursor:Number,selectable:Boolean,continuous:Boolean,vectors:Boolean,selectedIndex:Number})
 const emit=defineEmits(['pick'])
 const bounds=computed(()=>{
  const all=props.series.flatMap(s=>s.data)
@@ -15,9 +15,19 @@ function tick(k,i){
  // Keep the sign visible for small density changes and force residuals.
  return String(value).length>7?value.toExponential(1).replace('e+','e'):value
 }
+function vector(s){
+ const a=s.data[0],b=s.data[props.selectedIndex]
+ return [X(b[0])-X(a[0]),Y(b[1])-Y(a[1])]
+}
+const length=s=>Math.hypot(...vector(s))
+function arrow(s){
+ const [x,y]=vector(s),[a,b]=s.data[0]
+ return 'translate('+X(a)+' '+Y(b)+') rotate('+Math.atan2(y,x)*180/Math.PI+')'
+}
 function pick(e){
  const r=e.currentTarget.getBoundingClientRect()
- emit('pick',Math.round(((e.clientX-r.left)/r.width*600-64)/510*bounds.value[0][1]+bounds.value[0][0]))
+ const x=((e.clientX-r.left)/r.width*600-64)/510*bounds.value[0][1]+bounds.value[0][0]
+ emit('pick',props.continuous?x:Math.round(x))
 }
 </script>
 <template>
@@ -30,8 +40,17 @@ function pick(e){
   </g>
   <text x="318" y="245" text-anchor="middle">{{xlabel}}</text>
   <g v-for="(s,j) in series" :key="j" :stroke="s.color">
-   <polyline fill="none" :points="s.data.map(([x,y])=>X(x)+','+Y(y)).join(' ')" stroke-width="2.2"/>
+   <polyline fill="none" :points="s.data.map(([x,y])=>X(x)+','+Y(y)).join(' ')" :stroke-width="s.selected?4:2.2"/>
    <template v-if="s.dots"><circle v-for="([x,y],i) in s.data" :key="i" :cx="X(x)" :cy="Y(y)" r="4" :fill="s.color"><title>{{x}} · {{y}}</title></circle></template>
+  </g>
+  <g v-if="vectors">
+    <g v-for="s in series" :stroke="s.color" :fill="s.color">
+      <circle :cx="X(s.data[0][0])" :cy="Y(s.data[0][1])" r="5" fill="white"/>
+      <g v-if="s.data[selectedIndex]" :transform="arrow(s)">
+        <path :d="'M0 0H'+length(s)" stroke-width="2"/>
+        <path v-if="length(s)>1" :transform="'translate('+length(s)+' 0)'" d="M0 0L-7 -4V4Z"/>
+      </g>
+    </g>
   </g>
   <path v-if="cursor!=null" :d="'M'+X(cursor)+' 28v178'" stroke="currentColor" stroke-dasharray="4 3" stroke-width="2"/>
  </svg>

@@ -45,6 +45,13 @@ const grid=computed(()=>evaluate(()=>{
  if(g.ell)rows.push(['交換長',g.ell,'nm'])
  return {...g,...timing(p.value),rows}
 }))
+const wall=computed(()=>{
+ const j=idx.value,rows=frames.value
+ if(!rows[j]||grid.value.error)return null
+ const pos=i=>wallCenter(grid.value,rows[i].m,component.value)
+ const x=pos(j),old=j?pos(j-1):null
+ return x==null?null:{x,v:old==null?null:(x-old)*1000/(rows[j].time-rows[j-1].time)}
+})
 const current=computed(()=>frames.value[idx.value])
 const complete=computed(()=>frames.value.at(-1)?.step===grid.value.steps)
 const range=computed(()=>Math.max(1,...frames.value.map(r=>Math.abs(r.mechanical?.strain[component.value]||0)*1e6)))
@@ -161,6 +168,7 @@ async function save(id,format){
   if(e.name!=='AbortError')saveError.value='保存できませんでした。'+e.message
  }finally{saving.value='';exportController=null}
 }
+import {wallCenter} from './magnetics.mjs'
 </script>
 <template>
  <LabPanel label="薄膜の計算条件" :result="mode==='single'?grid:{rows:[]}" @reset="example(defaults)">
@@ -314,6 +322,12 @@ async function save(id,format){
      <input v-model.number="idx" type="range" min="0" :max="frames.length-1" aria-label="表示時刻" :disabled="busy" @input="pause">
     </div>
     <p v-if="p.zeeman">μ₀Hₓ = {{fmt(current.hx)}} mT<span v-if="p.hy">　μ₀Hᵧ = {{p.hy}} mT</span><span v-if="p.hz">　μ₀H𝓏 = {{p.hz}} mT</span></p>
+    <p v-if="current.maxTorque!=null">最大 |m × B_eff|　{{fmt(current.maxTorque*1000)}} mT</p>
+    <p v-if="grid.ell">最大セル幅 / 交換長　{{fmt(Math.max(grid.dx,grid.dy)/grid.ell)}} <b v-if="Math.max(grid.dx,grid.dy)>grid.ell">分割を細かくして比較してください。</b></p>
+    <details><summary>単一磁壁の位置と速度</summary>
+      <p>表示成分の y 方向平均が x に沿って一度だけ符号反転する位置を補間。単一磁壁を仮定し、速度は前の保存時刻から算出します。</p>
+      <p v-if="wall">中心基準 {{fmt(wall.x)}} nm <span v-if="wall.v!=null"> · {{fmt(wall.v)}} m/s</span></p><p v-else>零交差が一つに定まりません。</p>
+    </details>
     <p><span>平均磁化 / Mₛ</span>　{{current.avg.map(fmt).join(' , ')}}</p>
     <p><span>エネルギー密度</span>　{{fmt(current.E/1000)}} kJ/m³</p>
     <div class="run exports">

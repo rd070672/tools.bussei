@@ -36,12 +36,30 @@
 <p class="hint" id="methodNote"></p>
 <div class="switch comparison" aria-label="実空間像の切り替え"></div>
 <div class="triptych" id="images"></div>
+<label><input type="checkbox" id="sideBySide"> 欠損前後を左右に並べる</label>
+<details class="analysis"><summary>水平ラインプロファイル・FFT・格子縞</summary>
+<label>上端からの行 <input type="range" min="0" max="383" value="192" id="scanRow"></label>
+<canvas id="lineScan" width="640" height="175" style="width:100%"></canvas>
+<p class="hint" id="lineKey"></p>
+<label>解析する像<select id="fftSource"><option value="1">欠損後</option><option value="0">欠損前</option><option value="2">差分</option></select></label>
+<div class="settings"><label>下限（Å⁻¹）<input id="fftLo" type="number" min="0" max="100" step=".05" value=".1"></label>
+<label>上限（Å⁻¹）<input id="fftHi" type="number" min="0" max="100" step=".05" value=".6"></label></div>
+<div style="display:flex;gap:2%"><canvas id="fft" width="256" height="256" style="width:49%"></canvas><canvas id="ifft" width="256" height="256" style="width:49%"></canvas></div>
+<p class="hint" id="fftKey"></p>
+</details>
 <p class="hint changeKey"><i></i>低下 <i></i>増加　差分は欠損後 − 欠損前</p>
 <p id="columnInfo" class="detail" aria-live="polite"></p>
 <p class="hint">像の原子列を選ぶと、同じ列に重なる原子の欠損を確認できます。破線の円は周期的に繰り返されます。</p>
 <h2>電子回折図形</h2>
 <div class="switch comparison" aria-label="電子回折図形の切り替え"></div>
 <div class="triptych" id="patterns"></div>
+<label><input id="spotLabels" type="checkbox" checked> 強い反射の指数と選択面を表示</label>
+<details class="tiltBox"><summary>晶帯軸付近の連続傾斜（薄膜近似）</summary>
+<label>横軸まわりの傾斜 <input type="range" id="tilt" min="-10" max="10" step=".1" value="0"></label>
+<label>厚さ（nm）<input type="number" min="0.1" max="200" value="5" id="thickness"></label>
+<canvas id="rocking" width="384" height="384" style="width:min(100%,384px);display:block;margin:auto"></canvas>
+<p class="hint" id="tiltKey"></p>
+</details>
 <p class="hint changeKey"><i></i>低下 <i></i>増加　同じ明るさの基準で比較。中央は透過波。</p>
 <p id="spotInfo" class="detail" aria-live="polite"></p>
 <p class="hint">スポットを選ぶと対応する面を表示します。強度は前後を通じて最も強い回折波を100とし、フリーデル対を一行にまとめます。</p>

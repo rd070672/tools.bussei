@@ -2,6 +2,8 @@
   <div id="xSettings">
   <div class="heading"><h2>粉末X線回折</h2><button id="xDefault">回折条件だけ戻す</button></div>
   <div class="xControls">
+    <label>結晶子径（nm・0で無効）<input id="xSize" type="number" min="0" value="0"></label>
+    <label>微視ひずみ（%）<input id="xStrain" type="number" min="0" step=".01" value="0"></label>
     <label>特性X線<select id="xLine">
       <option value="1.54056">Cu Kα₁</option><option value="1.78897">Co Kα₁</option>
       <option value="0.70930">Mo Kα₁</option><option value="2.28970">Cr Kα₁</option>
@@ -16,6 +18,17 @@
   <h2>回折パターン</h2>
   <p id="xError" class="warning" role="alert" hidden></p>
   <div id="xPattern">
+    <div class="toolbar">
+      <select id="xScale" aria-label="強度軸"><option value="linear">線形</option><option value="sqrt">平方根</option><option value="log">対数（1 + I）</option></select>
+      <label><input id="xTags" type="checkbox" checked>指数</label>
+      <label><input id="xPlane" type="checkbox" checked>結晶面</label>
+    </div>
+    <details><summary>比較・実測データ</summary>
+      <button id="xKeep">現在の曲線を追加</button> <button id="xClear">比較を解除</button>
+      <label>実測（2θ, 強度の2列）<input type="file" id="xImport" accept=".txt,.dat,.csv,.xy"></label>
+      <p id="xLegend" class="hint" role="status"></p>
+      <p class="hint">各系列を個別に最大値 100 に規格化。比較曲線はこの画面内でのみ保持します。</p>
+    </details>
     <canvas id="xChart" aria-label="粉末XRDパターン。横軸は回折角、縦軸は相対強度。各ピークの数値は下の選択欄で確認できます。"></canvas>
     <label>反射を選択（2θ 昇順）<select id="xPeak"></select></label>
     <p id="xResult" aria-live="polite"></p>

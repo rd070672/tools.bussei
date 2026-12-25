@@ -24,6 +24,7 @@ export function parse(text){
  const dump=lines[0].trim()==='ITEM: TIMESTEP'
  while(cur<lines.length){
   if(!lines[cur].trim()){cur++;continue}
+  let flags=null,massCol=-1
   let step=frames.length,time,dim=3,sample=false,L=null,origin=[0,0,0],id=-1,type=0,col=[1,2,3],scaled=false,unwrapped=false
   if(dump){
    check(line()==='ITEM: TIMESTEP')
@@ -39,9 +40,17 @@ export function parse(text){
    const head=line();check(head.startsWith('ITEM: ATOMS '))
    const fields=words(head).slice(2)
    id=fields.indexOf('id');type=fields.indexOf(fields.includes('element')?'element':'type')
-   const suffix=['u','','s'].find(s=>['x','y','z'].every(a=>fields.includes(a+s)))
+   const suffix=['u','su','','s'].find(s=>['x','y','z'].every(a=>fields.includes(a+s)))
    check(type>=0&&id>=0&&suffix!=null,'id・type または element と、x y z、xs ys zs、xu yu zu のいずれかが必要です。')
-   scaled=suffix==='s';unwrapped=suffix==='u'
+   scaled=suffix.startsWith('s');unwrapped=suffix.endsWith('u')
+   massCol=fields.indexOf('mass')
+   if(!unwrapped){
+    const indices=['ix','iy','iz'].map(key=>fields.indexOf(key))
+    if(indices.some(i=>i>=0)){
+     check(indices.every(i=>i>=0),'周期像の番号 ix, iy, iz は3列とも指定してください。')
+     flags=indices;unwrapped=true
+    }
+   }
    col=['x','y','z'].map(a=>fields.indexOf(a+suffix))
   }else{
    const meta=line(),match=meta.match(/Lattice\s*=\s*"([^"]+)"/i)
@@ -80,19 +89,26 @@ export function parse(text){
   const atoms=Array.from({length:n},(_,i)=>{
    const values=words(line()),key=id<0?i+1:Number(values[id]),el=values[type]
    const r=col.map((j,k)=>scaled?Number(values[j])*L[k]:Number(values[j])-origin[k])
+   if(flags)flags.forEach((j,k)=>{
+    const image=Number(values[j])
+    check(Number.isSafeInteger(image),'周期像の番号は整数で指定してください。')
+    r[k]+=image*L[k]
+   })
+   const mass=massCol<0?null:Number(values[massCol])
+   if(massCol>=0)check(Number.isFinite(mass)&&mass>0,'質量を確認してください。')
    check(Number.isSafeInteger(key)&&key>0&&el&&/^[A-Za-z0-9][A-Za-z0-9_.+-]{0,20}$/.test(el)&&r.every(Number.isFinite))
-   return {key,el,r}
+   return mass==null?{key,el,r}:{key,el,r,mass}
   }).sort((a,b)=>a.key-b.key)
   const first=frames[0]
   check(atoms.every((a,i)=>!i||atoms[i-1].key!==a.key),'同じ原子IDが複数あります。')
   if(first)check(n===first.atoms.length&&!!first.L===!!L&&first.dim===dim&&first.sample===sample&&first.unwrapped===unwrapped&&atoms.every((a,i)=>a.key===first.atoms[i].key&&a.el===first.atoms[i].el),'周期条件・原子数・ID・元素が共通のデータを指定してください。')
-  frames.push({atoms,L,origin,step,unwrapped,time,dim,sample})
+  frames.push({atoms,L,origin,step,unwrapped,time,dim,sample,coordinates:flags?'ix iy iz':unwrapped?'連続座標':L?'最短変位':'座標差'})
  }
  check(frames.length,'フレームがありません。')
  return frames
 }
 export const diff=(a,b,L)=>L?a.map((v,i)=>v-b[i]-L[i]*Math.round((v-b[i])/L[i])):sub(a,b)
-export function displacement(frames,L,reference=0,element=''){
+export function displacement(frames,L,reference=0,element='',correction={}){
  // Track box images in fractional coordinates. For a changing cell,
  // evaluate the unwrapped laboratory position in the current box.
  const images=frames[0].atoms.map(()=>[0,0,0])
@@ -107,9 +123,23 @@ export function displacement(frames,L,reference=0,element=''){
   }))
  })
  return frames.map(({atoms,step},t)=>{
-  const delta=track[t].map((v,i)=>sub(v,track[reference][i]))
-  const sq=delta.map(v=>dot(v,v)),sel=sq.filter((_,i)=>!element||atoms[i].el===element)
-  return {step,delta,sq,msd:sel.reduce((s,v)=>s+v,0)/sel.length}
+  const delta=track[t].map((v,i)=>v.map((x,k)=>{
+   const ratio=correction.affine&&frames[t].L?frames[t].L[k]/frames[reference].L[k]:1
+   return x-track[reference][i][k]*ratio
+  }))
+  const included=i=>!correction.moving||!atoms[i].fixed
+  if(correction.drift){
+   const mean=[0,0,0]
+   let mass=0
+   for(const [i,v] of delta.entries())if(included(i)){
+    const m=atoms[i].mass??1
+    mass+=m
+    for(let k=0;k<3;k++)mean[k]+=v[k]*m
+   }
+   if(mass)for(const v of delta)for(let k=0;k<3;k++)v[k]-=mean[k]/mass
+  }
+  const sq=delta.map(v=>dot(v,v)),sel=sq.filter((_,i)=>included(i)&&(!element||atoms[i].el===element))
+  return {step,delta,sq,msd:sel.length?sel.reduce((s,v)=>s+v,0)/sel.length:null}
  })
 }
 // Recognize the exact bond graphs of the standard CNA signatures.

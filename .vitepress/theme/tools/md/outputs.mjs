@@ -5,9 +5,9 @@ export function inspection(p,meta,frames,pos){
  const {species}=materials[p.material]
  const span=Math.min(...frames.flatMap(f=>Array.from(f.L).slice(0,p.dim)))
  const cut=meta.periodic?Math.min(1.2*meta.spacing,span*.48):1.2*meta.spacing
- return {source:'MD · '+p.material+' · '+p.ensemble,dim:p.dim,cut,position:pos,frames:frames.map(({step,time,L,r})=>({
+ return {source:'MD · '+p.material+' · '+p.ensemble,dim:p.dim,cut,position:pos,fromMD:true,frames:frames.map(({step,time,L,r})=>({
   step,time,L:meta.periodic?Array.from(L):null,unwrapped:true,
-  atoms:Array.from(meta.types,(t,i)=>({key:i+1,el:species[t],r:Array.from(r.slice(3*i,3*i+3))}))
+  atoms:Array.from(meta.types,(t,i)=>({key:i+1,el:species[t],mass:meta.masses[i],fixed:[1,2].includes(meta.groups[i]),r:Array.from(r.slice(3*i,3*i+3))}))
  }))}
 }
 export function xyz(p,meta,frames){
@@ -20,10 +20,12 @@ export function xyz(p,meta,frames){
   return lines.join('\n')
  }).join('\n')+'\n'
 }
-export function dump(meta,frames){
+export function dump(meta,frames,material=meta.material){
+ const species=materials[material]?.species
+ const real=species?.length===1
  return frames.map(({step,L,r})=>{
-  const lines=['ITEM: TIMESTEP',step,'ITEM: NUMBER OF ATOMS',meta.types.length,'ITEM: BOX BOUNDS pp pp pp',...L.map(x=>'0 '+x),'ITEM: ATOMS id type xu yu zu']
-  meta.types.forEach((t,i)=>lines.push([i+1,t+1,...r.slice(3*i,3*i+3)].join(' ')))
+  const lines=['ITEM: TIMESTEP',step,'ITEM: NUMBER OF ATOMS',meta.types.length,'ITEM: BOX BOUNDS pp pp pp',...L.map(x=>'0 '+x),'ITEM: ATOMS id type xu yu zu'+(real?' element':'')+' mass']
+  meta.types.forEach((t,i)=>lines.push([i+1,t+1,...r.slice(3*i,3*i+3),...(real?[species[t]]:[]),meta.masses[i]].join(' ')))
   return lines.join('\n')
  }).join('\n')+'\n'
 }

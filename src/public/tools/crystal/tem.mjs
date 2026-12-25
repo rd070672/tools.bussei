@@ -1,7 +1,7 @@
-import { observeCell, zoneView, microscopyExample } from './app.mjs'
+import { showPlane, observeCell, zoneView, microscopyExample } from './app.mjs'
 import { indicesOf } from './cell.mjs'
 import { pdfPanel } from './pdf-panel.mjs'
-import { projection, reflections, phaseImage, field, columnImage, wavelength } from './diffraction.mjs'
+import { latticeFilter, projection, reflections, phaseImage, field, columnImage, wavelength } from './diffraction.mjs'
 
 const $=id=>document.getElementById(id)
 const names=['欠損前','欠損後','差分']
@@ -81,6 +81,7 @@ function update(){
     limit=6
     list()
     drawImages()
+    analyzeImage()
     $('csv').disabled=!spots.length
   }catch(e){
     $('temError').hidden=false
@@ -114,7 +115,7 @@ function method(value){
   update()
 }
 for(const b of $('method').children)b.onclick=()=>method(b.dataset.mode)
-for(const el of document.querySelectorAll('#tem .settings input'))el.oninput=()=>{
+for(const el of document.querySelectorAll('#tem .settings input:not(#fftLo):not(#fftHi)'))el.oninput=()=>{
   if(el.id==='span')auto=false
   schedule()
 }
@@ -203,9 +204,21 @@ function patterns(){
     c.fillStyle='#8997b0';c.beginPath();c.arc(mid,mid,4,0,Math.PI*2);c.fill()
     if(selected)for(const sign of [-1,1])
       ring(c,mid+sign*selected.x*scale,mid-sign*selected.y*scale,11,false)
+    if($('spotLabels').checked){
+      const used=[]
+      c.fillStyle='#ffdf85';c.font='bold 13px system-ui'
+      for(const s of spots){
+        if(used.length===7)break
+        const x=mid+s.x*scale,y=mid-s.y*scale
+        if(Math.abs(i===2?s.change:i?s.now:s.before)<1e-5||x>size-58||x<5||y<22||used.some(([a,b])=>Math.abs(a-x)<58&&Math.abs(b-y)<16))continue
+        c.fillText(s.hkl.join(' '),x+5,y-7,52);used.push([x,y])
+      }
+    }
     scaleBar(c,size/scale,'Å⁻¹')
   }
   const s=selected
+  showPlane($('spotLabels').checked&&s?.hkl)
+  drawTilt()
   $('spotInfo').textContent=s?'± ('+s.hkl.join(' ')+')　d = '+fixed(s.d,4)+' Å　半径 '+fixed(s.mm,3)+' mm\n相対強度 '+fixed(s.before,4)+' → '+fixed(s.now,4)+
     (s.before>1e-8?'（'+signed(s.change*100/s.before)+' %）':'（欠損前は消滅）')+'　低下した反射 '+changed+' / '+spots.length+' 組'
     :'範囲内に反射がありません。回折半径上限を大きくしてください。'
@@ -258,6 +271,61 @@ $('sort').onchange=()=>{limit=6;selected=null;list()}
 $('observed').oninput=()=>{$('sort').value='distance';$('sort').onchange()}
 $('moreSpots').onclick=()=>{limit+=20;list()}
 
+$('spotLabels').onchange=patterns
+$('sideBySide').onchange=e=>{
+ for(const name of ['images','patterns'])$(name).classList.toggle('paired',e.target.checked)
+ if(!e.target.checked)switchImage(index)
+}
+function analyzeImage(){
+ if(!images||!$('scanRow').closest('details').open)return
+ const row=+$('scanRow').value,c=$('lineScan').getContext('2d')
+ const rows=images.map(a=>a.slice(row*size,(row+1)*size))
+ const lo=Math.min(...rows[0],...rows[1]),hi=Math.max(...rows[0],...rows[1])
+ c.fillStyle=navy;c.fillRect(0,0,640,175)
+ c.font='16px system-ui';c.fillStyle='white'
+ c.fillText(hi.toPrecision(3),5,21);c.fillText(lo.toPrecision(3),5,149)
+ c.fillText('0',76,170);c.fillText(fixed(params.span)+' Å',561,170)
+ rows.forEach((values,i)=>{
+  c.beginPath();c.strokeStyle=i?orange:cyan;c.lineWidth=2
+  values.forEach((v,j)=>c.lineTo(80+550*j/(size-1),145-130*(v-lo)/(hi-lo||1)));c.stroke()
+ })
+ $('lineKey').textContent='上端から '+fixed((row+.5)*params.span/size)+' Å　水色＝欠損前、橙＝欠損後。像の値（任意単位）'
+ const source=+$('fftSource').value
+ try{
+  const {spectrum,filtered,width,N}=latticeFilter(source===2?images[1].map((v,i)=>v-images[0][i]):images[source],size,params.span,number('fftLo'),number('fftHi'))
+  for(const [id,a] of [['fft',spectrum],['ifft',filtered]]){
+   const pen=$(id).getContext('2d'),pixels=pen.createImageData(N,N)
+   const low=a.reduce((s,v)=>Math.min(s,v),Infinity),high=a.reduce((s,v)=>Math.max(s,v),-Infinity)
+   a.forEach((v,i)=>{pixels.data.fill(255*(v-low)/(high-low||1),i*4,i*4+3);pixels.data[i*4+3]=255})
+   pen.putImageData(pixels,0,0)
+  }
+  $('fftKey').textContent='中央 '+fixed(width)+' Å 四方。左＝FFT（対数振幅、中心が原点、軸端 '+fixed(N/2/width)+' Å⁻¹）、右＝指定帯域の逆 FFT。切り出し境界の影響を含みます。'
+ }catch(e){
+  for(const id of ['fft','ifft'])$(id).getContext('2d').clearRect(0,0,256,256)
+  $('fftKey').textContent=e.message
+ }
+}
+$('scanRow').closest('details').ontoggle=analyzeImage
+for(const id of ['scanRow','fftSource','fftLo','fftHi'])$(id).oninput=analyzeImage
+function drawTilt(){
+ if(!spots||!$('tilt').closest('details').open)return
+ const c=$('rocking').getContext('2d'),t=+$('tilt').value*Math.PI/180
+ c.fillStyle=navy;c.fillRect(0,0,size,size)
+ if(!$('thickness').value||!$('thickness').validity.valid){$('tiltKey').textContent='厚さ 0.1～200 nm';return}
+ const L=10*+$('thickness').value,s=diffractionScale()
+ for(const p of spots)for(const sign of [-1,1]){
+   const x=sign*p.x,y=sign*p.y*Math.cos(t)
+   const u=Math.PI*L*(sign*p.y*Math.sin(t)+wavelength(params.kv)*(x*x+y*y)/2)
+   const a=p.now/100*(u?Math.sin(u)/u:1)**2
+   if(a<1e-9)continue
+   c.globalAlpha=a**.25;c.fillStyle='white';c.beginPath()
+   c.arc(size/2+x*s,size/2-y*s,2+5*c.globalAlpha,0,2*Math.PI);c.fill()
+ }
+ c.globalAlpha=1
+ $('tiltKey').textContent=$('tilt').value+'° · 欠損後。元の晶帯の反射に限り、励起誤差と厚さによる sinc² の変化を示します。多重散乱・別の晶帯の反射は含みません。'
+}
+$('tilt').closest('details').ontoggle=drawTilt
+$('tilt').oninput=$('thickness').oninput=drawTilt
 function save(name,blob){
   if(!blob)return
   const a=document.createElement('a')

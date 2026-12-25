@@ -22,6 +22,12 @@ export function kinetics(v){
   }
  }
  if(points.length+skipped>5000)throw Error('5,000行以内にしてください。')
+ const available=points.length
+ if(v.lo!==''&&v.lo!=null||v.hi!==''&&v.hi!=null){
+  const lo=v.lo===''||v.lo==null?-Infinity:+v.lo,hi=v.hi===''||v.hi==null?Infinity:+v.hi
+  if(!(lo<hi))throw Error('回帰範囲の下限と上限を確認してください。')
+  for(let i=points.length-1;i>=0;i--)if(points[i][2]<lo||points[i][2]>hi)points.splice(i,1)
+ }
  const n=points.length
  if(n<3||new Set(points.map(p=>p[2])).size<3)throw Error('異なる'+(iso?'時間で0%と100%を除いた':'昇温速度で')+'3点以上を入力してください。')
  const avg=j=>points.reduce((s,p)=>s+p[j],0)/n
@@ -34,11 +40,16 @@ export function kinetics(v){
  const fit=u=>b+slope*u
  const ss=sum((u,w)=>(w-fit(u))**2)
  const se=Math.sqrt(ss/(n-2)/xx)
+ // Two-sided Student t 95%, tabulated for small samples.
+ const df=n-2
+ const t=[0,12.706,4.303,3.182,2.776,2.571,2.447,2.365,2.306,2.262,2.228,2.201,2.179,2.16,2.145,2.131,2.12,2.11,2.101,2.093,2.086,2.08,2.074,2.069,2.064,2.06,2.056,2.052,2.048,2.045,2.042][df]??1.959964+2.37227/df+2.8225/df**2
+ const interval=[slope-t*se,slope+t*se].map(x=>iso?x:-8.314462618*x).sort((a,b)=>a-b)
+ const residuals=points.map(([u,v])=>[u,v-fit(u)]).sort((a,b)=>a[0]-b[0])
  const k=Math.exp(b/slope),unit=v.minutes?'min':'s'
  const rows=iso?[['Avrami 指数 n',slope,''],['速度定数 k',k,unit+'⁻¹'],['半結晶化時間',Math.log(2)**(1/slope)/k,unit],['n の標準誤差',se,'']]:
  [['見かけの活性化エネルギー',-slope*8.314462618,'kJ/mol'],['標準誤差',se*8.314462618,'kJ/mol']]
  rows.push(['決定係数 R²',1-ss/yy,''],['傾き',slope,''],['切片',b,''],['回帰に使用',n,'点'])
  const bounds=j=>[Math.min(...points.map(p=>p[j])),Math.max(...points.map(p=>p[j]))]
  const [lo,hi]=bounds(0),[a,z]=bounds(1),bottom=Math.min(a,fit(lo),fit(hi)),top=Math.max(z,fit(lo),fit(hi))
- return {rows,points,fit,skipped,lo,hi,bottom,top,X:q=>83+397*(q-lo)/(hi-lo),Y:q=>241-212*(q-bottom)/(top-bottom)}
+ return {rows,interval,residuals,available,points,fit,skipped,lo,hi,bottom,top,X:q=>83+397*(q-lo)/(hi-lo),Y:q=>241-212*(q-bottom)/(top-bottom)}
 }

@@ -1,6 +1,6 @@
 import {cart,sub,add,scale,dot,norm,fraction} from '../../../../src/public/tools/crystal/cell.mjs'
 import {tangent} from './path.mjs'
-import {checkImage,parameters,connect} from './images.mjs'
+import {checkImage,parameters,connect,checkSegments} from './images.mjs'
 import {kineticDefaults,isKinetic,kineticBudget,runKinetics,quench,constrained,equivalent} from './kinetics.mjs'
 import {calculate,plan,cutoffRy,cutoffEV,maxCutoffEV} from '../dft/scf.mjs'
 
@@ -114,6 +114,7 @@ export function runBand(images,options,evaluate,emit){
       rate=alignment<0?Math.max(.0001,rate*.5):Math.min(.025,rate*1.1)
     }
     images=advance(images,forces,Math.min(rate,.04/residual))
+    checkSegments(images)
     previous=forces
   }
 }

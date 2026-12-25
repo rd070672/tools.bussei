@@ -1,4 +1,5 @@
 <script setup>
+import DomainSpectrum from './DomainSpectrum.vue'
 import {ref,computed,watch,onBeforeUnmount,shallowRef,onMounted} from 'vue'
 import ToolGuide from './ToolGuide.vue'
 import ToolFooter from './ToolFooter.vue'
@@ -190,6 +191,8 @@ const files=computed(()=>{
     </div>
     <p v-if="read==null">図をタップすると、同じ位置の値を3枚の図に表示します。</p>
     <p v-else>格子点 ({{read%p.n}}, {{p.n-1-Math.floor(read/p.n)}})　φ = {{fmt(frame.fields[0][read])}}　{{alloy.solute}} {{fmt(frame.fields[1][read])}} %　{{fmt(frame.fields[2][read])}} K</p>
+    <p>組成保存誤差（平均濃度の初期値との差） {{(frame.mean-frames[0].mean).toExponential(3)}} ％ポイント</p>
+    <DomainSpectrum :frames="frames" :pos="pos" :n="p.n" :field="1" label="溶質濃度"/>
     <h3 class="save-title">計算結果を以下の形式で保存</h3>
     <div class="tools"><label><input type="checkbox" v-model="adaptive"> 濃度・温度の色範囲を時刻ごとに調整</label>
     </div>

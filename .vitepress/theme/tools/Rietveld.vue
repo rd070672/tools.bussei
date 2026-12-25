@@ -189,7 +189,7 @@ function download(kind){
       archive:s.archive,measurement:data.value.file??s.path,wave1:s.wave,wave2:r.args.ratio?1.54439:null,
       calibrant:s.calibrant?{name:'Au',...s.calibrant,scale:r.coeff.at(-2)}:undefined,
       settings:r.args,search:r.search,values:r.p,backgroundChebyshev:r.coeff.slice(0,r.args.degree+1),
-      scale:r.coeff.at(-1),RpPercent:r.rp,RwpPercent:r.history,status:r.status,limits:r.atLimit},null,2)
+      scale:r.coeff.at(-1),uncertainty:r.uncertainty,RpPercent:r.rp,RwpPercent:r.history,status:r.status,limits:r.atLimit},null,2)
   }else if(kind==='hkl'){
     body=[r.calibrant?'phase,h,k,l,two_theta_deg,d_A,FWHM_deg,relative_area':s.base?'h,k,l,two_theta_deg,d_A,FWHM_deg,relative_area':'h,k,l,two_theta_Ka1_deg,d_A,FWHM_deg,relative_area_Ka1',
       ...r.ticks.map(t=>[...(t.phase?[t.phase]:[]),...t.hkl.split(' '),t.angle,t.d,t.H,t.area/strongest.value[0].area*100].join(','))].join('\n')
@@ -333,6 +333,15 @@ onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
           <p class="hint">{{en?({'残差変化が微小':'Small change','線形項のみ':'Linear fit','反復上限':'Iteration limit','改善停止':'No improvement'}[result.status]):result.status}} ・ {{result.x.length.toLocaleString()}} {{en?'points · Scale':'点 ・ スケール'}} {{result.coeff.at(-1).toExponential(4)}}</p>
           <p v-if="result.calibrant" class="hint">Au · {{result.coeff.at(-2).toExponential(4)}}</p>
           <p v-if="result.atLimit.length" class="problem">設定範囲の端に達した量　{{result.atLimit.map(name).join('、')}}</p>
+          <details v-if="result.refined"><summary>精密化パラメータの標準誤差と相関</summary>
+            <template v-if="result.uncertainty">
+             <p class="hint">最終点での局所線形近似。自由度 {{result.uncertainty.dof}}。独立な残差を仮定し、系統誤差は含みません。未収束時は参考値です。</p>
+             <div style="overflow:auto"><table><thead><tr><th>変数</th><th>標準誤差</th><th v-for="k in result.uncertainty.keys">{{name(k)}}</th></tr></thead>
+             <tbody><tr v-for="(k,i) in result.uncertainty.keys"><th>{{name(k)}}</th><td>{{result.uncertainty.sd[i].toPrecision(4)}}</td>
+             <td v-for="(r,j) in result.uncertainty.corr[i]" :style="{background:i!==j&&Math.abs(r)>.9?'#ee953544':''}">{{r.toFixed(3)}}</td></tr></tbody></table></div>
+             <small>橙色は |r| &gt; 0.9。片方の変数を固定した結果とも比較してください。</small>
+            </template><p v-else>境界値、特異な相関、残差または自由度の不足により推定を保留しました。</p>
+          </details>
           <RietveldPlot ref="plot" :title="sample.name+' ・ '+(en?(data.file?'Local data':'Measured example'):(data.file?'手元の測定':'公開実測例'))" :result="result"/>
           <p v-if="!data.file">{{sample.tip}}</p>
           <details open>

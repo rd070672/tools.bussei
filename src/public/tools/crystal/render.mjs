@@ -213,6 +213,23 @@ export class Viewer {
     const minRadius=(options.minRadiusPx??.95)*ratio
     for(const [i,a] of points.entries())rasterizer.sphere(centers[i],Math.max(minRadius,radius*k*(radii[a.s]||1)),a.c,a.occ)
     rasterizer.show()
+    if(options.plane){
+      const h=options.plane
+      // Intersect the central plane parallel to (hkl) with the 12 cell edges.
+      const corners=Array.from({length:8},(_,i)=>[1,2,4].map(m=>(i&m) ? .5:-.5))
+      const pts=[]
+      for(let i=0;i<8;i++)for(const m of [1,2,4])if(!(i&m)){
+        const a=corners[i],b=corners[i+m],x=dot(a,h),y=dot(b,h)
+        if(x*y>0||x===y)continue
+        const q=project(cart(base,add(a,scale(sub(b,a),x/(x-y)))))
+        pts.push(q)
+      }
+      pts.sort((a,b)=>Math.atan2(a[1]-project([0,0,0])[1],a[0]-W/2)-Math.atan2(b[1]-project([0,0,0])[1],b[0]-W/2))
+      ctx.save();ctx.beginPath()
+      for(const [x,y] of pts)ctx.lineTo(x,y)
+      ctx.closePath();ctx.fillStyle='rgba(16,175,185,.24)';ctx.fill()
+      ctx.strokeStyle='#00a3ae';ctx.lineWidth=1.6*ratio;ctx.stroke();ctx.restore()
+    }
     ctx.save()
     ctx.scale(ratio,ratio)
     // Screen-space annotation of each missing site, without boundary replicas.

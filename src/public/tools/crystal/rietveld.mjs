@@ -177,6 +177,27 @@ function searchStart(s,params,free,initial,fit,progress){
   return {seed,best,attempted,valid}
 }
 
+// Local linearization of the profiled residual. Each derivative includes
+// refitting background and scale. Do not regularize a singular covariance.
+export function precision(jac,variance){
+  const n=jac.length
+  if(!n||!Number.isFinite(variance)||variance<=0)return null
+  const norm=jac.map(v=>Math.sqrt(dot(v,v)))
+  if(norm.some(v=>!v))return null
+  const m=jac.map((a,i)=>[...jac.map((b,j)=>dot(a,b)/norm[i]/norm[j]),...jac.map((_,j)=>+(i===j))])
+  for(let i=0;i<n;i++){
+    const pivot=m[i][i]
+    if(!(pivot>1e-9))return null
+    for(let k=i;k<2*n;k++)m[i][k]/=pivot
+    for(let j=0;j<n;j++)if(j!==i){
+      const f=m[j][i]
+      for(let k=i;k<2*n;k++)m[j][k]-=f*m[i][k]
+    }
+  }
+  const sd=m.map((r,i)=>Math.sqrt(variance*r[i+n])/norm[i])
+  const corr=m.map((r,i)=>r.slice(n).map((x,j)=>x/Math.sqrt(m[i][n+i]*m[j][n+j])))
+  return {sd,corr}
+}
 export function refine({sample:s,data,low,high,degree,ratio,params,free,steps,weight,auto=false},progress=()=>{}){
   const {x:allX,y:allY}=data
   const au=s.calibrant
@@ -254,7 +275,20 @@ export function refine({sample:s,data,low,high,degree,ratio,params,free,steps,we
     ticks=[...scaleTicks(ticks,s.name,best.coeff.at(-1)),
       ...scaleTicks(packTicks(best.gold.ticks,au.group),'Au',best.coeff.at(-2))].sort((a,b)=>a.angle-b.angle)
   }
-  return {x,y,calc,diff,background,calibrant,history,p,atLimit,status,rp,coeff:best.coeff,ticks,search}
+  const dof=n-free.length-best.coeff.length
+  let uncertainty=null
+  if(free.length&&dof>0&&!atLimit.length){
+    const jac=free.map(k=>{
+      const d=delta[k]??.000005,[lo,hi]=bounds(s,k)
+      const a=p[k]-d>=lo?fit({...p,[k]:p[k]-d}):null
+      const b=p[k]+d<=hi?fit({...p,[k]:p[k]+d}):null
+      if(!a&&!b)return array(n)
+      return (a||best).error.map((v,i)=>(v-(b||best).error[i])/(a&&b?2*d:d))
+    })
+    const stats=precision(jac,best.ss/dof)
+    if(stats)uncertainty={...stats,keys:free,dof}
+  }
+  return {x,y,calc,diff,background,calibrant,history,p,atLimit,status,rp,coeff:best.coeff,ticks,search,uncertainty,refined:free.length}
 }
 
 function optimize(s,free,steps,p,best,fit,total,progress){

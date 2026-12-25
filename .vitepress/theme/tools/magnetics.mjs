@@ -178,8 +178,9 @@ export function solver(p,forceFFT=false){
  })
  const k1=m.slice(),k2=m.slice(),temp=m.slice()
  // Effective field in tesla. Exchange at free boundaries uses only interior bonds.
- let mechanical,energies
+ let mechanical,energies,torque2
  function rhs(v,out,record=true){
+  if(record)torque2=0
   mechanical=coupled?.solve(v)
   const tensorField=mechanical?.field
   const B=convolve?.(v)
@@ -227,6 +228,7 @@ export function solver(p,forceFFT=false){
    }
    X+=field[0];Y+=field[1];Z+=field[2]
    const cx=y*Z-z*Y,cy=z*X-x*Z,cz=x*Y-y*X
+   if(record)torque2=Math.max(torque2,cx*cx+cy*cy+cz*cz)
    const h=-.17608596/(1+p.alpha**2)
    out[i]=h*(cx+p.alpha*(y*cz-z*cy))
    out[i+1]=h*(cy+p.alpha*(z*cx-x*cz))
@@ -265,7 +267,25 @@ export function solver(p,forceFFT=false){
   for(let i=0;i<m.length;i++)avg[i%3]+=m[i]/n
   // At reversal m is continuous. Only the x Zeeman term jumps, in J/m³.
   const jump=step===flip?-2*Ms*field[0]*avg[0]:0
-  return {step,time:step*dt,avg,E,energies,mechanical,hx:field[0]*1000,jump,m:m.slice()}
+  return {step,time:step*dt,avg,E,energies,maxTorque:Math.sqrt(torque2),mechanical,hx:field[0]*1000,jump,m:m.slice()}
  }
  return {tick,snapshot}
+}
+
+// Unique sign change of the transverse average, interpolated in nm.
+export function wallCenter(grid,m,component){
+ const sums=new Float64Array(grid.nx),counts=new Uint32Array(grid.nx)
+ grid.cells.forEach(({i},j)=>{sums[i]+=m[3*j+component];counts[i]++})
+ let prev=null,center=null
+ for(let i=0;i<sums.length;i++){
+  if(!counts[i]){prev=null;continue}
+  const v=sums[i]/counts[i],x=(i+.5-grid.nx/2)*grid.dx
+  if(Math.abs(v)<1e-7)continue
+  if(prev&&prev.v*v<0){
+   if(center!==null)return null
+   center=prev.x+(x-prev.x)*prev.v/(prev.v-v)
+  }
+  prev={v,x}
+ }
+ return center
 }

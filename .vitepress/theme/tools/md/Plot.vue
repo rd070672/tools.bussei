@@ -2,20 +2,25 @@
 import {computed,ref} from 'vue'
 const svg=ref(null)
 defineExpose({svg})
-const p=defineProps({points:Array,reference:Array,index:Number,axis:String,precise:Boolean})
+const p=defineProps({points:Array,reference:Array,index:Number,axis:String,precise:Boolean,errors:Array})
 const view=computed(()=>{
- const all=p.points.concat(p.reference||[])
+ const bands=p.errors?.length===p.points.length?[1,-1].flatMap(sign=>{
+  const a=p.points.map(([x,y],i)=>[x,y+sign*p.errors[i]])
+  return sign===1?a:a.reverse()
+ }):[]
+ const all=p.points.concat(p.reference||[],bands)
  const x=all.map(a=>a[0]),y=all.map(a=>a[1])
  const l=Math.min(...x),r=Math.max(...x),b=Math.min(...y),t=Math.max(...y)
  const locate=([u,v])=>[r===l?266:85+362*(u-l)/(r-l),t===b?87:153-132*(v-b)/(t-b)]
  const line=rows=>rows.map(v=>locate(v).join(',')).join(' ')
  const fmt=v=>!p.precise&&Math.abs(v)<1e-10?0:Number(v.toPrecision(4))
- return {line:line(p.points),ref:line(p.reference||[]),pin:p.points.length===1?locate(p.points[0]):p.points[p.index]&&locate(p.points[p.index]),l:fmt(l),r:fmt(r),t:fmt(t),b:fmt(b)}
+ return {band:line(bands),line:line(p.points),ref:line(p.reference||[]),pin:p.points.length===1?locate(p.points[0]):p.points[p.index]&&locate(p.points[p.index]),l:fmt(l),r:fmt(r),t:fmt(t),b:fmt(b)}
 })
 </script>
 <template>
  <svg ref="svg" viewBox="0 0 470 200" role="img" :aria-label="axis">
   <path d="M85 21V153H447M85 21H447M85 87H447" fill="none" stroke="currentColor" opacity=".2"/>
+  <polygon v-if="view.band" :points="view.band" fill="var(--accent)" fill-opacity=".18"/>
   <polyline v-if="view.ref" :points="view.ref" stroke="#e98c36" stroke-dasharray="6 3"/>
   <polyline :points="view.line" stroke="var(--accent)"/>
   <circle v-if="view.pin" :cx="view.pin[0]" :cy="view.pin[1]" r="4.5" fill="var(--accent)"/>

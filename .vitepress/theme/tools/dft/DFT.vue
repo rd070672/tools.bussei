@@ -27,6 +27,7 @@ import Response from './Response.vue'
 import Differences from './Differences.vue'
 import XYZCell from '../XYZCell.vue'
 import {dimensions,elements,cell} from './crystal.mjs'
+import Accuracy from './Accuracy.vue'
 import {defaults,plan,equilibrium,spinSeedSteps,referenceEV,maxCutoffEV,initialize} from './scf.mjs'
 import {cutoffEV,cutoffRy,edges,csv,densityLines,densityText,problem} from './analysis.mjs'
 
@@ -375,6 +376,10 @@ onMounted(async()=>{
   }
 })
 onBeforeUnmount(()=>{stop();screenQuery?.removeEventListener('change',updateLayout);window.removeEventListener('pagehide',stop)})
+function openTheory(){
+ const node=notes.value?.closest('details')
+ if(node){node.open=true;node.scrollIntoView({block:'start'})}
+}
 </script>
 <template>
 <div class="physics-tool">
@@ -398,8 +403,13 @@ onBeforeUnmount(()=>{stop();screenQuery?.removeEventListener('change',updateLayo
           <button class="action" @click="stop" :disabled="!running">停止</button>
           <button v-if="result&&!running" class="action" @click="output?.scrollIntoView({block:'start'})">計算結果へ</button>
         </div>
+    <nav class="dft-jump" aria-label="計算画面の移動">
+      <a href="#dft-settings">計算条件</a><a href="#dft-preview">構造・進捗</a>
+      <a v-if="result&&!running" href="#dft-result">結果・比較・保存</a>
+      <button @click="openTheory">計算原理</button>
+    </nav>
     <div class="workbench">
-      <fieldset class="editor" :disabled="running||reading" @input="clear" @change="clear">
+      <fieldset id="dft-settings" class="editor" :disabled="running||reading" @input="clear" @change="clear">
         <div class="bar"><h2>結晶と計算条件</h2></div>
         <template v-if="search">
           <div class="modes relax-methods">
@@ -433,7 +443,7 @@ onBeforeUnmount(()=>{stop();screenQuery?.removeEventListener('change',updateLayo
           </template>
           <label>格子定数 a (Å)<input type="number" v-model.number="p.a" step="any"></label>
         </div>
-        <div ref="mobileAnchor" class="mobile-preview"></div>
+        <div id="dft-preview" ref="mobileAnchor" class="mobile-preview"></div>
         <div class="fields">
           <label>交換相関汎関数<select v-model="p.xc"><option>PBE</option><option>LDA</option></select></label>
           <label>スピン<select v-model="p.spin"><option :value="false">非分極</option><option :value="true">スピン分極</option></select></label>
@@ -548,7 +558,8 @@ onBeforeUnmount(()=>{stop();screenQuery?.removeEventListener('change',updateLayo
         </template>
       </section>
     </div>
-    <section v-if="result&&!running&&!reading&&!fileError" ref="output" class="results">
+    <section v-if="result&&!running&&!reading&&!fileError" ref="output" id="dft-result" class="results">
+      <Accuracy v-if="result.converged" :inputs="[result.p]" :names="['選択構造']"/>
       <div class="bar"><h2>計算結果</h2><strong>{{result.p.material==='Custom'?filename:spec?names[result.p.material].split(' · ')[0]:result.p.material}} <span v-if="spec"> · {{compositionLabel(result.p)}} · </span>{{result.p.xc}} · {{fmt(result.p.a)}} Å · {{report?'SCF ':''}}{{result.converged?'収束':'未収束'}}</strong></div>
       <template v-if="report">
         <p v-if="report.reason&&report.scans.length" class="hint">{{report.scans.at(-1).key}} · SCF {{report.calls}}</p>
@@ -672,6 +683,7 @@ onBeforeUnmount(()=>{stop();screenQuery?.removeEventListener('change',updateLayo
       </Results>
     </section>
     </div>
+    <details class="dft-theory" :open="false"><summary>計算原理・参考文献を開く</summary>
     <label v-if="sections.length" class="theory-index"><span>{{en?'Theory and settings':'計算原理と設定'}}</span>
       <select @change="jumpToSection">
         <option value="">解説の目次</option>
@@ -679,6 +691,7 @@ onBeforeUnmount(()=>{stop();screenQuery?.removeEventListener('change',updateLayo
       </select>
     </label>
     <div ref="notes" class="vp-doc notes"><slot/></div>
+    </details>
     <ToolFooter/>
   </main>
 </div>
@@ -756,4 +769,10 @@ h3{font-weight:600;margin-top:18px}
  .fields{align-items:end}
  label{font-size:13px}
 }
+</style>
+
+<style scoped>
+.dft-jump{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:8px 0 16px;color:var(--vp-c-brand-1)}
+.dft-theory{padding:16px 0}.dft-theory summary{cursor:pointer;font-weight:650}
+#dft-settings,#dft-preview,#dft-result,.dft-theory{scroll-margin-top:145px}
 </style>

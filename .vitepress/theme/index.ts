@@ -4,6 +4,7 @@ import DefaultTheme from 'vitepress/theme'
 import { tools } from './tools/menu.mjs'
 import './style.css'
 import Conditions from './Conditions.vue'
+import { manageChat } from './components/manage-chat.mjs'
 import PageScroll from './components/PageScroll.vue'
 import Bussei from './Bussei.vue'
 import './accent.css'
@@ -28,7 +29,7 @@ export default {
         const url = '/llm/assistant/' + (match[1] ? 'en-widget' : 'widget') + '.js'
         try {
           const chat = await import(/* @vite-ignore */ url)
-          if (revision === current) dispose = chat.mount()
+          if (revision === current) dispose = manageChat(chat.mount())
         } catch (error) { console.warn('Bussei LLM unavailable', error) }
       }, { immediate: true, flush: 'post' }))
       onUnmounted(clear)
@@ -39,6 +40,7 @@ export default {
     onMounted(() => locale.finish())
   },
   Layout: () => h(DefaultTheme.Layout, null, {
+      'nav-bar-content-before': () => h(PageScroll, { compact: true }),
       'layout-bottom': () => [h(Bussei, {area:'footer'}), h(PageScroll), h(Conditions)],
       'layout-top': () => h(Bussei, {area:'top'}),
       'not-found': () => h(Bussei, {area:'404'}),

@@ -11,6 +11,7 @@ import { Viewer } from './render.mjs'
 
 const $=id=>document.getElementById(id)
 const viewer=new Viewer($('view'))
+export function showPlane(hkl){viewer.options.plane=hkl;viewer.redraw()}
 window.addEventListener('palette',()=>viewer.redraw())
 function options(el,items,choice){
   el.replaceChildren(...items.map(([value,label])=>new Option(label,value)))
@@ -655,7 +656,7 @@ function inputs(){
     seed:+$('seed').value,rates:[...$('rates').querySelectorAll('input')].map(el=>el.valueAsNumber),
     ...Object.fromEntries(flags.map(id=>[id,$(id).checked])),
     size:+$('size').value,cutoff:$('cutoff').value,
-    ...($('xPattern')?{xLine:$('xLine').value,...Object.fromEntries(xFields.map(id=>[id,$(id).valueAsNumber])),peak:+$('xPeak').value}:{})
+    ...($('xPattern')?{xLine:$('xLine').value,xSize:$('xSize').valueAsNumber,xStrain:$('xStrain').valueAsNumber,...Object.fromEntries(xFields.map(id=>[id,$(id).valueAsNumber])),peak:$('xPeak').selectedIndex}:{})
   }
 }
 function restoreInputs(s){

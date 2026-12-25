@@ -47,3 +47,10 @@
 }
 @media (max-width:560px){#tem input[type=number],#tem select{font-size:16px}}
 #microscope.invalid > :is(.triptych,.comparison,.changeKey,.detail,.spotRow,#spotRows,#methodNote,.detail+.hint,.toolbar:has(#csv),.toolbar:has(#sort),.toolbar:has(#rings),.toolbar:has(#csv)+.hint) {display:none}
+
+#tem .triptych.paired{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#tem .triptych.paired figure:nth-child(-n+2),#tem .triptych.paired figcaption{display:block}
+#tem .triptych.paired figure:last-child,#microscope.invalid .analysis,#microscope.invalid .tiltBox{display:none}
+#tem details{padding:10px;margin-block:10px;background:var(--soft);border-radius:10px}
+#tem summary{cursor:pointer;font-weight:bold}
+#tem input[type=range]{max-width:100%}

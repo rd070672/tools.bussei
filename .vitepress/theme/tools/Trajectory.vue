@@ -97,7 +97,7 @@ function use(data){
  hasTe.value=!!data.te
  f.value={t:data.position??0,dim:d,cut:+cut.toPrecision(5),box:'',index:0,az:d===2?0:24,el:d===2?90:21,zoom:1,radius:1,cell:true,
   near:false,trail:false,bonds:false,color:'元素',teLimit:.12,gray:.28,element:'',ids:'',slice:false,axis:2,position:50,width:35,
-  a:'',b:'',ref:0,dt:'',start:0,end:rows.length-1,msdEl:'',fps:10,angle:10,min:3,limit:.12,charts:['rdf','coord'],compare:true,forward:false,coordEl:'',
+  a:'',b:'',ref:0,dt:'',start:0,end:rows.length-1,msdEl:'',drift:!!data.fromMD,affine:!!data.fromMD,moving:!!data.fromMD,origins:false,fps:10,angle:10,min:3,limit:.12,charts:['rdf','coord'],compare:true,forward:false,coordEl:'',
   demo:data.demo,panel:'基本表示',format:video.value?'WebM':'GIF',lo:'',hi:'',filter:'',avg:0,adaptive:!first.sample,species:first.sample?'Te':'',cnaCut:first.sample?teCut:'',cnaOpacity:.36,show421:false,
   left:first.sample?'Te':'',center:first.sample?'Ge':'',right:first.sample?'Te':'',n:first.sample?6:12,target:first.sample?6:12,
   size:4,maxRing:8,focus:0,only:false,alt:false,clusterMin:3,res:8,depth:false,kind:'原子密度',mapEl:first.atoms[0].el}
@@ -160,14 +160,29 @@ watch(()=>[frames.value,f.value.cut,f.value.box],()=>{cancel();pt.value=null})
 watch(()=>[f.value.t,f.value.limit,f.value.angle,f.value.min],()=>{if(pending.value==='ptm')cancel();pt.value=null;if(['PTM','結晶粒'].includes(f.value.color))f.value.color='元素'})
 watch(stats,s=>{if(s?.error)stop()})
 const refIndex=computed(()=>Number.isInteger(f.value.ref)&&f.value.ref>=0&&f.value.ref<=last.value?f.value.ref:0)
-const motion=computed(()=>sample.value?null:displacement(frames.value,frames.value[0].L||!f.value.box.trim()?null:f.value.box.trim().split(/[,\s]+/).map(Number),refIndex.value,f.value.msdEl))
+const motion=computed(()=>sample.value?null:displacement(frames.value,frames.value[0].L||!f.value.box.trim()?null:f.value.box.trim().split(/[,\s]+/).map(Number),refIndex.value,f.value.msdEl,{drift:f.value.drift,affine:f.value.affine,moving:f.value.moving}))
 const times=computed(()=>{
  const rows=frames.value
  if(rows.every((row,i)=>Number.isFinite(row.time)&&(!i||row.time>rows[i-1].time)))return rows.map(row=>row.time)
  return f.value.dt>0?rows.map((_,i)=>i*f.value.dt/1000):null
 })
-const msd=computed(()=>motion.value?.map((v,i)=>[times.value?.[i]??i,v.msd]))
-const fit=computed(()=>!demo.value&&times.value&&msd.value&&!variable.value&&f.value.start>=refIndex.value?diffusion(msd.value,f.value.start,f.value.end,dim.value):null)
+const uniformTimes=computed(()=>!variable.value&&times.value?.length>=3&&times.value.every((t,i,a)=>Math.abs(t-a[0]-i*(a[1]-a[0]))<1e-7))
+const averagedMSD=computed(()=>!!(f.value.origins&&uniformTimes.value&&motion.value))
+const msd=computed(()=>{
+ if(!averagedMSD.value)return motion.value?.map((v,i)=>[times.value?.[i]??i,v.msd])
+ const ids=frames.value[0].atoms.flatMap((a,i)=>(!f.value.moving||!a.fixed)&&(!f.value.msdEl||a.el===f.value.msdEl)?[i]:[])
+ const rows=motion.value
+ return rows.map((_,lag)=>{
+  const n=Math.min(32,rows.length-lag)
+  let sum=0
+  for(let j=0;j<n;j++){
+   const t=n===1?0:Math.round(j*(rows.length-1-lag)/(n-1))
+   for(const i of ids)for(let k=0;k<3;k++)sum+=(rows[t+lag].delta[i][k]-rows[t].delta[i][k])**2
+  }
+  return [times.value[lag]-times.value[0],ids.length?sum/(n*ids.length):null]
+ })
+})
+const fit=computed(()=>!demo.value&&times.value&&msd.value&&msd.value[0][1]!=null&&!variable.value&&(averagedMSD.value||f.value.start>=refIndex.value)?diffusion(msd.value,f.value.start,f.value.end,dim.value):null)
 const orders=computed(()=>stats.value.adj.map((ids,i)=>order(shell(frame.value.atoms,box.value,i,ids))))
 const baseline=computed(()=>{
  const row=averaged(refIndex.value),L=row.L||(!f.value.box.trim()?null:f.value.box.trim().split(/[,\s]+/).map(Number))
@@ -775,17 +790,22 @@ async function record(){
         <template v-else-if="id==='msd'">
       <h3>平均二乗変位・拡散係数</h3>
       <label>対象元素<select v-model="f.msdEl"><option value="">すべて</option><option v-for="el in elements" :key="el">{{el}}</option></select></label>
-      <p>MSD　{{fmt(motion[f.t].msd)}} Å²</p>
-      <Plot :points="msd" :reference="fit?.line" :index="f.t" :axis="times?'t (ps)':'Frame'"/>
+      <p class="minor">復元方法　{{frames[0].coordinates || (frames[0].unwrapped?'連続座標':'最短変位')}} <span v-if="box&&!frames[0].unwrapped"> · 各軸の移動は保存間隔ごとに半セル未満と仮定</span></p>
+      <label><input type="checkbox" v-model="f.drift">{{frames[0].atoms.every(a=>a.mass)?'重心':'座標平均'}}の移動を除く（全対象原子で補正）</label>
+      <label v-if="variable"><input type="checkbox" v-model="f.affine">セルの一様伸縮を除く</label>
+      <label v-if="frames[0].atoms.some(a=>a.fixed)"><input type="checkbox" v-model="f.moving">固定・駆動原子を除く</label>
+      <label v-if="uniformTimes"><input type="checkbox" v-model="f.origins">複数起点で平均（各時間差で最大32起点）</label>
+      <p v-if="msd[f.t][1]!=null">MSD　{{fmt(msd[f.t][1])}} Å²</p>
+      <p v-if="msd[f.t][1]==null">該当する可動原子がありません。</p><Plot v-else :points="msd" :reference="fit?.line" :index="f.t" :axis="averagedMSD?'Δt (ps)':times?'t (ps)':'Frame'"/>
       <label v-if="!frames.every((r,i)=>Number.isFinite(r.time)&&(!i||r.time>frames[i-1].time))">保存間隔 (fs)　等間隔の場合のみ<input type="number" step="any" min="0" v-model.number="f.dt"></label>
       <template v-if="times&&!variable&&!demo">
        <div class="pair"><label>開始フレーム<input type="number" :min="refIndex" :max="last" v-model.number="f.start"></label>
         <label>終了フレーム<input type="number" min="0" :max="last" v-model.number="f.end"></label></div>
        <p v-if="fit">D　{{fit.D===null?'負の傾きのため算出不可':fmt(fit.D)+' m²/s'}}　 R²　{{fmt(fit.r2)}}</p>
        <p v-else>基準フレーム以降を3点以上選択してください。</p>
-       <p class="minor">重心移動を含む単一起点の推定値です。定常拡散の直線区間を指定してください。</p>
+       <p class="minor">{{averagedMSD?'横軸と回帰区間は基準からのフレーム差です。':'単一起点の推定値です。'}}定常拡散の直線区間を指定してください。</p>
       </template>
-      <button class="link" @click="csv('msd',[['step',times?'time_ps':'frame','MSD_A2'],...msd.map((r,i)=>[frames[i].step,...r])])">MSDをCSVで保存</button>
+      <button class="link" @click="csv('msd',[[averagedMSD?'lag_frames':'step',averagedMSD?'lag_ps':times?'time_ps':'frame','MSD_A2','drift_removed','affine_removed','mobile_only','origins'],...msd.map((r,i)=>[averagedMSD?i:frames[i].step,...r,f.drift,variable&&f.affine,f.moving,averagedMSD?Math.min(32,frames.length-i):1])])">MSDをCSVで保存</button>
         </template>
        </section>
       </div>

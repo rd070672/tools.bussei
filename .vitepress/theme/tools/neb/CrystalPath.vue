@@ -3,12 +3,14 @@ import {computed,ref,reactive,shallowRef,watch,onMounted,onBeforeUnmount} from '
 import SimulationFiles from '../SimulationFiles.vue'
 import {file,jsonFile,plotFile,canvasPng} from '../simulation-files.mjs'
 import {examples} from './examples.mjs'
-import {connect,endpoint,poscar} from './images.mjs'
+import {connect,endpoint,poscar,matchAtoms,distances,nearest} from './images.mjs'
 import KineticResults from './KineticResults.vue'
 import {isKinetic} from './kinetics.mjs'
 import {mobileMask,restorePath} from './checkpoint.mjs'
 import {openStructure} from '../structure-transfer.mjs'
 import {defaults,setup,validateMask} from './band.mjs'
+import Accuracy from '../dft/Accuracy.vue'
+import {parameters as dftInput} from './images.mjs'
 import {sourceCell} from '../dft/import.mjs'
 import {referenceEV} from '../dft/scf.mjs'
 import {cart,norm,sub} from '../../../../src/public/tools/crystal/cell.mjs'
@@ -24,8 +26,8 @@ const running=ref(false),reason=ref(''),error=ref(''),active=ref(0),progress=ref
 const current=shallowRef(null),rows=ref([]),histories=ref([]),round=ref(0),curve=ref([])
 const format=x=>Number.isFinite(x)?x.toFixed(6):'—'
 const comparing=ref(false),electronic=shallowRef([]),site=ref(0),spectrum=ref('total'),live=ref([])
-const compareColors=['#12858e','#cc7e25','#9273cf']
-const tracks=key=>electronic.value.map((r,i)=>({color:compareColors[i],data:r[key]}))
+const compareColors=['#12858e','#cc7e25','#9273cf','#b43d68']
+const tracks=key=>electronic.value.map((r,i)=>({color:compareColors[i],data:r[key],selected:r.i===index.value}))
 const metadata=shallowRef(null),measures=ref([]),cache=new Map(),saved=ref(0),reused=ref(0),seconds=ref(0),completed=ref(0)
 let started,planned
 function clearSaved(){cache.clear();saved.value=0;seconds.value=0;reused.value=0}
@@ -35,6 +37,7 @@ const messages={
   format:'CIF または元素名付き POSCAR の形式を確認してください。',
   species:'POSCAR に元素名の行を追加してください。',occupancy:'部分占有は扱えません。規則配置を入力してください。',
   size:'1 ファイル 1 MB、対称操作で展開後 24 原子までです。',
+  cellStep:'相隣る点で格子が大きく変わります。点数を増やしてください。',
   shape:'格子形状・体積または原子間距離を確認してください。0.65 Å 未満の原子対は扱えません。',
   pair:'両端の元素と元素ごとの原子数をそろえてください。',identical:'両端が周期境界を考慮すると同一です。',
   hand:'両端の軸の対応と右手系・左手系をそろえてください。',count:'点数は 3 ～ 31 の整数です。',
@@ -64,6 +67,21 @@ const entries=computed(()=>texts.value.slice(0,kinetic.value?4:2).map((text,i)=>
   try{return {image:endpoint(text)}}
   catch(e){return {error:message(e.message)+(e.cause?.message?' '+e.cause.message:'')}}
 }))
+const suggestion=computed(()=>{
+  if(metadata.value||sample.value!==-1||texts.value.length!==2)return null
+  try{
+    const [a,b]=entries.value.map(e=>e.image)
+    const {indices,image}=matchAtoms(a,b)
+    const changes=indices.flatMap((j,i)=>j===i?[]:[(i+1)+'→'+(j+1)])
+    return changes.length?{changes:changes.join('、'),text:poscar(image,'matched endpoint')}:null
+  }catch{return null}
+})
+const previousEnd=ref('')
+function reorder(){
+  const next=suggestion.value.text
+  previousEnd.value=texts.value[1]
+  edit(1);texts.value[1]=next
+}
 const path=computed(()=>{
   const list=entries.value,bad=list.findIndex(x=>x.error)
   if(bad>=0)return {error:names[bad]+'　'+list[bad].error}
@@ -96,6 +114,19 @@ const displacements=computed(()=>{
     return [s+' #'+(metadata.value?.ids[i]??i+1)+(path.value.mobile?.[i]===false?' 固定':''),...dr,norm(dr)]
   })
 })
+const inspectIds=computed(()=>[...new Set([0,peak.value,images.value.length-1])].sort((a,b)=>a-b))
+const plane=ref([0,1]),atomB=ref(1)
+const planes=[[0,1],[0,2],[1,2]]
+const pairDistances=computed(()=>images.value.map(({base,atoms})=>{
+ const a=atoms[site.value],b=atoms[atomB.value]
+ return a&&b?norm(cart(base,nearest(base,sub(a.p,b.p)))):null
+}))
+const paths=computed(()=>{
+ const [a,b]=plane.value
+ return images.value[0]?.atoms.map((atom,j)=>({dots:true,color:j===site.value?'#c16021':'#36879a',data:images.value.map(({base,atoms})=>{
+   const v=cart(base,atoms[j].p);return [v[a],v[b]]
+ })}))||[]
+})
 const recommended=computed(()=>preview.value&&referenceEV(preview.value))
 const history=computed(()=>comparing.value?live.value:histories.value[running.value?active.value:index.value]||[])
 const last=computed(()=>history.value.at(-1))
@@ -103,14 +134,21 @@ const complete=computed(()=>rows.value.length>0&&rows.value.every(r=>r?.converge
 const values=computed(()=>rows.value.map(r=>r?.converged?r.step[metric.value]:null))
 const initial=shallowRef(null)
 const legend=[{color:'#cf8835',label:'緩和前'},{color:'#12858e',label:'現在の経路'}]
+const byLength=ref(true)
+const initialArc=shallowRef([])
+const arc=computed(()=>distances(images.value))
+const position=i=>byLength.value?arc.value[i]:i+1
+function pickPoint(x){
+  index.value=images.value.reduce((best,_,i)=>Math.abs(position(i)-x)<Math.abs(position(best)-x)?i:best,0)
+}
 const profile=computed(()=>{
   const series=[]
   if(values.value[0]==null)return series
-  if(initial.value)series.push({...legend[0],data:initial.value.map((r,i)=>[i+1,r[metric.value]-values.value[0]])})
+  if(initial.value)series.push({...legend[0],data:initial.value.map((r,i)=>[byLength.value?initialArc.value[i]:i+1,r[metric.value]-values.value[0]])})
   values.value.forEach((v,i)=>{
     if(v==null)return
     if(!i||values.value[i-1]==null)series.push({...legend[1],data:[],dots:true})
-    series.at(-1).data.push([i+1,v-values.value[0]])
+    series.at(-1).data.push([position(i),v-values.value[0]])
   })
   return series
 })
@@ -179,6 +217,7 @@ function share(input){
 }
 defineExpose({share})
 function choose(i){
+  previousEnd.value=''
   metadata.value=null;clearSaved();options.preRelax=false
   sample.value=i
   for(let j=0;j<4;j++)requests[j]=Symbol()
@@ -270,7 +309,7 @@ function start(endsOnly=false,compare=false){
   else clear()
   running.value=true;emit('busy',true)
   planned=endsOnly?2*(options.relax+1):budget.value.limit
-  active.value=0;index.value=0;started=performance.now();seconds.value=0;completed.value=0
+  active.value=0;if(!compare)index.value=0;started=performance.now();seconds.value=0;completed.value=0
   try{
     const w=new Worker(new URL('./band.worker.mjs',import.meta.url),{type:'module'})
     worker=w
@@ -310,7 +349,7 @@ function start(endsOnly=false,compare=false){
       }else if(d.stage==='round'){
         if(!kinetic.value)phase.value=''
         if(!d.iter){initial.value=null;curve.value=[];edge.value=kinetic.value?nextEdge:''}
-        if(d.iter===1)initial.value=rows.value.map(r=>r.step)
+        if(d.iter===1){initialArc.value=arc.value;initial.value=rows.value.map(r=>r.step)}
         current.value=d.images;round.value=d.iter;rows.value=d.rows
         histories.value=d.rows.map((r,j)=>r?histories.value[j]:[])
       }else if(d.stage==='start'){
@@ -329,7 +368,7 @@ function start(endsOnly=false,compare=false){
       }
     }
     if(compare){
-      const indices=[...new Set([0,peak.value,count.value-1])].sort((a,b)=>a-b)
+      const indices=[...new Set([...inspectIds,index.value])].sort((a,b)=>a-b)
       w.postMessage({images:images.value,options:parameters.value,indices,site:site.value})
       return
     }
@@ -413,6 +452,11 @@ const files=computed(()=>{
        <p class="input-state" :class="{problem:entry.error}" aria-live="polite">{{sources[i]||'入力欄'}} · {{entry.error||(entry.image.atoms.length+' 原子 · '+[...new Set(entry.image.atoms.map(a=>a.s))].join(' / '))}}</p>
       </div>
      </details>
+     <div v-if="suggestion&&!running" class="minor">
+      最短移動の対応候補（初→終、原子番号） {{suggestion.changes}}。原子交換を調べる場合は記載順を維持してください。
+      <button class="action" @click="reorder">候補を終状態に適用</button>
+     </div>
+     <button class="action" v-if="previousEnd&&!running" @click="texts[1]=previousEnd;previousEnd=''">元の終状態に戻す</button>
      <div class="row" v-if="kinetic">
       <button class="action" v-if="texts.length<4" @click="texts.push('')">＋ 遷移先を追加</button>
       <button class="action" v-if="texts.length>2" @click="removeLast">最後の追加状態を削除</button>
@@ -521,7 +565,8 @@ const files=computed(()=>{
      </div>
      <template v-if="rows.length">
       <div class="row"><button v-for="(name,k) in {energy:'全エネルギー E',free:'自由エネルギー F'}" :key="k" class="action" :disabled="comparing" :aria-pressed="metric===k" @click="metric=k">{{name}}</button></div>
-      <PathPlot ref="pathPlot" v-if="profile.length" :series="profile" :cursor="index+1" selectable xlabel="Image" :ylabel="metric==='energy'?'ΔE (eV/cell)':'ΔF (eV/cell)'" @pick="index=Math.min(count,Math.max(1,$event))-1"/>
+      <label v-if="profile.length"><input type="checkbox" v-model="byLength"> 累積移動距離（3N 次元、格子変形を含む）</label>
+      <PathPlot ref="pathPlot" v-if="profile.length" :series="profile" :cursor="position(index)" selectable :xlabel="byLength?'s (Å)':'Image'" :ylabel="metric==='energy'?'ΔE (eV/cell)':'ΔF (eV/cell)'" continuous @pick="pickPoint"/>
       <div v-if="initial" class="row key"><span v-for="line in legend" :key="line.label"><i :style="{background:line.color}"/>{{line.label}}</span></div>
       <div v-if="complete&&!kinetic" class="strip">
        最高点 {{peak+1}} · 始点から {{format(maximum-values[0])}} eV · 終点から {{format(maximum-values.at(-1))}} eV
@@ -548,16 +593,28 @@ const files=computed(()=>{
       <label>部分状態密度を調べる原子<select v-model="site" :disabled="running" @change="electronic=[]">
        <option v-for="(a,j) in image.atoms" :key="j" :value="j">{{a.s}} #{{metadata?.ids[j]??j+1}}</option>
       </select></label>
-      <button class="action" :disabled="running" @click="start(false,true)">同じ条件で電子状態を比較（追加 SCF）</button>
+      <button class="action" :disabled="running" @click="start(false,true)">始点・最高点・選択点・終点を比較（追加 SCF）</button>
       <template v-if="electronic.length">
-       <div class="row key"><span v-for="(r,j) in electronic" :key="j"><i :style="{background:compareColors[j]}"/>点 {{r.i+1}} · μ {{r.mu.toFixed(3)}} eV</span></div>
+       <div class="row key"><button v-for="(r,j) in electronic" :key="j" class="action" :aria-pressed="index===r.i" @click="index=r.i"><i :style="{background:compareColors[j]}"/>点 {{r.i+1}} · μ {{r.mu.toFixed(3)}} eV</button></div>
        <div class="row"><button class="action" v-for="k in ['total','local']" :key="k" :aria-pressed="spectrum===k" @click="spectrum=k">{{k==='total'?'全 DOS':'原子 PDOS'}}</button></div>
        <PathPlot :series="tracks(spectrum)" xlabel="E − μ (eV)" ylabel="DOS (1/eV)"/>
        <PathPlot :series="tracks('delta').slice(1)" xlabel="w" ylabel="Δρ (e/Å³)"/>
        <p class="minor">各点の μ を 0 eV とし、幅 0.15 eV で平滑化。PDOS は共通の半径 {{electronic[0].radius.toFixed(3)}} Å 内の s・p・d 成分の和です。Δρ は同じ格子での価電子密度から始点を引いた ab 面平均です。原子の移動も含みます。</p>
       </template>
      </div>
+     <Accuracy v-if="complete&&!kinetic&&!running&&!budget.error" :inputs="inspectIds.map(i=>dftInput(images[i],budget.settings))" :names="inspectIds.map(i=>'点 '+(i+1))"/>
      <Structure ref="structure" compact :p="preview"/>
+     <details v-if="image.atoms.length>1"><summary>移動軌跡・変位ベクトル・原子間距離</summary>
+      <label>注目原子<select v-model.number="site" @change="electronic=[]"><option v-for="(a,i) in image.atoms" :value="i">{{a.s}} #{{metadata?.ids[i]??i+1}}</option></select></label>
+      <label>相手原子<select v-model.number="atomB"><option v-for="(a,i) in image.atoms" :value="i">{{a.s}} #{{metadata?.ids[i]??i+1}}</option></select></label>
+      <div class="row"><button class="action" v-for="(p,j) in planes" :aria-pressed="p[0]===plane[0]&&p[1]===plane[1]" @click="plane=p">{{['xy','xz','yz'][j]}}</button></div>
+      <PathPlot :series="paths" :xlabel="'xyz'[plane[0]]+' (Å)'" :ylabel="'xyz'[plane[1]]+' (Å)'" :selected-index="index" vectors/>
+      <p class="minor">白抜き＝始点、矢印＝始点から選択点、橙＝注目原子。横・縦の縮尺は独立です。</p>
+      <template v-if="pairDistances[index]!=null&&site!==atomB">
+       <p>選択点の最短距離 {{pairDistances[index].toFixed(4)}} Å</p>
+       <PathPlot :series="[{color:'#167e97',dots:true,data:pairDistances.map((r,i)=>[i+1,r])}]" :cursor="index+1" xlabel="Image" ylabel="d (Å)" selectable @pick="index=Math.max(0,Math.min(count-1,$event-1))"/>
+      </template>
+     </details>
      <p class="minor">{{image.atoms.length}} 原子 · a, b, c = {{image.base.map(v=>norm(v).toFixed(4)).join(', ')}} Å</p>
      <details><summary>初状態からの原子変位（Å）</summary>
       <p v-if="path.variable" class="minor">格子の変形による変位も含みます。</p>

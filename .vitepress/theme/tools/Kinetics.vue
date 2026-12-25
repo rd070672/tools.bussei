@@ -1,9 +1,10 @@
 <script setup>
+import PathPlot from './PathPlot.vue'
 import {ref,computed} from 'vue'
 import LabPanel from './LabPanel.vue'
 import {csv,evaluate} from './analysis.mjs'
 import {kinetics} from './kinetics.mjs'
-const defaults=()=>({iso:false,minutes:false,celsius:true,percent:true,ramp:'5,430\n10,442\n15,449\n20,454\n30,462',hold:'10,3.92\n20,14.79\n30,30.23\n40,47.27\n50,63.21\n60,76.31\n80,92.27'})
+const defaults=()=>({lo:'',hi:'',iso:false,minutes:false,celsius:true,percent:true,ramp:'5,430\n10,442\n15,449\n20,454\n30,462',hold:'10,3.92\n20,14.79\n30,30.23\n40,47.27\n50,63.21\n60,76.31\n80,92.27'})
 const v=ref(defaults()),msg=ref('')
 const data=computed({get:()=>v.value.iso?v.value.hold:v.value.ramp,set:s=>{v.value[v.value.iso?'hold':'ramp']=s}})
 const result=computed(()=>evaluate(()=>kinetics({...v.value,data:data.value})))
@@ -29,19 +30,21 @@ async function load(e){
 <template>
 <LabPanel :result="result" label="結晶化データ" @reset="v=defaults();msg=''" :confirm-reset="v.hold!==defaults().hold||v.ramp!==defaults().ramp?'入力を消して例に戻しますか？':''">
  <template #input>
-  <div class="switch"><button :aria-pressed="!v.iso" @click="v.iso=false">Kissinger</button><button :aria-pressed="v.iso" @click="v.iso=true">JMAK</button></div>
+  <div class="switch"><button :aria-pressed="!v.iso" @click="v.iso=false;v.lo=v.hi=''">Kissinger</button><button :aria-pressed="v.iso" @click="v.iso=true;v.lo=v.hi=''">JMAK</button></div>
   <div class="fields">
    <template v-if="v.iso"><label>時間 t<select v-model="v.minutes"><option :value="false">s</option><option :value="true">min</option></select></label>
    <label>結晶化率 X<select v-model="v.percent"><option :value="true">%</option><option :value="false">0〜1</option></select></label></template>
    <label v-else>ピーク温度 Tₚ<select v-model="v.celsius"><option :value="true">°C</option><option :value="false">K</option></select></label>
   </div>
   <label>{{v.iso?'時間, 結晶化率':'昇温速度（K/min）, ピーク温度'}}<textarea rows="8" v-model="data"/></label>
+  <div class="fields"><label>{{v.iso?'時間':'昇温速度'}} 下限<input type="number" step="any" v-model.number="v.lo" placeholder="全範囲"></label><label>上限<input type="number" step="any" v-model.number="v.hi" placeholder="全範囲"></label></div>
   <label>2列のCSVを開く<input type="file" accept=".csv,.txt,.tsv" @change="load"></label>
   <p>初期値は計算例です。単位は入力値に合わせて選択してください。数値は自動換算されません。</p>
   <p v-if="msg" role="alert">{{msg}}</p>
  </template>
  <template #actions><button class="save-fit" @click="save">結果と残差をCSVに保存</button></template>
  <template #output>
+  <p>{{v.iso?'n':'活性化エネルギー'}} の95%信頼区間　{{result.interval.map(tick).join(' ～ ')}} {{v.iso?'':'kJ/mol'}}（独立・等分散の線形回帰、{{result.points.length}} / {{result.available}} 点）</p>
   <p v-if="result.skipped">結晶化率が0%または100%の {{result.skipped}} 点は対数を取れないため除外しました。</p>
   <svg viewBox="0 0 520 306" aria-label="測定点と回帰直線">
    <text x="80" y="16">{{yName}}</text>
@@ -52,6 +55,7 @@ async function load(e){
    <circle v-for="([x,y],i) in result.points" :key="i" :cx="result.X(x)" :cy="result.Y(y)" r="4" fill="currentColor"><title>{{tick(x)}}, {{tick(y)}}</title></circle>
    <text x="282" y="295" text-anchor="middle">{{xName}}</text>
   </svg>
+  <PathPlot :series="[{data:result.residuals,dots:true,color:'#158795'}]" :xlabel="xName" ylabel="残差（測定 − 回帰）"/>
  </template>
  <slot/>
 </LabPanel>

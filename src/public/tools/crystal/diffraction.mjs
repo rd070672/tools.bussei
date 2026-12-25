@@ -196,3 +196,22 @@ export function columnImage(points,{span,size,width}){
   }
   return [full,after]
 }
+
+// Same FFT convention as phaseImage. Transform a square central crop and
+// preserve both Friedel partners in a circular frequency band.
+export function latticeFilter(data,size,span,low,high){
+ const N=2**Math.floor(Math.log2(size)),M=N*N,start=Math.floor((size-N)/2)
+ if(!(low>=0&&high>low&&Number.isFinite(high)))throw Error('周波数範囲を確認してください。')
+ const re=new Float64Array(M),im=new Float64Array(M),spectrum=new Float64Array(M)
+ for(let i=0;i<N;i++)re.set(data.slice((i+start)*size+start,(i+start)*size+start+N),i*N)
+ inverse(re,im,N)
+ const width=span*N/size
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+   const i=y*N+x,q=Math.hypot(Math.min(x,N-x),Math.min(y,N-y))/width
+   spectrum[(y+N/2)%N*N+(x+N/2)%N]=Math.log1p(Math.hypot(re[i],im[i]))
+   if(q<low||q>high)re[i]=im[i]=0
+   else im[i]*=-1
+ }
+ inverse(re,im,N)
+ return {N,width,spectrum,filtered:re.map(x=>x/M)}
+}

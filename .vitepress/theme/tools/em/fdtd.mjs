@@ -46,6 +46,15 @@ export function propagate(p,progress=()=>{},summary=false){
  if(!source.length)throw Error('波源が導体内にあります。寸法を変更してください。')
  // Centre each transverse component in time as well as space. Predict its
  // next half step without changing the fields that drive the simulation.
+ // 1D TM pulse energy budget. Sample staggered flux in homogeneous regions
+ // either side of the stack and integrate Joule heating separately.
+ const left=Math.floor(.16*n),right=n-left-1
+ const budget=flat&&!te&&p.signal==='pulse'&&left>src+1
+ let incident=0,reflected=0,transmitted=0,absorbed=0
+ const flux=i=>{
+  const h=k=>.5*((1+au[k])*u[k]+bu[k]*(f[k+1]-f[k]))
+  return -(h(i)+h(i-1))/2
+ }
  const uc=array(),vc=array()
  const snap=t=>{
   const main=Float32Array.from(f),x=new Float32Array(count),y=new Float32Array(count)
@@ -140,6 +149,13 @@ export function propagate(p,progress=()=>{},summary=false){
     }
    }
   }
+  if(budget){
+   const a=f[left],b=flux(left)
+   incident+=(a+b)**2/4
+   reflected+=(a-b)**2/4
+   transmitted+=f[right]*flux(right)
+   for(let k=left+1;k<right;k++)if(loss[k])absorbed+=loss[k]*f[k]**2*dt/(.65*eps0)
+  }
   for(const [k,scale,delay] of source){
    const a=(t-delay)/period
    const window=p.signal==='pulse'?Math.exp(-(((a-4)/1.35)**2)):Math.min(1,Math.max(0,a/2))
@@ -167,5 +183,7 @@ export function propagate(p,progress=()=>{},summary=false){
   else warnings.push('ピーク幅が観測時間による分解能に近いため、Q は表示しません。計算時間を延ばしてください。')
  }
  if(p.signal==='pulse')metrics.tail=100*tail/(peak||1)
- return {frames,metrics,trace,spec:spec.rows,warnings,dt,steps}
+ const energyBudget=budget&&incident>0?{R:reflected/incident,T:transmitted/incident,A:absorbed/incident,
+   residual:1-(reflected+transmitted+absorbed)/incident}:null
+ return {frames,metrics,trace,spec:spec.rows,warnings,dt,steps,energyBudget}
 }
