@@ -1,4 +1,5 @@
 <script setup>
+import Plot from './md/Plot.vue'
 import DomainSpectrum from './DomainSpectrum.vue'
 import {computed,h,ref,shallowRef,onBeforeUnmount,onMounted,watch} from 'vue'
 import {createModel,defaults,modes,inputs,controls,maximum} from './phase-models.mjs'
@@ -108,6 +109,10 @@ function plot(values,x){
 const chart=computed(()=>plot(frames.value.map(f=>f.metrics[metric.value]),i=>frames.value[i].step/p.value.steps))
 const potentialRows=computed(()=>Array.from({length:121},(_,i)=>[(i-60)/48,scalarPotential(p.value,(i-60)/48)]))
 const potential=computed(()=>plot(potentialRows.value.map(row=>row[1]),i=>i/120))
+const diameter=computed(()=>frames.value.map(f=>{
+ const d=f.areas.filter(a=>a>0)
+ return [f.step,d.length?d.reduce((s,a)=>s+2*Math.sqrt(a/Math.PI),0)/d.length:null]
+}))
 const histogram=computed(()=>{
  const ds=frame.value.areas.filter(v=>v>0).map(v=>2*Math.sqrt(v/Math.PI))
  const width=Math.ceil(Math.max(...ds)/10)||1,bins=Array(10).fill(0)
@@ -190,6 +195,10 @@ const grain=computed(()=>{
    <template v-if="p.layout&&grain">　ID {{grain.id}}　<span>面積</span> {{grain.area}}　<span>隣接粒数</span> {{grain.count}}</template>
   </p>
   <div v-if="p.layout" class="hist">
+   <template v-if="diameter.length>1&&diameter.every(r=>r[1]!=null)">
+    <h3>平均円相当径の時間変化（格子単位）</h3>
+    <Plot :points="diameter" :index="pos" axis="ステップ"/>
+   </template>
    <h3>粒径分布（円相当径）</h3>
    <div class="bins"><div v-for="(v,i) in histogram.bins" :key="i">
     <span>{{v}}</span><b :style="{height:80*v/histogram.max+'px'}"></b><small>{{i*histogram.width}}</small>

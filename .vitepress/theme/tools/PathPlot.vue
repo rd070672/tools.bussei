@@ -4,9 +4,15 @@ const props=defineProps({series:Array,xlabel:String,ylabel:String,cursor:Number,
 const emit=defineEmits(['pick'])
 const bounds=computed(()=>{
  const all=props.series.flatMap(s=>s.data)
- const span=i=>{const a=all.map(r=>r[i]),lo=Math.min(...a,0),hi=Math.max(...a,0)
-  return [lo,hi===lo?1:hi-lo]}
- return [span(0),span(1)]
+ const span=i=>{const a=all.map(r=>r[i]),origin=!a.length||i===1&&!props.vectors?[0]:[],lo=Math.min(...a,...origin),hi=Math.max(...a,...origin)
+  return hi===lo?[lo-.5,1]:[lo,hi-lo]}
+ const xy=[span(0),span(1)]
+ if(props.vectors){
+  // Keep directions and lengths faithful to the projected geometry.
+  const units=Math.max(xy[0][1]/510,xy[1][1]/167)*1.08
+  return xy.map(([lo,d],i)=>{const w=units*(i?167:510);return [lo+(d-w)/2,w]})
+ }
+ return xy
 })
 const X=x=>64+510*(x-bounds.value[0][0])/bounds.value[0][1]
 const Y=y=>201-167*(y-bounds.value[1][0])/bounds.value[1][1]

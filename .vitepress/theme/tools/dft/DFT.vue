@@ -27,7 +27,6 @@ import Response from './Response.vue'
 import Differences from './Differences.vue'
 import XYZCell from '../XYZCell.vue'
 import {dimensions,elements,cell} from './crystal.mjs'
-import Accuracy from './Accuracy.vue'
 import {defaults,plan,equilibrium,spinSeedSteps,referenceEV,maxCutoffEV,initialize} from './scf.mjs'
 import {cutoffEV,cutoffRy,edges,csv,densityLines,densityText,problem} from './analysis.mjs'
 
@@ -559,7 +558,6 @@ function openTheory(){
       </section>
     </div>
     <section v-if="result&&!running&&!reading&&!fileError" ref="output" id="dft-result" class="results">
-      <Accuracy v-if="result.converged" :inputs="[result.p]" :names="['選択構造']"/>
       <div class="bar"><h2>計算結果</h2><strong>{{result.p.material==='Custom'?filename:spec?names[result.p.material].split(' · ')[0]:result.p.material}} <span v-if="spec"> · {{compositionLabel(result.p)}} · </span>{{result.p.xc}} · {{fmt(result.p.a)}} Å · {{report?'SCF ':''}}{{result.converged?'収束':'未収束'}}</strong></div>
       <template v-if="report">
         <p v-if="report.reason&&report.scans.length" class="hint">{{report.scans.at(-1).key}} · SCF {{report.calls}}</p>

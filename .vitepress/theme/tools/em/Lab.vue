@@ -68,7 +68,7 @@ function play(){
  timer=setInterval(()=>{pos.value=(pos.value+(high?1:5))%(limit.value+1)},high?85:55)
 }
 function preview(){
- stop();r.value=null;finer.value=null;scan.value=null;issue.value='';field.value='geometry';pos.value=0;repr.value='abs'
+ stop();r.value=null;scan.value=null;issue.value='';field.value='geometry';pos.value=0;repr.value='abs'
  const a=p.value
  try{
   validate(a)
@@ -88,14 +88,6 @@ function change(mode,key){
   history.replaceState(history.state,'',url)
  }
 }
-const finer=shallowRef()
-function refineGrid(){
- const n=Math.min(layer.value?1600:400,Math.ceil(p.value.n*1.25))
- const steps=Math.round(r.value.steps*n/p.value.n)
- finer.value=null
- if(n<=p.value.n||steps>50000){issue.value='細分化の上限です。初期の分割数かステップ数を減らしてください。';return}
- calculate({refine:true,n,steps})
-}
 function calculate(sweep=null){
  if(busy.value||!grid.value)return
  pause();issue.value='';scan.value=null;progress.value=0
@@ -106,8 +98,6 @@ function calculate(sweep=null){
   if(data.progress!=null){progress.value=data.progress;return}
   stop()
   if(data.error){issue.value=data.error;return}
-  if(data.refinement){finer.value=data.refinement;return}
-  if(!sweep)finer.value=null
   if(data.sweep){scan.value=data.sweep;return}
   const result=data.result
   if(high){
@@ -274,18 +264,9 @@ function* gridRows(g,d,key,unit){
       <Plot ref="spectrumPlot" :precise="high" :points="spectrum" :axis="p.band" :reference="retained?.specKey===specKey&&retained.key===keepKey?retained.spectrum:null"/>
      </section>
      <section v-if="high">
-      <details><summary>格子を細かくして比較</summary>
-       <p>観測時間をほぼ一定に保ち、横分割数を最大 1.25 倍にして再計算します。観測点の格子丸めの影響も含みます。</p>
-       <button class="action" :disabled="busy" @click="refineGrid">追加計算</button>
-       <template v-if="finer">
-        <p>{{p.n}} → {{finer.n}} 分割 · 観測点の最大絶対値 {{fmt(r.metrics.probePeak)}} → {{fmt(finer.metrics.probePeak)}} {{te?'A/m':'V/m'}}</p>
-        <p v-if="r.metrics.probePeak">変化率 {{fmt(100*(finer.metrics.probePeak/r.metrics.probePeak-1))}} %</p>
-        <p v-for="w in finer.warnings">{{w}}</p>
-       </template>
-      </details>
       <div v-if="r.energyBudget">
        <h3>パルスのエネルギー収支（FDTD）</h3>
-       <p v-for="a in [r,finer].filter(v=>v?.energyBudget)">{{a.n||p.n}} 分割　反射 {{fmt(100*a.energyBudget.R)}} % · 透過 {{fmt(100*a.energyBudget.T)}} % · ジュール損失 {{fmt(100*a.energyBudget.A)}} % · 残差 {{fmt(100*a.energyBudget.residual)}} %</p>
+       <p>{{p.n}} 分割　反射 {{fmt(100*r.energyBudget.R)}} % · 透過 {{fmt(100*r.energyBudget.T)}} % · ジュール損失 {{fmt(100*r.energyBudget.A)}} % · 残差 {{fmt(100*r.energyBudget.residual)}} %</p>
        <small>膜前後の流束と膜内の導電損失を時間積分。残差には終了時に残る場と離散化誤差を含みます。周波数ごとの伝達行列法の値とは区別してください。</small>
       </div>
       <p v-else-if="layer">多層膜の TM パルスでは、反射・透過・ジュール損失の収支も計算します。</p>

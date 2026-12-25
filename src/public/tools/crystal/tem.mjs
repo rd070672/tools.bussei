@@ -33,6 +33,10 @@ for(const row of document.querySelectorAll('.comparison')){
   }
 }
 function switchImage(i){
+  if(i===2&&$('sideBySide').checked){
+    $('sideBySide').checked=false
+    for(const id of ['images','patterns'])$(id).classList.remove('paired')
+  }
   index=i
   for(const row of document.querySelectorAll('.comparison'))
     Array.from(row.children,(b,j)=>b.setAttribute('aria-pressed',String(i===j)))

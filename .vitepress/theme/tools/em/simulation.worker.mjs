@@ -7,13 +7,6 @@ self.onmessage=({data:{p,sweep}})=>{
  const progress=f=>self.postMessage({progress:f})
  try{
   validate(p)
-  if(sweep?.refine){
-    const q={...p,n:sweep.n,steps:sweep.steps}
-    validate(q)
-    const {metrics,warnings,energyBudget,steps,dt}=propagate(q,progress,true)
-    self.postMessage({refinement:{n:q.n,metrics,steps,dt,energyBudget,warnings}})
-    return
-  }
   if(!sweep){
    const result=wave(p)?propagate(p,progress):fem(p,progress)
    self.postMessage({result})

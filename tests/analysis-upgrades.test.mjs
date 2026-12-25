@@ -2,7 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {connect,matchAtoms,distances} from '../.vitepress/theme/tools/neb/images.mjs'
 import {parse,displacement} from '../.vitepress/theme/tools/trajectory.mjs'
-import {extractCluster} from '../.vitepress/theme/tools/local-cluster.mjs'
+import {diffusion} from '../.vitepress/theme/tools/trajectory-metrics.mjs'
+import {extractCluster,jumps,localEvents} from '../.vitepress/theme/tools/local-cluster.mjs'
 import {simulation} from '../.vitepress/theme/tools/md/engine.mjs'
 import {defaults} from '../.vitepress/theme/tools/md/presets.mjs'
 import {inspection,dump} from '../.vitepress/theme/tools/md/outputs.mjs'
@@ -30,6 +31,9 @@ test('image flags survive a long hop and local extraction',()=>{
  const cols='x y z ix iy iz'
  const frames=parse(frame(0,cols,'4 1 1 0 0 0')+'\n'+frame(1,cols,'1 1 1 1 0 0'))
  assert.equal(displacement(frames,null,0,'Te')[1].msd,49)
+ assert.equal(localEvents(frames,1,2)[0].dr,7)
+ assert.deepEqual(jumps(frames,6).map(e=>[e.i,e.atom,e.dr]),[[1,1,7]])
+ assert.deepEqual(jumps(frames,8),[])
  assert.equal(extractCluster(frames,[{i:0},{i:1}],{center:0,radius:2,gap:5}).positions[1][1][0],8)
  assert.throws(()=>parse(frame(0,'x y z ix','4 1 1 0')),/3列/)
  assert.equal(parse(frame(0,'xu yu zu ix iy iz','11 1 1 1 0 0'))[0].atoms[1].r[0],11)
@@ -75,4 +79,10 @@ test('independent pulse flux and Ohmic dissipation close the energy budget',()=>
   assert.ok(Math.abs(b.residual)<.002)
   assert.equal(b.A>0,sigma>0)
  }
+})
+
+test('diffusion regression uses residual degrees of freedom and time units',()=>{
+ const {D,seD}=diffusion([[0,0],[1,4],[2,6]],0,2,3)
+ assert.ok(Math.abs(D-5e-9)<1e-18)
+ assert.ok(Math.abs(seD-1e-8/6/Math.sqrt(3))<1e-18)
 })

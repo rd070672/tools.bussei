@@ -61,6 +61,25 @@ export function shellRadii(frame,center,manual){
   }
   return boundaries
 }
+function travel(frames,i,j,manual){
+  const f=frames[i],a=f.atoms[j].r,b=frames[i-1].atoms[j].r
+  return Math.hypot(...(f.unwrapped?a.map((v,d)=>v-b[d]):diff(a,b,f.L||manual)))
+}
+// Keep at most 20 candidates, even on long trajectories.
+export function jumps(frames,threshold,manual){
+  const hits=[]
+  if(!(threshold>0))return hits
+  for(let i=1;i<frames.length;i++){
+    frames[i].atoms.forEach((a,j)=>{
+      const dr=travel(frames,i,j,manual)
+      if(dr<threshold||hits.length===20&&dr<=hits[19].dr)return
+      hits.push({i,atom:j,dr,key:a.key,el:a.el})
+      hits.sort((a,b)=>b.dr-a.dr)
+      if(hits.length>20)hits.pop()
+    })
+  }
+  return hits
+}
 export function localEvents(frames,center,cut,manual){
   if(!(cut>0))return []
   let previous=new Set()
@@ -72,7 +91,7 @@ export function localEvents(frames,center,cut,manual){
     })
     if(i){
       const added=[...near].filter(id=>!previous.has(id)),lost=[...previous].filter(id=>!near.has(id))
-      const dr=Math.hypot(...diff(atoms[center].r,frames[i-1].atoms[center].r,L||manual))
+      const dr=travel(frames,i,center,manual)
       events.push({i,added,lost,before:previous.size,after:near.size,dr})
     }
     previous=near

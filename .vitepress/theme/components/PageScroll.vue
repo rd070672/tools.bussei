@@ -1,8 +1,4 @@
 <script setup lang="ts">
-defineProps<{compact?:boolean}>()
-function ask(){
-  document.querySelector('#bussei-chat')?.shadowRoot?.querySelector<HTMLButtonElement>('.launch')?.click()
-}
 const controls = [
   { direction: 'up', label: 'ページの先頭へ' },
   { direction: 'down', label: 'ページの末尾へ' }
@@ -17,8 +13,7 @@ function jump(direction: 'up' | 'down') {
 </script>
 
 <template>
-  <div :class="compact ? 'nav-tools' : 'page-scroll'"  role="group" aria-label="ページ内の移動">
-    <button v-if="compact" type="button" class="ask" aria-label="Bussei LLM" @click="ask">LLM</button>
+  <div class="page-scroll" role="group" aria-label="ページ内の移動">
     <button v-for="{ direction, label } in controls" :key="direction" type="button"
       :aria-label="label" :title="label" @click="jump(direction)">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -36,21 +31,20 @@ function jump(direction: 'up' | 'down') {
   --bussei-scroll-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   --bussei-scroll-size: 44px;
   --bussei-scroll-gap: 8px;
+  --bussei-launch-height: 52px;
   --bussei-launch-bottom: var(--bussei-scroll-bottom);
 }
 .page-scroll {
   position: fixed;
   right: var(--bussei-scroll-right);
-  bottom: var(--bussei-scroll-bottom);
+  bottom: calc(var(--bussei-scroll-bottom) + var(--bussei-launch-height) + var(--bussei-scroll-gap));
   z-index: 10;
   display: grid;
   gap: var(--bussei-scroll-gap);
   pointer-events: none;
 }
-body:has(#bussei-chat:not([data-inline])) .page-scroll {
-  bottom: calc(var(--bussei-scroll-bottom) + 64px);
-}
 .page-scroll button {
+  font-family: var(--vp-font-family-base);
   display: grid;
   place-items: center;
   width: var(--bussei-scroll-size);
@@ -72,24 +66,15 @@ body:has(#bussei-chat:not([data-inline])) .page-scroll {
   :global(:root) {
     --bussei-scroll-right: calc(8px + env(safe-area-inset-right, 0px));
     --bussei-scroll-size: 40px;
+    --bussei-launch-height: 44px;
   }
   .page-scroll button { position: relative; }
   /* 見た目を小さくしてもタップ領域は44pxを保つ。 */
   .page-scroll button::before { content: ''; position: absolute; inset: -3px; }
   .page-scroll svg { width: 20px; height: 20px; }
 }
-:global(body:has(.VPNavScreen, .VPLocalSearchBox, dialog[open]) .page-scroll) { display: none; }
-
-.nav-tools,.nav-tools .ask{display:none}
-@media(max-width:959px){
-  .page-scroll{display:none}
-  .nav-tools{display:flex;align-items:center;gap:1px;margin-right:3px}
-  .nav-tools button{display:grid;place-items:center;height:42px;width:clamp(32px,10vw,42px);color:var(--vp-c-brand-1)}
-  :global(body:has(#bussei-chat:not([data-inline]))) .nav-tools .ask{display:grid;font:bold 12px system-ui}
-  .nav-tools button:focus-visible{outline:2px solid currentColor}
-  .nav-tools svg{width:18px}
-}
-@media print { .nav-tools{display:none}
+:global(body:has(.VPNavScreen, .VPLocalSearchBox, dialog[open]) :is(.page-scroll, #bussei-chat:not([data-inline]))) { display: none; }
+@media print {
   .page-scroll { display: none; }
 }
 </style>

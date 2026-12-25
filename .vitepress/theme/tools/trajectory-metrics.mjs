@@ -63,7 +63,9 @@ export function diffusion(points,start,end,dim=3){
  let xx=0,xy=0,yy=0
  for(const [x,y] of rows){xx+=(x-x0)**2;xy+=(x-x0)*(y-y0);yy+=(y-y0)**2}
  const slope=xy/xx
- return {slope,D:slope>=0?slope*1e-8/(2*dim):null,r2:yy?xy**2/(xx*yy):null,line:rows.map(([x])=>[x,y0+slope*(x-x0)])}
+ const scale=1e-8/(2*dim)
+ const rss=rows.reduce((sum,[x,y])=>sum+(y-y0-slope*(x-x0))**2,0)
+ return {slope,D:slope>=0?slope*scale:null,seD:slope>=0?scale*Math.sqrt(rss/(rows.length-2)/xx):null,r2:yy?xy**2/(xx*yy):null,line:rows.map(([x])=>[x,y0+slope*(x-x0)])}
 }
 // Equal-weight Debye sum. Bin distances at 0.005 Å to bound work for large inputs.
 // A finite cluster uses all pairs. In a periodic cell integrate g(r)-1 with a Lorch window.

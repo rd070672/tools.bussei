@@ -5,7 +5,12 @@ export function manageChat(unmount) {
   if(!root)return unmount
   const panel=root.querySelector('.panel')
   const style=document.createElement('style')
-  style.textContent='@media(max-width:959px){.launch{display:none!important}} @media(max-width:520px){.panel{height:calc(100dvh - 98px);bottom:8px}}'
+  style.textContent=[
+    ':host{font-family:var(--vp-font-family-base,sans-serif)}',
+    '.launch{height:var(--bussei-launch-height,52px);padding:0 19px;font:600 15px/1.5 var(--vp-font-family-base,sans-serif)}',
+    '@media(max-width:639px){.launch{padding-inline:13px}}',
+    '@media(max-width:520px){.panel{height:calc(100dvh - 98px);bottom:8px}}',
+  ].join('')
   root.append(style)
   const controller=new AbortController()
   const opts={capture:true,signal:controller.signal}
@@ -13,7 +18,7 @@ export function manageChat(unmount) {
     if(panel&&!panel.hidden)root.querySelector('#close')?.click()
   }
   const outside=e=>{
-    if(!e.composedPath().includes(host)&&!e.target.closest?.('.nav-tools .ask'))close()
+    if(!e.composedPath().includes(host))close()
   }
   document.addEventListener('pointerdown',outside,opts)
   document.addEventListener('click',outside,opts)

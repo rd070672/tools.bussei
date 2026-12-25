@@ -2,8 +2,6 @@
   <div id="xSettings">
   <div class="heading"><h2>粉末X線回折</h2><button id="xDefault">回折条件だけ戻す</button></div>
   <div class="xControls">
-    <label>結晶子径（nm・0で無効）<input id="xSize" type="number" min="0" value="0"></label>
-    <label>微視ひずみ（%）<input id="xStrain" type="number" min="0" step=".01" value="0"></label>
     <label>特性X線<select id="xLine">
       <option value="1.54056">Cu Kα₁</option><option value="1.78897">Co Kα₁</option>
       <option value="0.70930">Mo Kα₁</option><option value="2.28970">Cr Kα₁</option>
@@ -13,6 +11,8 @@
     <label>半値全幅（°）<input type="number" id="xWidth" value="0.15" step="0.01"></label>
     <label>2θ 下限（°）<input type="number" id="xLo" value="10" step="1"></label>
     <label>2θ 上限（°）<input type="number" id="xHi" value="90" step="1"></label>
+    <label>結晶子径（nm・0で無効）<input id="xSize" type="number" min="0" value="0"></label>
+    <label>微視ひずみ（%）<input id="xStrain" type="number" min="0" step=".01" value="0"></label>
   </div>
   </div>
   <h2>回折パターン</h2>
@@ -22,6 +22,7 @@
       <select id="xScale" aria-label="強度軸"><option value="linear">線形</option><option value="sqrt">平方根</option><option value="log">対数（1 + I）</option></select>
       <label><input id="xTags" type="checkbox" checked>指数</label>
       <label><input id="xPlane" type="checkbox" checked>結晶面</label>
+      <label>選択反射の周辺<select id="xZoom"><option value="0">全範囲</option><option value="10">±10°</option><option value="2">±2°</option><option value="0.5">±0.5°</option></select></label>
     </div>
     <details><summary>比較・実測データ</summary>
       <button id="xKeep">現在の曲線を追加</button> <button id="xClear">比較を解除</button>

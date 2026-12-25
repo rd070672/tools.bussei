@@ -1,6 +1,6 @@
 <script setup>
 import {computed,onMounted,ref,watch} from 'vue'
-import {recordedTimes,selectFrames,extractCluster,shellRadii,localEvents} from './local-cluster.mjs'
+import {recordedTimes,selectFrames,extractCluster,shellRadii,localEvents,jumps} from './local-cluster.mjs'
 import {openStructure,openEndpoints} from './structure-transfer.mjs'
 import {download} from './path-export.mjs'
 import {interpolate,endpoint,parameters} from './neb/images.mjs'
@@ -14,6 +14,7 @@ const emit=defineEmits(['show'])
 const panel=ref(),center=ref(0),pair=ref(false),radius=ref(4),gap=ref(5),limit=ref('')
 const unit=ref('frame'),spacing=ref(''),start=ref(0),interval=ref(1),view=ref(0),issue=ref('')
 const region=ref('union'),include=ref(''),exclude=ref(''),pin=ref(false),active=ref(3.5),cut=ref(3.5)
+const threshold=ref(1)
 const eventType=ref(''),ids=s=>s.trim()?s.trim().split(/[\s,、]+/).map(Number):[]
 const atoms=computed(()=>props.frames[0].atoms)
 const elements=computed(()=>[...new Set(atoms.value.map(a=>a.el))])
@@ -74,6 +75,7 @@ const candidatesByType=computed(()=>{
     case 'ring':return (props.rings||[]).map(e=>({i:e.t,group:e.v,text:e.direction===1?'6員環の分割':'6員環の形成'}))
     case 'order':return (props.order||[]).slice(1).map((r,i)=>({i:i+1,n:r.table[5]-props.order[i].table[5]}))
       .sort((a,b)=>b.n-a.n).filter(e=>e.n>0).map(e=>({...e,text:'Te FCC +'+e.n+'（全体）'}))
+    case 'jump':return jumps(props.frames,threshold.value,props.box).map(e=>({...e,text:e.el+' #'+e.key+'　'+e.dr.toFixed(3)+' Å'}))
     case 'move':return [...events.value].sort((a,b)=>b.dr-a.dr).map(e=>({...e,text:'中心の移動 '+e.dr.toFixed(3)+' Å'}))
     case 'bond':return events.value.filter(e=>e.added.length||e.lost.length)
       .sort((a,b)=>b.added.length+b.lost.length-a.added.length-a.lost.length)
@@ -82,7 +84,7 @@ const candidatesByType=computed(()=>{
   }
 })
 function pickEvent(e){
-  showPair(e.i-1,e.group?.[0]??center.value,e.group)
+  showPair(e.i-1,e.atom??e.group?.[0]??center.value,e.group)
   if(e.added)include.value=[...e.added,...e.lost].join(', ')
 }
 const result=computed(()=>{
@@ -153,9 +155,13 @@ onMounted(()=>{
     </div>
     <details v-if="last"><summary>変化の大きい時刻から選ぶ</summary>
      <label>変化の種類<select v-model="eventType">
-      <option value="">選択してください</option><option value="bond">中心の結合・配位数</option><option value="move">中心の移動量</option>
+      <option value="">選択してください</option><option value="bond">中心の結合・配位数</option><option value="move">中心の移動量</option><option value="jump">ジャンプ候補（全原子）</option>
       <option v-if="rings" value="ring">環の変化</option><option v-if="order" value="order">Te FCC の増加</option>
      </select></label>
+     <template v-if="eventType==='jump'">
+      <label>移動量の下限 (Å)<input v-model.number="threshold" type="number" min="0.01" step="0.1"></label>
+      <p class="minor">並進・セル変形を含む変位です。連続座標のない周期系では最小像を使います。熱振動との区別は前後の配位から確認してください。</p>
+     </template>
      <p class="minor" v-if="eventType">連続する保存フレームの候補（最大20件）。選択すると追加・除外と原子数上限をリセットします。</p>
      <div class="events" v-if="eventType">
       <button class="action" v-for="(e,j) in candidatesByType.slice(0,20)" :key="j" @click="pickEvent(e)">F{{e.i-1}} → {{e.i}}　{{e.text}}</button>

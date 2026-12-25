@@ -4,6 +4,7 @@ import { powder } from './powder.mjs'
 const $=id=>document.getElementById(id)
 const canvas=$('xChart')
 let current,pattern,timer,selected,axis
+let curveId=0
 const overlays=[],inks=['#dd7432','#159b87','#b04684','#568641']
 function legend(){
  $('xLegend').replaceChildren(...overlays.map(({name},i)=>{
@@ -17,8 +18,8 @@ function keep(name,rows){
  if(overlays.length===4)overlays.shift()
  overlays.push({name,rows});legend()
 }
-$('xKeep').onclick=()=>{if(pattern)keep((current.name||'計算')+' · '+pattern.wave+' Å',Array.from(pattern.curve,(y,i)=>[pattern.low+i*pattern.step,y]))}
-$('xClear').onclick=()=>{overlays.length=0;legend()}
+$('xKeep').onclick=()=>{if(pattern)keep(++curveId+' · '+(current.name||'計算')+' · '+pattern.wave+' Å · '+pattern.width+'°',Array.from(pattern.curve,(y,i)=>[pattern.low+i*pattern.step,y]))}
+$('xClear').onclick=()=>{curveId=0;overlays.length=0;legend()}
 $('xImport').onchange=async e=>{
  const f=e.target.files[0];e.target.value=''
  if(!f)return
@@ -39,7 +40,7 @@ $('xImport').onchange=async e=>{
   keep(f.name,rows.map(([x,y])=>[x,100*y/max]))
  }catch{$('xLegend').textContent='昇順の角度と強度の2列を確認してください（5 MB まで）。'}
 }
-$('xScale').onchange=$('xTags').onchange=draw
+$('xZoom').onchange=$('xScale').onchange=$('xTags').onchange=draw
 $('xPlane').onchange=()=>showPlane($('xPlane').checked&&selected?.hkl)
 
 function draw() {
@@ -53,7 +54,9 @@ function draw() {
   const color=name=>colors.getPropertyValue('--'+name).trim()
   pen.fillStyle=color('panel')
   pen.fillRect(0,0,w,h)
-  const {low,high,curve,wave,width}=pattern
+  const {curve,wave,width}=pattern,zoom=+$('xZoom').value
+  const low=zoom&&selected?Math.max(pattern.low,selected.angle-zoom):pattern.low
+  const high=zoom&&selected?Math.min(pattern.high,selected.angle+zoom):pattern.high
   const x=t=>41+(w-63)*(t-low)/(high-low)
   axis=px=>low+(px-41)*(high-low)/(w-63)
   const method=$('xScale').value
@@ -83,13 +86,13 @@ function draw() {
     pen.fillText(Number(t.toFixed(1)),x(t),y(0)+19)
   }
   pen.fillText('2θ（°）',w/2,h-6)
+  pen.save()
+  pen.beginPath();pen.rect(41,30,w-63,h-78);pen.clip()
   pen.strokeStyle=color('blue')
   pen.lineWidth=1.4
   pen.beginPath()
-  curve.forEach((v,i)=>pen.lineTo(41+(w-63)*i/(curve.length-1),y(v)))
+  curve.forEach((v,i)=>pen.lineTo(x(pattern.low+pattern.step*i),y(v)))
   pen.stroke()
-  pen.save()
-  pen.beginPath();pen.rect(41,30,w-63,h-78);pen.clip()
   overlays.forEach(({rows},i)=>{
     pen.beginPath();pen.strokeStyle=inks[i]
     for(const [a,b] of rows)pen.lineTo(x(a),y(b))
@@ -100,7 +103,7 @@ function draw() {
     pen.font='11px system-ui'
     const used=[]
     for(const p of pattern.lines.slice().sort((a,b)=>b.intensity-a.intensity)){
-      const xx=x(p.angle),yy=Math.max(31,y(curve[Math.round((p.angle-low)/pattern.step)])-7)
+      const xx=x(p.angle),yy=Math.max(31,y(curve[Math.round((p.angle-pattern.low)/pattern.step)])-7)
       if(xx<53||xx>w-26||used.some(z=>Math.abs(z-xx)<43))continue
       pen.fillText('('+p.hkl.join(' ')+')',xx,yy,42);used.push(xx)
       if(used.length>=10)break

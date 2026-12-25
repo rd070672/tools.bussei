@@ -9,8 +9,6 @@ import {isKinetic} from './kinetics.mjs'
 import {mobileMask,restorePath} from './checkpoint.mjs'
 import {openStructure} from '../structure-transfer.mjs'
 import {defaults,setup,validateMask} from './band.mjs'
-import Accuracy from '../dft/Accuracy.vue'
-import {parameters as dftInput} from './images.mjs'
 import {sourceCell} from '../dft/import.mjs'
 import {referenceEV} from '../dft/scf.mjs'
 import {cart,norm,sub} from '../../../../src/public/tools/crystal/cell.mjs'
@@ -114,7 +112,6 @@ const displacements=computed(()=>{
     return [s+' #'+(metadata.value?.ids[i]??i+1)+(path.value.mobile?.[i]===false?' 固定':''),...dr,norm(dr)]
   })
 })
-const inspectIds=computed(()=>[...new Set([0,peak.value,images.value.length-1])].sort((a,b)=>a-b))
 const plane=ref([0,1]),atomB=ref(1)
 const planes=[[0,1],[0,2],[1,2]]
 const pairDistances=computed(()=>images.value.map(({base,atoms})=>{
@@ -304,6 +301,7 @@ function preset(key){
 }
 function start(endsOnly=false,compare=false){
   if(running.value||path.value.error||budget.value.error)return
+  const selected=index.value
   comparing.value=compare
   if(compare){electronic.value=[];error.value='';live.value=[]}
   else clear()
@@ -321,7 +319,7 @@ function start(endsOnly=false,compare=false){
         if(d.stage==='iteration')live.value.push(d.step)
         if(d.stage==='scf')progress.value=d
         if(d.stage==='error')fail(d.code)
-        if(d.stage==='compared'){electronic.value=d.results;stop()}
+        if(d.stage==='compared'){electronic.value=d.results;index.value=selected;stop()}
         return
       }
       if(d.stage==='save'){
@@ -368,7 +366,7 @@ function start(endsOnly=false,compare=false){
       }
     }
     if(compare){
-      const indices=[...new Set([...inspectIds,index.value])].sort((a,b)=>a-b)
+      const indices=[...new Set([0,peak.value,images.value.length-1,index.value])].sort((a,b)=>a-b)
       w.postMessage({images:images.value,options:parameters.value,indices,site:site.value})
       return
     }
@@ -589,7 +587,7 @@ const files=computed(()=>{
       <button class="action" @click="profiles=[]">比較を解除</button>
      </div>
      <div v-if="complete&&!kinetic&&(!running||comparing)&&!path.variable">
-      <h3>初状態・最高点・終状態の電子状態</h3>
+      <h3>経路上の電子状態の比較</h3>
       <label>部分状態密度を調べる原子<select v-model="site" :disabled="running" @change="electronic=[]">
        <option v-for="(a,j) in image.atoms" :key="j" :value="j">{{a.s}} #{{metadata?.ids[j]??j+1}}</option>
       </select></label>
@@ -602,7 +600,6 @@ const files=computed(()=>{
        <p class="minor">各点の μ を 0 eV とし、幅 0.15 eV で平滑化。PDOS は共通の半径 {{electronic[0].radius.toFixed(3)}} Å 内の s・p・d 成分の和です。Δρ は同じ格子での価電子密度から始点を引いた ab 面平均です。原子の移動も含みます。</p>
       </template>
      </div>
-     <Accuracy v-if="complete&&!kinetic&&!running&&!budget.error" :inputs="inspectIds.map(i=>dftInput(images[i],budget.settings))" :names="inspectIds.map(i=>'点 '+(i+1))"/>
      <Structure ref="structure" compact :p="preview"/>
      <details v-if="image.atoms.length>1"><summary>移動軌跡・変位ベクトル・原子間距離</summary>
       <label>注目原子<select v-model.number="site" @change="electronic=[]"><option v-for="(a,i) in image.atoms" :value="i">{{a.s}} #{{metadata?.ids[i]??i+1}}</option></select></label>

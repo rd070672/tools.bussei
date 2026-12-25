@@ -799,11 +799,12 @@ async function record(){
       <p v-if="msd[f.t][1]==null">該当する可動原子がありません。</p><Plot v-else :points="msd" :reference="fit?.line" :index="f.t" :axis="averagedMSD?'Δt (ps)':times?'t (ps)':'Frame'"/>
       <label v-if="!frames.every((r,i)=>Number.isFinite(r.time)&&(!i||r.time>frames[i-1].time))">保存間隔 (fs)　等間隔の場合のみ<input type="number" step="any" min="0" v-model.number="f.dt"></label>
       <template v-if="times&&!variable&&!demo">
-       <div class="pair"><label>開始フレーム<input type="number" :min="refIndex" :max="last" v-model.number="f.start"></label>
-        <label>終了フレーム<input type="number" min="0" :max="last" v-model.number="f.end"></label></div>
+       <div class="pair"><label>{{averagedMSD?'開始フレーム差':'開始フレーム'}}<input type="number" :min="averagedMSD?0:refIndex" :max="last" v-model.number="f.start"></label>
+        <label>{{averagedMSD?'終了フレーム差':'終了フレーム'}}<input type="number" min="0" :max="last" v-model.number="f.end"></label></div>
        <p v-if="fit">D　{{fit.D===null?'負の傾きのため算出不可':fmt(fit.D)+' m²/s'}}　 R²　{{fmt(fit.r2)}}</p>
-       <p v-else>基準フレーム以降を3点以上選択してください。</p>
-       <p class="minor">{{averagedMSD?'横軸と回帰区間は基準からのフレーム差です。':'単一起点の推定値です。'}}定常拡散の直線区間を指定してください。</p>
+       <p v-if="fit?.seD!=null" class="minor">D の回帰標準誤差　{{fmt(fit.seD)}} m²/s。時間相関や時間原点の重複を考慮していないため、独立試行間のばらつきより小さく出ることがあります。</p>
+       <p v-if="!fit&&msd[0][1]!=null">{{averagedMSD?'フレーム差を':'基準フレーム以降を'}}3点以上選択してください。</p>
+       <p class="minor">{{averagedMSD?'横軸は時間差、回帰区間はフレーム差で指定します。':'単一起点の推定値です。'}}定常拡散の直線区間を指定してください。</p>
       </template>
       <button class="link" @click="csv('msd',[[averagedMSD?'lag_frames':'step',averagedMSD?'lag_ps':times?'time_ps':'frame','MSD_A2','drift_removed','affine_removed','mobile_only','origins'],...msd.map((r,i)=>[averagedMSD?i:frames[i].step,...r,f.drift,variable&&f.affine,f.moving,averagedMSD?Math.min(32,frames.length-i):1])])">MSDをCSVで保存</button>
         </template>
