@@ -8,6 +8,9 @@ export function manageChat(unmount) {
   style.textContent=[
     ':host{font-family:var(--vp-font-family-base,sans-serif)}',
     '.launch{height:var(--bussei-launch-height,52px);padding:0 19px;font:600 15px/1.5 var(--vp-font-family-base,sans-serif)}',
+    '.launch{background:var(--accent,#7c3aed)}',
+    '.launch:hover{background:color-mix(in srgb,var(--accent,#7c3aed) 85%,#101923)}',
+    '.launch:focus-visible{outline:2px solid var(--vp-c-brand-1);outline-offset:3px}',
     '@media(max-width:639px){.launch{padding-inline:13px}}',
     '@media(max-width:520px){.panel{height:calc(100dvh - 98px);bottom:8px}}',
   ].join('')

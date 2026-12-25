@@ -35,6 +35,7 @@
 .bussei-missing h1 { font-size:42px }
 .bussei-missing a,.VPFooter a { margin-inline:8px }
 .VPButton,.VPFeature,.VPNavBarSearch .DocSearch-Button { border-radius:12px }
+.VPNavBar .VPNavBarSearch.search { display:none }
 .vp-doc p,.vp-doc li { line-height:1.9; overflow-wrap:anywhere }
 .vp-doc :is(table,pre), mjx-container[display="true"] { max-width:100%; overflow-x:auto }
 .vp-doc [class*="language-"] { border-radius:10px }
