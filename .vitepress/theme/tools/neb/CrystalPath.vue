@@ -77,8 +77,9 @@ const suggestion=computed(()=>{
 const previousEnd=ref('')
 function reorder(){
   const next=suggestion.value.text
+  edit(1)
   previousEnd.value=texts.value[1]
-  edit(1);texts.value[1]=next
+  texts.value[1]=next
 }
 const path=computed(()=>{
   const list=entries.value,bad=list.findIndex(x=>x.error)
@@ -113,6 +114,9 @@ const displacements=computed(()=>{
   })
 })
 const plane=ref([0,1]),atomB=ref(1)
+watch([site,()=>image.value?.atoms.length],([a,n])=>{
+  if(n>1&&(atomB.value>=n||atomB.value===a))atomB.value=a===0?1:0
+},{immediate:true})
 const planes=[[0,1],[0,2],[1,2]]
 const pairDistances=computed(()=>images.value.map(({base,atoms})=>{
  const a=atoms[site.value],b=atoms[atomB.value]
@@ -175,7 +179,7 @@ const moving=computed(()=>options.method!=='scan')
 const limit=computed(()=>curve.value.at(-1))
 let worker,nextEdge
 function clear(){
-  electronic.value=[];site.value=Math.max(0,metadata.value?.ids.indexOf(metadata.value.center)??0)
+  electronic.value=[];site.value=Math.max(0,metadata.value?.ids?.indexOf(metadata.value.center)??0)
   measures.value=[];reused.value=0
   catalogue.value=null;phase.value='';edge.value=''
   initial.value=null;current.value=null;reason.value='';error.value='';round.value=0
@@ -245,6 +249,7 @@ function light(){
   count.value=3
 }
 function edit(i){
+  if(i<2)previousEnd.value=''
   requests[i]=Symbol();sources.value[i]='貼り付け・編集';issues.value[i]='';loading.value[i]=false
   if(i<2){sample.value=-1;metadata.value=null;clearSaved()}
 }
@@ -602,11 +607,11 @@ const files=computed(()=>{
      </div>
      <Structure ref="structure" compact :p="preview"/>
      <details v-if="image.atoms.length>1"><summary>移動軌跡・変位ベクトル・原子間距離</summary>
-      <label>注目原子<select v-model.number="site" @change="electronic=[]"><option v-for="(a,i) in image.atoms" :value="i">{{a.s}} #{{metadata?.ids[i]??i+1}}</option></select></label>
-      <label>相手原子<select v-model.number="atomB"><option v-for="(a,i) in image.atoms" :value="i">{{a.s}} #{{metadata?.ids[i]??i+1}}</option></select></label>
+      <label>注目原子<select v-model.number="site" :disabled="running" @change="electronic=[]"><option v-for="(a,i) in image.atoms" :value="i">{{a.s}} #{{metadata?.ids[i]??i+1}}</option></select></label>
+      <label>相手原子<select v-model.number="atomB"><option v-for="(a,i) in image.atoms" :value="i" :disabled="i===site">{{a.s}} #{{metadata?.ids[i]??i+1}}</option></select></label>
       <div class="row"><button class="action" v-for="(p,j) in planes" :aria-pressed="p[0]===plane[0]&&p[1]===plane[1]" @click="plane=p">{{['xy','xz','yz'][j]}}</button></div>
       <PathPlot :series="paths" :xlabel="'xyz'[plane[0]]+' (Å)'" :ylabel="'xyz'[plane[1]]+' (Å)'" :selected-index="index" vectors/>
-      <p class="minor">白抜き＝始点、矢印＝始点から選択点、橙＝注目原子。横・縦の縮尺は独立です。</p>
+      <p class="minor">白抜き＝始点、矢印＝始点から選択点、橙＝注目原子。横軸と縦軸の縮尺は同じです。</p>
       <template v-if="pairDistances[index]!=null&&site!==atomB">
        <p>選択点の最短距離 {{pairDistances[index].toFixed(4)}} Å</p>
        <PathPlot :series="[{color:'#167e97',dots:true,data:pairDistances.map((r,i)=>[i+1,r])}]" :cursor="index+1" xlabel="Image" ylabel="d (Å)" selectable @pick="index=Math.max(0,Math.min(count-1,$event-1))"/>

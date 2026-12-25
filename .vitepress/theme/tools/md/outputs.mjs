@@ -15,8 +15,8 @@ export function xyz(p,meta,frames){
  return frames.map(({step,L,r})=>{
   const [x,y,z]=L
   const cell=meta.periodic?'Lattice="'+[x,0,0,0,y,0,0,0,z].join(' ')+'" ':''
-  const lines=[meta.types.length,cell+'Properties=species:S:1:pos:R:3 step='+step+' time_ps='+step*p.dt/1000+' unwrapped=1 dim='+p.dim+' periodic='+Number(meta.periodic)]
-  meta.types.forEach((t,i)=>lines.push([species[t],...r.slice(3*i,3*i+3)].join(' ')))
+  const lines=[meta.types.length,cell+'Properties=species:S:1:pos:R:3:mass:R:1:bussei_fixed:I:1 step='+step+' time_ps='+step*p.dt/1000+' unwrapped=1 dim='+p.dim+' periodic='+Number(meta.periodic)]
+  meta.types.forEach((t,i)=>lines.push([species[t],...r.slice(3*i,3*i+3),meta.masses[i],Number([1,2].includes(meta.groups[i]))].join(' ')))
   return lines.join('\n')
  }).join('\n')+'\n'
 }

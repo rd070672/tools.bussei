@@ -20,8 +20,14 @@ export function manageChat(unmount) {
   const outside=e=>{
     if(!e.composedPath().includes(host))close()
   }
-  document.addEventListener('pointerdown',outside,opts)
+  // Let the browser distinguish taps from scrolling and dragging a 3D
+  // canvas. A canvas with touch-action:none receives pointerup for both.
   document.addEventListener('click',outside,opts)
+  // Bubble after the panel's own Escape handler has revealed the launcher.
+  root.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&panel?.hidden&&e.composedPath().includes(panel))
+      root.querySelector('.launch')?.focus({preventScroll:true})
+  },{signal:controller.signal})
   // Events in a sandboxed structure viewer don't bubble through its iframe.
   let timer
   window.addEventListener('blur',()=>{

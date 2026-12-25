@@ -63,6 +63,7 @@ const sample=computed(()=>frames.value[0]?.sample)
 const dim=computed(()=>f.value.dim)
 const elements=computed(()=>[...new Set(frames.value[0].atoms.map(a=>a.el))])
 const variable=computed(()=>frames.value.some(row=>String(row.L)!==String(frames.value[0].L)))
+const shifted=computed(()=>frames.value.some(row=>String(row.origin)!==String(frames.value[0].origin)))
 const box=computed(()=>frame.value.L||(!f.value.box.trim()?null:f.value.box.trim().split(/[,\s]+/).map(Number)))
 const cnaRadius=computed(()=>f.value.cnaCut===''?f.value.cut:f.value.cnaCut)
 const cnaGraph=computed(()=>{
@@ -534,7 +535,7 @@ async function record(){
    <template v-if="frame">
     <div class="bar data"><h2>{{source}}</h2><span>{{frame.atoms.length}} 原子 · {{frames.length}} フレーム · {{dim}}D</span></div>
     <p class="info" v-if="sample">結晶化の記録から250フレームごとに抽出。セル長と時間間隔が不確かなため非周期で表示し、変位・ひずみ・拡散の評価を除外しています。<a :href="sampleURL" download>XYZ を保存</a> · <a href="#gst225">出典と条件</a></p>
-    <p class="info" v-else-if="variable">可変セルです。MSDにはセルの伸縮も含まれるため、拡散係数の回帰を行いません。</p>
+    <p class="info" v-else-if="variable">可変セルのため、拡散係数の回帰は行いません。MSDではセルの一様伸縮を除くか選択できます。</p>
     <template v-if="extracting">
      <button class="link" @click="extracting=false">切り出し画面を閉じる</button>
      <p v-if="f.avg" class="info">切り出しには時間平均前の各時刻の座標を使います。</p>
@@ -792,7 +793,7 @@ async function record(){
       <label>対象元素<select v-model="f.msdEl"><option value="">すべて</option><option v-for="el in elements" :key="el">{{el}}</option></select></label>
       <p class="minor">復元方法　{{frames[0].coordinates || (frames[0].unwrapped?'連続座標':'最短変位')}} <span v-if="box&&!frames[0].unwrapped"> · 各軸の移動は保存間隔ごとに半セル未満と仮定</span></p>
       <label><input type="checkbox" v-model="f.drift">{{frames[0].atoms.every(a=>a.mass)?'重心':'座標平均'}}の移動を除く（全対象原子で補正）</label>
-      <label v-if="variable"><input type="checkbox" v-model="f.affine">セルの一様伸縮を除く</label>
+      <label v-if="variable||shifted"><input type="checkbox" v-model="f.affine">セル原点の移動と一様伸縮を除く</label>
       <label v-if="frames[0].atoms.some(a=>a.fixed)"><input type="checkbox" v-model="f.moving">固定・駆動原子を除く</label>
       <label v-if="uniformTimes"><input type="checkbox" v-model="f.origins">複数起点で平均（各時間差で最大32起点）</label>
       <p v-if="msd[f.t][1]!=null">MSD　{{fmt(msd[f.t][1])}} Å²</p>
@@ -806,7 +807,7 @@ async function record(){
        <p v-if="!fit&&msd[0][1]!=null">{{averagedMSD?'フレーム差を':'基準フレーム以降を'}}3点以上選択してください。</p>
        <p class="minor">{{averagedMSD?'横軸は時間差、回帰区間はフレーム差で指定します。':'単一起点の推定値です。'}}定常拡散の直線区間を指定してください。</p>
       </template>
-      <button class="link" @click="csv('msd',[[averagedMSD?'lag_frames':'step',averagedMSD?'lag_ps':times?'time_ps':'frame','MSD_A2','drift_removed','affine_removed','mobile_only','origins'],...msd.map((r,i)=>[averagedMSD?i:frames[i].step,...r,f.drift,variable&&f.affine,f.moving,averagedMSD?Math.min(32,frames.length-i):1])])">MSDをCSVで保存</button>
+      <button class="link" @click="csv('msd',[[averagedMSD?'lag_frames':'step',averagedMSD?'lag_ps':times?'time_ps':'frame','MSD_A2','drift_removed','affine_removed','mobile_only','origins'],...msd.map((r,i)=>[averagedMSD?i:frames[i].step,...r,f.drift,(variable||shifted)&&f.affine,f.moving,averagedMSD?Math.min(32,frames.length-i):1])])">MSDをCSVで保存</button>
         </template>
        </section>
       </div>

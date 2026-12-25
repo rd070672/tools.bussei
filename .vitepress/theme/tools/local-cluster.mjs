@@ -1,4 +1,4 @@
-import {diff} from './trajectory.mjs'
+import {diff,trackedPosition} from './trajectory.mjs'
 import {poscar} from './neb/images.mjs'
 
 const axes=[0,1,2]
@@ -61,17 +61,24 @@ export function shellRadii(frame,center,manual){
   }
   return boundaries
 }
-function travel(frames,i,j,manual){
-  const f=frames[i],a=f.atoms[j].r,b=frames[i-1].atoms[j].r
-  return Math.hypot(...(f.unwrapped?a.map((v,d)=>v-b[d]):diff(a,b,f.L||manual)))
+function travel(frames,j,manual){
+  const images=[0,0,0]
+  let last=trackedPosition(frames[0],null,manual,j,images)
+  return i=>{
+    const next=trackedPosition(frames[i],frames[i-1],manual,j,images)
+    const dr=Math.hypot(...next.map((x,k)=>x-last[k]))
+    last=next
+    return dr
+  }
 }
 // Keep at most 20 candidates, even on long trajectories.
 export function jumps(frames,threshold,manual){
   const hits=[]
-  if(!(threshold>0))return hits
+  if(!(threshold>0)||frames.length<2)return hits
+  const distances=frames[0].atoms.map((_,j)=>travel(frames,j,manual))
   for(let i=1;i<frames.length;i++){
     frames[i].atoms.forEach((a,j)=>{
-      const dr=travel(frames,i,j,manual)
+      const dr=distances[j](i)
       if(dr<threshold||hits.length===20&&dr<=hits[19].dr)return
       hits.push({i,atom:j,dr,key:a.key,el:a.el})
       hits.sort((a,b)=>b.dr-a.dr)
@@ -81,7 +88,8 @@ export function jumps(frames,threshold,manual){
   return hits
 }
 export function localEvents(frames,center,cut,manual){
-  if(!(cut>0))return []
+  if(!(cut>0)||frames.length<2||!frames[0].atoms[center])return []
+  const distance=travel(frames,center,manual)
   let previous=new Set()
   const events=[]
   frames.forEach(({atoms,L},i)=>{
@@ -91,7 +99,7 @@ export function localEvents(frames,center,cut,manual){
     })
     if(i){
       const added=[...near].filter(id=>!previous.has(id)),lost=[...previous].filter(id=>!near.has(id))
-      const dr=travel(frames,i,center,manual)
+      const dr=distance(i)
       events.push({i,added,lost,before:previous.size,after:near.size,dr})
     }
     previous=near

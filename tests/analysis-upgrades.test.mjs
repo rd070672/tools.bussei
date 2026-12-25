@@ -6,7 +6,7 @@ import {diffusion} from '../.vitepress/theme/tools/trajectory-metrics.mjs'
 import {extractCluster,jumps,localEvents} from '../.vitepress/theme/tools/local-cluster.mjs'
 import {simulation} from '../.vitepress/theme/tools/md/engine.mjs'
 import {defaults} from '../.vitepress/theme/tools/md/presets.mjs'
-import {inspection,dump} from '../.vitepress/theme/tools/md/outputs.mjs'
+import {inspection,dump,xyz} from '../.vitepress/theme/tools/md/outputs.mjs'
 import {powder} from '../src/public/tools/crystal/powder.mjs'
 import {precision} from '../src/public/tools/crystal/rietveld.mjs'
 import {latticeFilter} from '../src/public/tools/crystal/diffraction.mjs'
@@ -85,4 +85,26 @@ test('diffusion regression uses residual degrees of freedom and time units',()=>
  const {D,seD}=diffusion([[0,0],[1,4],[2,6]],0,2,3)
  assert.ok(Math.abs(D-5e-9)<1e-18)
  assert.ok(Math.abs(seD-1e-8/6/Math.sqrt(3))<1e-18)
+})
+
+test('MSD, local events and jump search follow one image in a moving LAMMPS box',()=>{
+ const frame=(step,lo,hi,x)=>['ITEM: TIMESTEP',step,'ITEM: NUMBER OF ATOMS',1,'ITEM: BOX BOUNDS pp pp pp',
+  lo+' '+hi,'0 10','0 10','ITEM: ATOMS id element xs ys zs','1 Te '+x+' 0 0'].join('\n')
+ const frames=parse([frame(0,10,20,.75),frame(1,10,22,.75),frame(2,12,24,.75),
+  frame(3,12,24,.125),frame(4,12,28,.125)].join('\n'))
+ const raw=displacement(frames)
+ assert.deepEqual(raw.map(v=>v.delta[0][0]),[0,1.5,3.5,8,12.5])
+ assert.deepEqual(localEvents(frames,0,2).map(e=>e.dr),[1.5,2,4.5,4.5])
+ assert.deepEqual(jumps(frames,2).map(e=>e.i),[3,4,2])
+ assert.deepEqual(displacement(frames,null,0,'',{affine:true}).map(v=>v.delta[0][0]),[0,0,0,4.5,6])
+ assert.equal(displacement(frames,null,2,'',{affine:true})[0].msd,0)
+})
+test('MD extended XYZ retains the same mass and mobile selection as direct handoff',()=>{
+ const p={...defaults('motion','Ar'),dim:3,dt:1}
+ const meta={periodic:true,spacing:2,types:[0,0,0,0],masses:[1,3,1,2],groups:[0,0,1,2]}
+ const frames=[0,1].map(step=>({step,time:step/1000,L:[20,20,20],r:[0,1,1,3+2*step,1,1,6,1,1,9+step,1,1]}))
+ const parsed=parse(xyz(p,meta,frames))
+ assert.deepEqual(parsed[1].atoms,inspection(p,meta,frames,1).frames[1].atoms)
+ assert.equal(displacement(parsed,null,0,'',{drift:true,moving:true})[1].msd,1.25)
+ assert.throws(()=>parse(xyz(p,meta,frames).replace('Ar 0 1 1 1 0','Ar 0 1 1 0 0')),/質量/)
 })

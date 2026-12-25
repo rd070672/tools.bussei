@@ -160,7 +160,7 @@ onMounted(()=>{
      </select></label>
      <template v-if="eventType==='jump'">
       <label>移動量の下限 (Å)<input v-model.number="threshold" type="number" min="0.01" step="0.1"></label>
-      <p class="minor">並進・セル変形を含む変位です。連続座標のない周期系では最小像を使います。熱振動との区別は前後の配位から確認してください。</p>
+      <p class="minor">セル原点の移動・一様伸縮を含む変位です。連続座標のない周期系では分率座標で各軸の移動が半セル未満と仮定します。熱振動との区別は前後の配位から確認してください。</p>
      </template>
      <p class="minor" v-if="eventType">連続する保存フレームの候補（最大20件）。選択すると追加・除外と原子数上限をリセットします。</p>
      <div class="events" v-if="eventType">

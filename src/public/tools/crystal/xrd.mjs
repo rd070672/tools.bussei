@@ -4,7 +4,7 @@ import { powder } from './powder.mjs'
 const $=id=>document.getElementById(id)
 const canvas=$('xChart')
 let current,pattern,timer,selected,axis
-let curveId=0
+let curveId=0,importId=0
 const overlays=[],inks=['#dd7432','#159b87','#b04684','#568641']
 function legend(){
  $('xLegend').replaceChildren(...overlays.map(({name},i)=>{
@@ -19,26 +19,34 @@ function keep(name,rows){
  overlays.push({name,rows});legend()
 }
 $('xKeep').onclick=()=>{if(pattern)keep(++curveId+' · '+(current.name||'計算')+' · '+pattern.wave+' Å · '+pattern.width+'°',Array.from(pattern.curve,(y,i)=>[pattern.low+i*pattern.step,y]))}
-$('xClear').onclick=()=>{curveId=0;overlays.length=0;legend()}
+function clearComparison(){
+ importId++;curveId=0;overlays.length=0
+ $('xImportError').textContent=''
+ legend()
+}
+$('xClear').onclick=clearComparison
 $('xImport').onchange=async e=>{
  const f=e.target.files[0];e.target.value=''
  if(!f)return
+ const id=++importId
+ $('xImportError').textContent=''
  try{
   if(f.size>5e6)throw Error()
-  const rows=[]
-  for(const line of (await f.text()).split(/\r?\n/)){
+  const rows=[],text=await f.text()
+  if(id!==importId)return
+  for(const line of text.split(/\r?\n/)){
    if(!line.trim()||/^\s*[#;]/.test(line))continue
-   const parts=line.trim().split(/[,;\s]+/)
+   const parts=line.trim().split(/\s*[,;]\s*|\s+/)
    const [x,y]=parts.map(Number)
    if(!rows.length&&/^[a-zA-Z角]/.test(line)&&!Number.isFinite(x))continue
-   if(parts.length!==2||!Number.isFinite(x+y)||x<0||x>180||x<=rows.at(-1)?.[0])throw Error()
+   if(parts.length!==2||parts.includes('')||!Number.isFinite(x+y)||x<0||x>180||x<=rows.at(-1)?.[0])throw Error()
    rows.push([x,y])
   }
   if(rows.length<2)throw Error()
   const max=rows.reduce((v,r)=>Math.max(v,r[1]),0)
   if(!max)throw Error()
   keep(f.name,rows.map(([x,y])=>[x,100*y/max]))
- }catch{$('xLegend').textContent='昇順の角度と強度の2列を確認してください（5 MB まで）。'}
+ }catch{if(id===importId)$('xImportError').textContent='昇順の角度と強度の2列を確認してください（5 MB まで）。'}
 }
 $('xZoom').onchange=$('xScale').onchange=$('xTags').onchange=draw
 $('xPlane').onchange=()=>showPlane($('xPlane').checked&&selected?.hkl)
@@ -171,7 +179,9 @@ for(const el of $('xSettings').querySelectorAll('input'))el.oninput=()=>{
 function reset(){
   for(const el of $('xSettings').querySelectorAll('input'))el.value=el.defaultValue
   $('xLine').selectedIndex=0
-  overlays.length=0;legend()
+  $('xZoom').selectedIndex=$('xScale').selectedIndex=0
+  for(const id of ['xTags','xPlane'])$(id).checked=$(id).defaultChecked
+  clearComparison()
   schedule()
 }
 $('xDefault').onclick=reset

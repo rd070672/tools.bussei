@@ -24,7 +24,7 @@ export function parse(text){
  const dump=lines[0].trim()==='ITEM: TIMESTEP'
  while(cur<lines.length){
   if(!lines[cur].trim()){cur++;continue}
-  let flags=null,massCol=-1
+  let flags=null,massCol=-1,fixedCol=-1
   let step=frames.length,time,dim=3,sample=false,L=null,origin=[0,0,0],id=-1,type=0,col=[1,2,3],scaled=false,unwrapped=false
   if(dump){
    check(line()==='ITEM: TIMESTEP')
@@ -74,6 +74,8 @@ export function parse(text){
      if(['species','element','type','Z'].includes(name)&&width===1&&(name!=='Z'||type<0))type=offset
      if(name==='pos'&&width===3)col=axes.map(k=>offset+k)
      if(name==='id'&&width===1)id=offset
+     if((name==='mass'||name==='masses')&&width===1)massCol=offset
+     if(name==='bussei_fixed'&&width===1)fixedCol=offset
      offset+=width
     }
     check(type>=0&&col.length===3,'拡張XYZには species と pos の列が必要です。')
@@ -97,7 +99,12 @@ export function parse(text){
    const mass=massCol<0?null:Number(values[massCol])
    if(massCol>=0)check(Number.isFinite(mass)&&mass>0,'質量を確認してください。')
    check(Number.isSafeInteger(key)&&key>0&&el&&/^[A-Za-z0-9][A-Za-z0-9_.+-]{0,20}$/.test(el)&&r.every(Number.isFinite))
-   return mass==null?{key,el,r}:{key,el,r,mass}
+   const atom=mass==null?{key,el,r}:{key,el,r,mass}
+   if(fixedCol>=0){
+    check(['0','1'].includes(values[fixedCol]),'固定・駆動原子の指定は 0 または 1 です。')
+    atom.fixed=values[fixedCol]==='1'
+   }
+   return atom
   }).sort((a,b)=>a.key-b.key)
   const first=frames[0]
   check(atoms.every((a,i)=>!i||atoms[i-1].key!==a.key),'同じ原子IDが複数あります。')
@@ -108,20 +115,23 @@ export function parse(text){
  return frames
 }
 export const diff=(a,b,L)=>L?a.map((v,i)=>v-b[i]-L[i]*Math.round((v-b[i])/L[i])):sub(a,b)
-export function displacement(frames,L,reference=0,element='',correction={}){
- // Track box images in fractional coordinates. For a changing cell,
- // evaluate the unwrapped laboratory position in the current box.
- const images=frames[0].atoms.map(()=>[0,0,0])
- const track=frames.map(({atoms,unwrapped,L:cell,origin},t)=>{
-  const box=cell||L,prev=frames[t-1]
-  return atoms.map(({r},i)=>r.map((x,k)=>{
-   if(box&&!unwrapped&&prev){
-    const before=prev.atoms[i].r[k]/(prev.L||L)[k]
-    images[i][k]-=Math.round(x/box[k]-before)
-   }
-   return x+(origin?.[k]||0)+(box?images[i][k]*box[k]:0)
-  }))
+// Keep the same periodic image when the box stretches. The box origin
+// is added only in the laboratory frame, never scaled as a displacement.
+export function trackedPosition(frame,prev,L,i,images,relative=false){
+ const box=frame.L||L
+ return frame.atoms[i].r.map((x,k)=>{
+  if(box&&!frame.unwrapped&&prev){
+   const before=prev.atoms[i].r[k]/(prev.L||L)[k]
+   images[k]-=Math.round(x/box[k]-before)
+  }
+  const origin=relative?0:(frame.origin?.[k]??0)
+  return x+origin+(box?images[k]*box[k]:0)
  })
+}
+export function displacement(frames,L,reference=0,element='',correction={}){
+ const images=frames[0].atoms.map(()=>[0,0,0])
+ const track=frames.map((frame,t)=>frame.atoms.map((_,i)=>
+  trackedPosition(frame,frames[t-1],L,i,images[i],correction.affine)))
  return frames.map(({atoms,step},t)=>{
   const delta=track[t].map((v,i)=>v.map((x,k)=>{
    const ratio=correction.affine&&frames[t].L?frames[t].L[k]/frames[reference].L[k]:1
