@@ -1,82 +1,70 @@
 <script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useData } from 'vitepress'
+
+defineProps<{ widget?: boolean }>()
+const { page } = useData()
+// The English edition hydrates the original Japanese template first.
+const ready = ref(false)
+const en = computed(() => ready.value && page.value.relativePath.startsWith('en/'))
+const embedded = ref(false)
 const controls = [
-  { direction: 'up', label: 'ページの先頭へ' },
-  { direction: 'down', label: 'ページの末尾へ' }
+  { direction: 'up', label: 'ページの先頭へ', english: 'Top' },
+  { direction: 'down', label: 'ページの末尾へ', english: 'Bottom' }
 ] as const
 
+// A lazy figure can move the footer during smooth scrolling. Stop following
+// the bottom promptly on manual input or when the route changes.
+let observer: ResizeObserver | undefined
+let timer: ReturnType<typeof setTimeout> | undefined
+function cancel() {
+  observer?.disconnect()
+  observer = undefined
+  clearTimeout(timer)
+}
 function jump(direction: 'up' | 'down') {
-  window.scrollTo({
-    top: direction === 'up' ? 0 : document.documentElement.scrollHeight,
+  cancel()
+  const down = direction === 'down'
+  const move = () => window.scrollTo({
+    top: down ? document.documentElement.scrollHeight : 0,
     behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
   })
+  if (down && typeof ResizeObserver !== 'undefined') {
+    let height = document.documentElement.scrollHeight
+    observer = new ResizeObserver(() => {
+      const next = document.documentElement.scrollHeight
+      if (height !== next) { height = next; move() }
+    })
+    observer.observe(document.body)
+    timer = setTimeout(cancel, 2500)
+  }
+  move()
 }
+const events = ['wheel', 'pointerdown', 'keydown'] as const
+onMounted(() => {
+  embedded.value = window.top !== window
+  ready.value = true
+  for (const name of events) window.addEventListener(name, cancel, {passive:true, capture:true})
+})
+watch(() => page.value.relativePath, cancel)
+onBeforeUnmount(() => {
+  cancel()
+  for (const name of events) window.removeEventListener(name, cancel, true)
+})
 </script>
 
 <template>
-  <div class="page-scroll" role="group" aria-label="ページ内の移動">
-    <button v-for="{ direction, label } in controls" :key="direction" type="button"
-      :aria-label="label" :title="label" @click="jump(direction)">
+  <div v-if="!embedded" class="page-scroll" :class="{'with-widget':widget}" role="group" :aria-label="en?'Page controls':'ページ操作'">
+    <button v-for="{ direction, label, english } in controls" :key="direction" type="button"
+      :aria-label="en?english:label" :title="en?english:label" @click="jump(direction)">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
         :class="direction">
         <path d="M12 4v16m-7-7 7 7 7-7" />
       </svg>
     </button>
+    <a v-if="!widget" class="ask-site" :href="en?'https://llm.bussei.jp/en/#ask':'https://llm.bussei.jp/#ask'">
+      <i aria-hidden="true"></i><span translate="no">{{ en?'Ask Bussei.jp':'質問する' }}</span>
+    </a>
   </div>
 </template>
-
-<style scoped>
-:global(:root) {
-  --bussei-scroll-right: calc(clamp(6px, (var(--series-gutter, 76px) - 44px) / 2, 16px) + env(safe-area-inset-right, 0px));
-  --bussei-scroll-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-  --bussei-scroll-size: 44px;
-  --bussei-scroll-gap: 8px;
-  --bussei-launch-height: 52px;
-  --bussei-launch-bottom: var(--bussei-scroll-bottom);
-}
-.page-scroll {
-  position: fixed;
-  right: var(--bussei-scroll-right);
-  bottom: calc(var(--bussei-scroll-bottom) + var(--bussei-launch-height) + var(--bussei-scroll-gap));
-  z-index: 10;
-  display: grid;
-  gap: var(--bussei-scroll-gap);
-  pointer-events: none;
-}
-.page-scroll button {
-  font-family: var(--vp-font-family-base);
-  display: grid;
-  place-items: center;
-  width: var(--bussei-scroll-size);
-  height: var(--bussei-scroll-size);
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  background: var(--vp-c-bg-elv);
-  color: var(--vp-c-brand-1);
-  box-shadow: 0 2px 6px rgb(0 0 0 / 16%);
-  pointer-events: auto;
-}
-.page-scroll button:hover {
-  background: color-mix(in srgb, var(--accent) 10%, var(--vp-c-bg-elv));
-  color: var(--vp-c-brand-1);
-}
-.page-scroll button:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 3px; }
-.up { transform: rotate(180deg); }
-@media (max-width: 639px) {
-  :global(:root) {
-    --bussei-scroll-right: calc(8px + env(safe-area-inset-right, 0px));
-    --bussei-scroll-size: 40px;
-    --bussei-launch-height: 44px;
-  }
-  .page-scroll button { position: relative; }
-  /* 見た目を小さくしてもタップ領域は44pxを保つ。 */
-  .page-scroll button::before { content: ''; position: absolute; inset: -3px; }
-  .page-scroll svg { width: 20px; height: 20px; }
-}
-/* The empty mobile outline contains only a second return-to-top button. */
-:global(.VPLocalNav.empty:not(.has-sidebar)) { display: none; }
-:global(body:has(.VPNavScreen, .VPLocalSearchBox, dialog[open]) :is(.page-scroll, #bussei-chat:not([data-inline]))) { display: none; }
-@media print {
-  .page-scroll { display: none; }
-}
-</style>
