@@ -56,7 +56,7 @@
 <label><input id="spotLabels" type="checkbox" checked> 強い反射の指数と選択面を表示</label>
 <details class="tiltBox"><summary>晶帯軸付近の連続傾斜（薄膜近似）</summary>
 <label>横軸まわりの傾斜 <input type="range" id="tilt" min="-10" max="10" step=".1" value="0"></label>
-<label>厚さ（nm）<input type="number" min="0.1" max="200" value="5" id="thickness"></label>
+<label>厚さ（nm）<input type="number" min="0.1" max="200" step="any" value="5" id="thickness"></label>
 <canvas id="rocking" width="384" height="384" style="width:min(100%,384px);display:block;margin:auto"></canvas>
 <p class="hint" id="tiltKey"></p>
 </details>

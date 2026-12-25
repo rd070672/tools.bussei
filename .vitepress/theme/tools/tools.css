@@ -175,6 +175,8 @@ nav a span { color: var(--accent); }
 .run-panel button.run { color: white; background: var(--vp-c-brand-3); }
 @media (max-width: 600px) {
   .run-panel { font-size: 13px; gap: 6px; }
+  /* Keep primary actions on the left, clear of the lower-right controls. */
+  .run-panel strong { order: 1; margin-right: 0; }
   .run-panel .action { padding: 7px 10px; }
 }
 @media (max-height: 480px) { .run-panel { position: static; } }

@@ -73,6 +73,8 @@ function jump(direction: 'up' | 'down') {
   .page-scroll button::before { content: ''; position: absolute; inset: -3px; }
   .page-scroll svg { width: 20px; height: 20px; }
 }
+/* The empty mobile outline contains only a second return-to-top button. */
+:global(.VPLocalNav.empty:not(.has-sidebar)) { display: none; }
 :global(body:has(.VPNavScreen, .VPLocalSearchBox, dialog[open]) :is(.page-scroll, #bussei-chat:not([data-inline]))) { display: none; }
 @media print {
   .page-scroll { display: none; }
