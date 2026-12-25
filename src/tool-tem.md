@@ -2,7 +2,7 @@
 layout: page
 sidebar: false
 aside: false
-title: TEM像・電子回折シミュレーション
+title: TEM像・電子回折解析
 description: 結晶を異なる方位から観察し、欠損前後の像と電子回折図形を比較します。焦点ずれによる明暗の変化や、原子対分布関数（ePDF）から読み取れる原子間距離を調べます。
 toolPath: /tools/tem
 ---

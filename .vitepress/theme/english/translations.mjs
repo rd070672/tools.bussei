@@ -4566,7 +4566,7 @@ export default {
  "範囲内の最小値": "Minimum value in the range",
  "範囲外": "Out of range",
  "粉末 XRD": "Powder XRD",
- "粉末XRDシミュレーション 粉末回折 X線回折 シミュレーション": "Powder XRD Simulation Powder Diffraction X-ray Diffraction Simulation",
+ "粉末XRD解析 粉末回折 X線回折 解析": "Powder XRD Analysis Powder Diffraction X-ray Diffraction Analysis",
  "粉末X線回折による第一原理的結晶構造の決定": "Determination of first-principles crystal structure by powder X-ray diffraction",
  "粉末回折の計算手順（pymatgen）": "Powder diffraction calculation procedure (pymatgen)",
  "粉末試料では結晶粒の方位が無作為と仮定するため、3D 表示を回転しても回折パターンは変化しない。": "In powder samples, the diffraction pattern does not change even when the 3D display is rotated because the direction of crystal grain is assumed to be random.",

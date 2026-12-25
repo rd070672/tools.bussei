@@ -26,8 +26,8 @@ export const groups = [
       { text: '結晶構造Viewer', link: '/tools/crystal/', keywords: '結晶構造ビューア 結晶構造ビュアー 結晶構造ビューワー Crystal Structure Viewer', summary: 'CIF や POSCAR を読み込み、結晶構造を立体表示します。原子空孔を含む構造も作成できます。' },
       { text: '逆格子とブリルアンゾーン', link: '/tools/brillouin', keywords: 'バンド構造 kパス 第一BZ 高対称点', summary: '逆格子点と第一ブリルアンゾーンを立体表示し、バンド計算に使う高対称点を結ぶ経路をたどります。' },
       { text: '結晶方位と極点図', link: '/tools/pole-figure', keywords: '結晶方位・極点図計算', summary: '結晶面や結晶方位を極点図に示し、面間隔、面同士の角度、方位間の角度を求めます。' },
-      { text: '粉末X線回折シミュレーション', link: '/tools/xrd', keywords: '粉末XRDシミュレーション 粉末回折 X線回折 シミュレーション', summary: '結晶構造とX線の波長から粉末回折パターンを計算し、各ピークの面指数と面間隔を調べます。' },
-      { text: 'TEM像・電子回折シミュレーション', link: '/tools/tem', keywords: 'TEM像・電子回折 電子線回折 ePDF', summary: '原子空孔の有無による透過電子顕微鏡（TEM）像と電子回折図形の違いを比較します。' }
+      { text: '粉末X線回折解析', link: '/tools/xrd', keywords: '粉末XRD解析 粉末回折 X線回折 解析', summary: '結晶構造とX線の波長から粉末回折パターンを計算し、各ピークの面指数と面間隔を調べます。' },
+      { text: 'TEM像・電子回折解析', link: '/tools/tem', keywords: 'TEM像・電子回折 電子線回折 ePDF', summary: '原子空孔の有無による透過電子顕微鏡（TEM）像と電子回折図形の違いを比較します。' }
     ]
   },
   {
