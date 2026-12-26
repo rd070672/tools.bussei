@@ -1,8 +1,11 @@
 <script setup>
 import {computed,ref} from 'vue'
-const props=defineProps({rows:Array,series:Array,amplitude:Number,duration:Number,flipTime:Number,index:Number,kind:String,title:String,unit:String})
+import {frameIndex} from './plot-position.mjs'
+const emit=defineEmits(['seek'])
+const props=defineProps({steps:Number,axis:String,rows:Array,series:Array,amplitude:Number,duration:Number,flipTime:Number,index:Number,kind:String,title:String,unit:String})
 const mx=props.kind==='mx'
 const timeAxis=props.duration!=null
+const stepAxis=computed(()=>timeAxis&&props.axis==='step')
 const items=mx?[{key:'mx',label:'平均 mₓ',color:'#008778'}]:props.series
 const mechanical=items.filter(s=>['magnetoelastic','elastic'].includes(s.key)).map(s=>s.key)
 const selected=ref(!timeAxis&&mechanical.length?mechanical:items.filter(s=>s.key!=='total'||items.length===1).map(s=>s.key))
@@ -62,7 +65,7 @@ const chart=computed(()=>{
     <span v-if="selected.includes(s.key)">{{fmt(value(index,s.key))}}</span>
    </label>
   </div>
-  <svg v-if="chart" ref="svg" :viewBox="timeAxis?'0 0 540 229':'0 0 492 229'" role="img" :aria-label="title">
+  <svg v-if="chart" :class="{seek:timeAxis}" @click="timeAxis&&emit('seek',frameIndex($event,rows,duration,78,384,'time'))" ref="svg" :viewBox="timeAxis?'0 0 540 229':'0 0 492 229'" role="img" :aria-label="title">
    <g v-for="(v,i) in chart.ticks" :key="i">
     <path :d="'M78 '+chart.y(v)+'h384'" stroke="currentColor" opacity=".13"/>
     <text x="70" :y="chart.y(v)+4" text-anchor="end">{{fmt(v)}}</text>
@@ -72,8 +75,8 @@ const chart=computed(()=>{
    <path v-if="flipTime!=null" :d="'M'+x(flipTime)+' 18V182'" stroke="#e78c25" stroke-width="2" stroke-dasharray="4 3"/>
    <path v-if="timeAxis" :d="'M'+x(rows[index].time)+' 18V182'" stroke="currentColor" stroke-dasharray="3 2"/>
    <path v-if="chart.lo<0&&chart.hi>0" :d="'M78 '+chart.y(0)+'h384'" stroke="currentColor" opacity=".35"/>
-   <text v-for="v in xTicks" :key="v" :x="x(v)" y="201" text-anchor="middle">{{fmt(v)}}</text>
-   <text x="270" y="224" text-anchor="middle">{{timeAxis?'時間 (ps)':'μ₀Hₓ (mT)'}}</text>
+   <text v-for="v in xTicks" :key="v" :x="x(v)" y="201" text-anchor="middle">{{fmt(stepAxis?v*steps/duration:v)}}</text>
+   <text x="270" y="224" text-anchor="middle">{{stepAxis?'ステップ':timeAxis?'時間 (ps)':'μ₀Hₓ (mT)'}}</text>
    <g v-for="s in chart.curves" :key="s.key" :stroke="s.color" stroke-width="2.2" stroke-linejoin="round" fill="none">
     <path :d="s.paths[0]"/><path :d="s.paths[1]" stroke-dasharray="6 3"/>
     <circle v-if="Number.isFinite(value(index,s.key))" :cx="x(horizontal(rows[index]))" :cy="chart.y(value(index,s.key))" r="4" :fill="s.color"/>
@@ -94,5 +97,6 @@ label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-size:13
 input{appearance:auto;width:16px;height:16px;cursor:pointer;margin:0}
 i{width:13px;border-top:3px solid}
 span{color:var(--muted);font-variant-numeric:tabular-nums}
+.seek{cursor:crosshair}
 svg{display:block;width:100%;font-size:13px;fill:currentColor;font-variant-numeric:tabular-nums}
 </style>

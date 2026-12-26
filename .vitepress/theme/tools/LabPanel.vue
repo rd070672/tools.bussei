@@ -17,8 +17,9 @@ defineEmits(['reset'])
         <p class="tool-desc">{{ frontmatter.description }}</p>
       </div>
     </header>
-    <main class="tool-wrap tool-body">
+    <main class="tool-wrap tool-body" :data-conditions="$slots.modes ? '' : null">
       <ToolGuide @reset="$emit('reset')" :confirm-reset="confirmReset" />
+      <slot name="modes" />
       <div class="workbench">
         <section class="editor">
           <div class="bar"><h2>{{ label }}</h2></div>
@@ -28,19 +29,21 @@ defineEmits(['reset'])
           <div class="bar"><h2>{{headings[frontmatter.tool||frontmatter.toolPath?.split('/').at(-1)]||'計算結果'}}</h2><slot v-if="!result.error" name="actions" /></div>
           <p v-if="result.error" class="problem" role="alert">{{ result.error }}</p>
           <template v-else>
+            <slot name="summary">
             <dl aria-live="polite">
               <div v-for="([name,value,unit],i) in result.rows" :key="name" :class="{primary:!i}">
                 <dt>{{ name }}</dt>
                 <dd>{{ typeof value === 'number' ? Number(value.toPrecision(6)) : value }} <span>{{ unit }}</span></dd>
               </div>
             </dl>
+            </slot>
             <slot name="output" />
           </template>
           <slot name="controls" />
         </section>
       </div>
       <p class="local">入力値はブラウザ内で計算します。</p>
-      <div class="vp-doc notes"><slot /></div>
+      <slot name="notes"><div class="vp-doc notes"><slot /></div></slot>
       <ToolFooter />
     </main>
   </div>

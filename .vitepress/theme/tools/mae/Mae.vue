@@ -187,7 +187,7 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('storage',refresh)})
      <p class="hint">{{cubicAxes?'方向は慣用立方軸、エネルギーは原始胞基準です。':'方向は入力セルの実格子ベクトルを基準にします。'}}</p>
      <div class="fields">
       <label>SOC 強度倍率<input v-model.number="soc" type="number" min="0" max="3" step=".1"></label>
-      <label v-if="mode==='force'">初期磁化 (μB/cell)<input v-model.number="options.moment" type="number" min=".01" step=".1"></label>
+      <label v-if="mode==='force'">初期磁化 (μB/cell)<input v-model.number="options.moment" type="number" min=".01" step=".01"></label>
       <template v-if="mode==='force'">
        <label>交換相関<select v-model="options.xc"><option>PBE</option><option>LDA</option></select></label>
        <label>カットオフ (eV)<input v-model.number="options.cut" type="number" min="150" max="4000"></label>

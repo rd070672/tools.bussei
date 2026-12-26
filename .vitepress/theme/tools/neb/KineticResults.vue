@@ -1,6 +1,8 @@
 <script setup>
 import {computed,ref} from 'vue'
 import PathPlot from '../PathPlot.vue'
+import KmcHistory from './KmcHistory.vue'
+const jump=ref(0)
 import {file,jsonFile,plotFile} from '../simulation-files.mjs'
 import {poscar} from './images.mjs'
 import {transitionRate} from './kinetics.mjs'
@@ -19,8 +21,6 @@ const graph=computed(()=>{
  if(!e?.free?.every(Number.isFinite))return []
  return [{color:'#12858e',dots:true,data:e.free.map((v,i)=>[i+1,v-e.free[0]])}]
 })
-const time=computed(()=>[{color:'#12858e',data:props.data.events.flatMap((e,i)=>[
- [i?props.data.events[i-1].time:0,e.from+1],[e.time,e.from+1],[e.time,e.to+1]])}])
 const files=computed(()=>{
  const {states,edges,events,search}=props.data
  const items=[
@@ -39,7 +39,7 @@ const files=computed(()=>{
  })
  if(events.length)items.push(file('events.csv','KMC 時系列 CSV',()=>[['step','from','to','barrier_eV','rate_per_s','total_rate_per_s','wait_s','time_s'],
   ...events.map((e,i)=>[i+1,letter(e.from),letter(e.to),e.barrier,e.rate,e.total,e.wait,e.time])]),
-  plotFile('events.png','KMC 時系列 PNG',()=>timeline.value.$el,'KMC · 状態番号の時間変化'))
+  plotFile('events.png','KMC 時系列 PNG',()=>timeline.value.svg,'KMC · '+timeline.value?.title))
  if(graph.value.length)items.push(plotFile('transition.png','選択経路 PNG',()=>profile.value.$el,edgeName(edge.value)+' · CI-NEB'))
  return items
 })
@@ -54,7 +54,21 @@ defineExpose({files})
    <summary>候補の登録・除外理由</summary>
    <p v-for="(s,i) in data.search" :key="i">{{s.source}}　{{code[s.reason]}} {{s.state==null?'':letter(s.state)}} <span v-if="s.residual!=null"> · 最大力 {{fmt(s.residual)}} eV/Å</span></p>
   </details>
-  <template v-if="edge">
+  <template v-if="data.events.length">
+   <KmcHistory ref="timeline" :events="data.events" :index="jump" @pick="jump=$event"/>
+   <label>遷移 {{jump+1}} / {{data.events.length}}　{{letter(data.events[jump].from)}} → {{letter(data.events[jump].to)}}
+    <input type="range" min="0" :max="data.events.length-1" v-model.number="jump" aria-label="表示する遷移">
+   </label>
+   <p>1 = A、2 = B、…　選択時刻 {{fmt(data.events[jump].time)}} s · 待ち時間 {{fmt(data.events[jump].wait)}} s</p>
+   <details><summary>遷移履歴（全 {{data.events.length}} 回）</summary>
+   <div class="scroll"><table>
+    <thead><tr><th>回</th><th>遷移</th><th>障壁 eV</th><th>速度 s⁻¹</th><th>待ち時間 s</th></tr></thead>
+    <tbody><tr v-for="(e,i) in data.events" :key="i"><td>{{i+1}}</td><td>{{letter(e.from)}} → {{letter(e.to)}}</td>
+     <td>{{fmt(e.barrier)}}</td><td>{{fmt(e.rate)}}</td><td>{{fmt(e.wait)}}</td></tr></tbody>
+   </table></div>
+   </details>
+  </template>
+  <details v-if="edge" :open="!data.events.length"><summary>経路ごとの障壁と遷移速度</summary>
    <div class="scroll"><table>
     <thead><tr><th>経路</th><th>判定</th><th>順方向 eV</th><th>逆方向 eV</th></tr></thead>
     <tbody><tr v-for="(e,i) in data.edges" :key="i">
@@ -64,20 +78,11 @@ defineExpose({files})
    </table></div>
    <p v-if="edge.status==='accepted'">順方向 {{fmt(rate(edge.forward))}} s⁻¹　逆方向 {{fmt(rate(edge.reverse))}} s⁻¹</p>
    <PathPlot v-if="graph.length" ref="profile" :series="graph" xlabel="Image" :ylabel="edgeName(edge)+' · ΔF (eV/cell)'"/>
-  </template>
-  <template v-if="data.events.length">
-   <h3>状態番号の時間変化</h3>
-   <p>1 = A、2 = B、…　経過時間 {{fmt(data.events.at(-1).time)}} s</p>
-   <PathPlot ref="timeline" :series="time" xlabel="t (s)" ylabel="State"/>
-   <div class="scroll"><table>
-    <thead><tr><th>回</th><th>遷移</th><th>障壁 eV</th><th>速度 s⁻¹</th><th>待ち時間 s</th></tr></thead>
-    <tbody><tr v-for="(e,i) in data.events" :key="i"><td>{{i+1}}</td><td>{{letter(e.from)}} → {{letter(e.to)}}</td>
-     <td>{{fmt(e.barrier)}}</td><td>{{fmt(e.rate)}}</td><td>{{fmt(e.wait)}}</td></tr></tbody>
-   </table></div>
-  </template>
+  </details>
  </section>
 </template>
 <style scoped>
+input[type=range]{width:100%}summary{padding-block:10px}
 .kinetic{margin:14px 0 20px;padding-bottom:14px;border-bottom:1px solid var(--line)}
 .kinetic summary,.kinetic button{cursor:pointer;color:var(--accent);font-weight:600}
 .kinetic button{padding:4px 7px;border-radius:6px}

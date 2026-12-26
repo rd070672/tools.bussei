@@ -2,11 +2,12 @@
   <div class="result-layout">
     <div class="choose"><h3>表示項目</h3><slot name="views"/></div>
     <div class="figure"><slot/></div>
-    <div class="exports"><h3>保存形式</h3><slot name="save"/></div>
+    <details class="exports"><summary>結果を保存</summary><slot name="save"/></details>
   </div>
 </template>
 <style scoped>
 .result-layout{display:grid;grid-template-columns:minmax(240px,3fr) minmax(0,7fr);grid-template-rows:auto 1fr;gap:20px 24px;align-items:start;margin-top:18px}
+summary{cursor:pointer;color:var(--accent);padding-bottom:10px;font-weight:650}
 h3{font-size:15px;font-weight:650;margin:0 0 10px}
 .figure{grid-column:2;grid-row:1/3;width:100%;min-width:0;border-left:1px solid var(--line);padding-left:22px}
 .exports{border-top:1px solid var(--line);padding-top:16px}

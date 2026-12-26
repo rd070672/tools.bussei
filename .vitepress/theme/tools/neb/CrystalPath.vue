@@ -13,13 +13,13 @@ import {sourceCell} from '../dft/import.mjs'
 import {referenceEV} from '../dft/scf.mjs'
 import {cart,norm,sub} from '../../../../src/public/tools/crystal/cell.mjs'
 import Structure from '../dft/Structure.vue'
-import Plot from '../dft/Plot.vue'
+import ScfHistory from '../dft/ScfHistory.vue'
 import PathPlot from '../PathPlot.vue'
 import {download} from '../path-export.mjs'
 
 const emit=defineEmits(['busy'])
 const sample=ref(0),texts=ref([...examples[0].texts]),count=ref(8),mode=ref('linear')
-const options=reactive({...defaults}),index=ref(0),metric=ref('energy'),kind=ref('total')
+const options=reactive({...defaults}),index=ref(0),metric=ref('energy')
 const running=ref(false),reason=ref(''),error=ref(''),active=ref(0),progress=ref(null)
 const current=shallowRef(null),rows=ref([]),histories=ref([]),round=ref(0),curve=ref([])
 const format=x=>Number.isFinite(x)?x.toFixed(6):'—'
@@ -134,7 +134,13 @@ const last=computed(()=>history.value.at(-1))
 const complete=computed(()=>rows.value.length>0&&rows.value.every(r=>r?.converged))
 const values=computed(()=>rows.value.map(r=>r?.converged?r.step[metric.value]:null))
 const initial=shallowRef(null)
-const legend=[{color:'#cf8835',label:'緩和前'},{color:'#12858e',label:'現在の経路'}]
+const showInitial=ref(true),overlay=ref(false),graphType=ref('path')
+const otherMetric=computed(()=>metric.value==='free'?'energy':'free')
+const legend=computed(()=>[
+ ...(initial.value&&showInitial.value?[{color:'#cf8835',label:'緩和前'}]:[]),
+ {color:'#12858e',label:metric.value==='free'?'現在の ΔF':'現在の ΔE'},
+ ...(overlay.value?[{color:'#9273cf',label:metric.value==='free'?'現在の ΔE':'現在の ΔF'}]:[])
+])
 const byLength=ref(true)
 const initialArc=shallowRef([])
 const arc=computed(()=>distances(images.value))
@@ -145,12 +151,18 @@ function pickPoint(x){
 const profile=computed(()=>{
   const series=[]
   if(values.value[0]==null)return series
-  if(initial.value)series.push({...legend[0],data:initial.value.map((r,i)=>[byLength.value?initialArc.value[i]:i+1,r[metric.value]-values.value[0]])})
-  values.value.forEach((v,i)=>{
-    if(v==null)return
-    if(!i||values.value[i-1]==null)series.push({...legend[1],data:[],dots:true})
-    series.at(-1).data.push([position(i),v-values.value[0]])
-  })
+  if(initial.value&&showInitial.value){
+    const key=metric.value
+    series.push({...legend.value[0],data:initial.value.map((r,i)=>[byLength.value?initialArc.value[i]:i+1,r[key]-values.value[0]])})
+  }
+  for(const key of overlay.value?[metric.value,otherMetric.value]:[metric.value]){
+    // Never connect across an unconverged or missing image.
+    rows.value.forEach((r,i)=>{
+      if(!r?.converged)return
+      if(!i||!rows.value[i-1]?.converged)series.push({color:key===metric.value?'#12858e':'#9273cf',data:[],dots:true})
+      series.at(-1).data.push([position(i),r.step[key]-rows.value[0].step[key]])
+    })
+  }
   return series
 })
 // Keep one converged profile per method for the same input pair.
@@ -165,7 +177,10 @@ function rememberProfile(){
   profiles.value=[...profiles.value.filter(r=>r.method!==item.method),item]
 }
 const different=computed(()=>new Set(profiles.value.map(r=>JSON.stringify([r.mode,r.settings,r.endpoints]))).size>1)
-const comparison=computed(()=>profiles.value.map(r=>({...r,data:r.steps.map((v,i)=>
+const hiddenMethods=ref([])
+const visibleProfiles=computed(()=>profiles.value.filter(r=>!hiddenMethods.value.includes(r.method)))
+watch(profiles,()=>{hiddenMethods.value=[]})
+const comparison=computed(()=>visibleProfiles.value.map(r=>({...r,data:r.steps.map((v,i)=>
   [i/(r.steps.length-1),v[metric.value]-r.steps[0][metric.value]])})))
 const maximum=computed(()=>Math.max(...values.value))
 const peak=computed(()=>values.value.indexOf(maximum.value))
@@ -178,7 +193,15 @@ const estimate=computed(()=>{
 const moving=computed(()=>options.method!=='scan')
 const limit=computed(()=>curve.value.at(-1))
 let worker,nextEdge
+const charts=computed(()=>[
+ ...(profile.value.length?[['path','エネルギー経路']]:[]),
+ ...(!kinetic.value&&profiles.value.length>1?[['compare','手法別の経路比較']]:[]),
+ ...(curve.value.length>1?[['force','最大力の推移']]:[]),
+ ...(!running.value&&last.value?[['scf','選択点の SCF 履歴']]:[])
+])
+const activeChart=computed(()=>charts.value.some(([k])=>k===graphType.value)?graphType.value:charts.value[0]?.[0])
 function clear(){
+  graphType.value='path'
   electronic.value=[];site.value=Math.max(0,metadata.value?.ids?.indexOf(metadata.value.center)??0)
   measures.value=[];reused.value=0
   catalogue.value=null;phase.value='';edge.value=''
@@ -402,8 +425,8 @@ const files=computed(()=>{
     ['image','iteration','E_eV','F_eV','delta_eV','residual'],
     ...histories.value.flatMap((h,i)=>(h||[]).map(s=>[i+1,s.it,s.energy,s.free,s.delta,s.residual]))]))
   if(profile.value.length)items.push(plotFile('path.png','経路 PNG',()=>pathPlot.value.$el,
-    metric.value==='energy'?'全エネルギー差':'自由エネルギー差',initial.value?legend:[]))
-  if(!kinetic.value&&comparison.value.length>1)items.push(
+    overlay.value?'始点からの ΔE と ΔF':metric.value==='energy'?'全エネルギー差':'自由エネルギー差',legend.value))
+  if(!kinetic.value&&profiles.value.length>1)items.push(
     plotFile('comparison.png','経路比較 PNG',()=>comparisonPlot.value.$el,'経路比較',comparison.value),
     file('comparison.csv','経路比較 CSV',()=>[['method','cell','fraction','E_eV','F_eV','deltaE_eV','deltaF_eV'],
       ...profiles.value.flatMap(r=>r.steps.map((v,i)=>[r.method,r.mode,i/(r.steps.length-1),v.energy,v.free,v.energy-r.steps[0].energy,v.free-r.steps[0].free]))]),
@@ -417,10 +440,12 @@ const files=computed(()=>{
 </script>
 <template>
  <div class="lab crystal-path">
+  <h2 class="section-title">計算方法</h2>
   <div class="choices method-tabs" aria-label="共通の結晶構造と DFT を使う計算方法">
    <button v-for="[key,title] in methods" :key="key" :data-method="key" :disabled="running" :aria-pressed="options.method===key" @click="selectMethod(key)">{{title}}</button>
   </div>
   <p class="method-desc">{{methods.find(m=>m[0]===options.method)[2]}}</p>
+  <p v-if="!running&&rows.length" class="minor">条件を変更すると現在の結果は消えます。必要なデータは先に保存してください。</p>
   <div class="run-panel">
     <strong>{{methods.find(m=>m[0]===options.method)[1]}} · {{count}} 点{{running?' · 計算中':''}}</strong>
     <button v-if="!running" class="action run" :disabled="!!(path.error||budget.error)" @click="start()">計算開始</button>
@@ -429,15 +454,7 @@ const files=computed(()=>{
   <div class="workbench">
    <section class="editor">
     <fieldset :disabled="running">
-     <h2>1　共通の結晶構造</h2>
-     <p><a href="/tools/gst225?frame=179&atom=167&pair=1#extract">GST225 から2点を切り出す</a> · <a href="/tools/trajectory#extract">MD 軌跡から選ぶ</a></p>
-     <label>計算を復元（path.json）<input type="file" accept=".json" @change="restore"></label>
-     <p class="minor" v-if="metadata">MD 局所構造 · 中心 #{{metadata.center}} · 半径 {{metadata.radius}} Å · 固定 {{metadata.fixed.map(id=>'#'+id).join(' ')||'なし'}}。端点のテキストを編集すると ID と拘束の引き継ぎは解除されます。</p>
-     <div v-if="metadata" class="row">
-      <button class="action" @click="preset('scan')">4点走査</button>
-      <button class="action" @click="preset('neb')">端点緩和 → 8点 NEB</button>
-      <button class="action" @click="preset('ci')">端点緩和 → 8点 CI-NEB</button>
-     </div>
+     <h2>結晶と経路</h2>
      <label>例題・手入力
       <select :value="sample" @change="choose(Number($event.target.value))">
        <option v-for="(ex,i) in examples" :key="i" :value="i">{{ex.name}}</option>
@@ -446,7 +463,18 @@ const files=computed(()=>{
      </label>
      <p v-if="sample>=0">{{examples[sample].note}}</p>
      <button class="action" v-if="moving" @click="light">H₂ で試す（3 点・DFT 初期値・最大 60 更新）</button>
-     <details :open="sample===-1||texts.length>2||entries.some(x=>x.error)" class="inputs">
+     <div class="controls">
+      <label>点数（両端含む）<input v-model.number="count" type="number" min="3" max="31"></label>
+      <label>格子<select v-model="mode"><option v-if="!moving" value="linear">線形補間</option><option value="initial">初状態に固定</option><option value="final">終状態に固定</option></select></label>
+     </div>
+     <p v-if="path.images&&!path.same" class="minor">{{path.variable?'格子ベクトルと分率座標を補間します。':'共通の格子に両端の分率座標を移します。入力した一方のセルが変わります。'}}</p>
+     <p class="minor" v-if="metadata">MD 局所構造 · 中心 #{{metadata.center}} · 半径 {{metadata.radius}} Å · 固定 {{metadata.fixed.map(id=>'#'+id).join(' ')||'なし'}}。端点のテキストを編集すると ID と拘束の引き継ぎは解除されます。</p>
+     <div v-if="metadata" class="row">
+      <button class="action" @click="preset('scan')">4点走査</button>
+      <button class="action" @click="preset('neb')">端点緩和 → 8点 NEB</button>
+      <button class="action" @click="preset('ci')">端点緩和 → 8点 CI-NEB</button>
+     </div>
+     <details :open="sample===-1||texts.length>2||entries.some(x=>x.error)" class="fold inputs">
       <summary>構造ファイルの読み込み・テキスト入力</summary>
       <p class="minor">CIF・元素名付き POSCAR / CONTCAR を各 1 MB、展開後 24 原子まで。全占有の構造を使い、同元素の原子順と軸をそろえてください。Selective dynamics の拘束は適用しません。</p>
       <div v-for="(entry,i) in entries" :key="i">
@@ -464,30 +492,34 @@ const files=computed(()=>{
       <button class="action" v-if="texts.length<4" @click="texts.push('')">＋ 遷移先を追加</button>
       <button class="action" v-if="texts.length>2" @click="removeLast">最後の追加状態を削除</button>
      </div>
-     <div class="controls">
-      <label>点数（両端含む）<input v-model.number="count" type="number" min="3" max="31"></label>
-      <label>格子<select v-model="mode"><option v-if="!moving" value="linear">線形補間</option><option value="initial">初状態に固定</option><option value="final">終状態に固定</option></select></label>
-     </div>
-     <p v-if="path.images&&!path.same" class="minor">{{path.variable?'格子ベクトルと分率座標を補間します。':'共通の格子に両端の分率座標を移します。入力した一方のセルが変わります。'}}</p>
-     <h2>2　共通の DFT 条件</h2>
+     <details class="fold"><summary>保存した計算・MD 軌跡から読み込む</summary>
+     <p><a href="/tools/gst225?frame=179&atom=167&pair=1#extract">GST225 から2点を切り出す</a> · <a href="/tools/trajectory#extract">MD 軌跡から選ぶ</a></p>
+     <label>計算を復元（path.json）<input type="file" accept=".json" @change="restore"></label>
+     </details>
+     <details class="fold">
+      <summary>DFT 条件<small>{{options.xc}} · {{options.ev}} eV · {{options.mesh}}³ k 点 · {{options.spin?'スピン分極':'非分極'}}</small></summary>
      <p class="minor">擬ポテンシャル　{{options.xc==='PBE'?'GTH-PBE':'GTH-PADE'}}（CP2K 配布データ）</p>
      <div class="controls">
       <label>交換相関<select v-model="options.xc"><option>PBE</option><option>LDA</option></select></label>
       <label>k 点分割<select v-model="options.mesh"><option v-for="i in 8" :key="i" :value="i">{{i}} × {{i}} × {{i}}</option></select></label>
       <label>カットオフ (eV)<input type="number" v-model.number="options.ev" min="108.846" max="4000" step="any"></label>
       <label>SCF 最大反復数<input type="number" v-model.number="options.iterations" min="2" max="120"></label>
+
+       <label>スピン分極<select v-model="options.spin"><option :value="false">なし</option><option :value="true">あり</option></select></label>
+       <label v-if="options.spin">初期値 (μB)<input type="number" v-model.number="options.moment" step=".1"></label>
      </div>
-     <details><summary>SCF 収束条件・スピン</summary>
+
+     </details>
+     <details class="fold"><summary>SCF 収束条件・占有幅・空バンド<small>最大 {{options.iterations}} 回 · しきい値 {{options.tolerance}}</small></summary>
       <div class="controls">
        <label>収束しきい値<select v-model="options.tolerance"><option v-for="i in [3,4,5,6]" :key="i" :value="10**(-i)">1e−{{i}}</option></select></label>
        <label>密度混合率<input type="number" v-model.number="options.mix" min=".05" max=".9" step=".01"></label>
        <label>占有幅 (eV)<input type="number" v-model.number="options.smear" min=".005" max="1" step=".005"></label>
        <label>空バンド数<input type="number" v-model.number="options.bands" min="2" max="12"></label>
-       <label>スピン分極<select v-model="options.spin"><option :value="false">なし</option><option :value="true">あり</option></select></label>
-       <label v-if="options.spin">初期値 (μB)<input type="number" v-model.number="options.moment" step=".1"></label>
       </div>
      </details>
-     <h2 v-if="moving">3　経路緩和の条件</h2>
+     <details v-if="moving" class="fold">
+      <summary>経路緩和の条件<small>最大 {{options.steps}} 回 · {{options.tol}} eV/Å{{!kinetic&&options.preRelax?' · 端点緩和あり':''}}</small></summary>
      <template v-if="moving&&!kinetic">
       <label>経路計算の前処理<select v-model="options.preRelax"><option :value="false">入力した両端を使う</option><option :value="true">DFT の力で両端を緩和</option></select></label>
       <div class="controls" v-if="options.preRelax">
@@ -502,8 +534,10 @@ const files=computed(()=>{
       <label>最大更新回数<input type="number" v-model.number="options.steps" :min="options.method==='neb'?1:2" max="200"></label>
      </div>
      <p v-if="moving" class="minor">経路ごとに両端を固定し、内部点を緩和します。判定には電子の自由エネルギー F を使います。両端の格子が異なる場合は上で指定した格子に固定します。</p>
-     <template v-if="kinetic">
-      <h2>4　KMC の条件</h2>
+    <button v-if="moving&&!kinetic&&options.preRelax&&!running" class="action" :disabled="!!(path.error||budget.error)" @click="start(true)">両端だけ緩和</button>
+     </details>
+     <details v-if="kinetic" class="fold">
+      <summary>KMC の条件<small>{{options.temperature}} K · {{options.jumps}} 回 · シード {{options.seed}}</small></summary>
       <div class="controls">
        <label>温度 (K)<input type="number" v-model.number="options.temperature" min="1" max="5000"></label>
        <label>試行周波数 (s⁻¹)<input type="number" v-model.number="options.frequency" min="1" max="1e17"></label>
@@ -518,14 +552,13 @@ const files=computed(()=>{
       </div>
       <p class="minor" v-if="options.method==='otf'">2 状態では往復し、待ち時間が変動します。競合する経路を調べるには、同じ格子の状態 C・D を追加してください。端点の安定性は別途確認してください。</p>
       <p class="minor" v-else>最大 8 状態。構造緩和にも上の最大力を使います。探索数と乱数シードを変え、見落としを調べてください。計算量は状態数とともに増えます。</p>
-      <p class="minor">採用条件は SCF・CI-NEB の収束、両端より高い内部ピーク、途中に明瞭な極小がないことです。速度は一定の試行周波数を仮定した推定値です。</p>
-     </template>
+     </details>
+      <p v-if="kinetic" class="minor">採用条件は SCF・CI-NEB の収束、両端より高い内部ピーク、途中に明瞭な極小がないことです。速度は一定の試行周波数を仮定した推定値です。</p>
     </fieldset>
     <p v-if="image&&options.ev<recommended" class="minor">試算用の低いカットオフです。DFT ページの目安は {{recommended}} eV です。k 点と併せて収束性を確認してください。</p>
     <p v-if="budget.limit" class="minor">最大 {{budget.limit}} 回の SCF · 推定 {{budget.memory}} MB / 点</p>
     <p v-if="saved&&!kinetic" class="minor">収束済み {{saved}} 件 · 同じ構造・DFT 条件の結果を再利用します。{{seconds>0?'直近 '+seconds.toFixed(1)+' 秒 / SCF':''}}
      <button v-if="!running" class="action" @click="clearSaved">再利用データを消去</button></p>
-    <button v-if="moving&&!kinetic&&options.preRelax&&!running" class="action" :disabled="!!(path.error||budget.error)" @click="start(true)">両端だけ緩和</button>
     <p v-if="error||path.error||budget.error" class="problem" role="alert">{{error||path.error||budget.error}}</p>
    </section>
    <section class="answers">
@@ -562,51 +595,77 @@ const files=computed(()=>{
       <button class="action" @click="download(label(index)+'.vasp',poscar(image,label(index)))">POSCAR ↓</button>
      </div>
      <div v-if="running&&last&&(!kinetic||phase==='CI-NEB')" class="live">
-      <div class="row"><b>点 {{active+1}} · SCF {{last.it}}</b><button class="action" @click="kind=kind==='total'?'residual':'total'">{{kind==='total'?'密度残差':'全エネルギー'}}</button></div>
-      <Plot :kind="kind" :history="history" :title="kind==='total'?'全エネルギー':'密度残差'"/>
+      <b>点 {{active+1}} · SCF {{last.it}}</b>
+      <ScfHistory :history="history"/>
       <p>E = {{format(last.energy)}} eV · |ΔF| = {{last.delta?.toExponential(2)??'—'}} eV · R = {{last.residual.toExponential(2)}}</p>
      </div>
-     <template v-if="rows.length">
-      <div class="row"><button v-for="(name,k) in {energy:'全エネルギー E',free:'自由エネルギー F'}" :key="k" class="action" :disabled="comparing" :aria-pressed="metric===k" @click="metric=k">{{name}}</button></div>
-      <label v-if="profile.length"><input type="checkbox" v-model="byLength"> 累積移動距離（3N 次元、格子変形を含む）</label>
-      <PathPlot ref="pathPlot" v-if="profile.length" :series="profile" :cursor="position(index)" selectable :xlabel="byLength?'s (Å)':'Image'" :ylabel="metric==='energy'?'ΔE (eV/cell)':'ΔF (eV/cell)'" continuous @pick="pickPoint"/>
-      <div v-if="initial" class="row key"><span v-for="line in legend" :key="line.label"><i :style="{background:line.color}"/>{{line.label}}</span></div>
       <div v-if="complete&&!kinetic" class="strip">
        最高点 {{peak+1}} · 始点から {{format(maximum-values[0])}} eV · 終点から {{format(maximum-values.at(-1))}} eV
        <div v-if="!peak||peak===count-1">最高点が端点です。内部の鞍点は確認できません。</div>
        <div v-else-if="reason!=='converged'">経路上の標本点での差です。鞍点は未確認です。</div>
       </div>
+     <div v-if="charts.length&&!running" class="chart-picker">
+      <label>グラフ<select :value="activeChart" @change="graphType=$event.target.value">
+       <option v-for="[key,title] in charts" :key="key" :value="key">{{title}}</option>
+      </select></label>
+      <label v-if="activeChart==='path'||activeChart==='compare'">基準にする量
+       <select v-model="metric"><option value="energy">全エネルギー E</option><option value="free">自由エネルギー F</option></select>
+      </label>
+     </div>
+     <div v-if="profile.length" v-show="!running&&activeChart==='path'">
+      <div class="row checks">
+       <label><input type="checkbox" v-model="byLength">累積変位を横軸にする</label>
+       <label><input type="checkbox" v-model="overlay">{{metric==='free'?'ΔE':'ΔF'}} を重ねる</label>
+       <label v-if="initial"><input type="checkbox" v-model="showInitial">緩和前を重ねる</label>
+      </div>
+      <PathPlot ref="pathPlot" v-if="profile.length" :series="profile" :cursor="position(index)" selectable :xlabel="byLength?'s (Å)':'Image'" :ylabel="overlay?'ΔE, ΔF (eV/cell)':metric==='energy'?'ΔE (eV/cell)':'ΔF (eV/cell)'" continuous @pick="pickPoint"/>
+      <div v-if="legend.length>1" class="row key"><span v-for="line in legend" :key="line.label"><i :style="{background:line.color}"/>{{line.label}}</span></div>
+      <p class="minor">点を選ぶと下の構造が変わります。{{byLength?'横軸は格子変形を含む 3N 次元の累積変位です。':'横軸は始点からの点番号です。'}}</p>
+     </div>
+     <div v-if="curve.length>1" v-show="!running&&activeChart==='force'">
+      <PathPlot ref="relaxPlot" :series="[{color:'#12858e',dots:true,data:curve.map(r=>[r.iter,r.residual])}]" xlabel="Iteration" ylabel="Max force (eV/Å)"/>
+     </div>
+     <ScfHistory v-if="!running&&activeChart==='scf'&&last" :history="history"/>
+     <div v-if="!kinetic&&profiles.length>1" v-show="!running&&activeChart==='compare'" class="comparison">
+      <p v-if="different" class="problem">格子・端点または DFT 条件が異なります。障壁の差には計算手法以外の影響も含まれます。</p>
+      <div class="row checks">
+       <label v-for="r in profiles" :key="r.method">
+        <input type="checkbox" :checked="!hiddenMethods.includes(r.method)" :style="{accentColor:r.color}"
+         :disabled="visibleProfiles.length===1&&visibleProfiles.includes(r)"
+         @change="hiddenMethods=$event.target.checked?hiddenMethods.filter(id=>id!==r.method):[...hiddenMethods,r.method]">
+        {{r.label}} · {{r.steps.length}} 点 · {{({common:'共通格子',initial:'初状態固定',final:'終状態固定',linear:'格子補間'})[r.mode]}}
+       </label>
+      </div>
+      <PathPlot v-if="profiles.length>1" ref="comparisonPlot" :series="comparison" xlabel="(i − 1) / (N − 1)" :ylabel="metric==='energy'?'ΔE (eV/cell)':'ΔF (eV/cell)'"/>
+      <p class="minor">同じ入力構造で各手法の最新の収束結果を保持します。横軸は点番号を 0～1 に規格化し、縦軸は各始点を基準とします。</p>
+      <button class="action" @click="profiles=[]">比較を解除</button>
+     </div>
+     <p v-if="!kinetic&&profiles.length===1" class="minor">{{profiles[0].label}} の経路を保持中です。同じ入力構造で別の手法が収束すると比較できます。<button class="action" @click="profiles=[]">比較を解除</button></p>
+     <Structure ref="structure" compact :p="preview"/>
+     <p class="minor">{{image.atoms.length}} 原子 · a, b, c = {{image.base.map(v=>norm(v).toFixed(4)).join(', ')}} Å</p>
+     <details class="fold" v-if="rows.length"><summary>各点のエネルギーと SCF 反復数</summary>
       <div class="scroll">
        <table><thead><tr><th>点</th><th>E (eV)</th><th>F (eV)</th><th>SCF</th></tr></thead>
         <tbody><tr v-for="(r,i) in rows" :key="i" :class="{chosen:index===i}"><td><button @click="index=i">{{i+1}}</button></td>
          <td>{{format(r?.step.energy)}}</td><td>{{format(r?.step.free)}}</td><td>{{r?(r.converged?r.step.it:'未収束'):'—'}}</td></tr></tbody>
        </table>
       </div>
-     </template>
-     <div v-if="!kinetic&&profiles.length" class="comparison">
-      <h3>収束した経路の比較</h3>
-      <p v-if="different" class="problem">格子・端点または DFT 条件が異なります。障壁の差には計算手法以外の影響も含まれます。</p>
-      <div class="row key"><span v-for="r in profiles" :key="r.method"><i :style="{background:r.color}"/>{{r.label}} · {{r.steps.length}} 点 · {{({common:'共通格子',initial:'初状態固定',final:'終状態固定',linear:'格子補間'})[r.mode]}}</span></div>
-      <PathPlot v-if="profiles.length>1" ref="comparisonPlot" :series="comparison" xlabel="(i − 1) / (N − 1)" :ylabel="metric==='energy'?'ΔE (eV/cell)':'ΔF (eV/cell)'"/>
-      <p class="minor">同じ入力構造で各手法の最新の収束結果を保持します。横軸は点番号を 0～1 に規格化し、縦軸は各始点を基準とします。</p>
-      <button class="action" @click="profiles=[]">比較を解除</button>
-     </div>
-     <div v-if="complete&&!kinetic&&(!running||comparing)&&!path.variable">
-      <h3>経路上の電子状態の比較</h3>
+     </details>
+     <details class="fold" v-if="complete&&!kinetic&&(!running||comparing)&&!path.variable">
+      <summary>経路上の電子状態を比較（追加 SCF）</summary>
       <label>部分状態密度を調べる原子<select v-model="site" :disabled="running" @change="electronic=[]">
        <option v-for="(a,j) in image.atoms" :key="j" :value="j">{{a.s}} #{{metadata?.ids[j]??j+1}}</option>
       </select></label>
       <button class="action" :disabled="running" @click="start(false,true)">始点・最高点・選択点・終点を比較（追加 SCF）</button>
       <template v-if="electronic.length">
        <div class="row key"><button v-for="(r,j) in electronic" :key="j" class="action" :aria-pressed="index===r.i" @click="index=r.i"><i :style="{background:compareColors[j]}"/>点 {{r.i+1}} · μ {{r.mu.toFixed(3)}} eV</button></div>
-       <div class="row"><button class="action" v-for="k in ['total','local']" :key="k" :aria-pressed="spectrum===k" @click="spectrum=k">{{k==='total'?'全 DOS':'原子 PDOS'}}</button></div>
-       <PathPlot :series="tracks(spectrum)" xlabel="E − μ (eV)" ylabel="DOS (1/eV)"/>
-       <PathPlot :series="tracks('delta').slice(1)" xlabel="w" ylabel="Δρ (e/Å³)"/>
+       <label>表示量<select v-model="spectrum"><option value="total">全 DOS</option><option value="local">原子 PDOS</option><option value="delta">始点からの密度差</option></select></label>
+       <PathPlot v-if="spectrum!=='delta'" :series="tracks(spectrum)" xlabel="E − μ (eV)" ylabel="DOS (1/eV)"/>
+       <PathPlot v-else :series="tracks('delta').slice(1)" xlabel="w" ylabel="Δρ (e/Å³)"/>
        <p class="minor">各点の μ を 0 eV とし、幅 0.15 eV で平滑化。PDOS は共通の半径 {{electronic[0].radius.toFixed(3)}} Å 内の s・p・d 成分の和です。Δρ は同じ格子での価電子密度から始点を引いた ab 面平均です。原子の移動も含みます。</p>
       </template>
-     </div>
-     <Structure ref="structure" compact :p="preview"/>
-     <details v-if="image.atoms.length>1"><summary>移動軌跡・変位ベクトル・原子間距離</summary>
+     </details>
+     <details class="fold" v-if="image.atoms.length>1"><summary>移動軌跡・変位ベクトル・原子間距離</summary>
       <label>注目原子<select v-model.number="site" :disabled="running" @change="electronic=[]"><option v-for="(a,i) in image.atoms" :value="i">{{a.s}} #{{metadata?.ids[i]??i+1}}</option></select></label>
       <label>相手原子<select v-model.number="atomB"><option v-for="(a,i) in image.atoms" :value="i" :disabled="i===site">{{a.s}} #{{metadata?.ids[i]??i+1}}</option></select></label>
       <div class="row"><button class="action" v-for="(p,j) in planes" :aria-pressed="p[0]===plane[0]&&p[1]===plane[1]" @click="plane=p">{{['xy','xz','yz'][j]}}</button></div>
@@ -617,24 +676,18 @@ const files=computed(()=>{
        <PathPlot :series="[{color:'#167e97',dots:true,data:pairDistances.map((r,i)=>[i+1,r])}]" :cursor="index+1" xlabel="Image" ylabel="d (Å)" selectable @pick="index=Math.max(0,Math.min(count-1,$event-1))"/>
       </template>
      </details>
-     <p class="minor">{{image.atoms.length}} 原子 · a, b, c = {{image.base.map(v=>norm(v).toFixed(4)).join(', ')}} Å</p>
-     <details><summary>初状態からの原子変位（Å）</summary>
+     <details class="fold"><summary>初状態からの原子変位（Å）</summary>
       <p v-if="path.variable" class="minor">格子の変形による変位も含みます。</p>
       <div class="scroll"><table>
        <thead><tr><th>原子</th><th>Δx</th><th>Δy</th><th>Δz</th><th>|Δr|</th></tr></thead>
        <tbody><tr v-for="[atom,...v] in displacements" :key="atom"><td>{{atom}}</td><td v-for="(x,i) in v" :key="i">{{x.toFixed(4)}}</td></tr></tbody>
       </table></div>
      </details>
-     <details><summary>選択した構造の分率座標</summary><pre>{{poscar(image,label(index))}}</pre></details>
-     <details v-if="!running&&last"><summary>点 {{index+1}} の SCF 履歴 · R = {{last.residual.toExponential(2)}}</summary>
-      <Plot kind="total" :history="history" title="全エネルギー"/>
-      <Plot kind="residual" :history="history" title="密度残差"/>
-     </details>
-     <details v-if="curve.length>1"><summary>経路緩和の履歴</summary>
-      <PathPlot ref="relaxPlot" :series="[{color:'#12858e',dots:true,data:curve.map(r=>[r.iter,r.residual])}]" xlabel="Iteration" ylabel="Max force (eV/Å)"/>
-     </details>
+     <details class="fold"><summary>選択した構造の分率座標</summary><pre>{{poscar(image,label(index))}}</pre></details>
+     <details class="fold"><summary>構造・計算結果を保存（CSV・PNG・JSON・ZIP）</summary>
      <p class="minor">一括保存には各点の POSCAR と計算済みの履歴を含みます。{{kinetic?'':'中断後の再開には「条件・履歴 JSON」を保存し、上の「計算を復元」から読み込んでください。'}}</p>
      <SimulationFiles name="path" :items="files"/>
+     </details>
     </template>
     <p v-else>両端の構造を入力すると、中間構造を自動生成します。</p>
    </section>
@@ -643,7 +696,14 @@ const files=computed(()=>{
 </template>
 <style scoped src="../tools.css"></style>
 <style scoped src="../path-lab.css"></style>
+<style scoped src="../simulation-ui.css"></style>
 <style scoped>
+.section-title{font-size:17px;font-weight:650;margin-bottom:10px}
+.lab .fold>summary{margin:0}
+.chart-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.checks label{display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer}
+.checks input{width:16px;height:16px;appearance:auto;margin:0;flex:none}
+@media(max-width:500px){.chart-picker{grid-template-columns:1fr}}
 fieldset{border:0;padding:0;margin:0;min-width:0}
 input[type=file]{height:auto;padding:6px;font-size:13px;line-height:2;max-width:100%}
 input::file-selector-button{font:inherit;border:0;border-radius:5px;color:var(--vp-button-brand-text);background:var(--vp-button-brand-bg);margin-right:8px;padding:0 8px;cursor:pointer}

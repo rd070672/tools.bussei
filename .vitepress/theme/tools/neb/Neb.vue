@@ -9,6 +9,7 @@ import ToolFooter from '../ToolFooter.vue'
 import PathPlot from '../PathPlot.vue'
 import Landscape from './Landscape.vue'
 import CrystalPath from './CrystalPath.vue'
+import KmcHistory from './KmcHistory.vue'
 
 const tabs=['二重井戸 · NEB / CI-NEB / String','一次元鎖 · オンザフライ KMC','四つの谷 · Off-lattice KMC','結晶構造と DFT']
 const crystal=ref()
@@ -29,12 +30,26 @@ const snap=computed(()=>chosen.value?.history[index.value])
 const profile=computed(()=>arc(snap.value.points).map((s,i)=>[s,snap.value.energies[i]]))
 const event=computed(()=>events.value[index.value])
 const coords=x=>Array.isArray(x)?'('+x.map(a=>a.toFixed(2)).join(', ')+')':String(x)
-const graph=computed(()=>{
- const rows=events.value
- const pos=(p,i)=>Array.isArray(p)?p[i]:p
- return (tab.value===2?[0,1]:[0]).map(i=>({color:['#189690','#e6863b'][i],
-  data:rows.flatMap((e,j)=>[[j?rows[j-1].time*1e9:0,pos(e.from,i)],[e.time*1e9,pos(e.from,i)],[e.time*1e9,pos(e.to,i)]])}))
-})
+const trace=ref(),view=ref('profile'),overlays=ref([])
+const colors=['#12858e','#cc7e25','#9273cf']
+const axisLabels={profile:'s (Å)',force:'Iteration',barrier:'Iteration'}
+const valueLabels={profile:'ΔE (eV)',force:'Max force (eV/Å)',barrier:'Barrier (eV)'}
+const series=computed(()=>[which.value,...overlays.value.filter(i=>i!==which.value)].map(i=>{
+ const r=results.value[i]
+ const state=i===which.value?snap.value:r.final
+ const data=view.value==='profile'?arc(state.points).map((s,j)=>[s,state.energies[j]])
+   :r.history.map(h=>[h.iter,view.value==='force'?h.residual:h.energies[h.peak]])
+ return {label:methods[i],color:colors[i],dots:view.value==='profile',data,selected:i===which.value}
+}))
+function pickIteration(x){
+ const history=chosen.value.history
+ index.value=history.reduce((best,h,i)=>Math.abs(h.iter-x)<Math.abs(history[best].iter-x)?i:best,0)
+}
+function changeTab(i){
+ if(busy.value||tab.value===i)return
+ tab.value=i
+ run()
+}
 function select(i){which.value=i;index.value=chosen.value.history.length-1}
 function run(){
  error.value='';results.value=[];events.value=[];index.value=0
@@ -52,6 +67,7 @@ function run(){
 }
 function reset(){
  Object.assign(p,defaults);Object.assign(km,{temperature:600,steps:60,seed:225,trials:80})
+ view.value='profile';overlays.value=[]
  generation.value++;busy.value=false;tab.value=3;which.value=1;run()
 }
 const answers=ref(null)
@@ -59,7 +75,8 @@ const files=computed(()=>{
  const current=snap.value
  const items=[
   jsonFile('conditions.json','条件 JSON',()=>({mode:tabs[tab.value],path:tab.value===2?undefined:applied.value,kmc:tab.value?km:undefined,method:current?methods[which.value]:undefined,index:index.value})),
-  plotFile('profile.png',current?'エネルギー PNG':'軌跡 PNG',()=>answers.value.querySelector('svg'),current?methods[which.value]+' · '+current.iter+' it.':tabs[tab.value])
+   plotFile('profile.png',current?'グラフ PNG':'遷移グラフ PNG',()=>current?answers.value.querySelector('svg'):trace.value.svg,
+    current?methods[which.value]+' · '+current.iter+' it.':trace.value?.title,current?series.value:trace.value?.legend)
  ]
  if(current||event.value?.exits)items.push(file('landscape.png','経路 PNG',()=>canvasPng(answers.value.querySelector('canvas'))))
  if(current){
@@ -109,14 +126,15 @@ onMounted(run)
   </div></header>
   <main class="tool-wrap tool-body">
    <ToolGuide @reset="reset"/>
-   <label class="target">計算対象
-    <select v-model.number="tab" :disabled="busy" @change="run">
-     <option :value="3">{{tabs[3]}}</option>
-     <optgroup label="解析ポテンシャルによる演習">
-      <option v-for="i in [0,1,2]" :key="i" :value="i">{{tabs[i]}}</option>
-     </optgroup>
-    </select>
-   </label>
+   <section class="modes">
+    <h2>計算対象</h2>
+    <div class="mode-row" role="group" aria-label="計算対象">
+     <button v-for="i in [3,0,1,2]" :key="i" :aria-pressed="tab===i" :disabled="busy" @click="changeTab(i)">
+      {{['二重井戸','一次元鎖','四つの谷','結晶構造と DFT'][i]}}
+      <small>{{['演習 · NEB / CI-NEB / String','演習 · オンザフライ KMC','演習 · Off-lattice KMC','実構造・ファイル・例題'][i]}}</small>
+     </button>
+    </div>
+   </section>
    <CrystalPath ref="crystal" v-show="tab===3" :key="generation" @busy="busy=$event"/>
    <div v-if="tab!==3" class="workbench">
     <section class="editor">
@@ -125,13 +143,26 @@ onMounted(run)
       <p v-if="tab===1">左右への移動を許した一次元鎖で、初めて訪ねた区間の障壁を CI-NEB で求め、逆方向にも同じ鞍点を使います。</p>
       <p v-if="tab===2">四つの谷を持つ二次元モデルです。初めて訪れた状態で乱数から停留点を探し、鞍点の両側を下って移動先を決めます。探索数が少ないと経路を見落とします。</p>
       <div v-if="tab" class="controls">
-       <label v-for="[key,label,min,max] in settings.slice(0,tab===2?4:3)" :key="key">{{label}}<input type="number" v-model.number="km[key]" :min="min" :max="max"></label>
+       <label v-for="[key,label,min,max] in settings.slice(0,2)" :key="key">{{label}}<input type="number" v-model.number="km[key]" :min="min" :max="max"></label>
       </div>
-      <template v-if="tab!==2">
+      <details v-if="tab" class="fold"><summary>乱数と探索<small>シード {{km.seed}}</small></summary>
        <div class="controls">
-        <label v-for="[key,label,min,max,step] in params" :key="key">{{label}}<input type="number" :min="min" :max="max" :step="step" v-model.number="p[key]"></label>
+       <label v-for="[key,label,min,max] in settings.slice(2,tab===2?4:3)" :key="key">{{label}}<input type="number" v-model.number="km[key]" :min="min" :max="max"></label>
+       </div>
+      </details>
+      <template v-if="tab!==2">
+       <component :is="tab?'details':'div'" :class="{fold:tab}">
+        <summary v-if="tab">ポテンシャルと経路<small>{{p.images}} 点 · H = {{p.height}} eV</small></summary>
+        <div class="controls">
+        <label v-for="[key,label,min,max,step] in params.slice(0,4)" :key="key">{{label}}<input type="number" :min="min" :max="max" :step="step" v-model.number="p[key]"></label>
+        </div>
+       </component>
+       <details class="fold"><summary>ばねと収束条件<small>最大 {{p.steps}} 回 · {{p.tol}} eV/Å</small></summary>
+        <div class="controls">
+        <label v-for="[key,label,min,max,step] in params.slice(4)" :key="key">{{label}}<input type="number" :min="min" :max="max" :step="step" v-model.number="p[key]"></label>
        </div>
        <p class="minor">5 ≤ N ≤ 31 · 0.1 ≤ H ≤ 2 · |Δ| ≤ H · |b| ≤ 1<br>0.2 ≤ k ≤ 6 · 10⁻⁵ ≤ F ≤ 0.1 · 1–6000</p>
+       </details>
       </template>
       <button class="action run" @click="run">{{tab?'遷移を計算':'3手法を計算'}}</button>
       <p v-if="error" class="problem">{{error==='range'?'入力範囲を確認してください。鎖では 0.8 H 以上の山を使い、H と Δ に余裕が必要です。':'探索数または反復上限を増やすか、条件を見直してください。'}}</p>
@@ -152,7 +183,21 @@ onMounted(run)
       <p class="minor">黄は経路の最高点、緑は始点、橙は終点です。</p>
       <div class="strip">{{index===chosen.history.length-1&&chosen.converged?'収束':'未収束'}} · F = {{snap.residual.toExponential(2)}} eV/Å<br>
        順方向 / 逆方向　{{snap.energies[snap.peak].toFixed(5)}} / {{(snap.energies[snap.peak]-applied.offset).toFixed(5)}} eV</div>
-      <PathPlot :series="[{data:profile,color:'#17999b',dots:true}]" :cursor="profile[snap.peak][0]" xlabel="s (Å)" ylabel="ΔE (eV)"/>
+      <label>グラフ<select v-model="view">
+       <option value="profile">経路に沿ったエネルギー</option>
+       <option value="force">最大力の推移</option>
+       <option value="barrier">順方向の障壁の推移</option>
+      </select></label>
+      <div class="row checks">
+       <label v-for="(name,i) in methods" :key="i">
+        <input type="checkbox" :checked="i===which||overlays.includes(i)" :disabled="i===which"
+          @change="overlays=$event.target.checked?[...overlays,i]:overlays.filter(j=>j!==i)" :style="{accentColor:colors[i]}">
+        <i :style="{background:colors[i]}"/>{{name}}
+       </label>
+      </div>
+      <PathPlot :series="series" :cursor="view==='profile'?profile[snap.peak][0]:snap.iter" :xlabel="axisLabels[view]" :ylabel="valueLabels[view]" :selectable="view!=='profile'" @pick="view!=='profile'&&pickIteration($event)"/>
+      <p class="minor" v-if="view==='profile'&&series.length>1">太線は選択した反復、細線は各手法の最終反復です。未収束の経路は参考値です。</p>
+      <p class="minor" v-else-if="view!=='profile'">グラフ上で反復を選ぶと、{{methods[which]}} の経路が変わります。</p>
      </template>
      <template v-else-if="event">
       <div class="bar"><h2>{{coords(event.from)}} → {{coords(event.to)}}</h2></div>
@@ -160,24 +205,32 @@ onMounted(run)
       <div class="row">{{index+1}} / {{events.length}}<input type="range" min="0" :max="events.length-1" v-model.number="index" aria-label="Jump"></div>
       <div class="strip">t = {{event.time.toExponential(4)}} s · Δt = {{event.wait.toExponential(3)}} s<br>
        {{tab===1?'計算済み区間':'探索済み状態'}}　{{event.computed}}</div>
+      <details class="fold"><summary>遷移先ごとの障壁と速度</summary>
       <p v-for="(a,i) in event.exits||[event.left,event.right]" :key="i">{{event.exits?coords(a.to):i?'→':'←'}} · {{a.barrier.toFixed(4)}} eV · {{a.k.toExponential(3)}} s⁻¹</p>
-      <p v-if="event.exits" class="minor">黄線は今回選んだ経路の始点・鞍点・終点を結びます。下図は青緑が x、橙が y です。</p>
-      <PathPlot :series="graph" :cursor="event.time*1e9" xlabel="t (ns)" :ylabel="tab===1?'Site':'x, y (Å)'"/>
+      </details>
+      <p v-if="event.exits" class="minor">黄線は選んだ経路の始点・鞍点・終点を結びます。</p>
+      <KmcHistory ref="trace" :events="events" :index="index" :model="tab===1?'chain':'surface'" @pick="index=$event"/>
      </template>
      <p v-else>条件を指定し、計算を実行してください。</p>
+     <details class="fold" v-if="snap||event"><summary>結果を保存（CSV・PNG・JSON・ZIP）</summary>
      <SimulationFiles v-if="snap||event" :name="['neb','kmc','off-lattice'][tab]" :items="files"/>
+     </details>
     </section>
    </div>
    <div class="row links"><a href="/tools/gst225">結晶化過程の局所構造解析</a><a href="/tools/dft">DFT</a><a href="/tools/md">MD</a><a href="/tools/monte-carlo">Monte Carlo</a></div>
-   <div class="vp-doc notes"><slot/></div>
+   <details class="notes fold"><summary>モデルケース・計算原理・適用範囲</summary><div class="vp-doc"><slot/></div></details>
    <ToolFooter/>
   </main>
  </div>
 </template>
 <style scoped src="../tools.css"></style>
 <style scoped src="../path-lab.css"></style>
+<style scoped src="../simulation-ui.css"></style>
 <style scoped>
+.checks label{display:flex;gap:5px;align-items:center;cursor:pointer}
+.checks input{appearance:auto;width:16px;height:16px}
+.checks i{display:block;width:14px;height:3px}
+.lab .fold>summary{margin:0}
+.lab .run{margin:12px 0;padding:9px 18px;border-radius:8px;font-size:15px}
 .method{display:flex;justify-content:space-between;width:100%;padding:9px 12px;gap:6px;border-radius:8px;font-variant-numeric:tabular-nums}
-.target{display:flex;align-items:center;gap:14px;font-weight:650;margin:4px 0 14px}
-.target select{max-width:min(365px,calc(100% - 82px));font-weight:500}
 </style>

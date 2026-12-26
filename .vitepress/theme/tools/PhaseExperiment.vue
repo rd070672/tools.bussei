@@ -1,5 +1,5 @@
 <script setup>
-import Plot from './md/Plot.vue'
+import PhaseHistory from './PhaseHistory.vue'
 import DomainSpectrum from './DomainSpectrum.vue'
 import {computed,h,ref,shallowRef,onBeforeUnmount,onMounted,watch} from 'vue'
 import {createModel,defaults,modes,inputs,controls,maximum} from './phase-models.mjs'
@@ -15,11 +15,35 @@ function Equation({name}){
  return h('div',{'data-tex':source,innerHTML:html})
 }
 const p=ref(defaults(props.mode)),busy=ref(false),playing=ref(false),error=ref('')
-const frames=shallowRef([]),pos=ref(0),metric=ref(''),probe=ref(null),canvases=[]
+const frames=shallowRef([]),pos=ref(0),probe=ref(null),canvases=[]
 const frame=computed(()=>frames.value[pos.value])
 const names=computed(()=>maps(p.value))
 const fields=computed(()=>inputs(p.value))
 const keys=computed(()=>Object.keys(frame.value?.metrics||{}).filter(k=>k!=='elasticEnergy'||p.value.elastic!=='off'))
+const available=computed(()=>Object.fromEntries(keys.value.map(k=>[k,labels[k]])))
+const preferred=computed(()=>p.value.layout==='circle'?'radius2':({
+ grain:'diameter',recrystal:'recrystallized',spinodal:'deviation',precip:'particles',
+ martensite:'amplitude',order:'amplitude',crack:'tip',corrosion:'loss'
+})[props.mode])
+// Keep the model's field order for shared settings URLs.
+const groups=computed(()=>{
+ const model=p.value
+ const sections=[
+  ['基本条件',['layout','count','nuclei','stored','mean','noise','radius','matrix','a','law','pit','drive','load','notch']],
+  [props.mode==='grain'?'粒界と固定粒子':'粒界と境界条件',['boundary','gamma','width','boost','pins','pinRadius'],controls.boundary[1][model.boundary]],
+  [props.mode==='corrosion'?'障壁と拡散':'自由エネルギー',['well','kappa','barrier','diffusion']],
+  ['弾性エネルギー',['elastic','strength'],controls.elastic[1][model.elastic]],
+  [model.mobility==null?'数値計算条件':'数値計算条件・移動度',['mobility','n','steps','seed'],model.n+' × '+model.n+' · '+model.steps+' ステップ']
+ ]
+ if(props.mode==='crack')sections[0][1].push('gc','length')
+ const groups=[]
+ for(const key of fields.value){
+  const [title,,info]=sections.find(([,list])=>list.includes(key))
+  if(groups.at(-1)?.title!==title)groups.push({title,info,basic:title==='基本条件',items:[]})
+  groups.at(-1).items.push(key)
+ }
+ return groups
+})
 const fmt=x=>Math.abs(x)>0&&Math.abs(x)<.0001?x.toExponential(2):Number(x.toFixed(5))
 let worker,timer
 function stop(){
@@ -31,10 +55,9 @@ function preview(){
  error.value='';pos.value=0;probe.value=null
  try{
   frames.value=[createModel(p.value).frame()]
-  if(!keys.value.includes(metric.value))metric.value=keys.value[0]
  }catch(e){frames.value=[];error.value=e.message}
 }
-function reset(){p.value=defaults(props.mode);metric.value=''}
+function reset(){p.value=defaults(props.mode)}
 defineExpose({reset})
 watch(p,preview,{deep:true,immediate:true})
 onBeforeUnmount(stop)
@@ -93,8 +116,8 @@ const files=computed(()=>{
    ...Array.from(grids[0],(_,i)=>[i%n,n-1-Math.floor(i/n),...keys.map((_,j)=>grids[j][i]),step])]),
   file(mode+'-history.csv','時系列をCSVで保存',()=>[['step','scaled_time',...stats,...params],
    ...frames.value.map(f=>[f.step,f.time,...stats.map(k=>f.metrics[k]),...params.map(k=>p.value[k])])]),
-  plotFile('history.png','時間変化 PNG',()=>timePlot.value,labels[metric.value]+' · 0 – '+p.value.steps+' ステップ'),
-  jsonFile('conditions.json','条件 JSON',()=>({settings:p.value,step,limits:limits.value,metric:metric.value}))
+  plotFile('history.png','時間変化 PNG',()=>timePlot.value.svg,timePlot.value?.label,timePlot.value?.legend),
+  jsonFile('conditions.json','条件 JSON',()=>({settings:p.value,step,limits:limits.value,metric:timePlot.value?.metric}))
  ]
  if(potentialPlot.value)items.push(
   plotFile('potential.png','自由エネルギー PNG',()=>potentialPlot.value,'化学自由エネルギー密度（弾性項を除く）'),
@@ -106,13 +129,8 @@ function plot(values,x){
  const points=values.map((v,i)=>[12+336*x(i),span>1e-12?105-96*(v-lo)/span:57])
  return {lo,hi,points,line:points.map(a=>a.join(',')).join(' ')}
 }
-const chart=computed(()=>plot(frames.value.map(f=>f.metrics[metric.value]),i=>frames.value[i].step/p.value.steps))
 const potentialRows=computed(()=>Array.from({length:121},(_,i)=>[(i-60)/48,scalarPotential(p.value,(i-60)/48)]))
 const potential=computed(()=>plot(potentialRows.value.map(row=>row[1]),i=>i/120))
-const diameter=computed(()=>frames.value.map(f=>{
- const d=f.areas.filter(a=>a>0)
- return [f.step,d.length?d.reduce((s,a)=>s+2*Math.sqrt(a/Math.PI),0)/d.length:null]
-}))
 const histogram=computed(()=>{
  const ds=frame.value.areas.filter(v=>v>0).map(v=>2*Math.sqrt(v/Math.PI))
  const width=Math.ceil(Math.max(...ds)/10)||1,bins=Array(10).fill(0)
@@ -140,32 +158,29 @@ const grain=computed(()=>{
   <section class="editor">
    <div class="bar"><h2>{{modes[mode]}}</h2><button class="reset" @click="reset">初期値に戻す</button></div>
    <p class="intro">{{hints[mode]}}</p>
+   <component v-for="group in groups" :key="group.title" :is="group.basic?'div':'details'" :class="{fold:!group.basic}">
+    <summary v-if="!group.basic">{{group.title}}<small>{{group.info}}</small></summary>
    <div class="fields">
-    <label v-for="k in fields" :key="k">{{controls[k][0]}}
+    <label v-for="k in group.items" :key="k">{{controls[k][0]}}
      <select v-if="typeof controls[k][1]==='object'" v-model="p[k]" :name="k">
       <option v-for="(name,v) in controls[k][1]" :key="v" :value="k==='n'?Number(v):v" :disabled="v==='circle'&&mode==='recrystal'">{{name}}</option>
      </select>
      <input v-else type="number" :name="k" :min="controls[k][1]" :max="maximum(p,k)" :step="controls[k][3]" v-model.number="p[k]">
     </label>
    </div>
+   </component>
    <p class="hint">格子間隔は 1 です。時間・長さ・エネルギーは無次元量です。</p>
   </section>
   <section class="answers">
-   <div class="bar"><h2>計算結果</h2><button class="action" v-if="busy" @click="stop">停止</button><button class="action" v-else :disabled="!frame" @click="run">計算開始</button></div>
+   <div class="bar"><h2>計算結果</h2><button class="action run" v-if="busy" @click="stop">停止</button><button class="action run" v-else :disabled="!frame" @click="run">計算開始</button></div>
    <p role="alert" class="problem" v-if="error">{{error}}</p>
-   <template v-if="frame">
-    <dl><div v-for="(k,i) in keys" :key="k" :class="{primary:!i}"><dt>{{labels[k]}}</dt><dd>{{fmt(frame.metrics[k])}}</dd></div></dl>
-    <div data-playback class="trend">
-     <label>時間変化を表示する量<select v-model="metric"><option v-for="k in keys" :key="k" :value="k">{{labels[k]}}</option></select></label>
-     <div class="axes"><span>{{fmt(chart.hi)}}</span><span>{{fmt(chart.lo)}}</span></div>
-     <svg ref="timePlot" viewBox="0 0 360 118" :aria-label="labels[metric]">
-      <path d="M12 9V105H348" fill="none" stroke="currentColor" opacity=".4"/>
-      <polyline :points="chart.line" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
-      <circle :cx="chart.points[pos][0]" :cy="chart.points[pos][1]" r="4" fill="var(--accent)"/>
-     </svg>
-     <div class="bar ticks"><span>0</span><span>ステップ</span><span>{{p.steps}}</span></div>
-    </div>
-   </template>
+   <KeepAlive>
+    <PhaseHistory v-if="frame" ref="timePlot" :frames="frames" :pos="pos" :settings="p" :busy="busy"
+     :preferred="preferred" :labels="available" @seek="stop();pos=$event"/>
+   </KeepAlive>
+   <details v-if="frame" class="fold"><summary>この時点の数値</summary>
+    <dl><div v-for="k in keys" :key="k"><dt>{{labels[k]}}</dt><dd>{{fmt(frame.metrics[k])}}</dd></div></dl>
+   </details>
   </section>
  </div>
  <section v-if="frame" class="results">
@@ -194,24 +209,20 @@ const grain=computed(()=>{
   <p v-if="probe!=null"><span>格子点</span> ({{probe%p.n}}, {{p.n-1-Math.floor(probe/p.n)}})
    <template v-if="p.layout&&grain">　ID {{grain.id}}　<span>面積</span> {{grain.area}}　<span>隣接粒数</span> {{grain.count}}</template>
   </p>
-  <div v-if="p.layout" class="hist">
-   <template v-if="diameter.length>1&&diameter.every(r=>r[1]!=null)">
-    <h3>平均円相当径の時間変化（格子単位）</h3>
-    <Plot :points="diameter" :index="pos" axis="ステップ"/>
-   </template>
-   <h3>粒径分布（円相当径）</h3>
+  <details v-if="p.layout" class="fold hist"><summary>粒径分布（円相当径）</summary>
    <div class="bins"><div v-for="(v,i) in histogram.bins" :key="i">
     <span>{{v}}</span><b :style="{height:80*v/histogram.max+'px'}"></b><small>{{i*histogram.width}}</small>
    </div></div>
    <p class="hint"><span>横軸は各区間の下限、棒の上は粒数です。区間幅</span> {{histogram.width}}</p>
-  </div>
+  </details>
   <DomainSpectrum v-if="!p.layout" :key="mode" :frames="frames" :pos="pos" :n="p.n" :field="mode==='corrosion'?1:0" :label="names[mode==='corrosion'?1:0][1]"/>
-  <h3>計算結果を以下の形式で保存</h3>
+  <details class="fold"><summary>結果を保存（CSV・PNG・JSON・ZIP）</summary>
   <p>PNG は各図の画像、分布 CSV は左下原点の格子データ、時系列 CSV は統計量と入力条件です。</p>
   <SimulationFiles :name="'phase-'+mode+'-'+frame.step" :items="files"/>
+  </details>
  </section>
- <article class="notes vp-doc" data-model>
-  <h2><span>{{modes[mode]}}</span> · <span>計算の原理</span></h2>
+ <details class="notes fold"><summary>{{modes[mode]}}の原理・計算例と適用範囲</summary>
+ <article class="vp-doc" data-model>
   <template v-if="p.layout">
    <p v-if="mode==='grain'">粒界にはエネルギーがあるため、曲がった粒界は全長を減らす向きに動きます。孤立した円形粒は縮み、多結晶では隣り合う粒がその領域を占めます。</p>
    <p v-else>加工で転位が蓄積した母相は、転位の少ない再結晶粒よりも高いエネルギーをもちます。この差が新粒の成長を促し、粒界の曲率は小さな核を縮める方向に働きます。</p>
@@ -312,9 +323,11 @@ const grain=computed(()=>{
   </template>
   <p class="hint">教育用の二次元モデルです。実材料の変態時間、破壊荷重、腐食速度の予測には使えません。</p>
  </article>
+ </details>
 </template>
 
 <style scoped src="./tools.css"></style>
+<style scoped src="./simulation-ui.css"></style>
 <style scoped>
 .fields,.views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
 .fields label{display:flex;flex-direction:column;justify-content:flex-end;min-width:0}
@@ -323,8 +336,7 @@ label input,label select{margin-top:5px}
 .results button{background:var(--vp-c-brand-soft);padding:7px 12px;border-radius:8px}
 .intro,.results,.hint{font-size:14px;line-height:1.7}.intro{margin-bottom:18px}
 .bar{margin-bottom:12px}dl>div{padding:8px 0}.primary dd{font-size:28px}
-.trend{position:relative;margin-top:14px;padding-left:72px}.trend label{margin-left:-72px}
-svg{width:100%;display:block}.axes{position:absolute;left:0;bottom:32px;top:82px;display:flex;flex-direction:column;justify-content:space-between;font-size:12px}
+svg{width:100%;display:block}
 .ticks{font-size:13px;padding-inline:3%}
 .timing,.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0}
 .timing input{flex:1;min-width:84px;accent-color:var(--accent)}

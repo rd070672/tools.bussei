@@ -58,10 +58,10 @@ async function restore(){
   if(schema!==settingsVersion()||!Array.isArray(cells)||!cells.length||cells.length>120)throw Error()
   // The original solidification form had no mode, optional advanced
   // inputs and a playback slider. Keep previously shared links usable.
-  const legacySolid=route.path.split('/').at(-1)==='phase-field'&&cells[0]?.[0]==='s'&&cells[1]?.[0]==='n'
+  // Some newer modes also start with a select followed by a number.
+  const legacySolid=route.path.split('/').at(-1)==='phase-field'&&
+   /^snnnnns(n{8})?n?c$/.test(cells.map(c=>c[0]).join(''))
   if(legacySolid){
-   const types=cells.map(c=>c[0]).join('')
-   if(!/^snnnnns(n{8})?n?c$/.test(types))throw Error()
    if(cells.length===9||cells.length===17)cells.splice(-2,1)
    cells.unshift(['s',0])
   }

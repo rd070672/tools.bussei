@@ -189,7 +189,7 @@ const files=computed(()=>{
         <template v-if="nano">
           <h2>結晶成長</h2>
           <div class="grid">
-            <label>平均速度 (nm/s)<input type="number" min="0.0001" step="0.1" v-model.number="p.rate"></label>
+            <label>平均速度 (nm/s)<input type="number" min="0.0001" step="0.0001" v-model.number="p.rate"></label>
             <label>速度分布<select v-model="p.distribution"><option value="fixed">一定</option><option value="log">対数正規分布</option><option value="normal">正規分布（正値）</option><option value="uniform">一様分布</option><option value="two">二峰性分布</option></select></label>
             <label v-if="p.distribution!=='fixed'">変動係数 (%)<input type="number" min="0" :max="p.distribution==='uniform'?57:p.distribution==='two'?99:100" v-model.number="p.cv"></label>
             <label>初期核半径 (nm)<input type="number" min="0" step=".1" v-model.number="p.radius"></label>

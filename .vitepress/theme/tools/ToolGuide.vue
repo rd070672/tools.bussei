@@ -52,6 +52,7 @@ const tips = {
 }
 function jump(event){
  const notes=event.currentTarget.closest('main')?.querySelector('.notes')
+ if(notes?.tagName==='DETAILS')notes.open=true
  if(notes)notes.scrollIntoView({block:'start'})
 }
 </script>

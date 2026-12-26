@@ -1,4 +1,5 @@
 <script setup>
+import PhaseHistory from './PhaseHistory.vue'
 import DomainSpectrum from './DomainSpectrum.vue'
 import {ref,computed,watch,onBeforeUnmount,shallowRef,onMounted} from 'vue'
 import ToolGuide from './ToolGuide.vue'
@@ -11,10 +12,9 @@ import {file,jsonFile,canvasPng,plotFile} from './simulation-files.mjs'
 import {evaluate} from './analysis.mjs'
 const p=ref(parameters()),frames=shallowRef([]),pos=ref(0),busy=ref(false),play=ref(false),err=ref('')
 const read=ref(null),maps=[],adaptive=ref(true)
-const mode=ref('solid'),expanded=ref(false),experiment=ref(null)
+const mode=ref('solid'),experiment=ref(null)
 const keys=Object.keys(modes)
 watch(mode,key=>{
- if(keys.indexOf(key)>=5)expanded.value=true
  if(key==='solid')preview()
  else stop()
 })
@@ -108,13 +108,14 @@ function saveMap(i){
  a.click()
 }
 const timePlot=ref(null)
+const solidLabels=computed(()=>({solid:'固相率 (%)',mean:'平均'+alloy.value.solute+'濃度 (%)',temp:'平均温度 (K)'}))
 const files=computed(()=>{
  const {n,key}=p.value,{step,fields:[a,b,c]}=frame.value,params=Object.keys(p.value)
  return [
   ...['phi','concentration','temperature'].map((field,i)=>file(key+'-'+field+'-'+step+'.png','',()=>canvasPng(maps[i]))),
   file(key+'-'+step+'.csv','分布をCSVで保存',()=>[['x_cell','y_cell','phi',alloy.value.solute+'_pct','temperature_K','step'],...Array.from(a,(v,i)=>[i%n,n-1-Math.floor(i/n),v,b[i],c[i],step])]),
   file(key+'-history.csv','時系列をCSVで保存',()=>[['step','scaled_time','solid_fraction','mean_solute_pct','mean_T_K',...params],...frames.value.map(r=>[r.step,r.time,r.solid,r.mean,r.temp,...params.map(k=>p.value[k])])]),
-  plotFile('history.png','固相率 PNG',()=>timePlot.value,'固相率の推移'),
+  plotFile('history.png','時間変化 PNG',()=>timePlot.value.svg,timePlot.value?.label,timePlot.value?.legend),
   jsonFile('conditions.json','条件 JSON',()=>({settings:p.value,step,limits:limits.value}))
  ]
 })
@@ -126,14 +127,11 @@ const files=computed(()=>{
   </div></header>
   <main class="tool-wrap tool-body" data-conditions>
    <ToolGuide @reset="reset" :hide-sources="mode!=='solid'"/>
-   <section class="mode-box">
+   <section class="modes">
+    <h2>現象を選択</h2>
     <select v-model="mode" hidden aria-hidden="true" tabindex="-1" aria-label="現象"><option v-for="key in keys" :key="key" :value="key">{{modes[key]}}</option></select>
-    <div class="mode-row">
-     <button v-for="key in keys.slice(0,5)" :key="key" :aria-pressed="mode===key" @click="mode=key">{{modes[key]}}</button>
-     <button class="expand" :aria-expanded="expanded" aria-controls="extra-modes" @click="expanded=!expanded"><span>{{expanded?'閉じる':'さらに開く'}}</span> {{expanded?'−':'＋'}}</button>
-    </div>
-    <div id="extra-modes" v-show="expanded" class="mode-row">
-     <button v-for="key in keys.slice(5)" :key="key" :aria-pressed="mode===key" @click="mode=key">{{modes[key]}}</button>
+    <div class="mode-row phenomena" role="group" aria-label="現象">
+     <button v-for="key in keys" :key="key" :aria-pressed="mode===key" @click="mode=key">{{modes[key]}}</button>
     </div>
     <p class="hint">モードや条件を変更すると、前の計算結果は消えます。</p>
    </section>
@@ -144,29 +142,39 @@ const files=computed(()=>{
      <div class="bar"><h2>凝固条件</h2><button class="reset" @click="p=parameters(p.key)">この合金の初期値</button></div>
      <div class="fields">
       <label>合金<select :value="p.key" @change="p=parameters($event.target.value)"><option v-for="(a,key) in alloys" :value="key" :key="key">{{a.name}}</option></select></label>
-      <label v-for="[k,title,step] in main" :key="k">{{k==='c0'?alloy.solute+' ':''}}{{title}}<input type="number" :step="step" v-model.number="p[k]"></label>
+      <label v-for="[k,title,step] in main.slice(0,2)" :key="k">{{k==='c0'?alloy.solute+' ':''}}{{title}}<input type="number" :step="step" v-model.number="p[k]"></label>
+     </div>
+     <details class="fold"><summary>界面と成長方位<small>異方性 {{p.anis}} · {{p.angle}}°</small></summary>
+      <div class="fields">
+      <label v-for="[k,title,step] in main.slice(2,4)" :key="k">{{k==='c0'?alloy.solute+' ':''}}{{title}}<input type="number" :step="step" v-model.number="p[k]"></label>
+      </div>
+     </details>
+     <details class="fold"><summary>数値計算条件<small>{{p.n}} × {{p.n}} · {{p.steps}} ステップ</small></summary>
+      <div class="fields">
+      <label v-for="[k,title,step] in main.slice(4)" :key="k">{{k==='c0'?alloy.solute+' ':''}}{{title}}<input type="number" :step="step" v-model.number="p[k]"></label>
       <label>格子数<select v-model="p.n"><option v-for="n in [64,96,128,160,192]" :value="n" :key="n">{{n}} × {{n}}</option></select></label>
      </div>
-     <details><summary>合金の物性値とモデル係数</summary>
+     </details>
+     <details class="fold"><summary>合金の物性値とモデル係数</summary>
       <div class="fields"><label v-for="[k,title,step] in extra" :key="k">{{title}}<input type="number" :step="step" v-model.number="p[k]"></label></div>
      </details>
-     <p class="hint">合金を選ぶと物性と計算条件が切り替わります。条件を変更すると前の結果は消えます。</p>
+     <p class="hint">合金を選ぶと物性と計算条件が切り替わります。</p>
     </section>
     <section class="answers">
-     <div class="bar"><h2>凝固の進み方</h2><button class="action" v-if="busy" @click="stop">停止</button><button class="action" v-else :disabled="!!config.error" @click="run">計算開始</button></div>
+     <div class="bar"><h2>凝固の進み方</h2><button class="action run" v-if="busy" @click="stop">停止</button><button class="action run" v-else :disabled="!!config.error" @click="run">計算開始</button></div>
      <p class="problem" role="alert" v-if="err||config.error">{{err||config.error}}</p>
+     <KeepAlive>
+      <PhaseHistory v-if="frame" ref="timePlot" :frames="frames" :pos="pos" :settings="p" :busy="busy" preferred="solid"
+       :labels="solidLabels" @seek="stop();pos=$event"/>
+     </KeepAlive>
      <template v-if="frame">
+      <details class="fold"><summary>この時点の数値</summary>
       <dl><div class="primary"><dt>固相率</dt><dd>{{(frame.solid*100).toFixed(2)}} %</dd></div>
        <div><dt>液相線温度 ／ 初期温度</dt><dd>{{fmt(config.liquidus)}} ／ {{fmt(config.T0)}} K</dd></div>
        <div><dt>平均{{alloy.solute}}濃度</dt><dd>{{frame.mean.toFixed(5)}} %</dd></div>
        <div><dt>平均温度</dt><dd>{{frame.temp.toFixed(3)}} K</dd></div>
       </dl>
-      <svg ref="timePlot" viewBox="0 0 430 122" aria-label="固相率の推移">
-       <path d="M44 8V95H413" stroke="currentColor" fill="none" opacity=".5"/>
-       <text x="0" y="15">100%</text><text x="20" y="99">0%</text><text x="180" y="117">ステップ</text><text x="383" y="117">{{p.steps}}</text>
-       <polyline stroke="var(--accent)" stroke-width="3" fill="none" :points="frames.map(a=>[44+369*a.step/p.steps,95-87*a.solid].join(',')).join(' ')"/>
-       <circle :cx="44+369*frame.step/p.steps" :cy="95-87*frame.solid" r="4" fill="var(--accent)"/>
-      </svg>
+      </details>
       <p class="hint">教育用の二次元モデルです。時間・距離と熱拡散は無次元化し、潜熱による昇温も調整しています。実際の成長速度を予測する用途には使えません。</p>
      </template>
     </section>
@@ -176,7 +184,7 @@ const files=computed(()=>{
      <button v-if="busy" @click="stop">停止</button>
      <button v-else @click="replay" :disabled="frames.length<2">{{play?'一時停止':'再生'}}</button>
      <input type="range" min="0" :max="frames.length-1" v-model.number="pos" aria-label="表示ステップ" :disabled="busy||play">
-     <span>{{frame.step}} / {{p.steps}} step</span>
+     <span>{{frame.step}} / {{p.steps}} step　t = {{fmt(frame.time)}}</span>
     </div>
     <div class="views">
      <div v-for="(title,i) in names" :key="title">
@@ -192,27 +200,22 @@ const files=computed(()=>{
     <p v-if="read==null">図をタップすると、同じ位置の値を3枚の図に表示します。</p>
     <p v-else>格子点 ({{read%p.n}}, {{p.n-1-Math.floor(read/p.n)}})　φ = {{fmt(frame.fields[0][read])}}　{{alloy.solute}} {{fmt(frame.fields[1][read])}} %　{{fmt(frame.fields[2][read])}} K</p>
     <p>組成保存誤差（平均濃度の初期値との差） {{(frame.mean-frames[0].mean).toExponential(3)}} ％ポイント</p>
-    <DomainSpectrum :frames="frames" :pos="pos" :n="p.n" :field="1" label="溶質濃度"/>
-    <h3 class="save-title">計算結果を以下の形式で保存</h3>
     <div class="tools"><label><input type="checkbox" v-model="adaptive"> 濃度・温度の色範囲を時刻ごとに調整</label>
     </div>
+    <DomainSpectrum :frames="frames" :pos="pos" :n="p.n" :field="1" label="溶質濃度"/>
+    <details class="fold"><summary>結果を保存（CSV・PNG・JSON・ZIP）</summary>
     <SimulationFiles :name="'phase-'+p.key+'-'+frame.step" :items="files"/>
+    </details>
    </section>
    </template>
-   <div v-show="mode==='solid'" class="vp-doc notes"><slot/></div>
+   <details v-if="mode==='solid'" class="fold notes"><summary>凝固の原理・計算例と適用範囲</summary><div class="vp-doc"><slot/></div></details>
    <ToolFooter/>
   </main>
  </div>
 </template>
 <style scoped src="./tools.css"></style>
+<style scoped src="./simulation-ui.css"></style>
 <style scoped>
-.mode-box{margin:16px 0 20px}.mode-box [hidden]{display:none}
-.mode-row{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px}
-.mode-row button{padding:10px 13px;border-radius:9px;background:var(--vp-c-bg-soft);font-weight:600;font-size:14px;flex:1 1 auto;line-height:1.55}
-.mode-row button:hover,.mode-row .expand{background:var(--vp-c-brand-soft);color:var(--accent)}
-.mode-row button[aria-pressed=true]{background:var(--vp-c-brand-3);color:var(--vp-c-white)}
-.mode-box .hint{margin:8px 0 0}
-.save-title{margin-top:20px}
 .physics-tool :deep(mjx-container[display="true"] > svg){max-width:100%;height:auto}
 .notes{width:100%;max-width:none}
 @media(max-width:520px){
@@ -220,11 +223,10 @@ const files=computed(()=>{
  .notes :deep(:is(td,th)){padding:6px 4px;font-size:12px;overflow-wrap:anywhere}
  .notes :deep(:is(td,th):first-child){width:42%}
 }
-@media(max-width:600px){.mode-row{display:grid;grid-template-columns:1fr 1fr}.mode-row button{padding:10px 2px;font-size:13px;overflow-wrap:anywhere}}
 .fields,.views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 label{font-size:14px;display:block;min-width:0}.fields input,.fields select{width:100%;margin-top:4px}
-.reset,summary,.results button{cursor:pointer;color:var(--accent);font-weight:600;font-size:14px}
-summary{margin:18px 0}.hint,.results{font-size:14px;line-height:1.7}
+.reset,.results button{cursor:pointer;color:var(--accent);font-weight:600;font-size:14px}
+.hint,.results{font-size:14px;line-height:1.7}
 svg{display:block;width:100%;fill:currentColor;font-size:13px;margin-top:14px}
 .views{grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:20px}
 .timing,.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}

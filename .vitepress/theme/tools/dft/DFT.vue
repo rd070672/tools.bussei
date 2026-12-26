@@ -11,6 +11,7 @@ import {projectionRows} from './projection.mjs'
 import Mesh from './Mesh.vue'
 import {spectrum,settings,viewDefaults,deviceHints,loadEstimate} from './session.mjs'
 import Plot from './Plot.vue'
+import ScfHistory from './ScfHistory.vue'
 import BandPath from './BandPath.vue'
 import AlloyGraph from './AlloyGraph.vue'
 import {alloys,increments,compositionLabel,fraction} from './composition.mjs'
@@ -33,6 +34,22 @@ import {cutoffEV,cutoffRy,edges,csv,densityLines,densityText,problem} from './an
 const Hall=defineAsyncComponent(()=>import('./Hall.vue'))
 const tasks={volume:'構造緩和',scf:'電子状態',phonon:'フォノン分散',alloy:'組成走査（VCA）',hall:'異常ホール効果'}
 const labels={relax:'緩和履歴',alloy:'組成依存性',structure:'原子構造',fermi:'フェルミ面（2D）',surface:'フェルミ面（3D）',transport:'電子輸送',total:'全エネルギー',residual:'密度残差',energy:'自由エネルギー',band:'バンド構造',fat:'軌道別バンド',dos:'状態密度',pdos:'部分状態密度（PDOS）',density:'電子密度',volume:'体積と自由エネルギー'}
+const taskHints={
+ volume:'格子や原子位置を変えて、自由エネルギーが低い構造を探します。',
+ scf:'入力した構造で電子密度を求め、状態密度やバンド構造を調べます。',
+ alloy:'置換する元素の割合を変えて、磁気モーメントや電子状態を比較します。',
+ phonon:'収録済みの力定数から、格子振動と温度による物性の変化を調べます。',
+ hall:'模型・収録データ・手元のファイルから、異常ホール伝導率を調べます。'
+}
+const scfKinds=['total','energy','residual']
+const categories=[
+ ['構造・組成',['relax','volume','alloy','structure']],
+ ['電子状態',['dos','pdos','band','fat','density']],
+ ['フェルミ面・輸送',['fermi','surface','transport']],
+ ['SCF 収束',scfKinds]
+]
+const groups=computed(()=>categories.map(([name,ids])=>({name,ids:ids.filter(id=>tabs.value.includes(id))})).filter(group=>group.ids.length))
+const group=computed(()=>groups.value.find(g=>g.ids.includes(kind.value)))
 const names={Si:'Si · diamond',C:'C · graphene',Ge:'Ge · diamond',PdCoO2:'PdCoO₂ · R-3m',FeCo:'Fe₁₋ₓCoₓ · bcc (VCA)',Co2MnGeGa:'Co₂MnGe₁₋ₓGaₓ · L2₁ (VCA)',Cu:'Cu · fcc',Na:'Na · bcc',MgO:'MgO · rock salt',Fe:'Fe · bcc',Ni:'Ni · fcc',Co:'Co · fcc',Fe4N:'Fe₄N · cubic',Fe3GeTe2:'Fe₃GeTe₂ · P6₃/mmc',Co2MnGa:'Co₂MnGa · L2₁',Co2MnSi:'Co₂MnSi · L2₁'}
 const en=ref(false)
 const notes=ref(),sections=ref([])
@@ -389,50 +406,37 @@ function openTheory(){
   </div></header>
   <main class="tool-wrap tool-body">
     <ToolGuide @reset="reset"/>
-    <div class="modes">
-      <button v-for="(title,id) in tasks" :key="id" :aria-pressed="p.task===id" :disabled="running||reading" @click="taskChanged(id)">{{title}}</button>
+    <section class="modes task-list">
+     <div class="bar"><h2>計算の目的</h2>
       <a class="action" href="/tools/mae">結晶磁気異方性の計算 →</a>
-    </div>
+     </div>
+     <div class="mode-row" role="group" aria-label="計算の目的">
+      <button v-for="(title,id) in tasks" :key="id" :aria-pressed="p.task===id" :disabled="running||reading" @click="taskChanged(id)">{{title}}</button>
+     </div>
+     <p class="hint">{{taskHints[p.task]}}</p>
+    </section>
     <Hall v-if="p.task==='hall'"/>
     <Phonons v-else-if="p.task==='phonon'" ref="phonon" :en="en" :initial="p.material" :relaxed="relaxed?.params"/>
     <div v-else>
     <div class="run-panel">
           <strong>{{fileError?'構造を確認':reading?'読込中':p.material+' · '+p.xc}} {{running?'· 計算中':''}}</strong>
-          <button class="action run" @click="start" :disabled="running||reading||!!invalid||!!fileError">計算開始</button>
-          <button class="action" @click="stop" :disabled="!running">停止</button>
+          <button v-if="!running" class="action run" @click="start" :disabled="running||reading||!!invalid||!!fileError">計算開始</button>
+          <button v-else class="action run" @click="stop">停止</button>
           <button v-if="result&&!running" class="action" @click="output?.scrollIntoView({block:'start'})">計算結果へ</button>
         </div>
-    <nav class="dft-jump" aria-label="計算画面の移動">
+    <div class="dft-jump" aria-label="計算画面の移動">
       <a href="#dft-settings">計算条件</a><a href="#dft-preview">構造・進捗</a>
-      <a v-if="result&&!running" href="#dft-result">結果・比較・保存</a>
       <button @click="openTheory">計算原理</button>
-    </nav>
+    </div>
     <div class="workbench">
       <fieldset id="dft-settings" class="editor" :disabled="running||reading" @input="clear" @change="clear">
         <div class="bar"><h2>結晶と計算条件</h2></div>
-        <template v-if="search">
-          <div class="modes relax-methods">
-            <button type="button" v-for="(title,id) in methods" :key="id" :aria-pressed="p.relaxMode===id" @click="p.relaxMode=id;clear()">{{title}}</button>
-          </div>
-          <p class="hint" v-if="search.mode==='full'">格子の長さ・形状と、独立に動かせる原子位置を順に最適化します。</p>
-          <p class="hint" v-else-if="search.mode==='ions'">格子を固定し、原子の内部座標を最適化します。</p>
-          <p class="hint" v-else>軸比・角度・分率座標を固定し、格子全体を等方的に伸縮します。</p>
-        </template>
         <div v-if="usable" class="reuse">
           <button class="action" @click="applyRelaxed">緩和構造を使う</button>
           <span>{{relaxed.params.material==='Custom'?relaxed.name:relaxed.params.material}} · a₀ = {{fmt(relaxed.params.a,6)}} Å</span>
           <small v-if="scanning">全組成でこの格子定数を使います。</small>
         </div>
         <p v-else-if="scanning&&relaxed" class="hint">緩和構造と置換系の結晶構造が対応していません。</p>
-        <details v-if="p.task!=='alloy'" class="reader" :open="!!fileError">
-          <summary id="structure-file-label">入力ファイルを選ぶ<span class="file-formats">（CIF / POSCAR / CONTCAR / XYZ など）</span></summary>
-          <label><input type="checkbox" v-model="reduce" @change.stop @input.stop> 読込時に原始胞へ変換</label>
-          <input type="file" aria-labelledby="structure-file-label" @input.stop @change.stop="readFile">
-          <XYZCell v-if="pendingXYZ" :file="pendingXYZ" @apply="importStructure"/>
-          <p class="hint">全占有の結晶を24原子まで計算できます。ファイルは端末内で処理します。</p>
-          <p class="hint">{{elements.join(' · ')}}</p>
-          <p v-if="fileError" class="problem" role="alert">{{fileError}} <button class="action" @click="cancelImport">前の構造に戻す</button></p>
-        </details>
         <div class="fields">
           <label>材料・結晶構造<select :value="p.material" @change="materialChanged"><option v-if="p.material==='Custom'" value="Custom">{{filename}}</option><option v-for="(name,id) in choices" :key="id" :value="id">{{name}}</option></select></label>
           <label v-if="spec">{{spec.label}}<input type="number" v-model.number="p[spec.key]" min="0" max="100"></label>
@@ -442,7 +446,47 @@ function openTheory(){
           </template>
           <label>格子定数 a (Å)<input type="number" v-model.number="p.a" step="any"></label>
         </div>
-        <div id="dft-preview" ref="mobileAnchor" class="mobile-preview"></div>
+        <details v-if="p.task!=='alloy'" class="reader fold" :open="!!fileError">
+          <summary id="structure-file-label">入力ファイルを選ぶ<span class="file-formats">（CIF / POSCAR / CONTCAR / XYZ など）</span></summary>
+          <label><input type="checkbox" v-model="reduce" @change.stop @input.stop> 読込時に原始胞へ変換</label>
+          <input type="file" aria-labelledby="structure-file-label" @input.stop @change.stop="readFile">
+          <XYZCell v-if="pendingXYZ" :file="pendingXYZ" @apply="importStructure"/>
+          <p class="hint">全占有の結晶を24原子まで計算できます。ファイルは端末内で処理します。</p>
+          <p class="hint">{{elements.join(' · ')}}</p>
+          <p v-if="fileError" class="problem" role="alert">{{fileError}} <button class="action" @click="cancelImport">前の構造に戻す</button></p>
+        </details>
+        <div :id="mobile?'dft-preview':null" ref="mobileAnchor" class="mobile-preview"></div>
+        <p v-if="p.material==='PdCoO2'" class="hint">デラフォサイト型の原始胞です。層間方向は z 軸です。伝導率の異方性は、電子輸送でk点を増やして確認してください。<br>c = {{fmt(axialC)}} Å · z(O) = {{fmt(lattice(p.material,p.structure).sites[2][1][2],6)}}</p>
+        <p v-if="p.material==='C'" class="hint">グラフェン単層の周期モデルです。全体緩和では真空層の周期を固定します。K 点を含む 3 の倍数の分割を推奨します。<br>c = {{fmt(axialC)}} Å</p>
+        <p v-if="p.material==='Co2MnGeGa'&&p.spin" class="hint">スピン分極を選んでも、磁気モーメントがゼロに近い解に収束することがあります。初期の8回だけ保持すると、9回目から拘束を外して収束を判定します。</p>
+        <p v-if="p.material==='Co2MnGeGa'" class="hint">L2₁ 構造の Ge サイトを Ga で置換します。100% は Co₂MnGa に対応し、全原子に占める Ga は 25 at% です。Ge と Ga の 3d 電子を内殻として扱い、格子定数は走査中に固定します。</p>
+        <p v-if="p.material==='FeCo'" class="hint">bcc を固定し、仮想結晶近似で局所・非局所ポテンシャルと価電子数を組成平均します。合金散乱や局所緩和を含みません。</p>
+        <p v-if="p.material==='Custom'" class="hint">{{filename}} · {{p.structure.original}} → {{p.structure.sites.length}} <br>格子定数 a を変えると全軸が同じ比率で伸縮します。バンド経路の 1・2・3 は各逆格子ベクトルの中点です。</p>
+        <p v-if="p.material==='Fe3GeTe2'" class="hint">Fe サイトを全占有とした理想組成です。スピン軌道相互作用は含みません。<br>c = {{fmt(axialC)}} Å</p>
+        <p v-if="hasElement(['Nd','Sm','Gd'])" class="hint">Nd・Sm・Gd は 4f 電子を価電子に含めます。DFT+U とスピン軌道相互作用は含みません。軌道別表示は s・p・d のみです。</p>
+        <p v-else-if="hasElement(['Sb','Bi','Pb','Hf','Ta','Ir','Rh'])" class="hint">この電子状態計算はスピン軌道相互作用を含みません。重元素のバンド分裂を評価する際はご注意ください。</p>
+        <details v-if="search" class="fold" :open="['shape','range','noPositions'].includes(invalid)">
+          <summary>構造緩和の方法と探索範囲<small>{{methods[p.relaxMode]}} · 各 {{p.points}} 点</small></summary>
+          <div class="relax-methods">
+            <button type="button" v-for="(title,id) in methods" :key="id" :aria-pressed="p.relaxMode===id" @click="p.relaxMode=id;clear()">{{title}}</button>
+          </div>
+          <p class="hint" v-if="search.mode==='full'">格子の長さ・形状と、独立に動かせる原子位置を順に最適化します。</p>
+          <p class="hint" v-else-if="search.mode==='ions'">格子を固定し、原子の内部座標を最適化します。</p>
+          <p class="hint" v-else>軸比・角度・分率座標を固定し、格子全体を等方的に伸縮します。</p>
+          <div class="fields">
+            <label v-if="search.mode!=='ions'">長さの探索幅 ± (%)<input type="number" v-model.number="p.range" min="1" max="12" step=".5"></label>
+            <label v-if="search.mode==='full'&&p.material==='Custom'">角度の探索幅 ± (°)<input type="number" v-model.number="p.angleRange" min=".1" max="5" step=".1"></label>
+            <label v-if="search.mode!=='volume'&&p.material==='Custom'&&p.structure.sites.length>1">移動する原子<select v-model="p.mobile">
+              <option :value="0">全原子（先頭を固定）</option>
+              <option v-for="([s],i) in p.structure.sites" :key="i" :value="i+1">{{s}} {{i+1}}</option>
+            </select></label>
+            <label v-if="search.variables.some(v=>!v.unit)">分率座標の探索幅 ±<input type="number" v-model.number="p.positionRange" min=".001" max=".05" step=".001"><span>0.001 – 0.05</span></label>
+            <label v-if="search.variables.length>1">探索の巡回数<select v-model="p.cycles"><option v-for="n in 3" :value="n" :key="n">{{n}}</option></select></label>
+            <label>変数ごとの点数<select v-model="p.points"><option v-for="x in [5,7,9]" :key="x" :value="x">{{x}}</option></select></label>
+          </div>
+        </details>
+        <details class="fold" :open="invalid==='moment'">
+          <summary>交換相関・スピン<small>{{p.xc}} · {{p.spin?'スピン分極 · '+p.moment+' μB':'非分極'}}</small></summary>
         <div class="fields">
           <label>交換相関汎関数<select v-model="p.xc"><option>PBE</option><option>LDA</option></select></label>
           <label>スピン<select v-model="p.spin"><option :value="false">非分極</option><option :value="true">スピン分極</option></select></label>
@@ -453,31 +497,14 @@ function openTheory(){
               <option :value="true">最初の8回は磁気モーメントを保持</option>
             </select>
           </label>
-          <template v-if="p.task==='volume'">
-            <label v-if="search.mode!=='ions'">長さの探索幅 ± (%)<input type="number" v-model.number="p.range" min="1" max="12" step=".5"></label>
-            <label v-if="search.mode==='full'&&p.material==='Custom'">角度の探索幅 ± (°)<input type="number" v-model.number="p.angleRange" min=".1" max="5" step=".1"></label>
-            <label v-if="search.mode!=='volume'&&p.material==='Custom'&&p.structure.sites.length>1">移動する原子<select v-model="p.mobile">
-              <option :value="0">全原子（先頭を固定）</option>
-              <option v-for="([s],i) in p.structure.sites" :key="i" :value="i+1">{{s}} {{i+1}}</option>
-            </select></label>
-            <label v-if="search.variables.some(v=>!v.unit)">分率座標の探索幅 ±<input type="number" v-model.number="p.positionRange" min=".001" max=".05" step=".001"><span>0.001 – 0.05</span></label>
-            <label v-if="search.variables.length>1">探索の巡回数<select v-model="p.cycles"><option v-for="n in 3" :value="n" :key="n">{{n}}</option></select></label>
-            <label>変数ごとの点数<select v-model="p.points"><option v-for="x in [5,7,9]" :key="x" :value="x">{{x}}</option></select></label>
-          </template>
         </div>
-        <p v-if="p.material==='PdCoO2'" class="hint">デラフォサイト型の原始胞です。層間方向は z 軸です。伝導率の異方性は、電子輸送でk点を増やして確認してください。<br>c = {{fmt(axialC)}} Å · z(O) = {{fmt(lattice(p.material,p.structure).sites[2][1][2],6)}}</p>
-        <p v-if="p.material==='C'" class="hint">グラフェン単層の周期モデルです。全体緩和では真空層の周期を固定します。K 点を含む 3 の倍数の分割を推奨します。<br>c = {{fmt(axialC)}} Å</p>
-        <p v-if="p.material==='Co2MnGeGa'&&p.spin" class="hint">スピン分極を選んでも、磁気モーメントがゼロに近い解に収束することがあります。初期の8回だけ保持すると、9回目から拘束を外して収束を判定します。</p>
-        <p v-if="p.material==='Co2MnGeGa'" class="hint">L2₁ 構造の Ge サイトを Ga で置換します。100% は Co₂MnGa に対応し、全原子に占める Ga は 25 at% です。Ge と Ga の 3d 電子を内殻として扱い、格子定数は走査中に固定します。</p>
-        <p v-if="p.material==='FeCo'" class="hint">bcc を固定し、仮想結晶近似で局所・非局所ポテンシャルと価電子数を組成平均します。合金散乱や局所緩和を含みません。</p>
-        <p v-if="p.material==='Custom'" class="hint">{{filename}} · {{p.structure.original}} → {{p.structure.sites.length}} <br>格子定数 a を変えると全軸が同じ比率で伸縮します。バンド経路の 1・2・3 は各逆格子ベクトルの中点です。</p>
-        <p v-if="p.material==='Fe3GeTe2'" class="hint">Fe サイトを全占有とした理想組成です。スピン軌道相互作用は含みません。<br>c = {{fmt(axialC)}} Å</p>
         <p class="pseudo"><b>擬ポテンシャル</b>（CP2K 配布データ）<br>
           {{potentials(p)}}<br>
           q の後の数字は原子当たりの価電子数です。
         </p>
-        <p v-if="hasElement(['Nd','Sm','Gd'])" class="hint">Nd・Sm・Gd は 4f 電子を価電子に含めます。DFT+U とスピン軌道相互作用は含みません。軌道別表示は s・p・d のみです。</p>
-        <p v-else-if="hasElement(['Sb','Bi','Pb','Hf','Ta','Ir','Rh'])" class="hint">この電子状態計算はスピン軌道相互作用を含みません。重元素のバンド分裂を評価する際はご注意ください。</p>
+        </details>
+        <details class="fold" :open="['basis','memory'].includes(invalid)">
+          <summary>平面波と k 点<small>{{cutoff}} eV · {{p.mesh}} × {{p.mesh}} × {{p.mesh}}</small></summary>
         <div class="fields">
           <label>カットオフ (eV) <span v-if="Number.isFinite(p.cut)">· {{Number(p.cut.toFixed(2))}} Ry</span>
             <input type="number" v-model.number="cutoff" :min="cutoffEV(8)" :max="maxCutoffEV" step="any"><span>{{cutoffEV(8)}} – {{maxCutoffEV}} eV</span>
@@ -485,7 +512,9 @@ function openTheory(){
           <label>k点分割<select v-model="p.mesh"><option v-for="x in 8" :key="x" :value="x">{{x}} × {{x}} × {{x}}</option></select><span>{{p.shift&&p.mesh%2===0?'Monkhorst–Pack':'Γ-centered'}}</span></label>
           <label v-if="p.material==='Fe4N'&&p.mesh%2===0">k点の配置<select v-model="p.shift"><option :value="true">Monkhorst–Pack</option><option :value="false">Γ-centered</option></select></label>
         </div>
-        <details class="reader"><summary>SCF 収束条件・占有幅・空バンド</summary>
+        </details>
+        <details class="reader fold" :open="invalid==='iterations'">
+          <summary>SCF 収束条件・占有幅・空バンド<small>最大 {{p.iterations}} 回 · しきい値 {{p.tolerance}} · 混合率 {{p.mix}}</small></summary>
         <div class="fields">
           <label>占有幅 kBT (eV)<input type="number" v-model.number="p.smear" min=".005" max="1" step=".005"><span>0.005 – 1 eV · フェルミ準位付近の占有を滑らかにします。</span></label>
           <label>追加の空バンド数<input type="number" v-model.number="p.bands" min="2" max="12"><span>2 – 12 · 非占有側に追加する準位の数です。</span></label>
@@ -493,39 +522,22 @@ function openTheory(){
           <label>収束しきい値<select v-model="p.tolerance"><option v-for="i in [3,4,5,6]" :key="i" :value="Number('1e-'+i)">1e−{{i}}</option></select></label>
           <label>SCF 最大反復数<input type="number" v-model.number="p.iterations" min="2" max="120"><span>2 – 120</span></label>
         </div></details>
-      </fieldset>
-      <section class="answers">
-        <Teleport :to="mobileAnchor||'body'" :disabled="!mobile||!mobileAnchor">
-          <p v-if="reading" role="status">構造を読み込んでいます。</p>
-          <InputStructure v-else-if="input" :key="input.material+'-'+inputName" :p="input" :name="inputName"
-            :source="fileError?null:source" :only="!!fileError"/>
-        </Teleport>
-        <p v-if="fileError" class="problem">構造ファイルの入力を確認してください。</p>
-        <template v-else-if="!reading">
-        <div class="bar"><h2>計算の実行</h2><strong>{{p.material}} · {{p.xc}}</strong></div>
-        <template v-if="preview">
-          <dl>
-            <div><dt>原子数 / 価電子数</dt><dd>{{preview.c.atoms.length}} / {{preview.c.ne}}</dd></div>
-            <div><dt>既約k点数 / バンド数</dt><dd>{{preview.points.length}} / {{preview.nb}}</dd></div>
-            <div><dt>平面波数の目安 / FFT</dt><dd>≈ {{preview.pw}} / {{dimensions(preview.n).join(' × ')}}</dd></div>
-            <div><dt>計算用メモリの目安</dt><dd>≈ {{estimate.mb}} MB</dd></div>
-          </dl>
           <p class="hint">端末のブラウザで計算します。初期条件は試算用です。カットオフとk点分割を増やし、結果の変化を確認してください。</p>
-          <p class="warning" v-if="cutoff<referenceCut">元素別の試算値（{{referenceCut}} eV）を下回っています。大きいセルではメモリ制限に合わせて初期値を下げます。定量比較には収束試験が必要です。</p>
-          <p class="hint">端末の目安 · RAM {{device.ram?device.ram+' GB':'—'}} · CPU {{device.threads||'—'}} <span>論理コア</span></p>
-          <p v-if="estimate.highMemory" class="warning">メモリ負荷が高い条件です。</p>
-          <p v-if="estimate.highWork" class="warning">この端末では時間がかかる可能性があります。試算ではk点を減らせます。</p>
+          <p class="warning" v-if="preview&&cutoff<referenceCut">元素別の試算値（{{referenceCut}} eV）を下回っています。大きいセルではメモリ制限に合わせて初期値を下げます。定量比較には収束試験が必要です。</p>
+          <p v-if="estimate?.highMemory" class="warning">メモリ負荷が高い条件です。</p>
+          <p v-if="estimate?.highWork" class="warning">この端末では時間がかかる可能性があります。試算ではk点を減らせます。</p>
           <p v-if="p.mesh===1" class="warning">Γ 点のみの試算です。金属の磁性や状態密度を評価するにはk点を増やしてください。</p>
           <p v-if="p.spin" class="hint">スピン分極の初期値を変更すると別の解に収束する場合があります。</p>
-        </template>
           <div v-if="search" class="relax-info">
-            <b>最適化変数</b> · {{search.variables.length}}<br>
-            <span v-for="v in search.variables" :key="v.key">{{v.key}}　</span>
             <p><span>SCF 計算回数の上限</span>　{{search.limit}}</p>
             <p v-if="p.material==='Custom'&&search.mode!=='volume'" class="hint">読込構造は空間群を仮定せず、指定した原子を独立に動かします。</p>
             <p v-else-if="search.isotropic&&search.mode==='full'" class="hint">この結晶では対称性を保つと格子定数だけが変化します。</p>
             <p v-else-if="!search.isotropic&&search.limit" class="hint">各変数を順に探索し、補間した候補も SCF で確認します。力・応力の収束判定は行いません。</p>
           </div>
+        <p class="hint">計算条件を変更すると、表示中の結果は消えます。比較に使うデータは先に保存してください。</p>
+      </fieldset>
+      <section class="answers" :id="mobile?null:'dft-preview'">
+        <div id="dft-progress">
         <p v-if="invalid||error" role="alert" class="problem">{{errors[invalid]||error}}</p>
         <button v-if="invalid==='memory'" class="action" :disabled="running||reading" @click="fitMemory">メモリに合わせてk点、次にカットオフを下げる</button>
         <p role="status" class="state">{{status}}</p>
@@ -533,8 +545,7 @@ function openTheory(){
         <template v-if="running&&active">
           <p><span v-if="active.round">{{active.round}} · {{active.axis||'SCF'}}　</span>{{active.i+1}} / {{active.count}} <b v-if="spec"> · {{compositionLabel(active.p)}}</b> · {{active.p.xc}} · {{fmt(active.p.a)}} Å</p>
           <p v-if="progress">{{progress.stage==='scf'?'SCF '+progress.it+' / '+p.iterations+' · ':''}}{{progress.stage==='scf'&&p.spin?'k × spin':'k'}} {{progress.index}} / {{progress.count}}</p>
-          <Plot v-if="live.length" kind="total" :history="live" :title="en?plotTitles.total:labels.total"/>
-          <p v-if="live.length" class="hint">上段は全エネルギー、下段は前回との差の絶対値です。収束中も値が上下する場合があります。</p>
+          <ScfHistory v-if="live.length" :history="live"/>
           <p v-if="live.length" class="energy-readout">
             <span>SCF {{live.at(-1).it}}</span>
             <span v-if="p.spin">M = {{fmt(live.at(-1).moment)}} μB</span>
@@ -543,17 +554,25 @@ function openTheory(){
             <span v-if="live.length>1">|ΔE| = {{Math.abs(live.at(-1).energy-live.at(-2).energy).toExponential(3)}} eV</span>
           </p>
         </template>
-        <dl v-else-if="result">
-          <div class="primary"><dt>自由エネルギー F (eV)</dt><dd>{{fmt(result.step.free,6)}}</dd></div>
-          <div><dt>全エネルギー E (eV)</dt><dd>{{fmt(result.step.energy,6)}}</dd></div>
-          <div><dt>化学ポテンシャル μ (eV)</dt><dd>{{fmt(result.step.mu)}}</dd></div>
-          <div v-if="result.p.spin"><dt>磁気モーメント (μB)</dt><dd>{{fmt(result.step.moment)}}</dd></div>
-          <div v-if="edge"><dt>標本k点でのギャップ (eV)</dt><dd>{{fmt(edge.gap)}}</dd></div>
-          <div v-if="edge"><dt>min ΔE(k) (eV)</dt><dd>{{fmt(edge.direct)}}</dd></div>
-          <div><dt>SCF / R</dt><dd>{{result.step.it}} / {{result.step.residual.toExponential(2)}}</dd></div>
-          <div><dt>|ΔF| (eV)</dt><dd>{{result.step.delta?.toExponential(2)}}</dd></div>
-          <div><dt>max ‖Hψ − εψ‖ (eV)</dt><dd>{{result.step.err.toExponential(2)}}</dd></div>
-        </dl>
+        </div>
+        <Teleport :to="mobileAnchor||'body'" :disabled="!mobile||!mobileAnchor">
+          <p v-if="reading" role="status">構造を読み込んでいます。</p>
+          <InputStructure v-else-if="input" :key="input.material+'-'+inputName" :p="input" :name="inputName"
+            :source="fileError?null:source" :only="!!fileError"/>
+        </Teleport>
+        <p v-if="fileError" class="problem">構造ファイルの入力を確認してください。</p>
+        <template v-else-if="!reading">
+        <details v-if="preview" class="fold">
+          <summary>計算規模と端末の情報<small>既約 k 点 {{preview.points.length}} · バンド {{preview.nb}} · 約 {{estimate.mb}} MB</small></summary>
+          <dl>
+            <div><dt>原子数 / 価電子数</dt><dd>{{preview.c.atoms.length}} / {{preview.c.ne}}</dd></div>
+            <div><dt>既約k点数 / バンド数</dt><dd>{{preview.points.length}} / {{preview.nb}}</dd></div>
+            <div><dt>平面波数の目安 / FFT</dt><dd>≈ {{preview.pw}} / {{dimensions(preview.n).join(' × ')}}</dd></div>
+            <div><dt>計算用メモリの目安</dt><dd>≈ {{estimate.mb}} MB</dd></div>
+          </dl>
+          <p class="hint">端末の目安 · RAM {{device.ram?device.ram+' GB':'—'}} · CPU {{device.threads||'—'}} <span>論理コア</span></p>
+          <p v-if="search">最適化変数 {{search.variables.length}} · {{search.variables.map(v=>v.key).join('、')}}</p>
+        </details>
         </template>
       </section>
     </div>
@@ -569,12 +588,29 @@ function openTheory(){
           <span v-for="(v,i) in report.variables" :key="v.key">{{v.key}}　{{fmt(v.value,6)}} → {{fmt(report.final[i],6)}} {{v.unit}}　 </span>
         </div>
       </template>
+      <details class="fold"><summary>エネルギー・物性値・収束の詳細
+        <small>F = {{fmt(result.step.free,6)}} eV · SCF {{result.step.it}} 回 · R = {{result.step.residual.toExponential(2)}}</small>
+      </summary>
+        <dl>
+          <div class="primary"><dt>自由エネルギー F (eV)</dt><dd>{{fmt(result.step.free,6)}}</dd></div>
+          <div><dt>全エネルギー E (eV)</dt><dd>{{fmt(result.step.energy,6)}}</dd></div>
+          <div><dt>化学ポテンシャル μ (eV)</dt><dd>{{fmt(result.step.mu)}}</dd></div>
+          <div v-if="result.p.spin"><dt>磁気モーメント (μB)</dt><dd>{{fmt(result.step.moment)}}</dd></div>
+          <div v-if="edge"><dt>標本k点でのギャップ (eV)</dt><dd>{{fmt(edge.gap)}}</dd></div>
+          <div v-if="edge"><dt>min ΔE(k) (eV)</dt><dd>{{fmt(edge.direct)}}</dd></div>
+          <div><dt>SCF / R</dt><dd>{{result.step.it}} / {{result.step.residual.toExponential(2)}}</dd></div>
+          <div><dt>|ΔF| (eV)</dt><dd>{{result.step.delta?.toExponential(2)}}</dd></div>
+          <div><dt>max ‖Hψ − εψ‖ (eV)</dt><dd>{{result.step.err.toExponential(2)}}</dd></div>
+        </dl>
+      </details>
       <template v-if="rows.length>1">
+        <details class="fold"><summary>計算条件ごとの比較表（{{rows.length}} 件）</summary>
         <div class="tablewrap" :class="{sweep:scanning}"><table>
           <caption v-if="scanning&&p.spin">D↑(μ), D↓(μ) [eV⁻¹/cell] · DOS σ = {{sigma}} eV</caption>
           <thead><tr><th>選択</th><th>a (Å)</th><th>V (Å³)</th><th v-if="scanning">E (eV)</th><th>F (eV)</th><th>{{p.spin?'M (μB)':'μ (eV)'}}</th><template v-if="scanning&&p.spin"><th>D↑(μ)</th><th>D↓(μ)</th><th>P (%)</th></template><th v-if="edge">ギャップ (eV)</th><th>SCF</th></tr></thead>
           <tbody><tr v-for="(x,i) in rows" :key="i"><td><button class="action" :aria-pressed="selected===i" @click="selectResult(i)">{{scanning?compositionLabel(x.p):(i+1)+' · '+x.p.xc}}</button></td><td>{{fmt(x.p.a)}}</td><td>{{fmt(x.volume,2)}}</td><td v-if="scanning">{{fmt(x.step.energy,6)}}</td><td>{{fmt(x.step.free,6)}}</td><td>{{fmt(p.spin?x.step.moment:x.step.mu)}}</td><template v-if="scanning&&p.spin"><td>{{fmtDOS(sweep[i].up)}}</td><td>{{fmtDOS(sweep[i].down)}}</td><td>{{fmt(sweep[i].percent,2)}}</td></template><td v-if="edge">{{fmt(edges(x).gap)}}</td><td>{{x.converged?x.step.it:'未収束'}}</td></tr></tbody>
         </table></div>
+        </details>
         <p v-if="fit" class="fit">a₀ ≈ {{fmt(fit.a)}} Å　 B ≈ {{fmt(fit.bulk,1)}} GPa</p>
         <p v-else-if="p.task==='volume'" class="warning">全点が収束し、範囲の内側に極小がある場合に平衡格子定数を推定します。</p>
       </template>
@@ -584,7 +620,15 @@ function openTheory(){
       <p v-if="result.step.tail>=1e-4" class="warning">最高バンドに占有があります。空バンドを増やしてください。 <b>f = {{result.step.tail.toExponential(2)}}</b></p>
       <p v-if="result.pathError>.001" class="warning">経路上の一部の固有値に大きな残差があります。</p>
       <Results>
-      <template #views><div class="modes"><button v-for="id in tabs" :key="id" :aria-pressed="kind===id" @click="kind=id">{{labels[id]}}</button></div></template>
+      <template #views>
+       <div class="categories" role="group" aria-label="結果の分類">
+        <button v-for="g in groups" :key="g.name" class="action" :aria-pressed="group===g"
+         @click="kind=g.ids.includes(kind)?kind:g.ids[0]">{{g.name}}</button>
+       </div>
+       <label v-if="group" class="view-choice">表示する図
+        <select v-model="kind"><option v-for="id in group.ids" :key="id" :value="id">{{labels[id]}}</option></select>
+       </label>
+      </template>
       <Mesh v-if="result.converged" v-show="meshKinds.includes(kind)" ref="meshWidget" :key="'mesh'+selected" :r="raw" :device="device"/>
       <label v-if="kind==='relax'">探索履歴<select v-model="scanIndex">
         <option v-for="(s,i) in scans" :key="i" :value="i">{{s.round}} · {{s.key}}</option>
@@ -605,7 +649,8 @@ function openTheory(){
           <option value="up">↑</option><option value="down">↓</option>
         </select></label>
       </div>
-      <div v-if="['band','dos','fat','pdos'].includes(kind)||overlay||kind==='alloy'&&metric==='percent'" class="spectrum">
+      <details v-if="['band','dos','fat','pdos'].includes(kind)||overlay||kind==='alloy'&&metric==='percent'" class="spectrum fold">
+         <summary>表示範囲と DOS の幅<small>{{kind==='alloy'&&!overlay?'':energyRange.join(' ～ ')+' eV · '}}σ = {{sigma}} eV</small></summary>
         <template v-if="kind!=='alloy'||overlay">
         <div class="bounds">
           <label v-for="i in [0,1]" :key="i">
@@ -627,7 +672,7 @@ function openTheory(){
           </template>
         </div>
         <p class="hint">σ は DOS を広げるガウス関数の標準偏差です。変更すると DOS とスピン偏極率が更新されます。SCF の占有幅や全エネルギーは変わりません。</p>
-      </div>
+      </details>
       <div v-if="(kind==='dos'||kind==='band'||overlay)&&polarization" class="spin-summary">
         <strong v-if="overlay">{{compositionLabel(result.p)}}</strong>
         <span>M = {{fmt(result.p.moment,2)}} → {{fmt(result.step.moment)}} μB</span>
@@ -646,6 +691,7 @@ function openTheory(){
       <Response :key="'Response'+selected" v-else-if="isResponse" ref="plot" :r="result" :kind="kind"/>
       <Orbitals :key="'Orbitals'+selected" v-else-if="kind==='pdos'||kind==='fat'" ref="plot" :kind="kind" :r="result" :range="energyRange" :sigma="sigma"/>
       <Density v-else-if="kind==='density'" :key="'density'+selected" ref="plot" :r="raw" :view="raw.analysis.view.density" :title="plotTitle"/>
+      <ScfHistory v-else-if="scfKinds.includes(kind)" ref="plot" :kind="kind" :r="result" :history="result.history" :title="plotTitle"/>
       <Plot v-else ref="plot" :kind="kind" :r="result" :rows="rows" :history="result.history" :graph="kind==='relax'?currentScan:kind==='dos'?totalDos:null"
         :side="kind==='band'?bandDos:null" :legend="kind==='band'?bandLegend:null" :range="kind==='band'?energyRange:null"
         :title="plotTitle"/>
@@ -695,6 +741,22 @@ function openTheory(){
 </div>
 </template>
 <style scoped src="../tools.css"></style>
+<style scoped src="../simulation-ui.css"></style>
+<style scoped>
+.task-list .bar{margin-bottom:10px}
+.task-list .mode-row{grid-template-columns:repeat(5,minmax(0,1fr))}
+.task-list .hint{margin-top:10px;font-size:14px}
+.view-choice{margin-top:14px}
+.view-choice select{width:100%}
+#dft-progress:empty{display:none}
+.results .fold dl>div{padding:6px 0}
+.results .fold dd{font-size:16px}
+.fields label{align-self:end}
+@media(max-width:740px){
+ .task-list .mode-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .task-list .mode-row button:last-child{grid-column:1/-1}
+}
+</style>
 <style scoped>
 @media(min-width:768px){
  .relax-methods button{padding-inline:10px}
@@ -708,16 +770,16 @@ label input,label select{margin:5px 0 1px}
 .notes :deep(h2),.notes :deep(h3){scroll-margin-top:130px}
 .spin-init{grid-column:1/-1;min-width:0}
 .editor{border:0;margin:0}
-.modes,.actions,.inline{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:18px 0}
-.modes button,.run{padding:10px 17px;border-radius:10px;font-weight:600;font-size:15px;color:var(--accent);background:var(--vp-c-brand-soft)}
-.modes button:hover,.physics-tool button[aria-pressed=true],.run{background:var(--accent);color:var(--vp-c-bg)}
+.relax-methods,.actions,.inline{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:18px 0}
+.relax-methods button,.run{padding:10px 17px;border-radius:10px;font-weight:600;font-size:15px;color:var(--accent);background:var(--vp-c-brand-soft)}
+.relax-methods button:hover,.physics-tool button[aria-pressed=true],.run{background:var(--accent);color:var(--vp-c-bg)}
 .run-panel .run{flex:none}
 .pseudo{font-size:14px;color:var(--muted);background:var(--vp-c-bg-soft);padding:12px 16px;border-radius:9px;margin:16px 0}
 .state,.fit{color:var(--accent);font-weight:600}
 .relax-info{font-size:14px;padding:12px 15px;margin:12px 0;line-height:1.8;background:var(--vp-c-bg-soft);border-radius:9px;overflow-wrap:anywhere}
 .relax-info>span{display:inline-block}
 .relax-methods button{flex:1 1 auto}
-@media(max-width:800px){.modes.relax-methods{display:flex}}
+@media(max-width:800px){.relax-methods{display:flex}}
 .relax-methods{margin:16px 0 8px}
 .reuse{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px;margin:12px 0;overflow-wrap:anywhere}
 .warning{font-size:14px;line-height:1.8;border-left:3px solid var(--vp-c-warning-1);background:var(--vp-c-warning-soft);padding:9px 12px;margin:15px 0}
@@ -762,8 +824,8 @@ h3{font-weight:600;margin-top:18px}
 @media(max-width:650px){
  .editor,.answers{padding:16px}
  .results{padding:14px 9px}
- .modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
- .modes button{font-size:14px;padding:10px 5px;height:100%}
+ .relax-methods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .relax-methods button{font-size:14px;padding:10px 5px;height:100%}
  .fields{align-items:end}
  label{font-size:13px}
 }

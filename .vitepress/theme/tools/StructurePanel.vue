@@ -55,6 +55,14 @@ function changeFavorite({action,model,record}){
 }
 let whenReady
 const ready=new Promise(resolve=>{whenReady=resolve})
+// Forward approved fields from the calculator itself, which is the only
+// parent accepted by the isolated viewer even inside a chat preview.
+async function applyAssistantFields(event) {
+  const { tool, values, port } = event.detail
+  if (tool !== frontmatter.value.toolPath.split('/')[2]) return
+  await ready
+  panel.value?.contentWindow?.postMessage({command:'assistant-fields',tool,values},'*',[port])
+}
 async function share(input){
   await ready
   const {port1,port2}=new MessageChannel()
@@ -133,7 +141,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="physics-tool" :data-share="['/tools/crystal/','/tools/xrd'].includes(frontmatter.toolPath)?frontmatter.toolPath+'-1':null" @tool-settings="$event.detail.request=share">
+  <div class="physics-tool" :data-share="['/tools/crystal/','/tools/xrd'].includes(frontmatter.toolPath)?frontmatter.toolPath+'-1':null" @tool-settings="$event.detail.request=share" @assistant-fields="applyAssistantFields">
     <header class="tool-hero">
       <div class="tool-wrap">
         <p class="tool-label">Tools</p>

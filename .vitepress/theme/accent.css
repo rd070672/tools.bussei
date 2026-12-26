@@ -23,8 +23,18 @@
   margin-bottom:0;
   max-width:none;
 }
-.series-entrance .VPHero .actions .alt{background:#0c1b32ca;border-color:#ffffff91;color:white}
-.series-entrance .VPHero .actions .alt:hover{background:#203452}
+.series-entrance .VPHome .VPHero .actions .VPButton {
+  background:color-mix(in srgb,var(--accent) 36%,white);
+  border-color:transparent;
+  color:#101923;
+}
+.series-entrance .VPHome .VPHero .actions .VPButton:hover {
+  background:color-mix(in srgb,var(--accent) 22%,white);
+}
+.series-entrance .VPHome .VPHero .actions .VPButton:focus-visible {
+  outline:2px solid white;
+  outline-offset:4px;
+}
 @media(max-width:500px){
   .series-entrance .VPHero .actions .action{padding:3px}
   .series-entrance .VPHero .actions .VPButton{font-size:13px;padding:0 10px}

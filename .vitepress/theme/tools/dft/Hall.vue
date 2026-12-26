@@ -129,19 +129,16 @@ function save(){
  a.download=literature.value?'Fe3GeTe2-fig6.csv':'AHC-'+(mode.value==='soc'?material.value+'-SOC':mode.value)+'-'+component.value+'.csv'
  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
+const models={dirac:'反交差の寄与（記事 §5）',soc:'実物質 · SOC + Wannier90',tb:'Wannier90 · *_tb.dat',fe:'bcc Fe · Tutorial 18',model:'熱電ホール応答（記事 §8）'}
 </script>
 <template>
  <section class="hall">
   <h2>内因性異常ホール伝導率</h2>
   <p>初期設定は反交差を表す二バンド模型です。実物質の計算にはスピン軌道相互作用を含む Wannier90 データを使います。「電子状態」で選んだ結晶とは独立です。</p>
+  <div class="mode-row" role="group" aria-label="計算対象">
+   <button type="button" v-for="(name,key) in models" :key="key" :aria-pressed="mode===key" @click="mode=key">{{name}}</button>
+  </div>
   <div class="fields">
-   <label>計算対象<select v-model="mode">
-    <option value="dirac">反交差の寄与（記事 §5）</option>
-    <option value="soc">実物質 · SOC + Wannier90</option>
-    <option value="tb">Wannier90 · *_tb.dat</option>
-    <option value="fe">bcc Fe · Tutorial 18</option>
-    <option value="model">熱電ホール応答（記事 §8）</option>
-   </select></label>
    <template v-if="mode==='dirac'">
     <label>Δ (meV)<input type="number" min="1" max="200" v-model.number="gap"></label>
     <label>層間隔 (Å)<input type="number" min="1" max="100" v-model.number="spacing"></label>
@@ -227,6 +224,10 @@ function save(){
  </section>
 </template>
 <style scoped src="../tools.css"></style>
+<style scoped src="../simulation-ui.css"></style>
+<style scoped>
+.mode-row{margin:16px 0;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr))}
+</style>
 <style scoped>
 .hall{border:1px solid var(--line);border-radius:14px;padding:clamp(12px,2vw,24px);line-height:1.7}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}

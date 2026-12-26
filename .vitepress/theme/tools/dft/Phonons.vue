@@ -178,16 +178,24 @@ defineExpose({reset})
         </select></label>
         <a class="action" v-if="gst" href="/tools/gst225">結晶化過程の局所構造解析</a>
         <label>対称点間の分割数<input type="number" v-model.number="steps" min="2" max="100" @input="clear"></label>
-        <label v-for="(el,i) in data.symbols" :key="material+i">{{el}} {{large?'':'('+(i+1)+')'}} · u<input type="number" min="1" max="300" step="any" v-model.number="mass[i]" @input="clear"></label>
         <label>波数格子<select v-model="n" @change="clear"><option v-for="v in (large?[4,6,8,10,12]:[8,12,16,24,32,48])" :value="v" :key="v">{{v}} × {{v}} × {{v}}</option></select></label>
+        <label>周波数の単位<select v-model="unit"><option v-for="(_,u) in units" :key="u">{{u}}</option></select></label>
+      </div>
+      <details class="fold"><summary>原子質量と補正<small>{{data.symbols.join(' · ')}}　質量 (u)</small></summary>
+       <div class="grid">
+        <label v-for="(el,i) in data.symbols" :key="material+i">{{el}} {{large?'':'('+(i+1)+')'}} · u<input type="number" min="1" max="300" step="any" v-model.number="mass[i]" @input="clear"></label>
+        <label v-if="material!=='Si'&&!gst">LO–TO 分裂<select v-model="nac" @change="clear"><option :value="true">ON · Wang</option><option :value="false">OFF</option></select></label>
+       </div>
+      <p class="hint" v-if="large">質量は元素ごとに指定します。単位は u です。</p>
+      <p class="hint" v-else>基本胞の各原子の質量を u 単位で指定します。Si の同位体を比較するときは両方の値を変更してください。</p>
+      </details>
+      <details v-if="!gst" class="fold"><summary>熱力学物性の温度範囲<small>{{lo}} ～ {{hi}} K · {{step}} K 刻み</small></summary>
+       <div class="grid">
         <template v-if="!gst"><label>開始温度 (K)<input type="number" v-model.number="lo" min="0" max="2999" @input="clear"></label>
         <label>終了温度 (K)<input type="number" v-model.number="hi" min="1" max="3000" @input="clear"></label>
         <label>温度刻み (K)<input type="number" v-model.number="step" min="1" @input="clear"></label></template>
-        <label v-if="material!=='Si'&&!gst">LO–TO 分裂<select v-model="nac" @change="clear"><option :value="true">ON · Wang</option><option :value="false">OFF</option></select></label>
-        <label>周波数の単位<select v-model="unit"><option v-for="(_,u) in units" :key="u">{{u}}</option></select></label>
-      </div>
-      <p class="hint" v-if="large">質量は元素ごとに指定します。単位は u です。</p>
-      <p class="hint" v-else>基本胞の各原子の質量を u 単位で指定します。Si の同位体を比較するときは両方の値を変更してください。</p>
+       </div>
+      </details>
       <p v-if="!valid" class="problem">分割数は 2〜100 の整数、質量は 1〜300 u で指定してください。</p>
       <p v-if="!gst&&!meshValid" class="problem">温度は 0〜3000 K の昇順、刻みは正の整数、区間数は600以下にしてください。</p>
       <p v-if="error" class="problem" role="alert">{{error}}</p>
@@ -306,6 +314,7 @@ defineExpose({reset})
   </section>
 </template>
 <style scoped src="../tools.css"></style>
+<style scoped src="../simulation-ui.css"></style>
 <style scoped>
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 label select,label input{margin-top:4px}
