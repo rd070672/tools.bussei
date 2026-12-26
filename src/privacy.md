@@ -17,3 +17,7 @@ Bussei.jp、Review、Notes、Tools、AI では、記事や機能の改善とサ�
 サイトは GitHub Pages で配信しています。表示テーマの選択はブラウザに保存されます。配信については [Bussei.jp のプライバシーポリシー](https://bussei.jp/privacy)をご覧ください。
 
 ご質問は[お問い合わせ](https://bussei.jp/contact)からお寄せください。
+
+## 質問の取り扱い
+
+[Bussei LLM](https://llm.bussei.jp/) の質問処理とモデルの保存については、[Bussei LLM のプライバシー](https://bussei.jp/privacy#llm)をご覧ください。

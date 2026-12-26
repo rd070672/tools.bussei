@@ -97,7 +97,7 @@ export default defineConfig(withEnglish({
       { text: 'ホーム', link: '/' },
       { text: '分野別ツール', items: toolGroups.map(({text, items}) => ({text, items: items.map(({text,link}) => ({text,link}))})) },
       { text: 'シミュレーション', items: simulations.items.map(({text,link}) => ({text,link})) },
-      { text: 'その他', items: [{text:'このサイトについて',link:'/about'},{text:'プライバシーポリシー',link:'/privacy'},{text:'お問い合わせ',link:'https://bussei.jp/contact'}] }
+      { text: 'その他', items: [{ text: 'LLM のよくある質問', link: 'https://llm.bussei.jp/faq/' },{text:'このサイトについて',link:'/about'},{text:'プライバシーポリシー',link:'/privacy'},{text:'お問い合わせ',link:'https://bussei.jp/contact'}] }
     ],
     busseiLinks: [
       { icon: 'x', link: 'https://x.com/antimeron' },
