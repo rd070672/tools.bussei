@@ -7,7 +7,7 @@ const axis=ref('time'),metric=ref('state'),plot=ref(),components=ref([0,1])
 const scale=computed(()=>props.model==='crystal'?1:1e9)
 const unit=computed(()=>scale.value===1?'s':'ns')
 const xlabel=computed(()=>axis.value==='time'?'t ('+unit.value+')':'Step')
-const position=computed(()=>props.model==='surface'?'原子位置':props.model==='chain'?'格子位置':'状態番号')
+const position=computed(()=>props.model==='surface'?'位置':props.model==='chain'?'格子位置':'状態番号')
 const title=computed(()=>({state:position.value,wait:'待ち時間',barrier:'遷移障壁'})[metric.value])
 const ylabel=computed(()=>metric.value==='state'?({surface:'x, y (Å)',chain:'Site',crystal:'State'})[props.model]
  :metric.value==='wait'?'Δt ('+unit.value+')':'Barrier (eV)')

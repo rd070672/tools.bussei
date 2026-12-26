@@ -424,8 +424,8 @@ function openTheory(){
           <button v-else class="action run" @click="stop">停止</button>
           <button v-if="result&&!running" class="action" @click="output?.scrollIntoView({block:'start'})">計算結果へ</button>
         </div>
-    <div class="dft-jump" aria-label="計算画面の移動">
-      <a href="#dft-settings">計算条件</a><a href="#dft-preview">構造・進捗</a>
+    <div class="dft-jump" role="navigation" aria-label="計算画面の移動">
+      <a href="#dft-settings">計算条件</a><a v-if="mobile" href="#dft-structure">構造</a><a href="#dft-preview">{{mobile?'進捗':'構造・進捗'}}</a>
       <button @click="openTheory">計算原理</button>
     </div>
     <div class="workbench">
@@ -455,7 +455,7 @@ function openTheory(){
           <p class="hint">{{elements.join(' · ')}}</p>
           <p v-if="fileError" class="problem" role="alert">{{fileError}} <button class="action" @click="cancelImport">前の構造に戻す</button></p>
         </details>
-        <div :id="mobile?'dft-preview':null" ref="mobileAnchor" class="mobile-preview"></div>
+        <div id="dft-structure" ref="mobileAnchor" class="mobile-preview"></div>
         <p v-if="p.material==='PdCoO2'" class="hint">デラフォサイト型の原始胞です。層間方向は z 軸です。伝導率の異方性は、電子輸送でk点を増やして確認してください。<br>c = {{fmt(axialC)}} Å · z(O) = {{fmt(lattice(p.material,p.structure).sites[2][1][2],6)}}</p>
         <p v-if="p.material==='C'" class="hint">グラフェン単層の周期モデルです。全体緩和では真空層の周期を固定します。K 点を含む 3 の倍数の分割を推奨します。<br>c = {{fmt(axialC)}} Å</p>
         <p v-if="p.material==='Co2MnGeGa'&&p.spin" class="hint">スピン分極を選んでも、磁気モーメントがゼロに近い解に収束することがあります。初期の8回だけ保持すると、9回目から拘束を外して収束を判定します。</p>
@@ -536,7 +536,7 @@ function openTheory(){
           </div>
         <p class="hint">計算条件を変更すると、表示中の結果は消えます。比較に使うデータは先に保存してください。</p>
       </fieldset>
-      <section class="answers" :id="mobile?null:'dft-preview'">
+      <section class="answers" id="dft-preview">
         <div id="dft-progress">
         <p v-if="invalid||error" role="alert" class="problem">{{errors[invalid]||error}}</p>
         <button v-if="invalid==='memory'" class="action" :disabled="running||reading" @click="fitMemory">メモリに合わせてk点、次にカットオフを下げる</button>
@@ -834,5 +834,5 @@ h3{font-weight:600;margin-top:18px}
 <style scoped>
 .dft-jump{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:8px 0 16px;color:var(--vp-c-brand-1)}
 .dft-theory{padding:16px 0}.dft-theory summary{cursor:pointer;font-weight:650}
-#dft-settings,#dft-preview,#dft-result,.dft-theory{scroll-margin-top:145px}
+#dft-settings,#dft-structure,#dft-preview,#dft-result,.dft-theory{scroll-margin-top:145px}
 </style>

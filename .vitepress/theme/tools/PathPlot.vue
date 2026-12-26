@@ -46,7 +46,7 @@ function pick(e){
   </g>
   <text x="318" y="245" text-anchor="middle">{{xlabel}}</text>
   <g v-for="(s,j) in series" :key="j" :stroke="s.color">
-   <polyline fill="none" :points="s.data.map(([x,y])=>X(x)+','+Y(y)).join(' ')" :stroke-width="s.selected?4:2.2"/>
+   <polyline fill="none" :stroke-dasharray="s.dash?.join(' ')" :points="s.data.map(([x,y])=>X(x)+','+Y(y)).join(' ')" :stroke-width="s.selected?4:2.2"/>
    <template v-if="s.dots"><circle v-for="([x,y],i) in s.data" :key="i" :cx="X(x)" :cy="Y(y)" r="4" :fill="s.color"><title>{{x}} · {{y}}</title></circle></template>
   </g>
   <g v-if="vectors">

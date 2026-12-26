@@ -134,13 +134,19 @@ const last=computed(()=>history.value.at(-1))
 const complete=computed(()=>rows.value.length>0&&rows.value.every(r=>r?.converged))
 const values=computed(()=>rows.value.map(r=>r?.converged?r.step[metric.value]:null))
 const initial=shallowRef(null)
-const showInitial=ref(true),overlay=ref(false),graphType=ref('path')
+const showLive=ref(true),showInitial=ref(true),overlay=ref(false),graphType=ref('path')
 const otherMetric=computed(()=>metric.value==='free'?'energy':'free')
-const legend=computed(()=>[
- ...(initial.value&&showInitial.value?[{color:'#cf8835',label:'緩和前'}]:[]),
- {color:'#12858e',label:metric.value==='free'?'現在の ΔF':'現在の ΔE'},
- ...(overlay.value?[{color:'#9273cf',label:metric.value==='free'?'現在の ΔE':'現在の ΔF'}]:[])
+const energyLines=computed(()=>[
+ {key:metric.value,color:'#12858e',dots:true},
+ ...(overlay.value?[{key:otherMetric.value,color:'#9273cf',dash:[6,4],dots:true}]:[])
 ])
+const legend=computed(()=>[
+ ...(initial.value&&showInitial.value?[{color:'#cf8835',label:metric.value==='free'?'緩和前の ΔF':'緩和前の ΔE'}]:[]),
+ ...energyLines.value.map(line=>({...line,label:line.key==='free'?'ΔF':'ΔE'}))
+])
+function deltaAt(r,key){
+  return r?.converged&&rows.value[0]?.converged?r.step[key]-rows.value[0].step[key]:null
+}
 const byLength=ref(true)
 const initialArc=shallowRef([])
 const arc=computed(()=>distances(images.value))
@@ -155,12 +161,12 @@ const profile=computed(()=>{
     const key=metric.value
     series.push({...legend.value[0],data:initial.value.map((r,i)=>[byLength.value?initialArc.value[i]:i+1,r[key]-values.value[0]])})
   }
-  for(const key of overlay.value?[metric.value,otherMetric.value]:[metric.value]){
+  for(const line of energyLines.value){
     // Never connect across an unconverged or missing image.
     rows.value.forEach((r,i)=>{
       if(!r?.converged)return
-      if(!i||!rows.value[i-1]?.converged)series.push({color:key===metric.value?'#12858e':'#9273cf',data:[],dots:true})
-      series.at(-1).data.push([position(i),r.step[key]-rows.value[0].step[key]])
+      if(!i||!rows.value[i-1]?.converged)series.push({...line,data:[]})
+      series.at(-1).data.push([position(i),deltaAt(r,line.key)])
     })
   }
   return series
@@ -404,10 +410,9 @@ function start(endsOnly=false,compare=false){
 }
 const label=i=>'image-'+String(i+1).padStart(2,'0')
 function pathTable(){
-  const diff=(r,key)=>r?.converged&&rows.value[0]?.converged?r.step[key]-rows.value[0].step[key]:''
   return [['image','round','status','E_eV','F_eV','deltaE_eV','deltaF_eV','SCF','residual','linear_E_eV','linear_F_eV'],
     ...rows.value.map((r,i)=>[i+1,round.value,r?(r.converged?'converged':'unconverged'):'pending',
-      r?.step.energy,r?.step.free,diff(r,'energy'),diff(r,'free'),r?.step.it,r?.step.residual,
+      r?.step.energy,r?.step.free,deltaAt(r,'energy')??'',deltaAt(r,'free')??'',r?.step.it,r?.step.residual,
       initial.value?.[i].energy,initial.value?.[i].free])]
 }
 const structure=ref(null),pathPlot=ref(null),relaxPlot=ref(null)
@@ -503,7 +508,6 @@ const files=computed(()=>{
       <label>交換相関<select v-model="options.xc"><option>PBE</option><option>LDA</option></select></label>
       <label>k 点分割<select v-model="options.mesh"><option v-for="i in 8" :key="i" :value="i">{{i}} × {{i}} × {{i}}</option></select></label>
       <label>カットオフ (eV)<input type="number" v-model.number="options.ev" min="108.846" max="4000" step="any"></label>
-      <label>SCF 最大反復数<input type="number" v-model.number="options.iterations" min="2" max="120"></label>
 
        <label>スピン分極<select v-model="options.spin"><option :value="false">なし</option><option :value="true">あり</option></select></label>
        <label v-if="options.spin">初期値 (μB)<input type="number" v-model.number="options.moment" step=".1"></label>
@@ -512,6 +516,7 @@ const files=computed(()=>{
      </details>
      <details class="fold"><summary>SCF 収束条件・占有幅・空バンド<small>最大 {{options.iterations}} 回 · しきい値 {{options.tolerance}}</small></summary>
       <div class="controls">
+      <label>SCF 最大反復数<input type="number" v-model.number="options.iterations" min="2" max="120"></label>
        <label>収束しきい値<select v-model="options.tolerance"><option v-for="i in [3,4,5,6]" :key="i" :value="10**(-i)">1e−{{i}}</option></select></label>
        <label>密度混合率<input type="number" v-model.number="options.mix" min=".05" max=".9" step=".01"></label>
        <label>占有幅 (eV)<input type="number" v-model.number="options.smear" min=".005" max="1" step=".005"></label>
@@ -596,11 +601,12 @@ const files=computed(()=>{
      </div>
      <div v-if="running&&last&&(!kinetic||phase==='CI-NEB')" class="live">
       <b>点 {{active+1}} · SCF {{last.it}}</b>
-      <ScfHistory :history="history"/>
+      <label v-if="profile.length" class="show-live"><input type="checkbox" v-model="showLive">SCF 反復を表示</label>
+      <ScfHistory v-if="showLive||!profile.length" :history="history"/>
       <p>E = {{format(last.energy)}} eV · |ΔF| = {{last.delta?.toExponential(2)??'—'}} eV · R = {{last.residual.toExponential(2)}}</p>
      </div>
       <div v-if="complete&&!kinetic" class="strip">
-       最高点 {{peak+1}} · 始点から {{format(maximum-values[0])}} eV · 終点から {{format(maximum-values.at(-1))}} eV
+       {{metric==='free'?'ΔF':'ΔE'}} · 最高点 {{peak+1}} · 始点から {{format(maximum-values[0])}} eV · 終点から {{format(maximum-values.at(-1))}} eV
        <div v-if="!peak||peak===count-1">最高点が端点です。内部の鞍点は確認できません。</div>
        <div v-else-if="reason!=='converged'">経路上の標本点での差です。鞍点は未確認です。</div>
       </div>
@@ -608,18 +614,24 @@ const files=computed(()=>{
       <label>グラフ<select :value="activeChart" @change="graphType=$event.target.value">
        <option v-for="[key,title] in charts" :key="key" :value="key">{{title}}</option>
       </select></label>
-      <label v-if="activeChart==='path'||activeChart==='compare'">基準にする量
+      <label v-if="activeChart==='path'||activeChart==='compare'">エネルギー
        <select v-model="metric"><option value="energy">全エネルギー E</option><option value="free">自由エネルギー F</option></select>
       </label>
      </div>
-     <div v-if="profile.length" v-show="!running&&activeChart==='path'">
+     <div v-if="profile.length" v-show="running?!showLive||!last:activeChart==='path'">
       <div class="row checks">
        <label><input type="checkbox" v-model="byLength">累積変位を横軸にする</label>
        <label><input type="checkbox" v-model="overlay">{{metric==='free'?'ΔE':'ΔF'}} を重ねる</label>
        <label v-if="initial"><input type="checkbox" v-model="showInitial">緩和前を重ねる</label>
       </div>
       <PathPlot ref="pathPlot" v-if="profile.length" :series="profile" :cursor="position(index)" selectable :xlabel="byLength?'s (Å)':'Image'" :ylabel="overlay?'ΔE, ΔF (eV/cell)':metric==='energy'?'ΔE (eV/cell)':'ΔF (eV/cell)'" continuous @pick="pickPoint"/>
-      <div v-if="legend.length>1" class="row key"><span v-for="line in legend" :key="line.label"><i :style="{background:line.color}"/>{{line.label}}</span></div>
+      <div class="row key">
+       <b>点 {{index+1}}</b>
+       <span v-for="line in legend" :key="line.label">
+        <i :class="{dashed:line.dash}" :style="{color:line.color,background:line.dash?'transparent':line.color}"/>{{line.label}}
+        <template v-if="line.key"> {{format(deltaAt(rows[index],line.key))}} eV</template>
+       </span>
+      </div>
       <p class="minor">点を選ぶと下の構造が変わります。{{byLength?'横軸は格子変形を含む 3N 次元の累積変位です。':'横軸は始点からの点番号です。'}}</p>
      </div>
      <div v-if="curve.length>1" v-show="!running&&activeChart==='force'">
@@ -640,7 +652,7 @@ const files=computed(()=>{
       <p class="minor">同じ入力構造で各手法の最新の収束結果を保持します。横軸は点番号を 0～1 に規格化し、縦軸は各始点を基準とします。</p>
       <button class="action" @click="profiles=[]">比較を解除</button>
      </div>
-     <p v-if="!kinetic&&profiles.length===1" class="minor">{{profiles[0].label}} の経路を保持中です。同じ入力構造で別の手法が収束すると比較できます。<button class="action" @click="profiles=[]">比較を解除</button></p>
+     <p v-if="!running&&!kinetic&&profiles.length===1" class="minor">{{profiles[0].label}} の経路を保持中です。同じ入力構造で別の手法が収束すると比較できます。<button class="action" @click="profiles=[]">比較を解除</button></p>
      <Structure ref="structure" compact :p="preview"/>
      <p class="minor">{{image.atoms.length}} 原子 · a, b, c = {{image.base.map(v=>norm(v).toFixed(4)).join(', ')}} Å</p>
      <details class="fold" v-if="rows.length"><summary>各点のエネルギーと SCF 反復数</summary>
@@ -702,7 +714,8 @@ const files=computed(()=>{
 .lab .fold>summary{margin:0}
 .chart-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
 .checks label{display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer}
-.checks input{width:16px;height:16px;appearance:auto;margin:0;flex:none}
+.show-live{display:flex;gap:6px;align-items:center}
+.show-live input,.checks input{width:16px;height:16px;appearance:auto;margin:0;flex:none}
 @media(max-width:500px){.chart-picker{grid-template-columns:1fr}}
 fieldset{border:0;padding:0;margin:0;min-width:0}
 input[type=file]{height:auto;padding:6px;font-size:13px;line-height:2;max-width:100%}
@@ -721,7 +734,8 @@ label input,label select{margin-top:4px}
 .rail .ok{border-bottom-color:#17997a}
 .rail .bad{border-bottom-color:#df6543}
 .live,.scroll{margin:12px 0}
-.key{justify-content:center;font-size:13px}
+.key{justify-content:center;font-size:13px;font-variant-numeric:tabular-nums}
+.key i.dashed{border-top:3px dashed currentColor}
 .key i{display:inline-block;width:20px;height:3px;margin:0 6px 4px}
 .scroll{overflow-x:auto}
 table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:13px}
