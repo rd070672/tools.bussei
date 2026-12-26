@@ -186,6 +186,7 @@ figcaption { font-size:14px; font-weight:500; margin-top:8px }
 .entry strong { text-align:right; font-weight:600 }
 .entry:hover { background:var(--vp-c-bg-soft) }
 .entry[aria-pressed=true] {
+  --color:var(--vp-c-brand-1);
   background:color-mix(in srgb,var(--color) 10%,var(--vp-c-bg));
   box-shadow:inset 3px 0 var(--color); color:var(--color);
 }

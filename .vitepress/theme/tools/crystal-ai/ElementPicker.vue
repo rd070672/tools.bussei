@@ -100,13 +100,12 @@ dialog::backdrop{background:#11182988}
 h2{font-size:18px;font-weight:600}
 p{font-size:13px;margin:10px 0}
 .controls{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}
-.site.must{border-color:#8061c5}
-.site.use{border-color:#18786a}
+.site.must,.site.use{border-color:var(--vp-c-brand-1)}
 .scroll{overflow-x:auto}
 .periods{display:grid;grid-template-columns:repeat(18,38px);gap:3px}
 .periods button{padding:5px 0}
-.must[aria-pressed=true],.done{background:#6342a0;color:white}
-.use[aria-pressed=true]{background:#18786a;color:white}
-.omit[aria-pressed=true]{background:#ad3849;color:white;text-decoration:line-through}
+.must[aria-pressed=true],.done{background:var(--vp-button-brand-bg);color:var(--vp-button-brand-text)}
+.use[aria-pressed=true]{background:var(--vp-c-brand-soft);border-color:var(--vp-c-brand-1);color:var(--vp-c-brand-1)}
+.omit[aria-pressed=true]{border-color:var(--vp-c-brand-1);border-style:dashed;color:var(--vp-c-brand-1);text-decoration:line-through}
 .done{float:right;min-width:90px}
 </style>

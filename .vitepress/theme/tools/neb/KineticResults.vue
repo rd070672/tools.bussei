@@ -81,7 +81,7 @@ defineExpose({files})
 .kinetic{margin:14px 0 20px;padding-bottom:14px;border-bottom:1px solid var(--line)}
 .kinetic summary,.kinetic button{cursor:pointer;color:var(--accent);font-weight:600}
 .kinetic button{padding:4px 7px;border-radius:6px}
-.kinetic button[aria-pressed=true]{background:#126b80;color:white}
+.kinetic button[aria-pressed=true]{background:var(--vp-button-brand-bg);color:var(--vp-button-brand-text)}
 .scroll{max-height:230px;overflow:auto}
 table{width:100%;font-size:13px;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
 td,th{padding:4px 6px;border-bottom:1px solid var(--line)}

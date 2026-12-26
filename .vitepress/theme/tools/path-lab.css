@@ -1,12 +1,13 @@
 .lab .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .lab .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr));gap:8px;margin:10px 0 18px}
 .lab .choices button{border-radius:10px;border:1px solid var(--line);font-weight:600;line-height:1.5;font-size:14px;padding:10px}
-.lab button[aria-pressed=true],.lab button.run{color:white;background:#126b80}
+.lab button[aria-pressed=true]{color:var(--vp-button-brand-text);background:var(--vp-button-brand-bg)}
+.lab button.run{color:var(--vp-c-white);background:var(--vp-c-brand-3)}
 .lab .answers,.lab .editor{padding:clamp(14px,2vw,26px)}
 .lab p:not(.tool-label,.tool-desc){font-size:14px;line-height:1.8;margin:8px 0 14px}
 .lab .editor h2,.lab .answers h2{font-weight:650;font-size:18px;line-height:1.6;margin:2px 0 12px}
 .lab .controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.lab input[type=range]{flex:1;min-width:70px;padding:0;background:transparent;border:none;accent-color:#138298}
+.lab input[type=range]{flex:1;min-width:70px;padding:0;background:transparent;border:none;accent-color:var(--vp-c-brand-1)}
 .lab .answers canvas{width:100%;border-radius:12px;display:block}
 .lab .answers .row{margin:8px 0}
 .lab .strip{font-size:14px;font-weight:550;padding:12px 14px;border-radius:10px;background:var(--vp-c-brand-soft);margin:14px 0;line-height:1.8;overflow-wrap:anywhere}

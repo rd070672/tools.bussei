@@ -1,8 +1,16 @@
 .physics-tool {
   --accent: var(--vp-c-brand-1);
+  accent-color: var(--accent);
+  --tool-sticky-top: var(--vp-layout-top-height, 0px);
   --line: var(--vp-c-divider);
   --muted: var(--vp-c-text-2);
   padding-bottom: 68px;
+}
+/* VitePress fixes its second navigation row only from 960px. */
+@media (min-width: 960px) {
+  .physics-tool {
+    --tool-sticky-top: calc(var(--vp-layout-top-height, 0px) + var(--vp-nav-height));
+  }
 }
 .tool-wrap {
   width: var(--series-width);
@@ -159,7 +167,7 @@ nav a span { color: var(--accent); }
 /* Keep controls accessible while editing tall forms, within the calculator. */
 .run-panel {
   position: sticky;
-  top: calc(var(--vp-nav-height) + var(--vp-layout-top-height, 0px));
+  top: var(--tool-sticky-top);
   z-index: 5;
   display: flex;
   flex-wrap: wrap;

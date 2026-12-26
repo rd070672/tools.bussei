@@ -646,7 +646,7 @@ const files=computed(()=>{
 <style scoped>
 fieldset{border:0;padding:0;margin:0;min-width:0}
 input[type=file]{height:auto;padding:6px;font-size:13px;line-height:2;max-width:100%}
-input::file-selector-button{font:inherit;border:0;border-radius:5px;color:white;background:#126b80;margin-right:8px;padding:0 8px;cursor:pointer}
+input::file-selector-button{font:inherit;border:0;border-radius:5px;color:var(--vp-button-brand-text);background:var(--vp-button-brand-bg);margin-right:8px;padding:0 8px;cursor:pointer}
 .lab .input-state{overflow-wrap:anywhere;font-size:13px;margin:2px 0 16px}
 .lab .method-tabs{margin:0;grid-template-columns:repeat(5,minmax(0,1fr))}
 .lab .method-desc{margin:10px 0 20px;color:var(--vp-c-text-2)}

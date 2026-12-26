@@ -310,7 +310,7 @@ const files=computed(()=>{
 <style scoped src="./tools.css"></style>
 <style scoped>
 .workbench{align-items:start;overflow:visible}
-.editor{padding:22px 24px}.answers{border-radius:0 14px 14px 0;padding:22px 28px;position:sticky;top:112px}
+.editor{padding:22px 24px}.answers{border-radius:0 14px 14px 0;padding:22px 28px;position:sticky;top:var(--tool-sticky-top)}
 .modes,.grid,.plots{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .modes{gap:4px;padding:4px;background:var(--vp-c-bg-soft);border-radius:12px;margin-bottom:22px;grid-template-columns:1.3fr 1fr}
 .modes label{position:relative;display:grid;place-items:center;text-align:center;line-height:1.4;padding:10px 4px;cursor:pointer;border-radius:9px;margin:0}

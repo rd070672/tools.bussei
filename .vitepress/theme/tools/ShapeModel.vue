@@ -28,7 +28,7 @@ const fmt=x=>Number(x.toPrecision(4))
 <template>
  <figure>
   <div class="selector">
-   <button v-for="(l,i) in labels" :key="l" :aria-pressed="axis===i" @click="axis=i" :style="{'--axis':colors[i]}">{{l}} 軸に磁化</button>
+   <button v-for="(l,i) in labels" :key="l" :aria-pressed="axis===i" @click="axis=i">{{l}} 軸に磁化</button>
   </div>
   <svg viewBox="0 0 380 262" role="img" aria-label="試料の寸法比と磁化方向の投影図">
    <g transform="translate(190 132)">
@@ -56,7 +56,7 @@ figure{margin:12px 0 20px;font-size:14px;text-align:center}
 svg{display:block;width:100%;max-height:262px}
 .selector{display:flex;gap:6px}
 button{flex:1;border-bottom:3px solid transparent;padding:6px 0}
-button[aria-pressed=true]{border-color:var(--axis);font-weight:650}
+button[aria-pressed=true]{border-color:var(--vp-c-brand-1);color:var(--vp-c-brand-1);font-weight:650}
 label{display:flex;gap:12px;justify-content:space-between;margin-top:6px}
 input{width:48%;accent-color:var(--vp-c-brand-1)}
 figcaption{color:var(--vp-c-text-2);font-size:13px;margin:8px 0}
