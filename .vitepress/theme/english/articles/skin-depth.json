@@ -1,6 +1,6 @@
 {
   "表皮深さ $ は、導体表面から内部に向かって電流密度の振幅が表面の $（約37%）に減衰する深さである。周波数を $、抵抗率を $、導電率を $、比透磁率を $ とすると、良導体では次式で近似できる。": "The skin depth $ is the depth where current density amplitude falls to $ (about 37%) of its surface value. Let frequency be $, resistivity $, conductivity $ and relative permeability $.",
-  "分母の $ は角周波数 $ を代入すると現れる。透磁率は $、真空の透磁率は $ とする。$ である。入力例の銅では $ で約 $、$ で約 $ となる。": "The factor $ in the denominator comes from substituting angular frequency $. We use $ with vacuum permeability $. The unit conversion is $. For the copper example, $ gives about $ and $ gives about $.",
+  "分母の $ は角周波数 $ を代入すると現れる。透磁率は $、真空の透磁率は $ とする。$ である。入力例の銅では $ で約 $、$ で約 $ となる。 抵抗率と透磁率が一定なら、周波数を100倍にすると表皮深さは $ になる。": "The factor $ in the denominator comes from substituting angular frequency $. We use $ with vacuum permeability $. The unit conversion is $. For the copper example, $ gives about $ and $ gives about $. At fixed resistivity and permeability, multiplying frequency by 100 changes the skin depth by a factor of $.",
   "均質な厚い導体を仮定し、変位電流と磁気損失を無視している。透磁率が周波数に依存する場合は測定周波数に対応する値を用いる。磁気損失が大きい場合や膜厚が表皮深さと同程度の場合には、複素透磁率や試料形状を考慮した解析が必要である。": "The approximation assumes a thick homogeneous conductor and neglects displacement current and magnetic loss. Use permeability at the measurement frequency. Significant magnetic loss requires a more complete model.",
   "[表皮効果の近似式と適用条件] ・ [銅の抵抗率と表皮深さ（Wiley）] ・ [複素透磁率の測定]": "[Skin effect approximation and limits] · [Copper resistivity and skin depth (Wiley)] · [Measuring complex permeability]"
 }
