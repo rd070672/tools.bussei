@@ -29,7 +29,7 @@ C&=1.97-0.91U,\qquad D=53.4-20.8U
 \end{aligned}
 $$
 
-このツールでは 50〜2,000 eV に限定する。表面法線からの角度 $\theta$ で検出する場合、直進と指数減衰を仮定すると、信号の 95 % を含む深さは $-\ln(0.05)\lambda\cos\theta$ である。弾性散乱を含めた有効減衰長とは区別する。[NIST SRD 82、付録 B](https://www.nist.gov/system/files/documents/srd/SRD82UsersGuideV1-3.pdf#page=36)
+このツールでは 50〜2,000 eV に限定する。表面法線からの角度 $\theta$ で検出する場合、直進と指数減衰を仮定すると、信号の 95 % を含む深さは $-\ln(0.05)\lambda\cos\theta$ である。例えば $\lambda=20$ Å なら、95%の信号を含む深さは法線方向で約60 Å、法線から60°の方向で約30 Å となる。変わるのは表面から測った深さであり、平均自由行程そのものは変わらない。弾性散乱を考慮した有効減衰長とは区別する。[NIST SRD 82、付録 B](https://www.nist.gov/system/files/documents/srd/SRD82UsersGuideV1-3.pdf#page=36)
 
 ## 金属の電気伝導
 

@@ -15,7 +15,7 @@ import Xps from '../.vitepress/theme/tools/Xps.vue'
 
 ## 結合エネルギーの読み方
 
-試料と分析器が電気的に接続され、フェルミ準位がそろっているとき、結合エネルギー $E_{\mathrm{B}}$ は、入射光子のエネルギー $h\nu$、分析器で測った運動エネルギー $E_{\mathrm{kin}}$、分析器の仕事関数 $\phi$ から求める。
+試料と分析器が電気的に接続され、フェルミ準位がそろっているとき、結合エネルギー $E_{\mathrm{B}}$ は、入射光子のエネルギー $h\nu$、分析器で測った運動エネルギー $E_{\mathrm{kin}}$、分析器の仕事関数 $\phi$ から求める。 $E_{\mathrm{B}}$ の基準はフェルミ準位である。例えば $h\nu=1486.6$ eV、$E_{\mathrm{kin}}=770.0$ eV、$\phi=4.6$ eV なら、下式から $E_{\mathrm{B}}=712.0$ eV となる。
 
 $$
 E_{\mathrm{B}} = h\nu - E_{\mathrm{kin}} - \phi
