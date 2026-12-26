@@ -7,7 +7,7 @@ export function structureFrame(name) {
   const dir = 'src/public/tools/crystal/'
   const template = '.vitepress/theme/tools/' + name + '.html'
   return {
-    watch: [dir + '*.mjs', dir + '*.css', dir + '*.json', template, '.vitepress/theme/tools/crystal.html'],
+    watch: [dir + '*.mjs', dir + '*.css', dir + '*.json', template, '.vitepress/theme/tools/crystal.html', '.vitepress/theme/tools/assistant-fields.mjs'],
     load() {
       const read = path => readFileSync(path, 'utf8')
       const js = buildSync({
@@ -46,6 +46,7 @@ window.addEventListener('message', e=>{
   window.dispatchEvent(new Event('palette'))
 })
 ;${js}
+;(${read('.vitepress/theme/tools/assistant-fields.mjs').replace('export default ', '')})(${JSON.stringify(name)})
 </script></body></html>`
     }
   }
