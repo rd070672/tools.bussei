@@ -7,7 +7,7 @@ export function structureFrame(name) {
   const dir = 'src/public/tools/crystal/'
   const template = '.vitepress/theme/tools/' + name + '.html'
   return {
-    watch: [dir + '*.mjs', dir + '*.css', dir + '*.json', template, '.vitepress/theme/tools/crystal.html', '.vitepress/theme/tools/assistant-fields.mjs'],
+    watch: ['.vitepress/theme/english/viewer.mjs', dir + '*.mjs', dir + '*.css', dir + '*.json', template, '.vitepress/theme/tools/crystal.html', '.vitepress/theme/tools/assistant-fields.mjs'],
     load() {
       const read = path => readFileSync(path, 'utf8')
       const js = buildSync({
@@ -47,7 +47,7 @@ window.addEventListener('message', e=>{
     return
   }
   if(typeof e.data?.dark!=='boolean')return
-  if(e.data.english)for(const label of document.querySelectorAll('[data-en]'))label.textContent=label.dataset.en
+  if(e.data.english) (${read('.vitepress/theme/english/viewer.mjs').replace('export default ', '')})(e.data.english)
   document.documentElement.dataset.theme=e.data.dark?'dark':'light'
   window.dispatchEvent(new Event('palette'))
 })

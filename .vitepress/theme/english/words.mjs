@@ -18,6 +18,12 @@ function makeEnglish(dict,missing=()=>{},found=()=>{}){
    if(m=key.match(/^(.+?) · 配位数 (\d+)$/))return m[1]+' · Coordination number '+m[2]
    if(m=key.match(/^分野別記事 ([\d,]+)件 ・ 新しい順$/))return m[1]+' articles · Newest first'
    if(Object.hasOwn(dict,key)){found(key,dict[key]);return dict[key]}
+   // Simulation summaries contain live counts, tolerances and material names.
+   if(m=key.match(/^表示原子のCSVを保存[（(]([\d,]+)[）)]$/))return 'Save visible atoms as CSV ('+m[1]+')'
+   if(m=key.match(/^最大 ([\d,]+) 回 · しきい値 (\S+)(?: · 混合率 (\S+))?$/))return 'Max iterations '+m[1]+' · Tolerance '+m[2]+(m[3]?' · Mixing ratio '+m[3]:'')
+   if(m=key.match(/^順方向 \/ 逆方向 (.+)$/))return 'Forward / reverse '+m[1]
+   if(m=key.match(/^既約 k 点 (\d+) · バンド (\d+) · 約 ([\d,.]+) MB$/))return 'Irreducible k points '+m[1]+' · Bands '+m[2]+' · Approx. '+m[3]+' MB'
+   if(m=key.match(/^(.+) · (.+) · (\d+) ステップまで$/))return translate(m[1])+' · '+m[2]+' · Through step '+m[3]
    if(m=key.match(/^測定順のまま ([\d,]+) 点を結んでいます。$/))return 'The curve connects '+m[1]+' points in measurement order.'
    if(m=key.match(/^CSV の列名は T_K, x_(\w+), dG_eV_atom, phase。$/))return 'CSV columns: T_K, x_'+m[1]+', dG_eV_atom, phase.'
    if(m=key.match(/^matminer ([\d.]+) の組成特徴量を使用しました。$/))return 'Composition features use matminer '+m[1]+'.'

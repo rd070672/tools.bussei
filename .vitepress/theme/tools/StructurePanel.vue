@@ -95,8 +95,12 @@ function startFrame(){
   const jid=params.get('jid')
   if(/^JVASP-\d+$/.test(jid))panel.value?.contentWindow?.postMessage({jid},'*')
 }
-function setTheme() {
-  panel.value?.contentWindow?.postMessage({ dark: isDark.value, english: document.documentElement.lang==='en' }, '*')
+async function setTheme() {
+  const frame = panel.value
+  const english = document.documentElement.lang === 'en'
+    ? (await import('../english/viewer.json')).default
+    : null
+  if (frame === panel.value) frame?.contentWindow?.postMessage({ dark: isDark.value, english }, '*')
 }
 function fit(event) {
   if (event.source !== panel.value?.contentWindow) return
