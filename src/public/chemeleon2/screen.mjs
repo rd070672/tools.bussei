@@ -25,12 +25,12 @@ export function descriptor(atom,base,coords){
   }
   return [...composition(atom),Math.log(volume/n),...g.map(Math.log1p)]
 }
-function network(bytes,size){
+function network(bytes,size,outputs){
   const weights=new Float32Array(bytes.buffer,bytes.byteOffset,bytes.byteLength/4)
   let p=0
   const take=n=>weights.subarray(p,(p+=n))
-  const mean=take(size),std=take(size),scale=take(4)
-  const layers=[128,96,4].map((n,i)=>{
+  const mean=take(size),std=take(size),scale=take(outputs)
+  const layers=[128,96,outputs].map((n,i)=>{
     const width=[size,128,96][i]
     return {n,width,w:take(n*width),b:take(n)}
   })
@@ -42,22 +42,25 @@ function network(bytes,size){
       for(let i=0,k=0;i<n;i++){
         let v=b[i]
         for(let j=0;j<width;j++)v+=x[j]*w[k++]
-        y[i]=n===4?Math.max(0,v*scale[i]):v/(1+Math.exp(-v))
+        y[i]=n===outputs?v*scale[i]:v/(1+Math.exp(-v))
       }
       x=y
     }
     return Array.from(x)
   }
 }
+export async function loadNetwork(bytes,sha,size,outputs){
+  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))
+  if(Array.from(digest,x=>x.toString(16).padStart(2,'0')).join('')!==sha)throw Error('weights')
+  return network(new Uint8Array(bytes),size,outputs)
+}
 export async function loadScreen(read){
   const folder='screen-v1/'
   const meta=JSON.parse(new TextDecoder().decode(await read(folder+'manifest.json')))
   const nets={}
   for(const key of ['composition','structure']){
-    const bytes=new Uint8Array(await read(folder+key+'.bin'))
-    const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))
-    if(Array.from(digest,x=>x.toString(16).padStart(2,'0')).join('')!==meta[key].sha)throw Error('weights')
-    nets[key]=network(bytes,key==='composition'?99:109)
+    const predict=await loadNetwork(await read(folder+key+'.bin'),meta[key].sha,key==='composition'?99:109,4)
+    nets[key]=input=>predict(input).map(x=>Math.max(0,x))
   }
   return {meta,...nets}
 }

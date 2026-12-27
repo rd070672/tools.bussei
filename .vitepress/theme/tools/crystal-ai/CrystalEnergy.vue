@@ -124,7 +124,7 @@ async function run(){
 
   </details>
   <details @toggle="loadPhases($event.target.open)">
-    <summary>凸包からの距離 <span v-if="hull&&!hull.error">{{hull.above.toFixed(2)}} meV/atom</span></summary>
+    <summary>凸包からの距離 · 競合相から計算 <span v-if="hull&&!hull.error">{{hull.above.toFixed(2)}} meV/atom</span></summary>
     <p v-if="!result" class="hint">生成構造の値は未計算です。計算には単点エネルギーと、同じ条件で求めた競合相のエネルギーが必要です。</p>
     <template v-else>
       <label>競合相の化学式と全エネルギー（eV/atom）

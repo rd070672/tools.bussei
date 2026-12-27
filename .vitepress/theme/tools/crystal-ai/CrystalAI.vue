@@ -3,6 +3,7 @@ import SimulationFiles from '../SimulationFiles.vue'
 import {file,jsonFile,plotFile,canvasPng} from '../simulation-files.mjs'
 import {ref,shallowRef,shallowReactive,computed,onMounted,onBeforeUnmount,watch} from 'vue'
 import CrystalEnergy from './CrystalEnergy.vue'
+import {loadStability,stabilityMetrics,stabilityColumns,stabilityFields} from './stability.mjs'
 import {energyColumns,energyFields} from './energy.mjs'
 import {useData} from 'vitepress'
 import ToolGuide from '../ToolGuide.vue'
@@ -86,6 +87,21 @@ const unnamed=computed(()=>selected.value?.model.atoms.some(a=>!symbols.includes
 const canRepeat=computed(()=>shown.value?.atoms.length*8<=cellLimit)
 const {lookup,tolerance}=useSymmetry(rows)
 const energies=shallowReactive(new WeakMap())
+const stability=shallowRef(null),stabilityError=ref(false)
+async function prepareStability(){
+  stabilityError.value=false
+  try{
+    stability.value=await loadStability(async path=>{
+      const response=await fetch('/chemeleon2/'+path+'?v='+stabilityMetrics.sha.slice(0,12))
+      if(!response.ok)throw Error('weights')
+      return response.arrayBuffer()
+    })
+  }catch{stabilityError.value=true}
+}
+onMounted(prepareStability)
+const estimate=(model,stats)=>stats?.distance<1?null:stability.value?.(model)
+const prediction=computed(()=>estimate(selected.value?.model,selected.value?.stats))
+const estimating=computed(()=>!stability.value&&!stabilityError.value)
 const analyzing=computed(()=>rows.value.some(r=>!lookup(r.model)))
 const unavailable=computed(()=>[...new Set(selected.value.model.atoms.filter(a=>!Object.hasOwn(gth.PBE,a.s)).map(a=>a.s))])
 const fixed=(x,p=2)=>Number.isFinite(x)?x.toFixed(p):'—'
@@ -289,7 +305,7 @@ function transfer(target){
   }catch{error.value='別タブを開けません。ポップアップを許可して再度お試しください。'}
 }
 function candidatesCSV(){
-  return ['id,cell_formula,seed,density_g_cm3,volume_A3_per_atom,min_distance_A,energy_eV_per_atom,mean_abs_moment_muB,max_force_eV_A,gap_eV,abs_mag_density_muB_A3,bulk_GPa,target_gap,tol_gap,target_mag,tol_mag,target_bulk,tol_bulk,target_density,tol_density,within_targets,steps,space_group,required_element,mode,'+crystalColumns+','+energyColumns+',min_gap,max_gap,min_mag,max_mag,min_bulk,max_bulk,min_density,max_density',
+  return ['id,cell_formula,seed,density_g_cm3,volume_A3_per_atom,min_distance_A,energy_eV_per_atom,mean_abs_moment_muB,max_force_eV_A,gap_eV,abs_mag_density_muB_A3,bulk_GPa,target_gap,tol_gap,target_mag,tol_mag,target_bulk,tol_bulk,target_density,tol_density,within_targets,steps,space_group,required_element,mode,'+crystalColumns+','+energyColumns+',min_gap,max_gap,min_mag,max_mag,min_bulk,max_bulk,min_density,max_density,'+stabilityColumns,
     ...rows.value.map(({model,seed,stats,info,values,targets,match,frames,steps,group,required,origin},i)=>[i+1,formula(model),seed??(info?(info.seed??20261204):null),stats.density,stats.v,stats.distance,info?.energy,info?.moment,info?.force,...(values?.slice(0,3)??['','','']),...properties.flatMap((_,k)=>{
       const t=targets?.find(t=>t.key===k)
       return [t?.value,t?.tolerance]
@@ -297,7 +313,7 @@ function candidatesCSV(){
       ...properties.flatMap((_,k)=>{
         const t=targets?.find(t=>t.key===k)
         return [t?.lower,t?.upper]
-      })].join(','))].join('\n')
+      }),...stabilityFields(estimate(model,stats))].join(','))].join('\n')
 }
 function save(type){
   const {model,seed:id}=selected.value
@@ -454,7 +470,7 @@ const files=computed(()=>{
         </template>
         <template v-if="rows.length">
         <div class="bar result"><h2>{{mode==='live'&&live===initial?'生成例':'候補一覧'}}</h2>
-          <button class="action" :disabled="analyzing" @click="save('csv')">CSV 保存</button>
+          <button class="action" :disabled="analyzing||estimating" @click="save('csv')">CSV 保存</button>
         </div>
         <div class="picks">
           <button v-if="busy" :aria-pressed="watching" @click="stopPlay();frame=last;follow=true">生成中の構造</button>
@@ -558,6 +574,23 @@ const files=computed(()=>{
           <p class="hint">密度は生成セルの計算値です。他の 3 項目は未緩和構造に対する機械学習の推定値です。 <a href="#property-models">予測精度の図と学習データ</a></p>
         </div>
         <p v-else-if="selected.input" class="hint">物性の学習対象外の元素を含むため、推定値は表示しません。</p>
+        <section v-if="!partial&&!unnamed" class="estimates stability">
+          <h3>形成エネルギーと相安定性の予測</h3>
+          <template v-if="prediction">
+            <div class="property-row">
+              <div>形成エネルギー（単体基準）<p>検証時の平均絶対誤差　{{fixed(stabilityMetrics.mae[0],3)}} eV/atom</p></div>
+              <strong>{{fixed(prediction.formation,3)}} eV/atom</strong>
+            </div>
+            <div class="property-row">
+              <div>凸包からの距離<p>検証時の平均絶対誤差　{{fixed(stabilityMetrics.mae[1],1)}} meV/atom</p></div>
+              <strong>{{fixed(prediction.above,1)}} meV/atom</strong>
+            </div>
+            <p class="hint">MP-20 の緩和済み構造で学習した最終セルの推定値です。学習範囲は凸包から 80 meV/atom 未満です。未緩和構造の不安定性を過小評価する場合があります。 <a href="#stability-model">予測の精度と限界</a></p>
+          </template>
+          <p v-else-if="stabilityError" class="problem">予測モデルを読み込めませんでした。 <button class="minor" @click="prepareStability">再試行</button></p>
+          <p v-else-if="estimating" class="hint">予測モデルを読み込んでいます。</p>
+          <p v-else class="hint">予測には学習対象の元素のみを含み、原子間距離が 1 Å 以上の 20 原子以内のセルが必要です。</p>
+        </section>
         <CrystalEnergy v-if="!partial&&!unnamed" :model="selected.model" :results="energies" :missing="unavailable" :disabled="pending||busy"/>
         <div class="buttons favorite">
           <button v-if="gallery" class="minor" @click="removeFavorite">★ お気に入りから削除</button>
@@ -572,7 +605,7 @@ const files=computed(()=>{
       </section>
     </div>
     <template v-if="selected && !watching">
-    <SimulationFiles name="crystal-ai" :items="files" :disabled="analyzing||busy||pending||!shown"/>
+    <SimulationFiles name="crystal-ai" :items="files" :disabled="analyzing||estimating||busy||pending||!shown"/>
     <section class="box">
       <div class="bar">
         <h2>粉末X線回折の比較</h2>
@@ -657,6 +690,9 @@ const files=computed(()=>{
 .range label{line-height:1.4;color:var(--muted);font-size:13px;margin:0}
 .range input{height:38px}
 .lock,.estimates{margin-top:16px}
+.stability .property-row{flex-wrap:wrap;gap:4px 12px}
+.stability strong{white-space:nowrap}
+.stability .property-row p{font-size:12px;color:var(--muted);margin:2px 0 0}
 .presets{margin:10px 0 16px}
 .presets button{padding:4px 8px}
 .intro h2{font-size:22px;font-weight:650}
