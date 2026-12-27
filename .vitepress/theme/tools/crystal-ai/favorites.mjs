@@ -1,3 +1,4 @@
+import {validTarget} from './formula.mjs'
 import {candidate,metrics} from './analysis.mjs'
 import {cell,symbols,limit} from '../../../../src/public/tools/crystal/cell.mjs'
 
@@ -59,7 +60,7 @@ export function restore(record){
      frame.base.length!==3||!frame.base.every(r=>r.length===3&&r.every(Number.isFinite))||
      (frame.group!=null&&(!Number.isInteger(frame.group)||frame.group<1||frame.group>230))||
      (values!=null&&(values.length!==4||!values.every(Number.isFinite)))||
-     (targets&&!targets.every(t=>Number.isInteger(t.key)&&t.key>=0&&t.key<4&&Number.isFinite(t.value)&&Number.isFinite(t.tolerance)))||
+     (targets&&!targets.every(validTarget))||
      (required!=null&&(!Number.isInteger(required)||required<1||required>99))||
      (input!=null&&(typeof input!=='string'||input.length>100)))throw Error('invalid favorite')
   const row=candidate([frame],seed)

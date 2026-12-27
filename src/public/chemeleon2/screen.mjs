@@ -61,9 +61,26 @@ export async function loadScreen(read){
   }
   return {meta,...nets}
 }
-export function difference(values,targets){
-  return Math.sqrt(targets.reduce((sum,{key,value,tolerance})=>sum+((values[key]-value)/tolerance)**2,0)/targets.length)
+function deviation(x,t){
+  if(t.mode!=='bounds')return Math.abs(x-t.value)/t.tolerance
+  if(t.lower!=null&&x<t.lower)return (t.lower-x)/t.scale
+  if(t.upper!=null&&x>t.upper)return (x-t.upper)/t.scale
+  return 0
 }
+export function matchesTarget(x,t){
+  if(!Number.isFinite(x))return false
+  if(t.mode==='bounds')return (t.lower==null||x>=t.lower)&&(t.upper==null||x<=t.upper)
+  // Include decimal endpoints such as 0.08 ± 0.02 despite binary rounding.
+  return Math.abs(x-t.value)<=t.tolerance+Number.EPSILON*Math.max(Math.abs(x),t.value)
+}
+export function difference(values,targets){
+  return Math.sqrt(targets.reduce((sum,t)=>sum+deviation(values[t.key],t)**2,0)/targets.length)
+}
+export function evaluateTargets(values,targets){
+  return {score:difference(values,targets),match:targets.every(t=>matchesTarget(values[t.key],t))}
+}
+export const compareTargets=(a,b)=>Number(b.match)-Number(a.match)||a.score-b.score
+
 export function proposals(screen,options){
   const {allowed,required,maximum,targets,seed,count}=options
   const rng=random(seed)
@@ -92,7 +109,7 @@ export function proposals(screen,options){
     const hash=atom.join(',')
     if(choices.has(hash))continue
     const prediction=screen.composition(composition(atom))
-    choices.set(hash,{atom,score:difference(prediction,targets)})
+    choices.set(hash,{atom,...evaluateTargets(prediction,targets)})
   }
-  return [...choices.values()].sort((a,b)=>a.score-b.score).slice(0,count)
+  return [...choices.values()].sort(compareTargets).slice(0,count)
 }

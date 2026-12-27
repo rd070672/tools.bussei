@@ -57,7 +57,7 @@ test('Favorites persist final cells, goals and provenance, avoid duplicates, and
   const initial={...candidate(demo[0],42),origin:'live'}
   const free=snapshotOf(initial)
   const csp={...candidate([constrain(proposal(225,[26,8]),225)],43),origin:'hybrid',required:26,
-    values:[1,0,100,4],targets:[{key:0,value:1,tolerance:.5}],match:true}
+    values:[1,0,100,4],targets:[{key:0,value:1,tolerance:.5},{key:1,mode:'bounds',lower:null,upper:0,scale:.02}],match:true}
   const saved=snapshotOf(csp)
   updateFavorites(storage,free)
   updateFavorites(storage,saved)

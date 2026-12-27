@@ -45,11 +45,45 @@ export const properties=[
   {label:'密度',unit:'g/cm³',value:5,tolerance:.5,step:.1,precision:2}
 ]
 export function newTargets(){
-  return properties.map(({value,tolerance},key)=>({value,tolerance,key,enabled:key===0}))
+  return properties.map(({value,tolerance},key)=>({value,tolerance,key,enabled:key===0,mode:'center',lower:'',upper:''}))
 }
+const nonnegative=x=>Number.isFinite(x)&&x>=0
+export function validTarget(t){
+  if(!Number.isInteger(t?.key)||!properties[t.key])return false
+  if(t.mode==='bounds'){
+    return (t.lower!==null||t.upper!==null)&&
+      (t.lower===null||nonnegative(t.lower))&&(t.upper===null||nonnegative(t.upper))&&
+      (t.lower===null||t.upper===null||t.lower<=t.upper)&&Number.isFinite(t.scale)&&t.scale>0
+  }
+  return t.mode==null&&nonnegative(t.value)&&Number.isFinite(t.tolerance)&&t.tolerance>0
+}
+
 export function validateTargets(rows){
-  const active=rows.filter(x=>x.enabled).map(({key,value,tolerance})=>({key,value,tolerance}))
-  if(!active.length)throw Error('目標物性を選択してください。')
-  if(active.some(t=>!Number.isFinite(t.value)||t.value<0||!Number.isFinite(t.tolerance)||t.tolerance<=0))throw Error('目標値は 0 以上、許容幅は正の数にしてください。')
+  const active=[]
+  for(const row of rows){
+    if(!row.enabled)continue
+    const {key,value,tolerance}=row
+    if(row.mode==='bounds'){
+      const lower=row.lower===''?null:row.lower
+      const upper=row.upper===''?null:row.upper
+      if(lower==null&&upper==null)continue
+      // Use the property's default tolerance only to normalize violations across units.
+      const t={key,mode:'bounds',lower,upper,scale:properties[key].tolerance}
+      if(!validTarget(t))throw Error([properties[key].label,'下限・上限は 0 以上とし、下限が上限を超えないようにしてください。'].join(' — '))
+      active.push(t)
+    }else{
+      const t={key,value,tolerance}
+      if(!validTarget(t))throw Error('目標値は 0 以上、許容幅は正の数にしてください。')
+      active.push(t)
+    }
+  }
+  if(!active.length)throw Error('物性を選び、目標値と許容幅、または下限・上限のいずれかを入力してください。')
   return active
+}
+
+export function targetLabel(t){
+  if(t.mode!=='bounds')return t.value+' ± '+t.tolerance
+  if(t.lower==null)return '≤ '+t.upper
+  if(t.upper==null)return '≥ '+t.lower
+  return t.lower+' ≤ x ≤ '+t.upper
 }

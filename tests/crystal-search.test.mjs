@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {loadCSP} from '../src/public/chemeleon2/csp.mjs'
-import {loadScreen,descriptor,proposals,difference} from '../src/public/chemeleon2/screen.mjs'
-import {parseFormula,newTargets,validateTargets} from '../.vitepress/theme/tools/crystal-ai/formula.mjs'
+import {loadScreen,descriptor,proposals,difference,matchesTarget,evaluateTargets,compareTargets} from '../src/public/chemeleon2/screen.mjs'
+import {parseFormula,newTargets,validateTargets,targetLabel} from '../.vitepress/theme/tools/crystal-ai/formula.mjs'
 import {candidate,formula} from '../.vitepress/theme/tools/crystal-ai/analysis.mjs'
 import {exportPOSCAR} from '../src/public/tools/crystal/export.mjs'
 import {fromText} from '../.vitepress/theme/tools/dft/import.mjs'
@@ -92,4 +92,56 @@ test('Property targets change the shortlist while preserving constraints and see
   }
   assert.deepEqual(proposals(screen,{...options,maximum:1})[0].atom,[26])
   assert.deepEqual(proposals(screen,{...options,required:[1]}),[])
+})
+
+test('Property bounds are inclusive and blank limits never act like zero',()=>{
+  const rows=newTargets()
+  for(const row of rows)Object.assign(row,{enabled:true,mode:'bounds'})
+  assert.throws(()=>validateTargets(rows),/下限/)
+  rows[0].upper=0
+  rows[1].lower=.05
+  rows[2].lower=90
+  rows[2].upper=150
+  const goals=validateTargets(rows)
+  assert.deepEqual(goals.map(targetLabel),['≤ 0','≥ 0.05','90 ≤ x ≤ 150'])
+  assert.deepEqual(evaluateTargets([0,.05,150,6],goals),{score:0,match:true})
+  assert.equal(difference([0,.15,90,1],goals),0)
+  assert.equal(matchesTarget(.0001,goals[0]),false)
+  assert.equal(matchesTarget(.049,goals[1]),false)
+  assert.equal(matchesTarget(151,goals[2]),false)
+  assert.equal(matchesTarget(89,goals[2]),false)
+  assert.ok(Math.abs(difference([.3,.03,170,6],goals)-1)<1e-10)
+  rows[2].lower=150
+  assert.equal(matchesTarget(150,validateTargets(rows)[2]),true)
+  for(const input of [151,-1,Infinity,NaN]){
+    rows[2].lower=input
+    assert.throws(()=>validateTargets(rows),/体積弾性率/)
+  }
+  rows[2].enabled=false
+  rows[3].lower=0
+  assert.equal(targetLabel(validateTargets(rows).at(-1)),'≥ 0')
+})
+
+test('Mixed criteria prioritize full matches even over smaller RMS deviations',()=>{
+  const rows=newTargets()
+  Object.assign(rows[1],{enabled:true,mode:'bounds',lower:.05})
+  const goals=validateTargets(rows)
+  const inside=evaluateTargets([1.7,.05],goals),outside=evaluateTargets([2,.049],goals)
+  assert.ok(inside.match&&!outside.match&&inside.score>outside.score)
+  assert.ok(compareTargets(inside,outside)<0)
+  rows[1].mode='center'
+  assert.equal(matchesTarget(.1,validateTargets(rows)[1]),true)
+  assert.equal(targetLabel(validateTargets(rows)[1]),'0.08 ± 0.02')
+  rows[1].mode='bounds'
+  assert.equal(validateTargets(rows)[1].lower,.05)
+})
+
+test('The composition shortlist uses the same inclusive bounds as generated structures',()=>{
+  const screen={meta:{ratios:[[[1],1]],elements:[1,1]},composition:x=>x[0]?[2,.049]:[1.7,.05]}
+  const rows=newTargets()
+  Object.assign(rows[1],{enabled:true,mode:'bounds',lower:.05})
+  const options={allowed:[1,2],required:[],maximum:1,seed:43,count:1,targets:validateTargets(rows)}
+  assert.deepEqual(proposals(screen,options)[0].atom,[2])
+  Object.assign(rows[1],{lower:'',upper:.049})
+  assert.deepEqual(proposals(screen,{...options,targets:validateTargets(rows)})[0].atom,[1])
 })

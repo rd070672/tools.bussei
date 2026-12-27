@@ -24,9 +24,9 @@ import gth from '../dft/gth.json'
 
 import ElementField from '../ElementField.vue'
 import ElementPicker from './ElementPicker.vue'
-import {parseFormula,properties,newTargets,validateTargets} from './formula.mjs'
+import {parseFormula,properties,newTargets,validateTargets,targetLabel} from './formula.mjs'
 import {cspSteps} from '../../../../src/public/chemeleon2/csp.mjs'
-import {difference} from '../../../../src/public/chemeleon2/screen.mjs'
+import {evaluateTargets,compareTargets,matchesTarget} from '../../../../src/public/chemeleon2/screen.mjs'
 import metadata from '../../../../src/public/chemeleon2/screen-v1/manifest.json'
 import {template as groupSpec,groupAtoms} from '../../../../src/public/chemeleon2/symmetry.mjs'
 import {loadFavorites,updateFavorites,snapshotOf,viewerRow,sameRecord,storageKey} from './favorites.mjs'
@@ -260,10 +260,7 @@ function run(){
           row.values=data.prediction
           row.values[3]=row.stats.density
           row.targets=job.targets
-          if(job.targets){
-            row.score=difference(row.values,job.targets)
-            row.match=job.targets.every(t=>Math.abs(row.values[t.key]-t.value)<=t.tolerance)
-          }
+          if(job.targets)Object.assign(row,evaluateTargets(row.values,job.targets))
         }
         results.push(row)
         saveRows()
@@ -272,7 +269,7 @@ function run(){
         snapshot.value=null
         busy.value=false
         if(job.targets&&results.length){
-          results.sort((a,b)=>Number(b.match)-Number(a.match)||a.score-b.score)
+          results.sort(compareTargets)
           saveRows();choose(0)
         }
         const failed=job.count-results.length
@@ -292,11 +289,15 @@ function transfer(target){
   }catch{error.value='別タブを開けません。ポップアップを許可して再度お試しください。'}
 }
 function candidatesCSV(){
-  return ['id,cell_formula,seed,density_g_cm3,volume_A3_per_atom,min_distance_A,energy_eV_per_atom,mean_abs_moment_muB,max_force_eV_A,gap_eV,abs_mag_density_muB_A3,bulk_GPa,target_gap,tol_gap,target_mag,tol_mag,target_bulk,tol_bulk,target_density,tol_density,within_targets,steps,space_group,required_element,mode,'+crystalColumns+','+energyColumns,
+  return ['id,cell_formula,seed,density_g_cm3,volume_A3_per_atom,min_distance_A,energy_eV_per_atom,mean_abs_moment_muB,max_force_eV_A,gap_eV,abs_mag_density_muB_A3,bulk_GPa,target_gap,tol_gap,target_mag,tol_mag,target_bulk,tol_bulk,target_density,tol_density,within_targets,steps,space_group,required_element,mode,'+crystalColumns+','+energyColumns+',min_gap,max_gap,min_mag,max_mag,min_bulk,max_bulk,min_density,max_density',
     ...rows.value.map(({model,seed,stats,info,values,targets,match,frames,steps,group,required,origin},i)=>[i+1,formula(model),seed??(info?(info.seed??20261204):null),stats.density,stats.v,stats.distance,info?.energy,info?.moment,info?.force,...(values?.slice(0,3)??['','','']),...properties.flatMap((_,k)=>{
       const t=targets?.find(t=>t.key===k)
       return [t?.value,t?.tolerance]
-    }),match,frames?.at(-1).step??steps??(info?256:null),group,required?symbols[required-1]:'',origin??'example',...crystalFields(model,lookup(model),tolerance.value),...energyFields(energies.get(model))].join(','))].join('\n')
+    }),match,frames?.at(-1).step??steps??(info?256:null),group,required?symbols[required-1]:'',origin??'example',...crystalFields(model,lookup(model),tolerance.value),...energyFields(energies.get(model)),
+      ...properties.flatMap((_,k)=>{
+        const t=targets?.find(t=>t.key===k)
+        return [t?.lower,t?.upper]
+      })].join(','))].join('\n')
 }
 function save(type){
   const {model,seed:id}=selected.value
@@ -310,7 +311,7 @@ const xrdPlot=ref(null)
 const files=computed(()=>{
  const items=[
   file('candidates.csv','',candidatesCSV),
-  jsonFile('conditions.json','条件 JSON',()=>({mode:mode.value,selected:index.value+1,tolerance_A:tolerance.value,wavelength_A:1.54056,fwhm_deg:.15,visible:curves.value.map(s=>s.id+1)})),
+  jsonFile('conditions.json','条件 JSON',()=>({mode:mode.value,selected:index.value+1,targets:selected.value?.targets,tolerance_A:tolerance.value,wavelength_A:1.54056,fwhm_deg:.15,visible:curves.value.map(s=>s.id+1)})),
   file('structure.png','結晶構造 PNG',()=>canvasPng(canvas.value))
  ]
  rows.value.forEach(({model,group},i)=>{
@@ -373,14 +374,25 @@ const files=computed(()=>{
               <p class="hint">AI の提案を二元系の配置に合わせ、最後に対称操作で展開します。</p>
             </template>
             <template v-if="hasGoals">
-              <p class="hint">目標値と許容幅を指定します。複数の物性を同時に選べます。</p>
+              <p class="hint">物性ごとに条件を選べます。下限・上限は空欄にした側の制限がなくなります。</p>
               <div v-for="t in targets" :key="t.key" class="goal">
                 <label class="check"><input v-model="t.enabled" type="checkbox">{{properties[t.key].label}}（{{properties[t.key].unit}}）</label>
-                <div v-if="t.enabled" class="range">
-                  <label>目標値<input v-model.number="t.value" type="number" min="0" :step="properties[t.key].step"></label>
-                  ±
-                  <label>許容幅<input v-model.number="t.tolerance" type="number" min="0" :step="properties[t.key].step"></label>
-                </div>
+                <template v-if="t.enabled">
+                  <div class="switch goal-mode" role="group" :aria-label="properties[t.key].label">
+                    <button type="button" :aria-pressed="t.mode==='center'" @click="t.mode='center'">目標値 ± 許容幅</button>
+                    <button type="button" :aria-pressed="t.mode==='bounds'" @click="t.mode='bounds'">下限・上限</button>
+                  </div>
+                  <div v-if="t.mode==='bounds'" class="range">
+                    <label>下限（以上）<input v-model.number="t.lower" type="number" min="0" step="any" placeholder="制限なし"></label>
+                    <span aria-hidden="true">～</span>
+                    <label>上限（以下）<input v-model.number="t.upper" type="number" min="0" step="any" placeholder="制限なし"></label>
+                  </div>
+                  <div v-else class="range">
+                    <label>目標値<input v-model.number="t.value" type="number" min="0" :step="properties[t.key].step"></label>
+                    ±
+                    <label>許容幅<input v-model.number="t.tolerance" type="number" min="0" :step="properties[t.key].step"></label>
+                  </div>
+                </template>
               </div>
             </template>
             <template v-if="mode==='target'">
@@ -477,7 +489,7 @@ const files=computed(()=>{
       <section v-else-if="!watching && !selected" class="answers intro">
         <h2>{{mode==='formula'?'化学式から結晶をつくる':'目標物性に近い結晶を探す'}}</h2>
         <p v-if="mode==='formula'">例えば TiO₂ で Z を 2 にすると、Ti が 2 個、O が 4 個のセルを生成します。同じ組成でもシードを変えると別の構造が得られます。</p>
-        <p v-else>目標値に近い組成を機械学習で選び、結晶構造を生成します。生成後に物性を再評価し、許容範囲内の候補から順に表示します。化学式を固定した場合は生成後の比較のみ行います。</p>
+        <p v-else>指定した条件に合う組成を機械学習で優先し、結晶構造を生成します。生成後に物性を再評価し、許容範囲内の候補から順に表示します。化学式を固定した場合は生成後の比較のみ行います。</p>
         <p>「結晶構造を生成」を押すと、最初の候補から順にここに表示されます。</p>
         <h3>物性推定の平均絶対誤差</h3>
         <div v-for="(prop,i) in properties.slice(0,3)" :key="i" class="property-row">
@@ -537,8 +549,8 @@ const files=computed(()=>{
           <div class="property-row" v-for="(prop,k) in properties" :key="k">
             <div>{{prop.label}} <small>{{prop.unit}}</small>
               <p v-for="t in selected.targets?.filter(t=>t.key===k)" :key="t.key">
-                目標 {{t.value}} ± {{t.tolerance}}
-                <span>{{Math.abs(selected.values[k]-t.value)<=t.tolerance?'範囲内':'範囲外'}}</span>
+                目標 {{targetLabel(t)}}
+                <span>{{matchesTarget(selected.values[k],t)?'範囲内':'範囲外'}}</span>
               </p>
             </div>
             <strong>{{fixed(selected.values[k],prop.precision)}}</strong>
@@ -639,7 +651,9 @@ const files=computed(()=>{
 .goal{padding:8px 0;border-bottom:1px solid var(--line)}
 .check{display:flex;align-items:center;gap:9px;cursor:pointer;margin:0}
 .check input{width:16px;height:16px;accent-color:var(--accent);margin:0;flex:none}
-.range{display:grid;align-items:end;grid-template-columns:1fr auto 1fr;gap:8px;margin-top:8px;line-height:38px}
+.goal-mode{margin:10px 0 0}
+.goal-mode button{font-size:13px;padding:6px 2px}
+.range{display:grid;align-items:end;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;margin-top:8px;line-height:38px}
 .range label{line-height:1.4;color:var(--muted);font-size:13px;margin:0}
 .range input{height:38px}
 .lock,.estimates{margin-top:16px}
