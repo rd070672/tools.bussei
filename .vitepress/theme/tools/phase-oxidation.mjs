@@ -4,13 +4,15 @@ import {field,h,dh,clamp} from './phase-core.mjs'
 // At fixed C, differentiating A(C−νh)²/2 + Aν ce h gives Aν(ce−c) h'.
 // The reservoir supplies mobile oxygen only at the top row.
 export function oxidationModel(p,[l,r,u,d]){
- const {n,mobility}=p,size=n*n,dt=.06
+ const {n,mobility}=p,size=n*n
  const phi=field(n),total=field(n),free=field(n),lap=field(n)
  const A=p.useOxygen?p.curvature:0,nu=p.useOxygen?p.uptake:0
  const ce=p.useOxygen?p.equilibrium:0,D=p.useOxygen?p.diffusion:0
  const bath=p.supply==='surface'
  const W=p.useBarrier?p.barrier:0,ratio=p.useExpansion?p.pbr-1:0
  const B=p.useExpansion?p.bulk:0
+ // Limit the explicit step when a large misfit makes the local penalty stiff.
+ const dt=Math.min(.06,1.6/(18+6*B*ratio*ratio))
  // Decompose K into nonnegative bonds along x, y and one diagonal.
  // Array rows increase downwards. A missing bond has zero normal flux.
  const k=p.useGradient?p.kappa:0,alpha=k?p.anisotropy:0

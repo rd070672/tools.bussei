@@ -55,16 +55,15 @@ async function restore(){
    note.value=t('共有された計算条件を復元しました。','Calculation settings restored.')
    return
   }
-  if(schema!==settingsVersion()||!Array.isArray(cells)||!cells.length||cells.length>120)throw Error()
-  // The original solidification form had no mode, optional advanced
-  // inputs and a playback slider. Keep previously shared links usable.
-  // Some newer modes also start with a select followed by a number.
-  const legacySolid=route.path.split('/').at(-1)==='phase-field'&&
-   /^snnnnns(n{8})?n?c$/.test(cells.map(c=>c[0]).join(''))
-  if(legacySolid){
-   if(cells.length===9||cells.length===17)cells.splice(-2,1)
-   cells.unshift(['s',0])
+  if(!Array.isArray(cells)||!cells.length||cells.length>120)throw Error()
+  if(schema===1&&settingsVersion()===2&&route.path.split('/').at(-1)==='phase-field'){
+   const detail={}
+   document.querySelector('.physics-tool').dispatchEvent(new CustomEvent('phase-legacy',{detail}))
+   await detail.restore(cells)
+   note.value=t('共有された入力欄を復元しました。','Input values restored.')
+   return
   }
+  if(schema!==settingsVersion())throw Error()
   for(const [i,[type,v]] of cells.entries()){
    const el=fields()[i]
    if(!el||kind(el)!==type)throw Error()
@@ -81,9 +80,6 @@ async function restore(){
    }
    el.dispatchEvent(new Event(type==='n'?'input':'change',{bubbles:true}))
    await nextTick()
-   if(legacySolid&&i===1&&cells.length===9){
-    cells.splice(8,0,...fields().slice(8,16).map(input=>[kind(input),value(input)]))
-   }
   }
   if(JSON.stringify(fields().map(el=>[kind(el),value(el)]))!==JSON.stringify(cells))throw Error()
   note.value=t('共有された入力欄を復元しました。','Input values restored.')

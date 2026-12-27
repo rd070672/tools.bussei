@@ -1,8 +1,9 @@
 <script setup>
 import PhaseEnergy from './PhaseEnergy.vue'
+import {readLegacy} from './phase-legacy.mjs'
 import PhaseHistory from './PhaseHistory.vue'
 import DomainSpectrum from './DomainSpectrum.vue'
-import {ref,computed,watch,onBeforeUnmount,shallowRef,onMounted} from 'vue'
+import {nextTick,ref,computed,watch,onBeforeUnmount,shallowRef,onMounted} from 'vue'
 import ToolGuide from './ToolGuide.vue'
 import ToolFooter from './ToolFooter.vue'
 import PhaseExperiment from './PhaseExperiment.vue'
@@ -19,6 +20,13 @@ watch(mode,key=>{
  if(key==='solid')preview()
  else stop()
 })
+async function restoreLegacy(cells){
+ const saved=readLegacy(cells)
+ mode.value=saved.p.mode
+ await nextTick()
+ if(mode.value==='solid'){p.value=saved.p;adaptive.value=saved.adaptive}
+ else experiment.value.restore(saved.p)
+}
 function reset(){
  if(mode.value==='solid'){p.value=parameters();adaptive.value=true}
  else experiment.value.reset()
@@ -122,7 +130,7 @@ const files=computed(()=>{
 })
 </script>
 <template>
- <div class="physics-tool">
+ <div class="physics-tool" @phase-legacy="$event.detail.restore=restoreLegacy">
   <header class="tool-hero"><div class="tool-wrap"><p class="tool-label">Tools</p><h1>フェーズフィールドシミュレーション</h1>
    <p class="tool-desc">酸化・体積膨張を含む10種類の現象で自由エネルギーの項を選び、二次元の分布と時系列を比較できます。</p>
   </div></header>
@@ -138,12 +146,13 @@ const files=computed(()=>{
    </section>
    <PhaseExperiment v-if="mode!=='solid'" :key="mode" :mode="mode" ref="experiment"/>
    <template v-else>
-   <PhaseEnergy :settings="p"/>
+   <PhaseEnergy :settings="p">
+    <label class="alloy">合金<select :value="p.key" @change="p=parameters($event.target.value)"><option v-for="(a,key) in alloys" :value="key" :key="key">{{a.name}}</option></select></label>
+   </PhaseEnergy>
    <div class="workbench">
     <section class="editor">
      <div class="bar"><h2>凝固条件</h2><button class="reset" @click="p=parameters(p.key)">この合金の初期値</button></div>
      <div class="fields">
-      <label>合金<select :value="p.key" @change="p=parameters($event.target.value)"><option v-for="(a,key) in alloys" :value="key" :key="key">{{a.name}}</option></select></label>
       <label v-for="[k,title,step] in main.slice(0,2)" :key="k">{{k==='c0'?alloy.solute+' ':''}}{{title}}<input type="number" :step="step" v-model.number="p[k]"></label>
      </div>
      <details class="fold"><summary>界面と成長方位<small>異方性 {{p.anis}} · {{p.angle}}°</small></summary>
@@ -227,6 +236,7 @@ const files=computed(()=>{
  .notes :deep(:is(td,th)){padding:6px 4px;font-size:12px;overflow-wrap:anywhere}
  .notes :deep(:is(td,th):first-child){width:42%}
 }
+.alloy{display:flex;align-items:center;gap:12px;margin-bottom:12px}.alloy select{width:auto;min-width:135px}
 .fields,.views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 label{font-size:14px;display:block;min-width:0}.fields input,.fields select{width:100%;margin-top:4px}
 .reset,.results button{cursor:pointer;color:var(--accent);font-weight:600;font-size:14px}

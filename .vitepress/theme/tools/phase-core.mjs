@@ -101,9 +101,9 @@ export function scalarModel(p,neighbors,rng){
  const {n,mode,mobility}=p,kappa=p.useGradient?p.kappa:0,[l,r,u,d]=neighbors
  const conserved=mode==='spinodal'||mode==='precip', order=mode==='order'
  const [a,b,c]=coefficients(p)
- // A negative quartic needs a stabilizing sixth-order term. Reduce the
- // explicit step for steep potentials and strong quadratic strain coupling.
- const stiff=c>0||b>1||p.elastic!=='off'&&p.strength>1
+ // Preserve the original time scale at the reference coefficients.
+ const stiff=conserved?(c>1||b>1||b<0||p.strength>1&&p.elastic!=='off'):
+  (c>0&&c<1||order&&p.elastic!=='off'&&p.strength>1)
  const dt=conserved?(stiff?.009:.019):(stiff?.05:.09)
  const x=field(n),mu=field(n),q=field(n),elastic=elasticity(p)
  const sites=mode==='precip'?dots(n,p.count,p.radius,rng):[]

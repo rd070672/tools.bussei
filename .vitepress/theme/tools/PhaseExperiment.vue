@@ -51,7 +51,7 @@ function preview(){
  }catch(e){frames.value=[];error.value=e.message}
 }
 function reset(){p.value=defaults(props.mode)}
-defineExpose({reset})
+defineExpose({reset,restore:settings=>{p.value=settings}})
 watch(p,preview,{deep:true,immediate:true})
 onBeforeUnmount(stop)
 function run(){

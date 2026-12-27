@@ -6,8 +6,16 @@ import {solidControls} from './solidification.mjs'
 const {settings:p}=defineProps({settings:Object})
 const catalogue=computed(()=>terms(p))
 const active=computed(()=>catalogue.value.filter(([key])=>enabled(p,key)))
+const functional=computed(()=>{
+ const sum=rows=>rows.map(([, ,formula])=>formula).join(' + ').replace(' + −',' − ')||'0'
+ if(p.mode==='solid'){
+  const solute=([key])=>key==='useMix'||key==='useSoluteGradient'
+  return ['fφ = '+sum(active.value.filter(row=>!solute(row))),'fc = '+sum(active.value.filter(solute))+'　μ = δFc/δc']
+ }
+ return ['F = ∫ [ '+sum(active.value)+' ] dA']
+})
 const fields=computed(()=>activeCoefficients(p))
-const control=k=>p.mode==='solid'?solidControls[k]:controls[k]
+const control=k=>p.mode==='solid'?solidControls[k]:controls[p.mode==='oxidation'&&k==='diffusion'?'oxygenD':k]
 const max=k=>p.mode==='solid'?control(k)[2]:maximum(p,k)
 function toggle(k,on){
  p[k]=k==='elastic'?(on?(p.boundary==='closed'?'fixed':'periodic'):'off'):on
@@ -31,8 +39,12 @@ const guide=computed(()=>{
 </script>
 <template>
  <section class="energy">
+  <slot/>
   <h2>発展方程式</h2>
-  <div class="equation" :data-tex="motion">{{motion}}</div>
+  <div class="equation">
+   <div>{{motion}}</div>
+   <div v-for="line in functional" :key="line">{{line}}</div>
+  </div>
   <div class="columns">
    <fieldset>
     <legend>自由エネルギーの選択</legend>
@@ -42,6 +54,12 @@ const guide=computed(()=>{
      <input type="checkbox" :name="key+'-term'" :aria-label="label" :checked="enabled(p,key)" @change="toggle(key,$event.target.checked)">
      <span>{{label}}</span><span class="formula">{{formula}}</span>
     </label>
+    <p>{{guide}}</p>
+    <p v-if="p.mode==='oxidation'&&p.useGradient">κ₁ = {{Number((p.kappa*(1+p.anisotropy)).toFixed(4))}}　κ₂ = {{Number((p.kappa*(1-p.anisotropy)).toFixed(4))}}</p>
+    <p v-if="p.mode==='oxidation'&&p.useGradient">α = 0 で等方的です。θ は右向きから反時計回りに測ります。</p>
+    <p v-if="p.mode==='oxidation'&&p.useExpansion">自由膨張率 100(R−1)h (%) を用いた局所拘束近似です。B = 0 で応力の影響を除けます。</p>
+    <p v-if="p.mode==='oxidation'&&!p.useOxygen">酸素の出入りと消費を除き、残した項による相の緩和を計算します。</p>
+    <p v-if="!p.useGradient" class="warn">勾配項がないため、界面幅や微細組織が格子に強く依存します。</p>
    </fieldset>
    <div>
     <h2>選択した項の物性値・係数</h2>
@@ -54,11 +72,6 @@ const guide=computed(()=>{
       <input v-else v-model.number="p[k]" type="number" :name="k" :min="control(k)[1]" :max="max(k)" :step="control(k)[3]">
      </label>
     </div>
-    <p>{{guide}}</p>
-    <p v-if="p.mode==='oxidation'&&p.useGradient">α = 0 で等方的です。θ は右向きから反時計回りに測ります。</p>
-    <p v-if="p.mode==='oxidation'&&p.useExpansion">自由膨張率 100(R−1)h (%) を用いた局所拘束近似です。B = 0 で応力の影響を除けます。</p>
-    <p v-if="p.mode==='oxidation'&&!p.useOxygen">酸素の出入りと消費を除き、残した項による相の緩和を計算します。</p>
-    <p v-if="!p.useGradient" class="warn">勾配項がないため、界面幅や微細組織が格子に強く依存します。</p>
    </div>
   </div>
   <details class="fold">
@@ -69,7 +82,7 @@ const guide=computed(()=>{
    <p v-if="p.mode==='recrystal'">E は加工粒と新粒の転位密度差に対応するエネルギー差です。</p>
    <p v-if="p.mode==='oxidation'">ν は酸化物単位量あたりの結合酸素量、cₑ は無応力・平坦界面の平衡値です。D と L は濃度分布と界面位置の時間変化に合わせます。</p>
    <p v-if="p.well">4次式では g = 0 です。6次式では g を正に保ちます。</p>
-   <ul><template v-for="k in fields" :key="k"><li v-if="typeof control(k)[1]!=='object'">{{control(k)[0]}}　{{control(k)[1]}} ～ {{max(k)}}</li></template></ul>
+   <ul><template v-for="k in fields" :key="k"><li v-if="typeof control(k)[1]!=='object'"><span>{{control(k)[0]}}</span>　{{control(k)[1]}} ～ {{max(k)}}</li></template></ul>
   </details>
  </section>
 </template>
@@ -79,6 +92,7 @@ const guide=computed(()=>{
 .energy{border:1px solid var(--line);padding:18px 22px;border-radius:14px;margin-bottom:20px;min-width:0}
 .energy h2,legend{font-size:16px;font-weight:650;padding:0}
 .equation{font-size:17px;line-height:1.7;margin:6px 0 18px;overflow-wrap:anywhere}
+.equation div+div{color:var(--accent);font-size:15px}
 .columns,.coefficients{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px}
 .coefficients{gap:8px 14px;margin-top:10px}
 fieldset{min-width:0;padding:0;border:0;margin:0}
@@ -90,5 +104,6 @@ fieldset input{appearance:auto;width:16px;height:16px;accent-color:var(--accent)
 .coefficients label{display:flex;flex-direction:column;justify-content:end;min-width:0}
 .coefficients input,select{margin-top:4px}
 .energy .warn{color:var(--vp-c-warning-1)}
+@media(min-width:1080px){.columns{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}.coefficients{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.columns{grid-template-columns:1fr}.energy{padding:14px}.energy label,.formula{font-size:13px}.equation{font-size:15px}}
 </style>

@@ -29,9 +29,9 @@ export const formulas={
  f'(\eta)&=a\eta+b\eta^3+g\eta^5
  \end{aligned}`,
  variants:tex`\boldsymbol{\varepsilon}^{*}\propto\eta\begin{pmatrix}1&0\\0&-1\end{pmatrix}`,
- order:tex`\eta_{\rm eq}=\begin{cases}0 & a\geq 0\\\pm\sqrt{-a} & a<0\end{cases}`,
+ order:tex`\eta_{\rm eq}=\begin{cases}0 & a\geq 0\\\pm\sqrt{-a/b} & a<0\end{cases}`,
  crack:tex`\begin{aligned}
- f_{\rm el}&=\frac{(1-d)^2+10^{-4}}{2}|\nabla u|^2\\
+ f_{\rm el}&=G\frac{(1-d)^2+10^{-4}}{2}|\nabla u|^2\\
  f_{\rm frac}&=\frac{G_c}{C}\left[\frac{w(d)}{\ell}+\ell|\nabla d|^2\right]
  \end{aligned}`,
  at1:tex`\mathrm{AT1}:\quad w(d)=d,\quad C=\frac{8}{3}`,
@@ -39,10 +39,22 @@ export const formulas={
  damage:tex`\frac{\partial d}{\partial t}=\max\left(0,-\frac{\delta F}{\delta d}\right),\quad 0\le d\le 1`,
  dissolution:tex`\begin{aligned}
  h&=\phi^2(3-2\phi)\\
- c_{\rm eq}&=0.12+0.88h,\quad \mu=2(c-c_{\rm eq})\\
+ c_{\rm eq}&=s+(1-s)h,\quad \mu=A(c-c_{\rm eq})\\
  f&=W\phi^2(1-\phi)^2+\Delta f\,h\\
- &\quad +(c-c_{\rm eq})^2+0.325|\nabla\phi|^2
+ &\quad +\frac{A}{2}(c-c_{\rm eq})^2+\frac{\kappa}{2}|\nabla\phi|^2
  \end{aligned}`,
+ oxide:tex`\begin{aligned}
+ C&=c+\nu h,\quad \mu=Ac\\
+ f&=\tfrac{A}{2}c^2+A\nu c_e h+W\phi^2(1-\phi)^2\\
+ &\quad+\tfrac12\nabla\phi\cdot K\nabla\phi+\tfrac B2(e^*)^2
+ \end{aligned}`,
+ oxideRate:tex`\begin{aligned}
+ \partial_t C&=D\nabla^2c,\qquad F=\int f\,dA\\
+ \partial_t\phi/L&=\nabla\cdot(K\nabla\phi)-2W\phi(1-\phi)(1-2\phi)\\
+ &\quad+[A\nu(c-c_e)-B(R-1)^2h]h'
+ \end{aligned}`,
+ oxideTensor:tex`K=\kappa\begin{pmatrix}1+\alpha\cos2\theta&\alpha\sin2\theta\\\alpha\sin2\theta&1-\alpha\cos2\theta\end{pmatrix}`,
+ oxideStrain:tex`R=\frac{V_{\rm oxide}}{V_{\rm metal\,consumed}},\quad e^*=(R-1)h,\quad P=B e^*`,
  transport:tex`\frac{\partial\phi}{\partial t}=-L\frac{\delta F}{\delta\phi},\qquad\frac{\partial c}{\partial t}=M\nabla^2\mu`,
  fixed:tex`F_{\rm el}=\frac{B}{2}\int q^2\,dA`,
  periodic:tex`\widehat{\frac{\delta F_{\rm el}}{\delta q}}=B\left(\frac{k_x^2-k_y^2}{k_x^2+k_y^2}\right)^2\hat q,\quad\mathbf{k}\ne 0`,

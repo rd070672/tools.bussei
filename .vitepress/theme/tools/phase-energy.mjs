@@ -2,15 +2,15 @@
 // The elastic selector keeps its historical 'off' / 'fixed' / 'periodic' values.
 const barrier=['useBarrier','二重井戸','Wφ²(1−φ)²','barrier']
 const gradient=['useGradient','界面勾配','κ|∇φ|²/2','kappa']
-const elastic=['elastic','弾性','q · (δFₑₗ/δq)/2','elastic','strength']
 const grains=[
  ['useLocal','粒内・粒間の競合','γ/w [(1−S)²/4 + Σ(i<j) ηᵢ²ηⱼ²]','gamma','width'],
  ['useGradient','粒界勾配','γw Σᵢ|∇ηᵢ|²/2','gamma','width']
 ]
 export function terms(p){
+ const elastic=['elastic','弾性',p.elastic==='fixed'?'Bq²/2':'q · (δFₑₗ/δq)/2','elastic','strength']
  switch(p.mode){
  case 'grain':return [...grains,elastic]
- case 'recrystal':return [...grains,['useStored','加工による蓄積','E Σ旧粒 h(ηᵢ)','stored'],elastic]
+ case 'recrystal':return [...grains,['useStored','加工による蓄積','E Σ(old) h(ηᵢ)','stored'],elastic]
  case 'crack':return [
   ['useStrain','せん断弾性','G [(1−d)² + 10⁻⁴] |∇u|²/2','shear','load'],
   ['useFracture','破壊・局所','G꜀ w(d)/(Cℓ)','law','gc','length'],
@@ -29,7 +29,7 @@ export function terms(p){
   ['useMix','溶質の分配','c²/(2q)','k'],
   ['useSoluteGradient','濃度勾配','κc |∇c|²/2','soluteK']]
  default:return [
-  ['useLocal','化学自由エネルギー','av²/2 + bv⁴/4 + gv⁶/6','well',p.a==null?'quad':'a',...(p.well==='sixth'?['quartic6','sixth']:['quartic'])],
+  ['useLocal','化学自由エネルギー',p.well==='sixth'?'av²/2 + bv⁴/4 + gv⁶/6':'av²/2 + bv⁴/4','well',p.a==null?'quad':'a',...(p.well==='sixth'?['quartic6','sixth']:['quartic'])],
   ['useGradient','勾配','κ|∇v|²/2','kappa'],elastic]
  }
 }

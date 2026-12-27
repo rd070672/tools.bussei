@@ -1,7 +1,6 @@
 import {grid,scalarModel} from './phase-core.mjs'
 import {grainModel} from './phase-grains.mjs'
 import {fractureModel,corrosionModel} from './phase-surfaces.mjs'
-
 import {oxidationModel} from './phase-oxidation.mjs'
 import {switches,activeCoefficients,checkTerms} from './phase-energy.mjs'
 
@@ -56,6 +55,7 @@ export const controls={
  gc:['破壊靱性 Gc',.3,1.5,.05],notch:['初期切欠き長さ / 幅',.1,.6,.05],
  pit:['孔の初期半径',0,14,1],drive:['溶解の駆動力',0,.4,.01],
  curvature:['化学自由エネルギーの曲率 A',.2,2,.1],sat:['飽和濃度 s',0,.8,.01],
+ oxygenD:['酸素拡散係数 D',.05,1,.05],
  supply:['酸素供給と初期核',{surface:'上端濃度固定・表面核',closed:'閉鎖系・中央核'}],
  oxygen:['供給・初期酸素濃度 c₀',0,1,.01],equilibrium:['平衡酸素濃度 cₑ',0,1,.01],
  uptake:['酸素消費量 ν',.1,1,.01],pbr:['体積比 R（PBR）',.8,2.5,.01],
@@ -92,7 +92,10 @@ export function validate(p){
 }
 export function createModel(params){
  validate(params)
- const p={...defaults(params.mode),...Object.fromEntries([...Object.keys(switches(params)),...('elastic' in base[params.mode]?['elastic']:[])].map(k=>[k,params[k]])),...Object.fromEntries(inputs(params).map(k=>[k,params[k]]))}
+ const p=defaults(params.mode)
+ const keys=[...Object.keys(switches(params)),...inputs(params)]
+ if('elastic' in p)p.elastic=params.elastic
+ for(const key of keys)p[key]=params[key]
  const {n,mode}=p
  let seed=p.seed
  const rng=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
