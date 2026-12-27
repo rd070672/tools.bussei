@@ -1,5 +1,7 @@
 import {field,clamp,h,dh,elasticity,dots} from './phase-core.mjs'
 
+import {extended} from './phase-extensions.mjs'
+
 // One independent order parameter per grain. Packed 32-bit masks per site
 // track nonzero fields. Only these and their stencil neighbours can evolve.
 export function grainModel(p,[l,r,u,d],rng){
@@ -7,6 +9,10 @@ export function grainModel(p,[l,r,u,d],rng){
  const size=n*n, stored=p.useStored?p.stored:0, nuclei=p.nuclei||0, circular=p.layout==='circle'
  const total=circular?2:count+nuclei, stride=total, groups=Math.ceil(total/32)
  const k=p.useGradient?gamma*width:0,W=p.useLocal?gamma/width:0,dt=.095
+ const anis=extended(p)&&!nuclei?p.grainAnis:0,kx=k*(1+anis),ky=k*(1-anis)
+ const recovery=extended(p)&&nuclei>0
+ const profile=Float64Array.from({length:n},(_,x)=>stored*(recovery?1+p.heterogeneity*Math.cos(2*Math.PI*(x+.5)/n):1))
+ let remaining=1
  const elastic=elasticity(p),q=field(n),sum=field(n),pinned=new Uint8Array(size)
  let active=new Int32Array(size*groups),next=active.slice()
  let eta=new Float32Array(size*stride),dest=eta.slice()
@@ -33,12 +39,13 @@ export function grainModel(p,[l,r,u,d],rng){
   active[i*groups+(winner>>5)]|=1<<(winner&31)
   q[i]=sign[winner];sum[i]=1
  }
- function step(){
+ function step(t){
+  if(recovery)remaining=Math.exp(-p.recovery*t*dt)
   const force=elastic(q)
   for(let i=0;i<size;i++){
    if(pinned[i])continue
    let s=0,e=0
-   const a=l[i],b=r[i],c=u[i],f=d[i]
+   const a=l[i],b=r[i],c=u[i],f=d[i],localE=profile[i%n]*remaining
    for(let g=0;g<groups;g++){
     const at=i*groups+g
     let bits=active[at]|active[groups*a+g]|active[groups*b+g]|active[groups*c+g]|active[groups*f+g]
@@ -46,9 +53,9 @@ export function grainModel(p,[l,r,u,d],rng){
     while(bits){
      const bit=bits&-bits,j=32*g+31-Math.clz32(bit),idx=stride*i+j
      bits^=bit
-     const v=eta[idx],lap=eta[stride*a+j]+eta[stride*b+j]+eta[stride*c+j]+eta[stride*f+j]-4*v
-     const bias=(j<count?stored:0)+sign[j]*force[i]
-     const grad=W*v*(3*sum[i]-2*v*v-1)-k*lap+bias*dh(v)
+     const v=eta[idx],lap=kx*(eta[stride*a+j]+eta[stride*b+j]-2*v)+ky*(eta[stride*c+j]+eta[stride*f+j]-2*v)
+     const bias=(j<count?localE:0)+sign[j]*force[i]
+     const grad=W*v*(3*sum[i]-2*v*v-1)-lap+bias*dh(v)
      const value=clamp(v-dt*mobility*(j===0?(p.boost||1):1)*grad)
      if(value>1e-7){mask|=bit;dest[idx]=value;s+=value*value;e+=sign[j]*h(value)}
      else dest[idx]=0
@@ -66,6 +73,7 @@ export function grainModel(p,[l,r,u,d],rng){
  function frame(){
   const force=elastic(q),ids=field(n),boundary=field(n),sizes=field(n),areas=Array(total+1).fill(0)
   let energy=0,strain=0,rx=0,area=0
+  const storedMap=recovery?field(n):null
   for(let i=0;i<size;i++){
    // Include both forward neighbours: a zero local field can still
    // contribute gradient energy. Visit surviving IDs in ascending order.
@@ -78,8 +86,12 @@ export function grainModel(p,[l,r,u,d],rng){
      const v=eta[stride*i+j]
      if(v>max){ids[i]=j+1;max=v}
      fourth+=v**4
-     if(j<count)energy+=stored*h(v)
-     energy+=k/2*((eta[stride*r[i]+j]-v)**2+(eta[stride*d[i]+j]-v)**2)
+     if(j<count){
+      const contribution=profile[i%n]*remaining*h(v)
+      energy+=contribution
+      if(recovery)storedMap[i]+=contribution
+     }
+     energy+=.5*(kx*(eta[stride*r[i]+j]-v)**2+ky*(eta[stride*d[i]+j]-v)**2)
     }
    }
    if(pinned[i])continue
@@ -95,7 +107,12 @@ export function grainModel(p,[l,r,u,d],rng){
   const diameter=live.reduce((s,v)=>s+v,0)/Math.max(1,live.length)
   const metrics={...(nuclei?{recrystallized:100*rx/area}:{}),...(circular?{radius2:areas[2]/Math.PI}:{}),grains:live.length,
    diameter,diameter2:diameter**2,energy:(energy+strain)/size,elasticEnergy:strain/size}
-  return {fields:[ids,boundary,sizes],metrics,areas}
+  const fields=[ids,boundary,sizes]
+  if(recovery){
+   fields.push(storedMap)
+   metrics.storedMean=storedMap.reduce((s,v)=>s+v,0)/size
+  }
+  return {fields,metrics,areas}
  }
  return {dt,step,frame}
 }

@@ -117,13 +117,13 @@ function saveMap(i){
  a.click()
 }
 const timePlot=ref(null)
-const solidLabels=computed(()=>({solid:'固相率 (%)',mean:'平均'+alloy.value.solute+'濃度 (%)',temp:'平均温度 (K)'}))
+const solidLabels=computed(()=>({solid:'固相率 (%)',mean:'平均'+alloy.value.solute+'濃度 (%)',temp:'平均温度 (K)',...(p.value.advanced?{removed:'累積抜熱量の温度換算 (K)'}:{})}))
 const files=computed(()=>{
  const {n,key}=p.value,{step,fields:[a,b,c]}=frame.value,params=solidInputs(p.value)
  return [
   ...['phi','concentration','temperature'].map((field,i)=>file(key+'-'+field+'-'+step+'.png','',()=>canvasPng(maps[i]))),
   file(key+'-'+step+'.csv','分布をCSVで保存',()=>[['x_cell','y_cell','phi',alloy.value.solute+'_pct','temperature_K','step'],...Array.from(a,(v,i)=>[i%n,n-1-Math.floor(i/n),v,b[i],c[i],step])]),
-  file(key+'-history.csv','時系列をCSVで保存',()=>[['step','scaled_time','solid_fraction','mean_solute_pct','mean_T_K',...params],...frames.value.map(r=>[r.step,r.time,r.solid,r.mean,r.temp,...params.map(k=>p.value[k])])]),
+  file(key+'-history.csv','時系列をCSVで保存',()=>[['step','scaled_time','solid_fraction','mean_solute_pct','mean_T_K',...(p.value.advanced?['removed_K']:[]),...params],...frames.value.map(r=>[r.step,r.time,r.solid,r.mean,r.temp,...(p.value.advanced?[r.removed]:[]),...params.map(k=>p.value[k])])]),
   plotFile('history.png','時間変化 PNG',()=>timePlot.value.svg,timePlot.value?.label,timePlot.value?.legend),
   jsonFile('conditions.json','条件 JSON',()=>({settings:p.value,step,limits:limits.value}))
  ]
@@ -134,7 +134,7 @@ const files=computed(()=>{
   <header class="tool-hero"><div class="tool-wrap"><p class="tool-label">Tools</p><h1>フェーズフィールドシミュレーション</h1>
    <p class="tool-desc">酸化・体積膨張を含む10種類の現象で自由エネルギーの項を選び、二次元の分布と時系列を比較できます。</p>
   </div></header>
-  <main class="tool-wrap tool-body" data-conditions data-settings-version="2">
+  <main class="tool-wrap tool-body" data-conditions data-settings-version="3">
    <ToolGuide @reset="reset" :hide-sources="mode!=='solid'"/>
    <section class="modes">
     <h2>現象を選択</h2>
@@ -219,7 +219,7 @@ const files=computed(()=>{
     </details>
    </section>
    </template>
-   <details v-if="mode==='solid'" class="fold notes"><summary>凝固の原理・計算例と適用範囲</summary><div class="vp-doc"><p>以下は全項を選んだ初期値での式です。選択を外した項の寄与は 0 です。</p><slot/></div></details>
+   <details v-if="mode==='solid'" class="fold notes"><summary>凝固の原理・計算例と適用範囲</summary><div class="vp-doc"><p v-if="p.advanced">下面の放熱による平均温度の低下分を、累積抜熱量の温度換算として記録します。</p><p>以下は全項を選んだ初期値での式です。選択を外した項の寄与は 0 です。</p><slot/></div></details>
    <ToolFooter/>
   </main>
  </div>

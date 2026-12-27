@@ -4,6 +4,8 @@ import {fractureModel,corrosionModel} from './phase-surfaces.mjs'
 import {oxidationModel} from './phase-oxidation.mjs'
 import {switches,activeCoefficients,checkTerms} from './phase-energy.mjs'
 
+import {checkExtras,extraDefaults,extraKeys} from './phase-extensions.mjs'
+
 export const modes={
  solid:'凝固',grain:'粒成長',spinodal:'スピノーダル分解',
  precip:'析出・粗大化',recrystal:'再結晶',
@@ -26,7 +28,7 @@ const base={
  oxidation:{...surface,n:64,steps:1200,radius:5,uptake:.6,oxygen:.7,equilibrium:.1,
   supply:'surface',pbr:1.3,bulk:1.5,anisotropy:.35,axis:0}
 }
-export function defaults(mode){const p={mode,...base[mode]};return {...p,...switches(p)}}
+export function defaults(mode){const p={mode,...base[mode]};return {...p,...switches(p),...extraDefaults(mode)}}
 
 export const controls={
  n:['格子数',{64:'64 × 64',128:'128 × 128'}],
@@ -81,6 +83,7 @@ export function maximum(p,key){
 export function validate(p){
  if(!Object.hasOwn(base,p.mode))throw Error('Invalid mode')
  checkTerms(p)
+ checkExtras(p)
  for(const key of inputs(p)){
   const [label,min,,step]=controls[key],v=p[key],max=maximum(p,key)
   if(typeof min==='object'){
@@ -93,7 +96,7 @@ export function validate(p){
 export function createModel(params){
  validate(params)
  const p=defaults(params.mode)
- const keys=[...Object.keys(switches(params)),...inputs(params)]
+ const keys=['advanced',...extraKeys(params),...Object.keys(switches(params)),...inputs(params)]
  if('elastic' in p)p.elastic=params.elastic
  for(const key of keys)p[key]=params[key]
  const {n,mode}=p

@@ -1,4 +1,6 @@
 <script setup>
+import PhaseExtension from './PhaseExtension.vue'
+import {extended} from './phase-extensions.mjs'
 import {computed} from 'vue'
 import {terms,enabled,activeCoefficients} from './phase-energy.mjs'
 import {controls,maximum} from './phase-models.mjs'
@@ -12,7 +14,8 @@ const functional=computed(()=>{
   const solute=([key])=>key==='useMix'||key==='useSoluteGradient'
   return ['fφ = '+sum(active.value.filter(row=>!solute(row))),'fc = '+sum(active.value.filter(solute))+'　μ = δFc/δc']
  }
- return ['F = ∫ [ '+sum(active.value)+' ] dA']
+ const work=p.mode==='martensite'&&extended(p)?' − σ η':''
+ return ['F = ∫ [ '+sum(active.value)+work+' ] dA']
 })
 const fields=computed(()=>activeCoefficients(p))
 const control=k=>p.mode==='solid'?solidControls[k]:controls[p.mode==='oxidation'&&k==='diffusion'?'oxygenD':k]
@@ -24,11 +27,14 @@ const motion=computed(()=>{
  if(p.layout)return '∂ηᵢ/∂t = −Lᵢ δF/δηᵢ'
  if(p.mode==='solid')return '∂φ/∂t = −M(θ) δFφ/δφ　∂c/∂t = ∇·(D* q ∇μ)　∂T/∂t = a*∇²T + H ∂h/∂t'
  if(p.mode==='crack')return p.useStrain?'δF/δu = 0　∂d/∂t = max(0, −δF/δd)':'∂d/∂t = max(0, −δF/δd)'
+ if(p.mode==='oxidation'&&extended(p)&&p.thermal==='coupled')return '∂φ/∂t = −L δF/δφ　∂C/∂t = D∇²c　C = c + νh(φ)　∂T/∂t = a*∇²T − (ΔH°/C*) ∂h/∂t − λ(T−T₀)'
  if(p.mode==='oxidation')return p.useOxygen?'∂φ/∂t = −L δF/δφ　∂C/∂t = D∇²c　C = c + νh(φ)':'∂φ/∂t = −L δF/δφ'
  if(p.mode==='corrosion')return '∂φ/∂t = −L δF/δφ　∂c/∂t = M∇²(δF/δc)'
+ if(p.a==null&&extended(p))return '∂x/∂t = ∇·[M(x)∇(δF/δx)]　v = x = (c−0.5)/0.35'
  return p.a==null?'∂x/∂t = M∇²(δF/δx)　v = x = (c−0.5)/0.35':'∂η/∂t = −L δF/δη　v = η'
 })
 const guide=computed(()=>{
+ if(p.mode==='spinodal'&&extended(p))return '組成依存の移動度 M(x) = 4M₀c(1−c) を使います。'
  if(p.layout)return '粒界幅から w、粒界エネルギーから γ を調整し、粒径の時間変化で移動度を決めます。S = Σᵢηᵢ²。'
  if(p.mode==='solid')return '液相線と分配係数は状態図、拡散係数は対象温度の測定値から決めます。相と溶質には別々の有効ポテンシャルを使います。'
  if(p.mode==='crack')return 'G はせん断試験、Gc は破壊試験から求め、ℓ は損傷帯の幅と格子間隔に合わせます。'
@@ -61,6 +67,7 @@ const guide=computed(()=>{
     <p v-if="p.mode==='oxidation'&&!p.useOxygen">酸素の出入りと消費を除き、残した項による相の緩和を計算します。</p>
     <p v-if="!p.useGradient" class="warn">勾配項がないため、界面幅や微細組織が格子に強く依存します。</p>
    </fieldset>
+   <PhaseExtension :settings="p"/>
    <div>
     <h2>選択した項の物性値・係数</h2>
     <p v-if="!active.length" role="alert">自由エネルギーを1項以上選択してください。</p>
@@ -80,8 +87,9 @@ const guide=computed(()=>{
    <p v-if="['solid','corrosion','oxidation'].includes(p.mode)">h(φ) = φ²(3−2φ)。二重井戸と等方勾配だけの平衡界面では、界面エネルギーは √(2κW)/6、幅の尺度は √(κ/2W) です。</p>
    <p v-if="p.mode==='solid'">F = 駆動力の係数 × arctan(感度 × u) + 揺らぎ。分配を外すと q = 1 です。μ は選択した溶質項の変分です。</p>
    <p v-if="p.mode==='recrystal'">E は加工粒と新粒の転位密度差に対応するエネルギー差です。</p>
-   <p v-if="p.mode==='oxidation'">ν は酸化物単位量あたりの結合酸素量、cₑ は無応力・平坦界面の平衡値です。D と L は濃度分布と界面位置の時間変化に合わせます。</p>
-   <p v-if="p.well">4次式では g = 0 です。6次式では g を正に保ちます。</p>
+   <p v-if="p.mode==='oxidation'&&extended(p)">ν は酸化物単位量あたりの結合酸素量です。Gᵣ はエネルギーの無次元化に使います。C* は周囲の熱容量を含む有効値です。</p>
+   <p v-else-if="p.mode==='oxidation'">ν は酸化物単位量あたりの結合酸素量、cₑ は無応力・平坦界面の平衡値です。D と L は濃度分布と界面位置の時間変化に合わせます。</p>
+   <p v-if="p.well&&!(p.mode==='spinodal'&&extended(p))">4次式では g = 0 です。6次式では g を正に保ちます。</p>
    <ul><template v-for="k in fields" :key="k"><li v-if="typeof control(k)[1]!=='object'"><span>{{control(k)[0]}}</span>　{{control(k)[1]}} ～ {{max(k)}}</li></template></ul>
   </details>
  </section>
@@ -94,6 +102,7 @@ const guide=computed(()=>{
 .equation{font-size:17px;line-height:1.7;margin:6px 0 18px;overflow-wrap:anywhere}
 .equation div+div{color:var(--accent);font-size:15px}
 .columns,.coefficients{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px}
+.columns>.extension{grid-row:2;grid-column:1/-1}
 .coefficients{gap:8px 14px;margin-top:10px}
 fieldset{min-width:0;padding:0;border:0;margin:0}
 .energy p,li{font-size:13px;color:var(--muted);line-height:1.7;margin:6px 0}

@@ -1,4 +1,5 @@
 <script setup>
+import {extended,extensions,extraKeys} from './phase-extensions.mjs'
 import PhaseEnergy from './PhaseEnergy.vue'
 import {activeCoefficients,switches} from './phase-energy.mjs'
 import PhaseHistory from './PhaseHistory.vue'
@@ -16,7 +17,8 @@ function Equation({name}){
  const {source,html}=formulas[name]
  return h('div',{'data-tex':source,innerHTML:html})
 }
-const p=ref(defaults(props.mode)),busy=ref(false),playing=ref(false),error=ref('')
+const initial=()=>({...defaults(props.mode),advanced:props.mode==='oxidation'})
+const p=ref(initial()),busy=ref(false),playing=ref(false),error=ref('')
 const frames=shallowRef([]),pos=ref(0),probe=ref(null),canvases=[]
 const frame=computed(()=>frames.value[pos.value])
 const names=computed(()=>maps(p.value))
@@ -50,7 +52,7 @@ function preview(){
   frames.value=[createModel(p.value).frame()]
  }catch(e){frames.value=[];error.value=e.message}
 }
-function reset(){p.value=defaults(props.mode)}
+function reset(){p.value=initial()}
 defineExpose({reset,restore:settings=>{p.value=settings}})
 watch(p,preview,{deep:true,immediate:true})
 onBeforeUnmount(stop)
@@ -99,9 +101,10 @@ function save(i){
  a.href=canvases[i].toDataURL();a.click()
 }
 const timePlot=ref(null),potentialPlot=ref(null)
+const potentialTitle=computed(()=>props.mode==='martensite'&&extended(p.value)?'化学自由エネルギーと外力の仕事（弾性項を除く）':'化学自由エネルギー密度（弾性項を除く）')
 const files=computed(()=>{
  const {fields:grids,step}=frame.value,n=p.value.n,mode=props.mode
- const params=['mode',...Object.keys(switches(p.value)),...fields.value,...(p.value.elastic==='off'?['elastic']:[])],stats=Object.keys(frame.value.metrics)
+ const params=['mode','advanced',...extraKeys(p.value),...Object.keys(switches(p.value)),...fields.value,...(p.value.elastic==='off'?['elastic']:[])],stats=Object.keys(frame.value.metrics)
  const keys=names.value.map(a=>a[0])
  const items=[
   ...keys.map((k,i)=>file([mode,k,step].join('-')+'.png','',()=>canvasPng(canvases[i]))),
@@ -113,7 +116,7 @@ const files=computed(()=>{
   jsonFile('conditions.json','条件 JSON',()=>({settings:p.value,step,limits:limits.value,metric:timePlot.value?.metric}))
  ]
  if(potentialPlot.value)items.push(
-  plotFile('potential.png','自由エネルギー PNG',()=>potentialPlot.value,'化学自由エネルギー密度（弾性項を除く）'),
+  plotFile('potential.png','自由エネルギー PNG',()=>potentialPlot.value,potentialTitle.value),
   file('potential.csv','自由エネルギー CSV',()=>[['v','f'],...potentialRows.value]))
  return items
 })
@@ -122,7 +125,7 @@ function plot(values,x){
  const points=values.map((v,i)=>[12+336*x(i),span>1e-12?105-96*(v-lo)/span:57])
  return {lo,hi,points,line:points.map(a=>a.join(',')).join(' ')}
 }
-const potentialRows=computed(()=>Array.from({length:121},(_,i)=>[(i-60)/48,scalarPotential(p.value,(i-60)/48)]))
+const potentialRows=computed(()=>Array.from({length:121},(_,i)=>[(i-60)/48,scalarPotential(p.value,(i-60)/48,frame.value?.step)]))
 const potential=computed(()=>plot(potentialRows.value.map(row=>row[1]),i=>i/120))
 const histogram=computed(()=>{
  const ds=frame.value.areas.filter(v=>v>0).map(v=>2*Math.sqrt(v/Math.PI))
@@ -217,12 +220,13 @@ const grain=computed(()=>{
  </section>
  <details class="notes fold"><summary>{{modes[mode]}}の原理・計算例と適用範囲</summary>
  <article class="vp-doc" data-model>
+  <p v-if="extended(p)" :data-tex="extensions[mode].formula">{{extensions[mode].title}}　{{extensions[mode].formula}}</p>
   <p>以下は各項を含めた基準式です。計算では選択を外した項と、その変分を 0 とします。</p>
   <template v-if="p.layout">
    <p v-if="mode==='grain'">粒界にはエネルギーがあるため、曲がった粒界は全長を減らす向きに動きます。孤立した円形粒は縮み、多結晶では隣り合う粒がその領域を占めます。</p>
    <p v-else>加工で転位が蓄積した母相は、転位の少ない再結晶粒よりも高いエネルギーをもちます。この差が新粒の成長を促し、粒界の曲率は小さな核を縮める方向に働きます。</p>
    <p>各粒の秩序変数 ηᵢ は粒内で 1、他の粒内で 0 に近づきます。粒界の自由エネルギー密度は、複数の粒が重なることへの抵抗と、空間変化に伴うエネルギーからなります。</p>
-   <Equation name="grains"/>
+   <Equation :name="mode==='grain'&&extended(p)?'anisotropicGrains':'grains'"/>
    <template v-if="mode==='recrystal'&&p.useStored">
     <p>加工粒にだけ蓄積エネルギーを加えます。E を 0 にすると、蓄積エネルギー差による駆動力が消えます。</p>
     <Equation name="stored"/>
@@ -230,8 +234,8 @@ const grain=computed(()=>{
    <p>全自由エネルギー F を下げる方向に、各粒の秩序変数を Allen–Cahn 方程式で更新します。Lᵢ は移動度です。</p>
    <Equation name="motion"/>
    <template v-if="mode==='grain'">
-    <p>「単一円形粒」で固定粒子と弾性を切り、移動度を同じにすると、界面幅に比べて半径が十分大きい間は半径の2乗がほぼ直線的に減ります。</p>
-    <Equation name="circle"/>
+    <p v-if="!extended(p)">「単一円形粒」で固定粒子と弾性を切り、移動度を同じにすると、界面幅に比べて半径が十分大きい間は半径の2乗がほぼ直線的に減ります。</p>
+    <Equation v-if="!extended(p)" name="circle"/>
     <p>粒番号は ηᵢ が最大の粒、粒界指標は 1 − max ηᵢ です。固定粒子内では全ての ηᵢ を 0 に保ち、粒径の集計から除きます。</p>
    </template>
    <template v-else>
@@ -246,11 +250,12 @@ const grain=computed(()=>{
    <p v-else-if="mode==='martensite'">正方形から長方形への変形を考えます。変態ひずみ η の正負が、縦横の伸び縮みを入れ替えた二つのバリアントを表します。原子の長距離拡散は必要ありません。</p>
    <p v-else>二つの副格子をどちらの原子が優先して占めるかを規則度 η で表します。符号が逆の領域は原子の配列が入れ替わった逆位相領域で、境界では規則度の絶対値が小さくなります。</p>
    <p>自由エネルギー F は、局所状態を決める化学項、急な空間変化を抑える勾配項、弾性項の和です。下の係数と曲線は現在の設定に対応します。</p>
-   <Equation name="energy"/>
-   <p>v = {{p.a==null?'x':'η'}}　(a, b, g) = ({{coefficients(p).join(', ')}})</p>
+   <Equation v-if="mode==='spinodal'&&extended(p)" name="mixture"/>
+   <Equation v-else :name="mode==='martensite'&&extended(p)?'appliedStress':'energy'"/>
+   <p v-if="!(mode==='spinodal'&&extended(p))">v = {{p.a==null?'x':'η'}}　(a, b, g) = ({{coefficients(p,frame?.step).map(v=>Number.isFinite(v)?fmt(v):'—').join(', ')}})</p>
    <template v-if="p.a==null">
     <p>規格化した濃度 x の化学ポテンシャルが高い場所から低い場所へ溶質が移動します。周期境界で Cahn–Hilliard 方程式を解くため、平均濃度は一定です。</p>
-    <Equation name="conserved"/>
+    <Equation :name="extended(p)?'variableFlux':'conserved'"/>
     <template v-if="mode==='spinodal'">
      <p>弾性がないとき、波数 k の微小な揺らぎは成長率 ω が正なら増幅します。κ を大きくすると短波長の揺らぎが抑えられます。</p>
      <Equation name="instability"/>
@@ -263,7 +268,7 @@ const grain=computed(()=>{
    </template>
    <template v-else>
     <p>η は保存量ではなく、局所的に変化できます。Allen–Cahn 方程式で自由エネルギーが下がる方向へ緩和させます。</p>
-    <Equation name="relax"/>
+    <Equation :name="mode==='martensite'&&extended(p)?'stressRelax':'relax'"/>
     <template v-if="mode==='martensite'">
      <p>変態に伴う固有ひずみを次式で近似します。周期緩和を選ぶと、周囲と変形が整合しやすい斜めの帯状組織が優先されます。</p>
      <Equation name="variants"/>
@@ -274,7 +279,7 @@ const grain=computed(()=>{
     </template>
    </template>
    <figure v-if="frame&&p.useLocal" class="potential">
-    <figcaption>化学自由エネルギー密度（弾性項を除く）</figcaption>
+    <figcaption>{{potentialTitle}}</figcaption>
     <svg ref="potentialPlot" viewBox="0 0 360 118" aria-label="f(v)">
      <path d="M12 9V105H348M180 9V105" fill="none" stroke="currentColor" opacity=".4"/>
      <polyline :points="potential.line" stroke="var(--accent)" stroke-width="2.5" fill="none"/>
@@ -289,7 +294,7 @@ const grain=computed(()=>{
   <template v-else-if="mode==='crack'">
    <p>面外せん断を受けた板では、切欠き先端にひずみが集中します。損傷 d が 0 から 1 に近づくと剛性が低下し、蓄えられた弾性エネルギーが解放されます。</p>
    <p>一方、新しいき裂面を作るにはエネルギーが必要です。全エネルギー F は次の二つの密度の面積積分です。u は面外変位、Gc は破壊エネルギー、ℓ は損傷帯の幅を決める長さです。</p>
-   <Equation name="crack"/>
+   <Equation :name="extended(p)?'layeredCrack':'crack'"/>
    <Equation :name="p.law"/>
    <p>変位を反復緩和した後、エネルギーを下げる方向にだけ損傷を進めます。除荷しても損傷は回復しません。</p>
    <Equation name="damage"/>
@@ -298,8 +303,20 @@ const grain=computed(()=>{
   </template>
   <template v-else-if="mode==='oxidation'">
    <p>金属を φ = 0、酸化物を φ = 1 とし、h = φ²(3−2φ) を酸化物の割合とします。全酸素量 C を可動酸素 c と結合酸素 νh に分け、C を固定して相の変分を取ります。</p>
-   <Equation name="oxide"/>
-   <Equation name="oxideRate"/>
+   <template v-if="extended(p)">
+    <p>純固相の活量を 1 とし、酸素を理想気体とします。基準濃度 c₀ での反応自由エネルギーを ΔG とし、酸素の過不足を二次式で近似します。化学駆動力 𝒟 は酸化を正とし、弾性と界面の寄与を含みません。</p>
+    <Equation name="thermoOxide"/>
+    <p>上端供給では分圧と c₀ を一組の境界条件として指定します。閉鎖系では初期酸素の化学ポテンシャルを定める基準分圧です。気相からの追加供給はありません。</p>
+    <template v-if="p.thermal==='coupled'">
+     <Equation name="reactionHeat"/>
+     <p>温度は初め一様で外周は断熱です。λ は周囲への分布放熱を表します。各点の酸化物率の増減に応じて発熱・吸熱し、更新後の局所温度が次の ΔG に反映されます。</p>
+    </template>
+    <p>ΔH° と ΔS° は一定です。CuO との競合、熱容量の温度依存、他相の生成は扱いません。非等温時の平均自由エネルギーは各時刻の相場の評価値です。</p>
+   </template>
+   <template v-else>
+    <Equation name="oxide"/>
+    <Equation name="oxideRate"/>
+   </template>
    <p>上端濃度固定では表面に半円形核を置き、初期の内部可動酸素を 0 とします。他の辺では酸素流束を 0 とします。閉鎖系では中央の円形核と一様な初期濃度を与え、全酸素量を保存します。各ステップで 0 ≤ φ ≤ 1、νh ≤ C に制限します。</p>
    <p>界面の勾配係数 K の主値は κ(1±α) です。閉鎖系で 150 ステップ後の組織を θ = 0° と 90° で比較すると、異方性の効果が分かります。</p>
    <Equation name="oxideTensor"/>
@@ -311,7 +328,7 @@ const grain=computed(()=>{
   <template v-else>
    <p>金属を φ が 1 の領域、電解液を 0 の領域とします。金属の溶解に伴って界面が後退し、溶け出した金属成分が電解液中を拡散します。</p>
    <p>W は二つの状態を隔てる障壁、Δf は金属の溶解を促す駆動力です。濃度 c と局所平衡濃度の差から化学ポテンシャル μ を求めます。</p>
-   <Equation name="dissolution"/>
+   <Equation :name="extended(p)?'electrochemical':'dissolution'"/>
    <p>自由エネルギー密度 f を積分した F から界面を動かし、化学ポテンシャルの勾配に応じて金属成分を輸送します。</p>
    <Equation name="transport"/>
    <p>上端の濃度を 0 に保つため、系外へ溶質が流出できます。ほかの辺は流束ゼロです。電場・不動態皮膜・応力腐食は扱いません。</p>

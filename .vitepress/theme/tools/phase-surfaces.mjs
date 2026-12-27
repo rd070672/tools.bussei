@@ -1,5 +1,7 @@
 import {field,h,dh,clamp} from './phase-core.mjs'
 
+import {extended,dissolutionDrive} from './phase-extensions.mjs'
+
 // Mode III. Relax the unit-load displacement, then scale by the imposed
 // shear. Each bond uses the mean stiffness of its endpoints. Its energy
 // derivative is split consistently between both damage degrees of freedom.
@@ -9,7 +11,13 @@ export function fractureModel(p,[l,r,u,d]){
  const localCost=p.useFracture?factor/length:0,gradientCost=p.useGradient?factor*length:0
  const size=n*n,z=field(n),damage=field(n),g=field(n),psi=field(n),delta=field(n)
  // Bound the explicit damage step for the largest eigenvalue of -laplacian (8).
- const dt=Math.min(.08,1.8/(16*gradientCost+(at1?0:2*localCost)))
+ const layered=extended(p)
+ const weight=Float64Array.from({length:size},(_,i)=>
+  layered&&Math.abs((i%n+.5)/n-p.layerX)<=p.layerWidth/2?p.toughRatio:1)
+ const stableStep=1.8/(16*gradientCost+(at1?0:2*localCost))
+ const dt=Math.min(.08,stableStep)
+ // Keep the same load duration when the toughest layer needs smaller steps.
+ const substeps=layered?Math.max(1,Math.ceil(dt*p.toughRatio/stableStep)):1
  let strain=0
  for(let i=0;i<size;i++){
   const y=Math.floor(i/n)
@@ -30,15 +38,21 @@ export function fractureModel(p,[l,r,u,d]){
   }
  }
  relax()
- function step(t){
+ function damageStep(t){
   strain=load*Math.min(1,t/(steps*.7))
   for(let i=0;i<size;i++){
-   const v=damage[i],lap=damage[l[i]]+damage[r[i]]+damage[u[i]]+damage[d[i]]-4*v
-   delta[i]=Math.max(0,2*(1-v)*strain**2*psi[i]-localCost*(at1?1:2*v)+2*gradientCost*lap)
+   const v=damage[i],w=weight[i]
+   // Face coefficients match the derivative of the bond energies in frame().
+   const lap=(w+weight[l[i]])*(damage[l[i]]-v)+(w+weight[r[i]])*(damage[r[i]]-v)
+    +(w+weight[u[i]])*(damage[u[i]]-v)+(w+weight[d[i]])*(damage[d[i]]-v)
+   delta[i]=Math.max(0,2*(1-v)*strain**2*psi[i]-w*localCost*(at1?1:2*v)+gradientCost*lap)
   }
-  for(let i=0;i<size;i++)damage[i]=clamp(damage[i]+dt*delta[i])
+  for(let i=0;i<size;i++)damage[i]=clamp(damage[i]+dt/substeps*delta[i])
   // Return displacement and energy for the updated damage, not the previous step.
   relax()
+ }
+ function step(t){
+  for(let j=1;j<=substeps;j++)damageStep(t-1+j/substeps)
  }
  function frame(){
   let tip=0,energy=0,elasticEnergy=0,mean=0
@@ -48,9 +62,12 @@ export function fractureModel(p,[l,r,u,d]){
    if(v>=.8)tip=Math.max(tip,i%n+1)
    mean+=v
    local[i]=((1-v)**2+.0001)*strain**2*psi[i];elasticEnergy+=local[i]
-   energy+=localCost*(at1?v:v*v)+gradientCost*((damage[r[i]]-v)**2+(damage[d[i]]-v)**2)
+   energy+=weight[i]*localCost*(at1?v:v*v)+.5*gradientCost*((weight[i]+weight[r[i]])*(damage[r[i]]-v)**2+
+    (weight[i]+weight[d[i]])*(damage[d[i]]-v)**2)
   }
-  return {fields:[damage,z.map(v=>v*strain),local],metrics:{
+  const fields=[damage,z.map(v=>v*strain),local]
+  if(layered)fields.push(weight.map(w=>gc*w))
+  return {fields,metrics:{
    tip,strain,damage:mean/size,energy:(energy+elasticEnergy)/size,elasticEnergy:elasticEnergy/size}}
  }
  return {dt,step,frame}
@@ -62,7 +79,7 @@ export function corrosionModel(p,[l,r,u,d]){
  const {n,pit,mobility}=p,size=n*n,dt=.075
  const phi=field(n),c=field(n),mu=field(n),rate=field(n)
  const sat=p.sat,A=p.useMix?p.curvature:0,delta=1-sat
- const drive=p.useDrive?p.drive:0,diffusion=p.useMix?p.diffusion:0
+ const drive=dissolutionDrive(p),diffusion=p.useMix?p.diffusion:0
  const k=p.useGradient?p.kappa:0,W=p.useBarrier?p.barrier:0
  let initial=0
  for(let i=0;i<size;i++){

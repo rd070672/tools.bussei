@@ -1,5 +1,7 @@
 import {switches,checkTerms} from './phase-energy.mjs'
 
+import {checkExtras,extraDefaults,extensions,extraKeys} from './phase-extensions.mjs'
+
 // Linearized alloy phase diagram. Concentration uses the % scale of Table I,
 // Mukherjee et al., arXiv:2303.09671. Transport and kinetics are scaled for teaching.
 export const alloys={
@@ -8,7 +10,7 @@ export const alloys={
 }
 export function parameters(key='NiCu'){
  const {tm,slope,k,c0,D,under,heat}=alloys[key]
- return {mode:'solid',...switches({mode:'solid'}),barrier:1,phaseK:.43,soluteK:.025,driving:.56,sensitivity:20,key,tm,slope,k,c0,D,under,heat,n:128,steps:1800,angle:20,anis:.16,diff:2.2,noise:.2,seed:42}
+ return {mode:'solid',...extraDefaults('solid'),...switches({mode:'solid'}),barrier:1,phaseK:.43,soluteK:.025,driving:.56,sensitivity:20,key,tm,slope,k,c0,D,under,heat,n:128,steps:1800,angle:20,anis:.16,diff:2.2,noise:.2,seed:42}
 }
 export const solidControls={
  barrier:['障壁係数 W',.1,2,.05],phaseK:['相の勾配係数 κφ',.1,1,.01],
@@ -16,7 +18,8 @@ export const solidControls={
  k:['平衡分配係数 k',.25,.95,.01],soluteK:['濃度の勾配係数 κc',.001,.05,.001]
 }
 export function solidInputs(p){
- return Object.keys(p).filter(k=>({
+ const extras=extraKeys(p)
+ return Object.keys(p).filter(k=>!(k in extensions.solid.fields)||extras.includes(k)).filter(k=>({
   barrier:p.useBarrier,phaseK:p.useGradient,driving:p.useDrive,sensitivity:p.useDrive,
   noise:p.useDrive,seed:p.useDrive,k:p.useMix,soluteK:p.useSoluteGradient,
   D:p.useMix||p.useSoluteGradient,angle:p.anis!==0
@@ -24,6 +27,7 @@ export function solidInputs(p){
 }
 export function settings(p){
  checkTerms(p)
+ checkExtras(p)
  const active=solidInputs(p)
  if(!Object.hasOwn(alloys,p.key))throw Error('合金を選んでください。')
  for(const [name,field,min,max] of [
@@ -51,7 +55,7 @@ export function simulation(p){
  const phi=arr(),c=arr(),T=arr(),mu=arr(),mob=arr(),dp=arr(),dc=arr(),dT=arr()
  const left=new Int32Array(nn),right=left.slice(),up=left.slice(),down=left.slice()
  const ca=Math.cos(angle*Math.PI/45),sa=Math.sin(angle*Math.PI/45)
- let step=0,seed=p.seed
+ let step=0,seed=p.seed,removed=0
  for(let i=0;i<nn;i++){
   const x=i%n,y=(i/n)|0
   left[i]=x?i-1:i;right[i]=x<n-1?i+1:i
@@ -77,6 +81,11 @@ export function simulation(p){
    const rate=(1+anis*cos4)*(kp*lap+2*f*(1-f)*(W*(2*f-1)+drive))
    dp[i]=dt*rate
    dT[i]=dt*diff*(T[a]+T[b]+T[u]+T[v]-4*T[i])
+   if(p.advanced&&i>=nn-n){
+    const cooling=dt*p.contact*(T[i]-T0+p.bathDrop)
+    dT[i]-=cooling
+    removed+=cooling
+   }
   }
   // Cahn–Hilliard flux shared by each adjacent pair; never clip concentration.
   dc.fill(0)
@@ -98,7 +107,7 @@ export function simulation(p){
  function frame(){
   let mean=0,solid=0,temp=0
   for(let i=0;i<nn;i++){mean+=c[i];solid+=h(phi[i]);temp+=T[i]}
-  return {step,time:step*dt,mean:mean/nn,solid:solid/nn,temp:temp/nn,fields:[phi,c,T].map(a=>Float32Array.from(a))}
+  return {step,time:step*dt,...(p.advanced?{removed:removed/nn}:{}),mean:mean/nn,solid:solid/nn,temp:temp/nn,fields:[phi,c,T].map(a=>Float32Array.from(a))}
  }
  return {tick,frame}
 }

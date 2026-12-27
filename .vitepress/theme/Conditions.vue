@@ -56,16 +56,21 @@ async function restore(){
    return
   }
   if(!Array.isArray(cells)||!cells.length||cells.length>120)throw Error()
-  if(schema===1&&settingsVersion()===2&&route.path.split('/').at(-1)==='phase-field'){
+  const phase=settingsVersion()===3&&route.path.split('/').at(-1)==='phase-field'
+  if(schema===1&&phase){
    const detail={}
    document.querySelector('.physics-tool').dispatchEvent(new CustomEvent('phase-legacy',{detail}))
    await detail.restore(cells)
    note.value=t('共有された入力欄を復元しました。','Input values restored.')
    return
   }
-  if(schema!==settingsVersion())throw Error()
-  for(const [i,[type,v]] of cells.entries()){
+  const v2=phase&&schema===2
+  if(!v2&&schema!==settingsVersion())throw Error()
+  for(let i=0;i<cells.length;i++){
    const el=fields()[i]
+   // New options follow the term switches and precede all coefficients.
+   if(v2&&el?.name==='advanced')cells.splice(i,0,['c',0])
+   const [type,v]=cells[i]
    if(!el||kind(el)!==type)throw Error()
    if(type==='n'){
     if(!numeric(v)||v&&((el.min&&Number(v)<Number(el.min))||(el.max&&Number(v)>Number(el.max))))throw Error()

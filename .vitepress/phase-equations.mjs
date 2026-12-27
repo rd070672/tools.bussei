@@ -43,6 +43,22 @@ export const formulas={
  f&=W\phi^2(1-\phi)^2+\Delta f\,h\\
  &\quad +\frac{A}{2}(c-c_{\rm eq})^2+\frac{\kappa}{2}|\nabla\phi|^2
  \end{aligned}`,
+ thermoOxide:tex`\begin{aligned}
+ \Delta G&=\Delta H^\circ-T\Delta S^\circ-mRT\ln(p_{\mathrm{O}_2}/p^\circ)\\
+ \ln(p_{\rm eq}/p^\circ)&=(\Delta H^\circ-T\Delta S^\circ)/(mRT)\\
+ f_{\rm chem}&=\tfrac{A}{2}(c-c_0)^2+\tfrac{\Delta G}{G_r}h\\
+ \mathcal D&=G_r A\nu(c-c_0)-\Delta G\\
+ \partial_t\phi/L&=\nabla\cdot(K\nabla\phi)-2W\phi(1-\phi)(1-2\phi)\\
+ &\quad+[\mathcal D/G_r-B(R-1)^2 h]h'\\
+ \partial_t C&=D\nabla^2 c,\quad C=c+\nu h
+ \end{aligned}`,
+ reactionHeat:tex`\partial_tT=a^*\nabla^2T-\frac{\Delta H^\circ}{C^*}\partial_t h-\lambda(T-T_0)`,
+ mixture:tex`\begin{aligned}
+ G &= RT[c\ln c+(1-c)\ln(1-c)]\\
+ &\quad+c(1-c)[L_0+L_1(2c-1)]\\
+ F&=\int[G/(1\,\mathrm{kJ/mol})+\tfrac{\kappa}{2}|\nabla x|^2]\,dA+F_{\rm el}
+ \end{aligned}`,
+ variableFlux:tex`c=0.5+0.35x,\qquad \partial_t x=\nabla\cdot[M(x)\nabla(\delta F/\delta x)]`,
  oxide:tex`\begin{aligned}
  C&=c+\nu h,\quad \mu=Ac\\
  f&=\tfrac{A}{2}c^2+A\nu c_e h+W\phi^2(1-\phi)^2\\
@@ -60,6 +76,15 @@ export const formulas={
  periodic:tex`\widehat{\frac{\delta F_{\rm el}}{\delta q}}=B\left(\frac{k_x^2-k_y^2}{k_x^2+k_y^2}\right)^2\hat q,\quad\mathbf{k}\ne 0`,
  grainStrain:tex`q=\sum_i(-1)^{i+1} h(\eta_i)`
 }
+
+// Share the reference equations and substitute only the extended term.
+formulas.anisotropicGrains=formulas.grains.replace(
+ tex`\frac{\gamma w}{2}\sum_i|\nabla\eta_i|^2`,
+ tex`\frac12\sum_i[\kappa_x(\partial_x\eta_i)^2+\kappa_y(\partial_y\eta_i)^2]`)
+formulas.appliedStress=formulas.energy.replace('f(v)+','f(v)-'+tex`\sigma v+`)
+formulas.stressRelax=formulas.relax.replace("f'(","(f-"+tex`\sigma\eta`+")'(").replace(tex`g\eta^5`,tex`g\eta^5-\sigma`)
+formulas.layeredCrack=formulas.crack.replace('G_c','G_c(x)')
+formulas.electrochemical=formulas.dissolution.replace(tex`\Delta f\,h`,tex`\Delta f_e\,h`)
 
 export function phaseEquations(){
  const md=new MarkdownIt().use(mathjax)

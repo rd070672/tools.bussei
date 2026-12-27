@@ -4,17 +4,10 @@ export function manageChat(unmount) {
   const root=host?.shadowRoot
   if(!root)return unmount
   const panel=root.querySelector('.panel')
-  const style=document.createElement('style')
-  style.textContent=[
-    ':host{font-family:var(--vp-font-family-base,sans-serif)}',
-    '.launch{height:var(--bussei-launch-height,52px);padding:0 19px;font:600 15px/1.5 var(--vp-font-family-base,sans-serif)}',
-    '.launch{background:var(--accent,#7c3aed)}',
-    '.launch:hover{background:color-mix(in srgb,var(--accent,#7c3aed) 85%,#101923)}',
-    '.launch:focus-visible{outline:2px solid var(--vp-c-brand-1);outline-offset:3px}',
-    '@media(max-width:639px){.launch{padding-inline:13px}}',
-    '@media(max-width:520px){.panel{height:calc(100dvh - 98px);bottom:8px}}',
-  ].join('')
-  root.append(style)
+  // Expose the floating controls to brand.css without styling the inline app.
+  root.querySelector('.launch')?.part.add('ask-site')
+  root.querySelector('.launch .icon')?.part.add('ask-icon')
+  panel?.part.add('ask-panel')
   const controller=new AbortController()
   const opts={capture:true,signal:controller.signal}
   function close(){
@@ -37,5 +30,5 @@ export function manageChat(unmount) {
     clearTimeout(timer)
     timer=setTimeout(()=>{if(document.activeElement?.tagName==='IFRAME')close()},0)
   },opts)
-  return ()=>{controller.abort();clearTimeout(timer);style.remove();unmount?.()}
+  return ()=>{controller.abort();clearTimeout(timer);unmount?.()}
 }

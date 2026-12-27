@@ -1,3 +1,5 @@
+import {extended} from './phase-extensions.mjs'
+
 export const hints={
  oxidation:'φ = 1 が酸化物、0 が金属です。表面の核から酸化が進む様子を、体積比 R = 1 と 1.3 で比較できます。',
  grain:'粒界が移動し、小さな粒が消える過程を観察します。単一円形粒では半径の2乗の変化を調べられます。',
@@ -10,6 +12,8 @@ export const hints={
  corrosion:'上側が電解液、下側が金属です。溶解の駆動力と拡散移動度を変え、界面の後退と金属濃度を比較します。'
 }
 export const labels={
+ meanT:'平均温度 (K)',peakT:'最高温度 (K)',meanDrive:'平均化学駆動力 (kJ/mol)',gasG:'平均温度での ΔG (kJ/mol)',
+ storedMean:'平均蓄積エネルギー',positive:'正のバリアント面積率 (%)',scheduleT:'設定温度 (K)',landau:'2次の係数 a',
  oxide:'酸化物面積率 (%)',inventory:'平均全酸素量',expansion:'平均自由体積膨張率 (%)',pressure:'平均拘束圧力',
  particles:'析出粒子数',largestArea:'最大粒子の面積（格子数）',
  grains:'残存粒数',diameter:'平均円相当径 D',diameter2:'平均径の2乗 D²',
@@ -25,15 +29,17 @@ export function maps(p){
   const list=[['oxide','酸化物相 φ',0,1]]
   if(p.useOxygen)list.push(['oxygen','可動酸素濃度 c',0,Math.max(1,p.oxygen)])
   if(p.useExpansion)list.push(['expansion','自由体積膨張率 (%)',Math.min(0,100*(p.pbr-1)),Math.max(0,100*(p.pbr-1))],['pressure','拘束圧力（圧縮正）'])
+  if(extended(p))list.push(['temperature_K','温度 (K)'],['drive_kJ_mol','化学駆動力 (kJ/mol)'])
   return list
  }
- if(p.layout)return [['id','粒番号'],['boundary','粒界指標',0,1],['diameter','円相当径',0,.5*p.n]]
- if(p.mode==='crack')return [['damage','損傷度 d',0,1],['displacement','面外変位 u',p.useStrain?-p.load*p.n/2:0,p.useStrain?p.load*p.n/2:0],['elastic','弾性エネルギー密度']]
+ if(p.layout)return [['id','粒番号'],['boundary','粒界指標',0,1],['diameter','円相当径',0,.5*p.n],...(p.mode==='recrystal'&&extended(p)?[['stored','蓄積エネルギー密度']]:[])]
+ if(p.mode==='crack')return [['damage','損傷度 d',0,1],['displacement','面外変位 u',p.useStrain?-p.load*p.n/2:0,p.useStrain?p.load*p.n/2:0],['elastic','弾性エネルギー密度'],...(extended(p)?[['toughness','破壊靱性 Gc']]:[])]
  if(p.mode==='corrosion')return [['metal','金属相 φ',0,1],['concentration','金属濃度 c',0,1],['mu','化学ポテンシャル μ']]
  const result=p.a!=null?[['eta',p.mode==='order'?'規則度 η':'変態ひずみ η',-1.25,1.25],['derivative','δF/δη']]:
   [['concentration','濃度 c',0,1],['mu','μₓ = δF/δx']]
  if(p.mode==='precip')result.push(['deltaC','初期からの濃度変化 Δc',-.7,.7])
  if(p.elastic!=='off')result.push(['elasticDerivative','δFₑₗ/δq'])
+ if(extended(p)&&['spinodal','precip'].includes(p.mode))result.push(['localMobility','局所移動度 M'])
  return result
 }
 

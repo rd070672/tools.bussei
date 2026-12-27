@@ -24,12 +24,12 @@
   max-width:none;
 }
 .series-entrance .VPHome .VPHero .actions .VPButton {
-  background:color-mix(in srgb,var(--accent) 36%,white);
+  background:var(--bussei-action-bg);
   border-color:transparent;
-  color:#101923;
+  color:var(--bussei-action-text);
 }
 .series-entrance .VPHome .VPHero .actions .VPButton:hover {
-  background:color-mix(in srgb,var(--accent) 22%,white);
+  background:var(--bussei-action-hover);
 }
 .series-entrance .VPHome .VPHero .actions .VPButton:focus-visible {
   outline:2px solid white;
