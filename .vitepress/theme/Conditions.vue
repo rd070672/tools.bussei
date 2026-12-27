@@ -17,7 +17,7 @@ function fields(){
  const settings=document.querySelector('.physics-tool [data-conditions]')
  // Explicit groups include collapsed settings and exclude playback controls.
  if(settings)return [...settings.querySelectorAll(selector)].filter(el=>!el.disabled&&!el.multiple&&!el.closest('[data-playback]'))
- return [...document.querySelectorAll('.physics-tool '+selector.split(',').join(',.physics-tool '))].filter(el=>!el.disabled&&!el.multiple&&!el.closest('form.contact,.conditions')&&(el.getClientRects().length||el.closest('[data-fold-settings]')))
+ return [...document.querySelectorAll('.physics-tool '+selector.split(',').join(',.physics-tool '))].filter(el=>!el.disabled&&!el.multiple&&!el.closest('form.contact,.conditions,[data-playback]')&&(el.getClientRects().length||el.closest('[data-fold-settings]')))
 }
 function kind(el){return el.type==='select-one'?'s':el.type==='checkbox'?'c':el.type==='radio'?'r':'n'}
 function value(el){return kind(el)==='s'?el.selectedIndex:kind(el)==='n'?el.value:Number(el.checked)}
@@ -101,9 +101,17 @@ async function copy(link){
   const id=location.pathname.split('/').filter(Boolean).at(-1)
   const model=document.querySelector('.physics-tool [data-model]')
   const source=__TOOLS_EQUATIONS__[id]||[]
+  // v-show hides inactive model sections. A closed theory panel still belongs to the active model.
+  function activeFormula(el){
+   for(let node=el;node;node=node.parentElement){
+    if(node.style.display==='none'||node.hidden)return false
+    if(node.classList.contains('notes'))return true
+   }
+   return false
+  }
   const displays=document.querySelectorAll('.physics-tool .notes mjx-container[display="true"]')
   const math=model?[...model.querySelectorAll('[data-tex]')].map(el=>el.dataset.tex):
-   ['md','fdtd','electromagnetics','monte-carlo','plasma'].includes(id)?source.filter((_,i)=>displays[i]?.getClientRects().length):source
+   ['md','fdtd','electromagnetics','monte-carlo','plasma'].includes(id)?source.filter((_,i)=>activeFormula(displays[i])):source
   const formula=equations[id]||math.join('\n')||t('下記ページの計算方法を参照','See the method on the linked page')
   const lines=details?[details]:fields().map((el,i)=>{
    const label=el.getAttribute('aria-label')||el.labels?.[0]?.childNodes?.[0]?.textContent.trim()||el.id||'#'+(i+1)

@@ -4,6 +4,7 @@ import { useData } from 'vitepress'
 const props=defineProps({result:Object, title:String})
 const {isDark}=useData()
 const canvas=ref(), focus=ref(null), point=ref(null), drag=ref(null)
+const showCalc=ref(true),showBackground=ref(true),showMarks=ref(true),showGold=ref(true)
 const bounds=computed(()=>focus.value??[props.result.x[0],props.result.x.at(-1)])
 const left=62, right=18
 let observer
@@ -77,7 +78,9 @@ function paint(){
   ctx.font='12px system-ui'
   label(props.title,8,18)
   label(en?'Intensity':'強度',8,37)
-  label(en?'○ Obs.':'○ 実測',left,37);label(en?'━ Calc.':'━ 計算',left+58,37,'left',fit);label(en?'┄ Bkg.':'┄ 背景',left+118,37,'left',base)
+  label(en?'○ Obs.':'○ 実測',left,37)
+  if(showCalc.value)label(en?'━ Calc.':'━ 計算',left+58,37,'left',fit)
+  if(showBackground.value)label(en?'┄ Bkg.':'┄ 背景',left+118,37,'left',base)
   for(let i=0;i<=4;i++){
     const v=ymin+(ymax-ymin)*i/4
     line(left,Y(v),w-right,Y(v),grid);label(fmt(v),left-7,Y(v)+4,'right')
@@ -92,28 +95,31 @@ function paint(){
     line(X(v),45,X(v),mid+42,grid);label(+v.toFixed(4),X(v),h-34,'center')
   }
   label(en?'2θ (°)':'回折角 2θ (°)',(left+w-right)/2,h-9,'center')
-  label(calibrant?(en?'Sample':'試料'):'Kα₁',left-7,bottom+16,'right',base)
-  if(calibrant)label('Au',left-7,bottom+33,'right',gold)
-  for(const {angle,phase} of ticks)if(angle>=lo&&angle<=hi){
-    const aux=phase==='Au', top=bottom+(aux?23:6)
-    line(X(angle),top,X(angle),top+12,aux?gold:base,calibrant?2:1)
+  if(showMarks.value){
+    label(calibrant?(en?'Sample':'試料'):'Kα₁',left-7,bottom+16,'right',base)
+    if(calibrant)label('Au',left-7,bottom+33,'right',gold)
+    for(const {angle,phase} of ticks)if(angle>=lo&&angle<=hi){
+      const aux=phase==='Au', top=bottom+(aux?23:6)
+      line(X(angle),top,X(angle),top+12,aux?gold:base,calibrant?2:1)
+    }
   }
   function curve(a,scale,c,width){
     ctx.beginPath();ctx.strokeStyle=c;ctx.lineWidth=width
     for(let i=first;i<=last;i++)ctx.lineTo(X(x[i]),scale(a[i]))
     ctx.stroke()
   }
-  ctx.setLineDash([5,4]);curve(background,Y,base,1.5);ctx.setLineDash([])
+  if(showBackground.value){ctx.setLineDash([5,4]);curve(background,Y,base,1.5);ctx.setLineDash([])}
   ctx.strokeStyle=fg;ctx.lineWidth=.9
   const radius=last-first>w?1.05:2.45
   for(let i=first;i<=last;i++){
     ctx.beginPath();ctx.arc(X(x[i]),Y(y[i]),radius,0,2*Math.PI);ctx.stroke()
   }
-  if(calibrant){
+  if(calibrant&&showGold.value){
     label('┄ Au',w-7,w<280?18:37,'right',gold)
     ctx.setLineDash([3,3]);curve(calibrant,Y,gold,1.4);ctx.setLineDash([])
   }
-  curve(calc,Y,fit,1.85);curve(res,D,diff,1.4)
+  if(showCalc.value)curve(calc,Y,fit,1.85)
+  curve(res,D,diff,1.4)
   if(point.value!=null){
     const a=X(x[point.value])
     line(a,45,a,mid+42,fg)
@@ -134,11 +140,19 @@ function png(){
 onMounted(()=>{observer=new ResizeObserver(paint);observer.observe(canvas.value);paint()})
 onBeforeUnmount(()=>observer?.disconnect())
 watch(()=>props.result,()=>{reset();paint()},{flush:'post'})
-watch([focus,isDark,point,drag],paint,{flush:'post'})
+watch([showCalc,showBackground,showMarks,showGold,focus,isDark,point,drag],paint,{flush:'post'})
 defineExpose({range,png})
 </script>
 
 <template>
+  <div class="overlay-options" role="group" aria-label="回折図に重ねる項目" data-playback>
+    <b>実測に重ねる</b>
+    <label class="plot-check"><input type="checkbox" v-model="showCalc">計算</label>
+    <label class="plot-check"><input type="checkbox" v-model="showBackground">背景</label>
+    <label class="plot-check"><input type="checkbox" v-model="showMarks">反射位置</label>
+    <label class="plot-check" v-if="result.calibrant"><input type="checkbox" v-model="showGold">Au</label>
+  </div>
+  <p v-if="!showCalc||!showBackground||!showGold" class="read">下段の差曲線は、実測から背景を含む全計算強度を引いた値です。</p>
   <div class="zoom">
     <span>{{bounds[0].toFixed(2)}}–{{bounds[1].toFixed(2)}}°</span>
     <button @click="range((bounds[0]+bounds[1])/2)">中央を拡大</button>
@@ -152,6 +166,7 @@ defineExpose({range,png})
   </div>
 </template>
 <style scoped>
+.overlay-options{display:flex;flex-wrap:wrap;gap:0 14px;align-items:center;font-size:14px}
 canvas{display:block;width:100%;height:440px;touch-action:pan-y;cursor:crosshair;border-radius:10px}
 .zoom,.read{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px;line-height:1.6;font-variant-numeric:tabular-nums;margin:8px 0}
 .zoom span{margin-right:auto}

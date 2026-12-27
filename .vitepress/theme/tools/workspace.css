@@ -48,3 +48,11 @@
 .physics-tool .method-options{display:flex;gap:8px;margin-bottom:16px}
 .physics-tool .method-options button{flex:1;padding:12px 6px;font-size:14px;font-weight:600;background:var(--vp-c-bg-soft);border-radius:9px;line-height:1.5}
 .physics-tool .method-options button[aria-pressed=true]{color:white;background:var(--vp-c-brand-3)}
+.physics-tool .tool-body label.plot-check{flex-direction:row;justify-content:flex-start;flex-wrap:wrap;line-height:1.5}
+.physics-tool .tool-body label.plot-check input{margin:0}
+.physics-tool .result-views .bar{gap:8px;margin-block:12px}
+.physics-tool .single-plot svg[role=img]{margin-block:14px}
+.physics-tool .tool-body .tool-fold>summary{margin-block:0}
+.physics-tool .notes .vp-doc mjx-container[display=true]{max-width:100%;overflow-x:auto;overflow-y:hidden;padding-block:3px}
+.physics-tool .tool-body .tool-fold.notes{max-width:100%;min-width:0}
+.physics-tool .sources li>div{min-width:0}

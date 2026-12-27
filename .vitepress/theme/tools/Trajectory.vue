@@ -724,7 +724,7 @@ async function record(){
       <div class="legend" v-else>0 <b class="ramp"></b> {{fmt(mapping.max)}} · {{mode}}　灰色は未定義</div>
       <div class="graph-controls" :inert="recording">
        <div class="bar"><h3>再生に連動するグラフ</h3><span>Frame {{f.t}} / {{last}}</span></div>
-      <label class="plot-check"><input type="checkbox" v-model="f.multi" @change="!f.multi&&toggleGraph(f.charts[0]||'rdf')">複数のグラフを並べる</label>
+      <label class="plot-check"><input type="checkbox" v-model="f.multi" data-playback @change="!f.multi&&toggleGraph(f.charts[0]||'rdf')">複数のグラフを並べる</label>
        <div class="checks panels" aria-label="グラフの選択">
         <button v-for="[id,title] in graphs" :key="id" class="action" :aria-pressed="f.charts.includes(id)" @click="toggleGraph(id)">{{title}}</button>
        </div>
@@ -803,7 +803,7 @@ async function record(){
       <label v-if="frames[0].atoms.some(a=>a.fixed)"><input type="checkbox" v-model="f.moving">固定・駆動原子を除く</label>
       <label v-if="uniformTimes"><input type="checkbox" v-model="f.origins">複数起点で平均（各時間差で最大32起点）</label>
       <p v-if="msd[f.t][1]!=null">MSD　{{fmt(msd[f.t][1])}} Å²</p>
-      <p v-if="msd[f.t][1]==null">該当する可動原子がありません。</p><Plot v-else :points="msd" :reference="fit?.line" :index="f.t" @pick="!recording&&jump($event)" :axis="averagedMSD?'Δt (ps)':times?'t (ps)':'Frame'"/>
+      <p v-if="msd[f.t][1]==null">該当する可動原子がありません。</p><Plot v-else :points="msd" :reference="fit?.line" :index="f.t" :read-only="recording||averagedMSD" @pick="jump($event)" :axis="averagedMSD?'Δt (ps)':times?'t (ps)':'Frame'"/>
       <label v-if="!frames.every((r,i)=>Number.isFinite(r.time)&&(!i||r.time>frames[i-1].time))">保存間隔 (fs)　等間隔の場合のみ<input type="number" step="any" min="0" v-model.number="f.dt"></label>
       <template v-if="times&&!variable&&!demo">
        <div class="pair"><label>{{averagedMSD?'開始フレーム差':'開始フレーム'}}<input type="number" :min="averagedMSD?0:refIndex" :max="last" v-model.number="f.start"></label>

@@ -71,10 +71,15 @@ function exportPoles() {
           <label>基準方向 [u v w]<input v-model="form.axis" spellcheck="false"></label>
         </div>
         <p class="hint">各指数を空白で区切ります。{{ sys===4||sys===5?'4指数も入力できます。':'' }}回転前の図では基準方向の面内成分が右を向きます。</p>
+<details class="tool-fold settings" data-fold-settings><summary>試料の面内回転<small>{{form.rotation}}°</small></summary>
         <label class="turn">面内回転 (°)
           <input v-model.number="form.rotation" type="range" min="-360" max="360" aria-label="面内回転スライダー">
           <input v-model="form.rotation" type="number" min="-360" max="360" step="any" aria-label="面内回転角">
         </label>
+</details>
+
+
+
         <h3>比較する面・方向</h3>
         <div v-for="(t,i) in form.targets" :key="i" class="target">
           <b :class="i?'B':'A'">{{ i?'◆ B':'● A' }}</b>

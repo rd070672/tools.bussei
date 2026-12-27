@@ -180,7 +180,7 @@ function download() {
           </button>
         </div>
       </div>
-      <h3>反応式と出典</h3>
+      <details class="condition-fold"><summary>選択した反応式と出典（{{lines.length}} 件）</summary>
       <table>
         <thead><tr><th>生成物 1 mol の反応式</th><th>図の基準<br>温度範囲</th><th>出典</th></tr></thead>
         <tbody>
@@ -191,6 +191,7 @@ function download() {
         </tbody>
       </table>
       <p class="hint">CSV は 10 K 間隔の値と選択温度の値を収録します。文献の適用範囲外は空欄です。</p>
+      </details>
     </section>
     <template #notes><slot /></template>
   </DatabasePage>

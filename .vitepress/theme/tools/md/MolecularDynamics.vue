@@ -298,7 +298,7 @@ const files=computed(()=>{
        <p class="hint" v-if="!dirty&&meta">m<sub>A</sub> = {{materials[draft.material].mass}} u · r<sub>cut,max</sub> = {{fmt(meta.cutoff)}} Å</p>
        <p class="hint">材料系を変えると推奨条件に戻ります。再計算すると前の結果が置き換わります。</p>
       </fieldset>
-      <section class="answers" data-playback>
+      <section class="answers" id="md-structure" data-playback>
        <div class="bar">
         <h2>原子配置</h2>
 
@@ -331,8 +331,8 @@ const files=computed(()=>{
       <label>評価量<select v-model="metric" name="metric"><option v-for="k in metrics" :value="k" :key="k">{{name(k,p.dim)}}</option></select></label>
      <label>横軸<select v-model="byStep"><option :value="false">時間 (ps)</option><option :value="true">ステップ</option></select></label></div>
      <label v-if="available" class="plot-check"><input type="checkbox" v-model="showOverlay">{{compare?'保持した条件':'目標温度'}}を重ねる</label>
-      <Plot ref="timePlot" :points="data" :reference="overlay" :index="pos" :axis="byStep?'Step':'t (ps)'" @pick="seek" />
-     <p class="hint">ステップ {{frame.step}} · {{fmt(frame.time)}} ps　{{name(metric,p.dim)}}　{{fmt(frame.stats[metric])}}<span v-if="!busy">　グラフを選ぶと原子配置も変わります。</span></p>
+      <Plot ref="timePlot" :points="data" :reference="overlay" :index="pos" :read-only="busy" :axis="byStep?'Step':'t (ps)'" @pick="seek" />
+     <p class="hint">ステップ {{frame.step}} · {{fmt(frame.time)}} ps　{{name(metric,p.dim)}}　{{fmt(frame.stats[metric])}}<span v-if="!busy">　グラフで時刻を選択し、<a href="#md-structure">原子配置を確認</a>できます。</span></p>
       <div class="bar">
        <button :disabled="busy||frames.length<2" @click="retain">比較用に時系列を保持</button>
        <button v-if="reference" @click="reference=null">比較を解除</button>
@@ -342,7 +342,7 @@ const files=computed(()=>{
      </section>
      <section v-show="view==='pair'" v-if="p.mode==='strain'||p.mode==='crack'">
       <h3>{{name('stress',p.dim)}}</h3>
-      <Plot @pick="seek" ref="pairPlot" :points="frames.map(f=>[f.stats.strain,f.stats.stress])" :index="pos" :axis="name('strain',p.dim)"/>
+      <Plot @pick="seek" ref="pairPlot" :points="frames.map(f=>[f.stats.strain,f.stats.stress])" :index="pos" :read-only="busy" :axis="name('strain',p.dim)"/>
      </section>
     <section v-else v-show="view==='pair'">
       <h3>{{bulk?'動径分布関数 g(r)':'距離別の原子対数'}}</h3>
@@ -412,7 +412,7 @@ label select,label input{margin-top:4px;min-width:0;max-width:100%}.fields label
 .graphs{gap:16px;margin:24px 0}
 .graphs section,.save{border:1px solid var(--line);border-radius:12px;padding:20px;min-width:0}
 .save h2,.graphs h3{font-size:16px;font-weight:650;margin-bottom:8px}
-.save .inspect{margin-top:10px}
+.handoff{display:flex;flex-wrap:wrap;gap:8px}.handoff h2{width:100%;margin:0}.graphs .hint a{color:var(--accent);text-decoration:underline}
 .graphs .bar select{width:auto}.notes{width:100%;max-width:none}
 .notes :deep(mjx-container[display=true]>svg){height:auto;max-width:100%}
 @media(max-width:767px){

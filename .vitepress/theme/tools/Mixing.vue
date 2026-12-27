@@ -7,6 +7,7 @@ import { evaluate,csv } from './analysis.mjs'
 import { mixing,elements } from './mixing.mjs'
 const choices=['Fe','Ni','Cu','Co','Cr','Al','Ti','Mn']
 const list=ref([])
+const boundsVisible=ref(false)
 const row=s=>({s,amount:1,low:5,high:100})
 const notice=ref('')
 onMounted(()=>{
@@ -25,6 +26,7 @@ function toComposition(){
   }catch(e){notice.value=e.message}
 }
 function reset(){
+  boundsVisible.value=false
   notice.value=''
   list.value=choices.slice(0,3).map(row)
   list.value.forEach((a,i)=>a.amount=[40,30,30][i])
@@ -57,11 +59,15 @@ function save(){
         <button class="action" @click="equal">等原子比</button>
       </div>
       <p class="hint">元素記号を入力するか、各欄の右側から周期表を開きます。</p>
-      <div class="grid">
-        <b v-for="t in ['元素','原子比','下限 %','上限 %']" :key="t">{{ t }}</b>
+      <div class="bar">
+        <button type="button" class="action" :aria-expanded="boundsVisible" @click="boundsVisible=!boundsVisible">{{boundsVisible?'上下限を閉じる':'探索範囲を設定'}}</button>
+        <span class="hint" v-if="!boundsVisible">{{list.every(row=>Number(row.low)===5&&Number(row.high)===100)?'各元素 5〜100 at.%':'元素別の上下限を使用中'}}</span>
+      </div>
+      <div class="grid" data-fold-settings :class="{compact:!boundsVisible}">
+        <b v-show="i<2||boundsVisible" v-for="(t,i) in ['元素','原子比','下限 %','上限 %']" :key="t">{{ t }}</b>
         <template v-for="(row,i) in list" :key="i">
           <ElementField compact v-model="row.s" :allowed="elements" :exclude="list.filter((_,j)=>i!==j).map(r=>r.s)" :label="'元素 '+(i+1)"/>
-          <input v-for="(name,k) in {amount:'原子比',low:'下限',high:'上限'}" :key="k" v-model="row[k]"
+          <input v-show="k==='amount'||boundsVisible" v-for="(name,k) in {amount:'原子比',low:'下限',high:'上限'}" :key="k" v-model="row[k]"
             type="number" :aria-label="row.s+' '+name" step="any" min="0" :max="k==='amount' ? undefined : 100">
         </template>
       </div>
@@ -98,6 +104,7 @@ function save(){
 <style scoped src="./tools.css"></style>
 <style scoped>
 .grid {display:grid;grid-template-columns:minmax(74px,1.25fr) repeat(3,minmax(0,1fr));gap:10px 7px;align-items:center;font-size:13px}
+.grid.compact{grid-template-columns:1fr 1fr}
 .grid input,.grid select {padding:0 5px}
 .grid input {appearance:textfield}
 .grid input::-webkit-inner-spin-button {appearance:none}

@@ -54,7 +54,7 @@ const destinations={
  crystal:['構造を開く','iframe'],xrd:['回折図を開く','iframe'],tem:['像・回折図を開く','iframe'],interface:['界面モデルを開く','iframe'],
  xray:['吸収端・蛍光線','.report'],xps:['検索結果','.panel:nth-of-type(2)'],elements:['物性を比較','.panel'],
  'clebsch-gordan':['係数と遷移','.cg:last-of-type'],ellingham:['反応を選ぶ','.panel:not(.chart)'],
- trajectory:['原子配置','.answers'],md:['原子配置','.answers'],nano:['組織像','.answers'],
+ trajectory:['軌跡・原子配置','.answers'],md:['原子配置','.answers'],nano:['組織像','.answers'],
  'crystal-ai':['候補と構造','.answers'],gst225:['原子配置','.answers'],sqs:['原子配置','.answers'],
  rietveld:['回折図','.answers'],brillouin:['逆格子','.answers'],'pole-figure':['極点図','.answers']
 }
@@ -62,7 +62,7 @@ const target=computed(()=>destinations[id.value]||['結果を見る','.answers']
 function go(event,selector){
  const root=event.currentTarget.closest('main')
  const el=[...root.querySelectorAll(selector)].find(node=>node.getClientRects().length)||
-   root.querySelector('[role="alert"],.problem,.workbench,iframe,.panel')
+   root.querySelector('.drop,[role="alert"],.problem,.workbench,iframe,.panel')
  if(!el)return
  if(el.tagName==='IFRAME'){
   el.contentWindow?.postMessage({showResult:true},'*')
@@ -74,8 +74,7 @@ function go(event,selector){
  el.focus({preventScroll:true})
 }
 function jump(event){
- go(event,'.notes')
-
+ go(event,'.notes,.dft-theory')
 }
 </script>
 
