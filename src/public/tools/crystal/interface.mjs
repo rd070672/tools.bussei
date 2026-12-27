@@ -261,7 +261,8 @@ $('reset').onclick=reset
 $('box').onchange=showModel
 $('neighbors').onchange=draw
 $('oblique').onclick=()=>viewer.reset()
-$('top').onclick=()=>viewer.orient([0,0,1],[0,1,0])
+$('axis-a').onclick=()=>model&&viewer.orient(model.combined.base[0],model.combined.base[2])
+$('top').onclick=()=>model&&viewer.orient(model.combined.base[2],[0,1,0])
 $('side').onclick=()=>viewer.orient([0,-1,0])
 for(const id of controls)$(id).oninput=construct
 $('clearEnergy').onclick=clearEnergy

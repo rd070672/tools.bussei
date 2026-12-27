@@ -1,4 +1,9 @@
 <script setup>
+import {axisViews,axisVector,angles} from '../axis-views.mjs'
+function setAxis(indices){
+ const [az,el]=angles(axisVector(indices,field.value.axes))
+ Object.assign(state,{az,el})
+}
 import {computed,ref,watch,onMounted,onBeforeUnmount} from 'vue'
 import {densityField,section,densityGrid,isoFaces} from './density.mjs'
 import {transform} from './crystal.mjs'
@@ -185,6 +190,7 @@ defineExpose({save,ready:computed(()=>!solid.value||faces.value.length>0)})
     <input type="range" v-model.number="state.zoom" min="1" max="4" step=".1" aria-label="Zoom">
    </label>
    <button class="action" @click="state.az=-.62;state.el=.44;state.zoom=1">視点を戻す</button>
+      <button v-for="{indices,label} in axisViews" :key="label" type="button" class="action" @click="setAxis(indices)">{{label}}</button>
   </div>
   <canvas ref="canvas" :class="{solid}" @pointerdown="down" @pointermove="move" @lostpointercapture="drag=null" :aria-label="title"/>
   <p v-if="!solid" class="hint probe">{{readout||'図に触れると実空間の位置と密度を表示します。'}}</p>

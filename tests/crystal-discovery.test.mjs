@@ -1,68 +1,66 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {initSync} from '@spglib/moyo-wasm'
-import {loadScreen,evaluateTargets} from '../src/public/chemeleon2/screen.mjs'
-import {discover,scanLimit} from '../.vitepress/theme/tools/crystal-ai/discovery.mjs'
-import {discoveryTargets,validateTargets} from '../.vitepress/theme/tools/crystal-ai/formula.mjs'
-import {parseFormula} from '../.vitepress/theme/tools/crystal-ai/formula.mjs'
-import {constrainFormula,positions} from '../.vitepress/theme/tools/crystal-ai/joint.mjs'
+import {loadScreen,evaluateTargets,rankSubstitutions} from '../src/public/chemeleon2/screen.mjs'
+import {createSearch} from '../src/public/chemeleon2/search.mjs'
+import {newTargets,validateTargets,substitutions,hasSubstitution} from '../.vitepress/theme/tools/crystal-ai/formula.mjs'
+import {predictElastic} from '../.vitepress/theme/tools/crystal-ai/elastic.mjs'
 import {candidate} from '../.vitepress/theme/tools/crystal-ai/analysis.mjs'
 import {snapshotOf,restore} from '../.vitepress/theme/tools/crystal-ai/favorites.mjs'
-initSync({module:readFileSync(new URL('./moyo_wasm_bg.wasm',import.meta.resolve('@spglib/moyo-wasm')))})
-const screen=await loadScreen(path=>readFileSync(new URL('../src/public/chemeleon2/'+path,import.meta.url)))
-const config={marks:{26:'must',52:'must'},size:3,group:194,maximum:20,units:0,seed:43,targets:validateTargets(discoveryTargets())}
-const search=(extra={})=>discover(screen,{...config,...extra})
+const read=path=>readFileSync(new URL('../src/public/chemeleon2/'+path,import.meta.url))
+const screen=await loadScreen(read)
+const pool=screen.meta.elements.flatMap((v,i)=>v?[i+1]:[])
+const plans=substitutions('Fe3XTe2',2,pool)
+const targets=[{key:1,mode:'bounds',lower:.02,upper:null,scale:.02}]
 
-test('Fe + Te finds Fe3GaTe2 without supplying Ga or the formula',()=>{
-  const {records,total}=search()
-  assert.equal(records.length,total)
-  assert.equal(new Set(records.map(r=>r.formula)).size,total)
-  for(const {unit,z} of records){
-    assert.equal(new Set(unit).size,3)
-    assert.ok(unit.includes(26)&&unit.includes(52))
-    assert.ok(unit.length*z<=20)
-  }
-  const hit=records.find(r=>r.formula==='Fe3GaTe2')
-  assert.equal(hit.z,2)
-  assert.ok(hit.match&&hit.values[1]>=.02)
-  const frame={step:64,atom:parseFormula(hit.formula,hit.z).atom,base:[[5,0,0],[0,5,0],[0,0,10]],coords:Array.from({length:36},(_,i)=>.012*i)}
-  const result=constrainFormula(frame,194,positions(194),null,43)
-  const row={...candidate([{...result,units:2}],43),input:hit.formula,origin:'discovery',targets:config.targets,values:hit.values}
-  const saved=restore(snapshotOf(row))
-  assert.equal(saved.group,194)
-  assert.equal(saved.input,hit.formula)
-  assert.deepEqual(saved.targets,config.targets)
+test('X substitutes a single distinct element, preserving formula, Z, parentheses and Xe',()=>{
+  assert.equal(plans.length,74)
+  assert.equal(new Set(plans.map(p=>p.formula)).size,74)
+  assert.ok(plans.every(p=>p.atom.length===12&&new Set(p.atom).size===3))
+  assert.deepEqual(plans.find(p=>p.formula==='Fe3GaTe2').atom,[26,26,26,26,26,26,31,31,52,52,52,52])
+  assert.equal(hasSubstitution('XeF2'),false)
+  assert.deepEqual(substitutions('Xe(XO)₂X',1,[54,26,8])[0].atom,[54,26,26,26,8,8])
+  assert.throws(()=>substitutions('Fe3XTe2',4,pool))
+  assert.throws(()=>substitutions('Fe3XTe2',2,[26,31]))
+  assert.throws(()=>substitutions('Fe3XTe2',2,[26,52]))
+  assert.throws(()=>substitutions('Fe3XX0',2,pool))
 })
-
-test('Wildcard substitutes once per distinct allowed element and respects fixed Z and exclusions',()=>{
-  const pattern='Fe3XTe2'
-  const {records}=search({pattern})
-  assert.equal(records.length,screen.meta.elements.filter(Boolean).length-2)
-  assert.equal(new Set(records.map(r=>r.x)).size,records.length)
-  assert.ok(records.every(r=>r.z===2&&r.x!==26&&r.x!==52))
-  assert.ok(!search({pattern,marks:{...config.marks,31:'omit'}}).records.some(r=>r.x===31))
-  assert.deepEqual(search({pattern,marks:{...config.marks,31:'use'}}).records.map(r=>r.formula),['Fe3GaTe2'])
-  assert.throws(()=>search({pattern,units:1}),/empty/)
-  assert.throws(()=>search({pattern,maximum:11}),/empty/)
-  assert.throws(()=>search({pattern:'Fe3GaTe2'}),/pattern/)
-  assert.throws(()=>search({pattern:'Fe3XTe2',size:4}),/pattern/)
-  assert.throws(()=>search({marks:{...config.marks,31:'must',32:'must'}}),/elements/)
-  assert.equal(search({pattern:'Cu2XSnS4',marks:{30:'must'},group:82,size:4}).records[0].formula,'Cu2ZnSnS4')
+test('Rank by composition without discarding potential hits or using missing energy labels',()=>{
+  const ranked=rankSubstitutions(screen,{plans,seed:43,targets})
+  assert.equal(ranked.length,74)
+  assert.ok(ranked[0].match)
+  assert.deepEqual(ranked,rankSubstitutions(screen,{plans,seed:43,targets:[...targets,{key:4}]}))
+  assert.ok(ranked.some(p=>p.formula==='Fe3GaTe2'))
 })
-
-test('Sample large quaternary spaces deterministically without duplicating formulas',()=>{
-  const opts={size:4,group:1,marks:{},targets:[]}
-  const first=search(opts)
-  assert.ok(first.total>scanLimit)
-  assert.equal(new Set(first.records.map(r=>r.formula)).size,scanLimit)
-  assert.ok(first.records.every(r=>new Set(r.unit).size===4))
-  assert.deepEqual(search(opts).records.slice(0,5),first.records.slice(0,5))
-  assert.notEqual(search({...opts,seed:22}).records[0].formula,first.records[0].formula)
+test('Search replaces rejected trials, stops on the hit limit or exhaustion and saves the pattern',async()=>{
+  const attempts=[],hits=[]
+  let summary
+  const run=createSearch(read,data=>{
+    if(data.error)throw Error(data.error)
+    if(data.done)summary=data
+    if(!data.frames)return
+    attempts.push(data.formula)
+    const accept=attempts.length>1
+    if(accept)hits.push(data)
+    queueMicrotask(()=>run({accepted:accept}))
+  })
+  const job={seed:43,plans:plans.slice(0,4),targets,count:2,steps:64}
+  await run(job)
+  assert.equal(summary.attempts,3)
+  assert.equal(hits.length,2)
+  assert.equal(new Set(attempts).size,3)
+  const row={...candidate(hits[0].frames,hits[0].seed),origin:'target',pattern:'Fe3XTe2',units:2,input:hits[0].formula,targets}
+  assert.equal(restore(snapshotOf(row)).pattern,'Fe3XTe2')
+  await run({...job,count:8,plans:plans.slice(0,1)})
+  assert.equal(summary.attempts,1)
 })
 
 test('Energy criteria act only after generation and support negative formation energy',()=>{
-  const rows=discoveryTargets()
+  const rows=newTargets()
+  for(const t of rows)Object.assign(t,{enabled:true,mode:'bounds'})
+  rows[1].lower=.02
+  rows[4].upper=0
+  rows[5].upper=50
   rows[4].lower=-.5
   const targets=validateTargets(rows)
   assert.deepEqual(evaluateTargets([0,.02,40,6,-.5,50],targets),{score:0,match:true})
@@ -73,4 +71,19 @@ test('Energy criteria act only after generation and support negative formation e
   assert.throws(()=>validateTargets(rows))
   for(const t of rows)t.lower=t.upper=''
   assert.deepEqual(validateTargets(rows,true),[])
+})
+
+test('Elastic estimates use volume per atom, support signed Poisson limits and reject missing estimates',()=>{
+  const [g,e,nu]=predictElastic([11,17],2.82**3)
+  assert.ok(Math.abs(e-2*g*(1+nu))<1e-9)
+  assert.ok(Math.abs(g-10.5607184)<1e-5)
+  assert.equal(predictElastic([0],10),null)
+  const rows=newTargets()
+  rows[0].enabled=false
+  Object.assign(rows[8],{enabled:true,lower:-.2,upper:.3})
+  const t=validateTargets(rows)
+  assert.ok(evaluateTargets([0,0,0,0,0,0,g,e,nu],t).match)
+  assert.equal(evaluateTargets([],t).match,false)
+  rows[8].upper=.6
+  assert.throws(()=>validateTargets(rows))
 })

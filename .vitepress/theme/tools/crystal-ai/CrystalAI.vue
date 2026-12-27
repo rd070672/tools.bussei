@@ -1,7 +1,9 @@
 <script setup>
+import {axisViews,axisVector} from '../axis-views.mjs'
 import SimulationFiles from '../SimulationFiles.vue'
 import {file,jsonFile,plotFile,canvasPng} from '../simulation-files.mjs'
-import {ref,shallowRef,shallowReactive,computed,nextTick,onMounted,onBeforeUnmount,watch} from 'vue'
+import {ref,shallowRef,shallowReactive,computed,onMounted,onBeforeUnmount,watch} from 'vue'
+import {predictElastic} from './elastic.mjs'
 import CrystalEnergy from './CrystalEnergy.vue'
 import {loadStability,stabilityMetrics,stabilityColumns,stabilityFields} from './stability.mjs'
 import {energyColumns,energyFields} from './energy.mjs'
@@ -24,16 +26,15 @@ import demo from './demo.json'
 import gth from '../dft/gth.json'
 
 import ElementField from '../ElementField.vue'
-import Discovery from './Discovery.vue'
 import ElementPicker from './ElementPicker.vue'
-import {parseFormula,properties,searchProperties,newTargets,validateTargets,targetLabel} from './formula.mjs'
+import {parseFormula,hasSubstitution,substitutions,properties,searchProperties,newTargets,validateTargets,targetLabel} from './formula.mjs'
 import {prototypes,prototypeFor} from './prototypes.mjs'
 import {cspSteps} from '../../../../src/public/chemeleon2/csp.mjs'
 import {evaluateTargets,compareTargets,matchesTarget} from '../../../../src/public/chemeleon2/screen.mjs'
 import metadata from '../../../../src/public/chemeleon2/screen-v1/manifest.json'
 import {template as groupSpec,groupAtoms} from '../../../../src/public/chemeleon2/symmetry.mjs'
 import {loadFavorites,updateFavorites,snapshotOf,viewerRow,sameRecord,storageKey} from './favorites.mjs'
-const modes={live:'自由生成',space:'空間群から生成',formula:'化学式から生成',target:'物性から探索',discovery:'元素・空間群から探索',examples:'構造例・お気に入り'}
+const modes={live:'自由生成',space:'空間群から生成',formula:'化学式から生成',target:'物性から探索',examples:'構造例・お気に入り'}
 const sg=ref(225),system=ref(-1),pair=ref([0,0])
 const supported=metadata.elements.flatMap((x,i)=>x?[i+1]:[]).sort((a,b)=>symbols[a-1].localeCompare(symbols[b-1]))
 const groupList=computed(()=>standard.filter(g=>system.value<0||systemOf(g.n)===system.value))
@@ -53,11 +54,20 @@ const groupFormula=computed(()=>{
 })
 const chemical=ref('TiO2'),z=ref(1),steps=ref(64),limit=ref(6)
 const marks=ref({}),lock=ref(false),targets=ref(newTargets())
-const emptyRuns=()=>({space:[],formula:[],target:[],discovery:[]})
+const emptyRuns=()=>({space:[],formula:[],target:[]})
 const runs=shallowRef(emptyRuns())
 const formulaGroup=ref(false),spaceFormula=ref(false),guide=ref(true),choices=ref([])
 const fixedFormula=computed(()=>mode.value==='formula'||(mode.value==='target'&&lock.value)||(usesGroup.value&&spaceFormula.value))
 const joint=computed(()=>fixedFormula.value&&(usesGroup.value||formulaGroup.value))
+const wildcard=computed(()=>hasGoals.value&&lock.value&&hasSubstitution(chemical.value))
+const maxHits=ref(8),attemptLimit=ref(0)
+function magneticExample(){
+  lock.value=true;chemical.value='Fe3XTe2';z.value=2;system.value=-1;sg.value=194;formulaGroup.value=true
+  targets.value=newTargets()
+  targets.value[0].enabled=false
+  Object.assign(targets.value[1],{enabled:true,mode:'bounds',lower:.02})
+  maxHits.value=8
+}
 const guideExample=computed(()=>{
   if(!joint.value)return null
   try{return prototypeFor(sg.value,parseFormula(chemical.value,z.value).atom)}catch{return null}
@@ -69,17 +79,15 @@ function example(p){
   guide.value=true
 }
 
-const atomCount=computed(()=>{try{return parseFormula(chemical.value,z.value).atom.length}catch{return '—'}})
+const atomCount=computed(()=>{try{return (wildcard.value?substitutions(chemical.value,z.value,supported)[0]:parseFormula(chemical.value,z.value)).atom.length}catch{return '—'}})
 const {frontmatter,isDark}=useData()
 const mode=ref('live'), material=ref('TiO2'), count=ref(2), n=ref(6), seed=ref(43)
 const index=ref(1), frame=ref(10), playing=ref(false), repeat=ref(true)
 const canvas=ref(), colors=ref([]), busy=ref(false), progress=ref(0), message=ref(''), error=ref('')
 watch([mode,chemical,z,sg,joint,guide],()=>{choices.value=[];error.value=''})
 const snapshot=shallowRef(null), follow=ref(true)
-const discovery=computed(()=>mode.value==='discovery')
-const outputPanel=ref(),batchSize=ref(0),batchSteps=ref(0)
 const watching=computed(()=>busy.value&&follow.value)
-const totalSteps=computed(()=>mode.value==='live'?50:discovery.value?batchSteps.value:steps.value)
+const totalSteps=computed(()=>mode.value==='live'?50:steps.value)
 const live=shallowRef(demo.map((f,i)=>({...candidate(f,42+i),origin:'live'}))), initial=live.value
 const fromCatalog=computed(()=>typeof material.value==='number')
 const stored=computed(()=>{
@@ -118,12 +126,23 @@ async function prepareStability(){
 }
 onMounted(prepareStability)
 const estimate=(model,stats)=>stats?.distance<1?null:stability.value?.(model)
+function elasticValues(model,stats){
+  if(!model||model.atoms.length>20||!(stats.distance>=1)||model.atoms.some(a=>(a.occ??1)!==1))return null
+  return predictElastic(model.atoms.map(a=>symbols.indexOf(a.s)+1),stats.v)
+}
+const elastic=computed(()=>elasticValues(selected.value?.model,selected.value?.stats))
+const modelLink=computed(()=>{
+  const m=selected.value?.model
+  if(!m||partial.value||unnamed.value||m.atoms.length>20||!(selected.value.stats.distance>=1))return ''
+  const cell=exportPOSCAR({...m,credit:'Bussei Tools'})
+  return 'https://ai.bussei.jp/crystal-prediction#poscar='+encodeURIComponent(cell)
+})
 const prediction=computed(()=>estimate(selected.value?.model,selected.value?.stats))
 const estimating=computed(()=>!stability.value&&!stabilityError.value)
 const analyzing=computed(()=>rows.value.some(r=>!lookup(r.model)))
 const unavailable=computed(()=>[...new Set(selected.value.model.atoms.filter(a=>!Object.hasOwn(gth.PBE,a.s)).map(a=>a.s))])
 const fixed=(x,p=2)=>Number.isFinite(x)?x.toFixed(p):'—'
-const title=r=>r.origin==='discovery'?subscript(r.input)+' · Z = '+r.units:r.origin==='viewer'&&r.model.name?r.model.name:withSpaceGroup(subscript(r.info?material.value:formula(r.model)),r.info?.group??r.group)
+const title=r=>(r.pattern||r.origin==='discovery')?subscript(r.input)+' · Z = '+r.units:r.origin==='viewer'&&r.model.name?r.model.name:withSpaceGroup(subscript(r.info?material.value:formula(r.model)),r.info?.group??r.group)
 const savedIndex=computed(()=>{
   const r=selected.value
   if(!r||gallery.value)return -1
@@ -208,7 +227,7 @@ function reset(){
   count.value=2;n.value=6;seed.value=43;repeat.value=true;tolerance.value=.1
   chemical.value='TiO2';z.value=1;steps.value=64;limit.value=6
   formulaGroup.value=false;spaceFormula.value=false;guide.value=true;choices.value=[]
-  targets.value=newTargets();marks.value={};lock.value=false
+  targets.value=newTargets();marks.value={};lock.value=false;maxHits.value=8
   material.value='TiO2';mode.value='live';message.value=''
   choose(1)
 }
@@ -221,7 +240,13 @@ function request(){
     if(!Number.isInteger(n.value)||n.value<1||n.value>20)throw Error('原子数は 1～20 の整数で指定してください。')
     return {...job,n:n.value,steps:50}
   }
-  if(fixedFormula.value)Object.assign(job,parseFormula(chemical.value,z.value))
+  if(wildcard.value){
+    job.pattern=chemical.value
+    job.plans=substitutions(job.pattern,z.value,supported)
+    job.count=maxHits.value
+    if(seed.value+job.plans.length-1>4294967295)
+      throw Error('乱数シードは生成数を含めて 0～4294967295 の整数で指定してください。')
+  }else if(fixedFormula.value)Object.assign(job,parseFormula(chemical.value,z.value))
   if(joint.value){
     job.group=sg.value
     job.prototype=!!guideExample.value&&guide.value
@@ -232,6 +257,7 @@ function request(){
   }
   if(hasGoals.value){
     job.targets=validateTargets(targets.value)
+    if(job.plans)return job
     if(job.atom){
       if(job.atom.some(k=>!metadata.elements[k-1]))throw Error('物性モデルの学習対象外の元素が含まれます。化学式モードをお使いください。')
     }else{
@@ -249,20 +275,17 @@ function request(){
   return job
 }
 let backend
-function run(discoveryJob){
+function run(){
   if(busy.value)return
   let job
-  try{job=discovery.value?discoveryJob:request()}catch(e){error.value=e.message;message.value='';return}
-  if(discovery.value){
-    if(job.targets?.some(t=>t.key>=4)&&!stability.value){
-      error.value='エネルギー予測モデルを読み込めません。読み込み後に再試行してください。'
-      return
-    }
-    batchSize.value=job.count;batchSteps.value=job.steps
-    nextTick(()=>outputPanel.value?.scrollIntoView({block:'start'}))
+  try{job=request()}catch(e){error.value=e.message;message.value='';return}
+  if(job.targets?.some(t=>t.key===4||t.key===5)&&!stability.value){
+    error.value='エネルギー予測モデルを読み込めません。読み込み後に再試行してください。'
+    return
   }
+  attemptLimit.value=job.plans?.length??job.count
   choices.value=[]
-  const kind=mode.value,script=kind==='live'?'generate':(joint.value||discovery.value)?'joint':'search'
+  const kind=mode.value,script=kind==='live'?'generate':joint.value?'joint':'search'
   if(backend!==script)terminate()
   backend=script
   stopPlay();frame.value=last.value
@@ -270,6 +293,7 @@ function run(discoveryJob){
   busy.value=true;progress.value=0;error.value=''
   message.value=worker?'生成を開始します':'モデルを読み込んでいます'
   const results=[]
+  const total=attemptLimit.value
   function saveRows(){
     if(kind==='live')live.value=results.slice()
     else runs.value={...runs.value,[kind]:results.slice()}
@@ -303,23 +327,36 @@ function run(discoveryJob){
         message.value='モデルの読み込み '+Math.round(100*data.fraction)+'%'
       }else if(data.step){
         if(data.snapshot)snapshot.value={...data.snapshot,i:data.i}
-        progress.value=.2+.8*(data.i+data.step/job.steps)/job.count
-        const name=data.atoms?subscript(formula({atoms:data.atoms.map(k=>({s:symbols[k-1]}))})):'DDIM'
-        message.value='生成中 '+(data.i+1)+' / '+job.count+'　'+name+' '+data.step+' / '+job.steps
+        progress.value=.2+.8*(data.i+data.step/job.steps)/total
+        const name=data.formula?subscript(data.formula):data.atoms?subscript(formula({atoms:data.atoms.map(k=>({s:symbols[k-1]}))})):'DDIM'
+        message.value='生成中 '+(data.i+1)+' / '+total+'　'+name+' '+data.step+' / '+job.steps
+        if(job.plans)message.value+='　許容範囲内 '+results.length+' / '+job.count
       }else if(data.frames){
         let row
-        try{row=candidate(data.frames,data.seed)}catch{return}
+        try{row=candidate(data.frames,data.seed)}catch{
+          if(job.plans)worker.postMessage({accepted:false})
+          return
+        }
         row.input=data.formula??job.formula
-        if(job.settings)row.settings=job.settings
+        if(job.plans){
+          row.pattern=job.pattern
+          row.units=job.plans[0].z
+        }
         row.origin=kind
         if(data.prediction){
           row.values=data.prediction
           row.values[3]=row.stats.density
           row.targets=job.targets
           if(job.targets){
-            const energy=job.targets.some(t=>t.key>=4)?estimate(row.model,row.stats):null
-            Object.assign(row,evaluateTargets([...row.values,energy?.formation,energy?.above],job.targets))
+            const energy=job.targets.some(t=>t.key===4||t.key===5)?estimate(row.model,row.stats):null
+            const moduli=job.targets.some(t=>t.key>=6)?elasticValues(row.model,row.stats):null
+            Object.assign(row,evaluateTargets([...row.values,energy?.formation,energy?.above,...(moduli??[])],job.targets))
           }
+        }
+        if(job.plans){
+          const accepted=row.match===true&&row.stats.distance>=1
+          worker.postMessage({accepted})
+          if(!accepted)return
         }
         results.push(row)
         saveRows()
@@ -330,6 +367,12 @@ function run(discoveryJob){
         if(job.targets&&results.length){
           results.sort(compareTargets)
           saveRows();choose(0)
+        }
+        if(job.plans){
+          progress.value=1
+          message.value='探索完了　'+data.attempts+' 件を試行　許容範囲内 '+results.length+' / '+job.count+' 件'
+          if(!results.length)error.value='すべての条件を満たす構造はありませんでした。物性の範囲、式数 Z、空間群を確認してください。'
+          return
         }
         const failed=job.count-results.length
         message.value='生成完了　'+results.length+' 件'+(failed?(script==='joint'?'　制約を満たさず除外 ':'　格子・座標の異常で除外 ')+failed+' 件':'')
@@ -348,19 +391,22 @@ function transfer(target){
   }catch{error.value='別タブを開けません。ポップアップを許可して再度お試しください。'}
 }
 function candidatesCSV(){
-  return ['id,cell_formula,seed,density_g_cm3,volume_A3_per_atom,min_distance_A,energy_eV_per_atom,mean_abs_moment_muB,max_force_eV_A,gap_eV,abs_mag_density_muB_A3,bulk_GPa,target_gap,tol_gap,target_mag,tol_mag,target_bulk,tol_bulk,target_density,tol_density,within_targets,steps,space_group,required_element,mode,'+crystalColumns+','+energyColumns+',min_gap,max_gap,min_mag,max_mag,min_bulk,max_bulk,min_density,max_density,'+stabilityColumns+',formula_units,site_assignment,search_formula,min_formation_eV_atom,max_formation_eV_atom,min_above_hull_meV_atom,max_above_hull_meV_atom',
-    ...rows.value.map(({model,seed,stats,info,values,targets,match,frames,steps,group,required,origin,units,assignment,input},i)=>[i+1,formula(model),seed??(info?(info.seed??20261204):null),stats.density,stats.v,stats.distance,info?.energy,info?.moment,info?.force,...(values?.slice(0,3)??['','','']),...properties.flatMap((_,k)=>{
+  return ['id,cell_formula,seed,density_g_cm3,volume_A3_per_atom,min_distance_A,energy_eV_per_atom,mean_abs_moment_muB,max_force_eV_A,gap_eV,abs_mag_density_muB_A3,bulk_GPa,target_gap,tol_gap,target_mag,tol_mag,target_bulk,tol_bulk,target_density,tol_density,within_targets,steps,space_group,required_element,mode,'+crystalColumns+','+energyColumns+',min_gap,max_gap,min_mag,max_mag,min_bulk,max_bulk,min_density,max_density,'+stabilityColumns+',formula_units,site_assignment,search_formula,min_formation_eV_atom,max_formation_eV_atom,min_above_hull_meV_atom,max_above_hull_meV_atom,shear_GPa,young_GPa,poisson_ratio,min_shear,max_shear,min_young,max_young,min_poisson,max_poisson,substitution_pattern',
+    ...rows.value.map(({model,seed,stats,info,values,targets,match,frames,steps,group,required,origin,units,assignment,input,pattern},i)=>[i+1,formula(model),seed??(info?(info.seed??20261204):null),stats.density,stats.v,stats.distance,info?.energy,info?.moment,info?.force,...(values?.slice(0,3)??['','','']),...properties.flatMap((_,k)=>{
       const t=targets?.find(t=>t.key===k)
       return [t?.value,t?.tolerance]
     }),match,frames?.at(-1).step??steps??(info?256:null),group,required?symbols[required-1]:'',origin??'example',...crystalFields(model,lookup(model),tolerance.value),...energyFields(energies.get(model)),
       ...properties.flatMap((_,k)=>{
         const t=targets?.find(t=>t.key===k)
         return [t?.lower,t?.upper]
-      }),...stabilityFields(estimate(model,stats)),units,assignment,origin==='discovery'?input:'',
+      }),...stabilityFields(estimate(model,stats)),units,assignment,(pattern||origin==='discovery')?input:'',
       ...[4,5].flatMap(key=>{
         const t=targets?.find(t=>t.key===key)
         return [t?.lower,t?.upper]
-      })].join(','))].join('\n')
+      }),...(elasticValues(model,stats)??['','','']),...[6,7,8].flatMap(key=>{
+        const t=targets?.find(t=>t.key===key)
+        return [t?.lower,t?.upper]
+      }),pattern].join(','))].join('\n')
 }
 function save(type){
   const {model,seed:id}=selected.value
@@ -374,7 +420,7 @@ const xrdPlot=ref(null)
 const files=computed(()=>{
  const items=[
   file('candidates.csv','',candidatesCSV),
-  jsonFile('conditions.json','条件 JSON',()=>({mode:mode.value,selected:index.value+1,formula:selected.value?.input,space_group:selected.value?.group,formula_units:selected.value?.units,site_assignment:selected.value?.assignment,discovery:selected.value?.settings,targets:selected.value?.targets,tolerance_A:tolerance.value,wavelength_A:1.54056,fwhm_deg:.15,visible:curves.value.map(s=>s.id+1)})),
+  jsonFile('conditions.json','条件 JSON',()=>({mode:mode.value,selected:index.value+1,formula:selected.value?.input,space_group:selected.value?.group,formula_units:selected.value?.units,site_assignment:selected.value?.assignment,substitution_pattern:selected.value?.pattern,targets:selected.value?.targets,tolerance_A:tolerance.value,wavelength_A:1.54056,fwhm_deg:.15,visible:curves.value.map(s=>s.id+1)})),
   file('structure.png','結晶構造 PNG',()=>canvasPng(canvas.value))
  ]
  rows.value.forEach(({model,group},i)=>{
@@ -405,18 +451,9 @@ const files=computed(()=>{
     <div class="switch tabs" aria-label="探索方法">
       <button v-for="(label,key) in modes" :key="key" :data-mode="key" :aria-pressed="mode===key" :disabled="busy" @click="switchMode(key)">{{label}}</button>
     </div>
-    <Discovery v-if="discovery" :busy="busy" @generate="run"/>
-    <div v-if="!discovery||busy||error||rows.length" class="workbench" ref="outputPanel">
+    <div class="workbench">
       <section class="editor">
-        <template v-if="discovery">
-          <h2>構造生成の結果</h2>
-          <button v-if="busy" class="go" @click="terminate();message='生成を中止しました'">生成を中止</button>
-          <progress v-if="busy" :value="progress" max="1" aria-label="進捗"></progress>
-          <p role="status" class="status">{{message}}</p>
-          <p v-if="error" class="problem">{{error}}</p>
-          <button v-if="stabilityError" class="minor" @click="prepareStability">再試行</button>
-        </template>
-        <template v-else-if="mode!=='examples'">
+        <template v-if="mode!=='examples'">
           <div class="bar"><h2>{{mode==='live'?'Chemeleon2':hasGoals?'目標物性':'Chemeleon-DNG'}}</h2>
             <span class="unit">{{mode==='live'?'LDM + VAE':'Alex-MP-20 · CSP'}}</span>
           </div>
@@ -425,28 +462,29 @@ const files=computed(()=>{
             <label v-if="usesGroup" class="check joint-toggle"><input type="checkbox" v-model="spaceFormula">化学式を指定する（三元系・四元系対応）</label>
             <template v-if="hasGoals">
               <p class="hint">物性ごとに条件を選べます。下限・上限は空欄にした側の制限がなくなります。</p>
+              <button class="action" type="button" @click="magneticExample">例　Fe₃XTe₂ · No. 194 · ≥ 0.02 μB/Å³ · 最大 8 件</button>
               <div v-for="t in targets" :key="t.key" class="goal">
-                <label class="check"><input v-model="t.enabled" type="checkbox">{{properties[t.key].label}}（{{properties[t.key].unit}}）</label>
+                <label class="check"><input v-model="t.enabled" type="checkbox">{{searchProperties[t.key].label}}<span v-if="searchProperties[t.key].unit">（{{searchProperties[t.key].unit}}）</span></label>
                 <template v-if="t.enabled">
-                  <div class="switch goal-mode" role="group" :aria-label="properties[t.key].label">
+                  <div v-if="t.key<4" class="switch goal-mode" role="group" :aria-label="searchProperties[t.key].label">
                     <button type="button" :aria-pressed="t.mode==='center'" @click="t.mode='center'">目標値 ± 許容幅</button>
                     <button type="button" :aria-pressed="t.mode==='bounds'" @click="t.mode='bounds'">下限・上限</button>
                   </div>
                   <div v-if="t.mode==='bounds'" class="range">
-                    <label>下限（以上）<input v-model.number="t.lower" type="number" min="0" step="any" placeholder="制限なし"></label>
+                    <label>下限（以上）<input v-model.number="t.lower" type="number" :min="t.key===4?undefined:t.key===8?-1:0" :max="t.key===8?0.5:undefined" step="any" placeholder="制限なし"></label>
                     <span aria-hidden="true">～</span>
-                    <label>上限（以下）<input v-model.number="t.upper" type="number" min="0" step="any" placeholder="制限なし"></label>
+                    <label>上限（以下）<input v-model.number="t.upper" type="number" :min="t.key===4?undefined:t.key===8?-1:0" :max="t.key===8?0.5:undefined" step="any" placeholder="制限なし"></label>
                   </div>
                   <div v-else class="range">
-                    <label>目標値<input v-model.number="t.value" type="number" min="0" :step="properties[t.key].step"></label>
+                    <label>目標値<input v-model.number="t.value" type="number" min="0" :step="searchProperties[t.key].step"></label>
                     ±
-                    <label>許容幅<input v-model.number="t.tolerance" type="number" min="0" :step="properties[t.key].step"></label>
+                    <label>許容幅<input v-model.number="t.tolerance" type="number" min="0" :step="searchProperties[t.key].step"></label>
                   </div>
                 </template>
               </div>
             </template>
             <template v-if="mode==='target'">
-              <label class="check lock"><input type="checkbox" v-model="lock">化学式を固定する</label>
+              <label class="check lock"><input type="checkbox" v-model="lock">化学式を指定する（X で元素置換）</label>
               <template v-if="!lock">
                 <ElementPicker v-model="marks"/>
                 <p class="hint">指定がなければ学習済みの元素から探索します。</p>
@@ -456,7 +494,9 @@ const files=computed(()=>{
               <label for="chemical">化学式</label>
               <input id="chemical" v-model.trim="chemical" placeholder="例　TiO2" autocapitalize="off" spellcheck="false" maxlength="100" @keydown.enter.prevent="run">
               <p class="hint">整数の組成式を入力してください。括弧も使えます。セル全体で 20 原子までです。</p>
+              <p v-if="hasGoals" class="hint">Fe3XTe2 のように入力すると、X を式に含まれない学習済みの元素で順に置換します。同じ式の X は同一元素です。</p>
               <div class="buttons presets">
+                <button v-if="hasGoals" type="button" class="action" @click="chemical='Fe3XTe2';z=2">Fe₃XTe₂</button>
                 <button v-for="f in ['TiO2','FePt']" :key="f" class="action" @click="chemical=f;z=1">{{subscript(f)}}</button>
               </div>
               <div class="fields">
@@ -502,8 +542,10 @@ const files=computed(()=>{
               <label v-if="mode==='live'">原子数（1～20）<input v-model.number="n" type="number" min="1" max="20" step="1"></label>
               <label v-else-if="!fixedFormula && !usesGroup">原子数の上限<input v-model.number="limit" type="number" min="1" max="20" step="1"></label>
               <label v-else>拡散ステップ<select v-model="steps"><option v-for="k in cspSteps" :key="k" :value="k">{{k}}</option></select></label>
-              <label>生成数<select v-model="count"><option v-for="k in [1,2,4,8]" :key="k" :value="k">{{k}}</option></select></label>
+              <label v-if="wildcard">候補数の上限<select id="max-hits" v-model="maxHits"><option v-for="k in [1,2,4,8,16,32]" :key="k" :value="k">{{k}}</option></select></label>
+              <label v-else>生成数<select v-model="count"><option v-for="k in [1,2,4,8]" :key="k" :value="k">{{k}}</option></select></label>
             </div>
+            <p v-if="wildcard" class="hint">生成後に全条件を満たす候補だけを表示します。上限に達するか、すべての置換元素を試すと終了します。</p>
 <details class="tool-fold settings" data-fold-settings><summary>生成条件の詳細<small>シード {{seed}}</small></summary>
             <label v-if="hasGoals&&!fixedFormula">拡散ステップ<select v-model="steps"><option v-for="k in cspSteps" :key="k" :value="k">{{k}}</option></select></label>
             <label for="aiSeed">乱数シード</label>
@@ -512,11 +554,12 @@ const files=computed(()=>{
             </div>
           </details>
           </fieldset>
-          <button v-if="!busy" class="go" @click="run">結晶構造を生成</button>
+          <button v-if="!busy" class="go" @click="run">{{wildcard?'条件を満たす構造を探索':'結晶構造を生成'}}</button>
           <button v-else class="go" @click="terminate();message='生成を中止しました'">生成を中止</button>
           <progress v-if="busy" :value="progress" max="1" aria-label="進捗"></progress>
           <p role="status" class="status">{{message}}</p>
           <p v-if="error" class="problem">{{error}}</p>
+          <button v-if="hasGoals&&stabilityError" class="minor" @click="prepareStability">再試行</button>
           <div v-if="choices.length" class="buttons joint-examples">
             <span>多重度に合う式数</span>
             <button v-for="v in choices" :key="v" class="action" @click="z=v">Z = {{v}}</button>
@@ -562,6 +605,11 @@ const files=computed(()=>{
         <h2>Chemeleon2</h2>
         <p>原子数を指定すると、AI が元素、格子、原子位置をまとめて生成します。</p>
       </section>
+      <section v-else-if="!watching && !selected && wildcard" class="answers intro">
+        <h2>{{subscript(chemical)}} · Z = {{z}} <template v-if="joint">· {{groupTitle(sg)}}</template></h2>
+        <p>組成からの予測で試す順序を決め、置換元素ごとに一つの構造を生成します。形成エネルギーと凸包からの距離は構造生成後に判定します。</p>
+        <p>生成後に全条件を満たす候補だけを表示します。上限に達するか、すべての置換元素を試すと終了します。</p>
+      </section>
       <section v-else-if="!watching && !selected && joint" class="answers intro">
         <h2>化学式と空間群から生成</h2>
         <div class="symmetry-summary">
@@ -582,7 +630,6 @@ const files=computed(()=>{
         </div>
         <p>生成後の原子配置と格子が指定した空間群の全対称操作を満たすか確認します。構造の安定性は別途評価してください。</p>
       </section>
-      <section v-else-if="!watching && !selected && discovery" class="answers intro"><p>組成候補の一覧から別の候補を選べます。</p></section>
       <section v-else-if="!watching && !selected" class="answers intro">
         <h2>{{mode==='formula'?'化学式から結晶をつくる':'目標物性に近い結晶を探す'}}</h2>
         <p v-if="mode==='formula'">例えば TiO₂ で Z を 2 にすると、Ti が 2 個、O が 4 個のセルを生成します。同じ組成でもシードを変えると別の構造が得られます。</p>
@@ -596,10 +643,11 @@ const files=computed(()=>{
       </section>
       <section v-else class="answers">
         <div class="bar">
-          <h2 v-if="watching" class="live-heading"><span>生成中</span> {{(snapshot?.i??0)+1}} / {{discovery?batchSize:count}}　{{shown?subscript(formula(shown)):''}}</h2>
+          <h2 v-if="watching" class="live-heading"><span>生成中</span> {{(snapshot?.i??0)+1}} / {{attemptLimit}}　{{shown?subscript(formula(shown)):''}}</h2>
           <h2 v-else>候補 {{index+1}}　{{title(selected)}}</h2>
           <div class="buttons"><button v-if="canRepeat" class="action" @click="repeat=!repeat" :aria-pressed="repeat">{{repeat?'1 × 1 × 1 に戻す':'2 × 2 × 2 で表示'}}</button>
-          <button class="action" @click="view?.reset()">視点を戻す</button></div>
+          <button class="action" @click="view?.reset()">視点を戻す</button>
+      <button v-for="{indices,label} in axisViews" :key="label" type="button" class="action" @click="shown && view?.orient(axisVector(indices,shown.base),shown.base[2])">{{label}}</button></div>
         </div>
         <div class="stage">
           <canvas ref="canvas" v-show="shown" aria-label="結晶構造の3D表示。ドラッグで回転、ホイールで拡大縮小"></canvas>
@@ -614,7 +662,7 @@ const files=computed(()=>{
           </div>
           <progress :value="snapshot?.step??0" :max="totalSteps" aria-label="表示中の拡散ステップ"></progress>
           <p class="hint">計算途中の構造です。拡散ステップは結晶成長の時間を表しません。</p>
-          <p v-if="usesGroup||joint||discovery" class="hint">途中は組成を固定した AI の提案です。最終段階で空間群の制約を適用します。</p>
+          <p v-if="usesGroup||joint" class="hint">途中は組成を固定した AI の提案です。最終段階で空間群の制約を適用します。</p>
           <p v-if="mode==='live'" class="hint">自由生成では途中で元素が変わることがあります。</p>
         </div>
         <template v-else>
@@ -646,9 +694,11 @@ const files=computed(()=>{
         </div>
         <CrystalInfo :model="selected.model" :result="lookup(selected.model)" v-model:tolerance="tolerance"/>
         <p v-if="selected.stats.distance<1" class="problem">原子間距離が 1 Å 未満です。原子の重なりを確認してください。</p>
+        <p v-if="modelLink"><a :href="modelLink" target="_blank" rel="noopener noreferrer">この構造を Data &amp; AI で予測・比較</a></p>
         <div v-if="selected.values" class="estimates">
           <h3>生成構造の物性</h3>
-          <p v-if="selected.targets && selected.input && selected.origin!=='discovery'" class="hint">化学式を固定し、生成後の物性で比較しています。</p>
+          <p v-if="selected.targets && selected.input && !selected.pattern && selected.origin!=='discovery'" class="hint">化学式を固定し、生成後の物性で比較しています。</p>
+          <p v-if="selected.pattern" class="hint">{{subscript(selected.pattern)}} → {{subscript(selected.input)}}</p>
           <p v-if="selected.targets" class="match">{{selected.match?'全目標が許容範囲内':'許容範囲外の目標あり'}}</p>
           <div class="property-row" v-for="(prop,k) in properties" :key="k">
             <div>{{prop.label}} <small>{{prop.unit}}</small>
@@ -662,9 +712,22 @@ const files=computed(()=>{
           <p class="hint">密度は生成セルの計算値です。他の 3 項目は未緩和構造に対する機械学習の推定値です。 <a href="#property-models">予測精度の図と学習データ</a></p>
         </div>
         <p v-else-if="selected.input" class="hint">物性の学習対象外の元素を含むため、推定値は表示しません。</p>
+        <section v-if="elastic" class="estimates">
+          <h3>弾性特性の予測</h3>
+          <div class="property-row" v-for="(prop,i) in searchProperties.slice(6)" :key="prop.label">
+            <div>{{prop.label}} <small>{{prop.unit}}</small>
+              <p v-for="t in selected.targets?.filter(t=>t.key===i+6)" :key="t.key">
+                {{targetLabel(t)}} · {{matchesTarget(elastic[i],t)?'範囲内':'範囲外'}}
+              </p>
+            </div>
+            <strong>{{fixed(elastic[i],prop.precision)}}</strong>
+          </div>
+          <p class="hint">組成と原子当たり体積からの推定です。ポアソン比は予測精度が低いため参考値です。 <a href="#elastic-model">弾性モデルの検証</a></p>
+        </section>
+        <section v-else-if="selected.targets?.some(t=>t.key>=6)" class="hint">弾性特性を推定できません。</section>
         <section v-if="!partial&&!unnamed" class="estimates stability">
           <h3>形成エネルギーと相安定性の予測</h3>
-          <p class="hint" v-for="t in selected.targets?.filter(t=>t.key>=4)" :key="t.key">
+          <p class="hint" v-for="t in selected.targets?.filter(t=>t.key===4||t.key===5)" :key="t.key">
             {{searchProperties[t.key].label}}　{{targetLabel(t)}} {{searchProperties[t.key].unit}}
             · {{!prediction?'判定不可':matchesTarget(t.key===4?prediction.formation:prediction.above,t)?'範囲内':'範囲外'}}
           </p>
@@ -799,7 +862,7 @@ const files=computed(()=>{
 .property-row p,.property-row small{font-size:12px;color:var(--muted)}
 .property-row p span,.match{color:var(--accent);font-weight:600}
 @media(max-width:980px){.tabs{display:grid;grid-template-columns:repeat(3,1fr);border-radius:14px}.tabs button{padding:8px 4px}}
-@media(max-width:600px){.tabs{display:grid;grid-template-columns:1fr 1fr;border-radius:14px}.tabs button{padding:8px 2px}}
+@media(max-width:600px){.tabs{display:grid;grid-template-columns:1fr 1fr;border-radius:14px}.tabs button{padding:8px 2px}.tabs button:last-child{grid-column:1/-1}}
 .editor,.answers,.box{padding:22px}
 fieldset{min-width:0;border:0;padding:0;margin:0}
 .box{margin-top:18px;border:1px solid var(--line);border-radius:14px;background:var(--vp-c-bg)}

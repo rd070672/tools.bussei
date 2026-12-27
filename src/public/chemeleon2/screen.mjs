@@ -85,9 +85,21 @@ export function evaluateTargets(values,targets){
 }
 export const compareTargets=(a,b)=>Number(b.match)-Number(a.match)||a.score-b.score
 
+function prior(screen,atom,targets){
+  if(!targets.length)return {score:0,match:true}
+  return evaluateTargets(screen.composition(composition(atom)),targets)
+}
+
+// Rank all substitutions. A composition estimate must never veto a structure.
+export function rankSubstitutions(screen,{plans,targets,seed}){
+  const early=targets.filter(t=>t.key<4),rng=random(seed)
+  return plans.map(plan=>({...plan,...prior(screen,plan.atom,early),tie:rng()}))
+    .sort((a,b)=>compareTargets(a,b)||a.tie-b.tie)
+}
+
 export function proposals(screen,options){
   const {allowed,required,maximum,targets,seed,count}=options
-  const rng=random(seed)
+  const rng=random(seed),early=targets.filter(t=>t.key<4)
   const {ratios,elements}=screen.meta
   const pool=allowed.filter(z=>elements[z-1]>0)
   const min=Math.max(required.length,pool.length>1&&maximum>1?2:1)
@@ -112,8 +124,7 @@ export function proposals(screen,options){
     const atom=ids.flatMap((z,i)=>Array(pattern[i]).fill(z)).sort((a,b)=>a-b)
     const hash=atom.join(',')
     if(choices.has(hash))continue
-    const prediction=screen.composition(composition(atom))
-    choices.set(hash,{atom,...evaluateTargets(prediction,targets)})
+    choices.set(hash,{atom,...prior(screen,atom,early)})
   }
   return [...choices.values()].sort(compareTargets).slice(0,count)
 }

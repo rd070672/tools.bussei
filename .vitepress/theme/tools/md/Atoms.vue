@@ -1,4 +1,9 @@
 <script setup>
+import {axisViews,angles} from '../axis-views.mjs'
+function setAxis(indices){
+ const [a,e]=angles(indices.map((v,i)=>v*props.frame.L[i]),true)
+ az.value=a;el.value=e
+}
 import {ref,computed,watch,onMounted} from 'vue'
 import {rotate} from '../polytope.mjs'
 import {materials} from './presets.mjs'
@@ -115,6 +120,7 @@ defineExpose({save,canvas})
   <button @click="zoom=Math.max(.5,zoom-.15)" aria-label="縮小">−</button>
   <button @click="zoom=Math.min(3,zoom+.15)" aria-label="拡大">＋</button>
   <button @click="reset">視点を戻す</button>
+  <template v-if="p.dim===3"><button v-for="{indices,label} in axisViews" :key="label" type="button" @click="setAxis(indices)">{{label}}</button></template>
  </div>
  <div v-if="values" class="row">{{fmt(limits[0])}}<span class="scale"/>{{fmt(limits[1])}}</div>
  <div v-else class="row">

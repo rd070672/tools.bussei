@@ -1,4 +1,9 @@
 <script setup>
+import {axisViews,angles} from '../axis-views.mjs'
+function setAxis(indices){
+ const [a,e]=angles(indices)
+ az.value=a;alt.value=e
+}
 import {ref,computed,shallowRef,watch,watchPostEffect,onMounted,onBeforeUnmount,nextTick} from 'vue'
 import {useData} from 'vitepress'
 import ToolGuide from '../ToolGuide.vue'
@@ -175,6 +180,7 @@ function save(kind){
     </section>
     <section class="answers">
      <div class="bar"><h2>{{event?'環の追跡':modes[mode]}}</h2><button class="action" @click="png">PNG ↓</button></div>
+     <div class="buttons"><button v-for="{indices,label} in axisViews" :key="label" type="button" class="action" @click="setAxis(indices)">{{label}}</button></div>
      <canvas ref="scene" width="1240" height="840" @pointerdown="startDrag" @pointermove="rotate" @lostpointercapture="drag=null" :aria-label="modes[mode]"></canvas>
      <div class="row legend"><span v-for="(c,k) in colors" :key="k"><b :style="{color:c}">{{k==='V'||k==='FCC'?'◯':'●'}}</b> {{k==='V'?legends[8]:k==='FCC'?'局所秩序':k}}</span></div>
      <div class="row">

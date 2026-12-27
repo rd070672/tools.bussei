@@ -35,12 +35,12 @@ export function viewerRow(model){
 export function snapshotOf(row){
   if(!row.frames&&!row.record)return viewerSnapshot(row.model)
   if(row.record)return row.record
-  const {model,seed,input,values,targets,match,origin,required,group,steps}=row
+  const {model,seed,input,pattern,values,targets,match,origin,required,group,steps}=row
   const frame={
     base:model.base,atom:model.atoms.map(a=>symbols.indexOf(a.s)+1),
     coords:model.atoms.flatMap(a=>a.p),step:steps??row.frames.at(-1).step,group,assignment:row.assignment,units:row.units
   }
-  return {frame,seed,input,values,targets,match,origin,required}
+  return {frame,seed,input,pattern,values,targets,match,origin,required}
 }
 export function sameRecord(a,b){
   return JSON.stringify(a)===JSON.stringify(b)
@@ -50,7 +50,7 @@ export function restore(record){
     const {model}=viewerSnapshot(record.model)
     return {...viewerRow(model),record}
   }
-  const {frame,seed,input,values,targets,match,origin,required}=record
+  const {frame,seed,input,pattern,values,targets,match,origin,required}=record
   if(!['live','space','formula','target','discovery','hybrid'].includes(origin)||
      !Number.isInteger(seed)||seed<0||seed>4294967295||
      ![50,64,128,256].includes(frame.step)||!Array.isArray(frame.atom)||
@@ -64,11 +64,12 @@ export function restore(record){
      (values!=null&&(values.length!==4||!values.every(Number.isFinite)))||
      (targets&&!targets.every(validTarget))||
      (required!=null&&(!Number.isInteger(required)||required<1||required>99))||
+     (pattern!=null&&(!input||!frame.units||typeof pattern!=='string'||pattern.length>100))||
      (input!=null&&(typeof input!=='string'||input.length>100)))throw Error('invalid favorite')
   const row=candidate([frame],seed)
   if(origin==='live')row.model.credit='Chemeleon2 MP-20 v1 DDIM50 seed '+seed+' | unrelaxed'
   delete row.frames
-  return {...row,origin,steps:frame.step,input,values,targets,match,required,record}
+  return {...row,origin,steps:frame.step,input,pattern,values,targets,match,required,record}
 }
 
 export function loadFavorites(storage){

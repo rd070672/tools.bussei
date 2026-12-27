@@ -1,4 +1,9 @@
 <script setup>
+import {axisViews,angles} from './axis-views.mjs'
+function setAxis(indices){
+ const [az,el]=angles(indices.map((v,i)=>v*(box.value?.[i]||1)),true)
+ Object.assign(f.value,{az,el})
+}
 import {ref,computed,shallowRef,watch,onMounted,onBeforeUnmount,nextTick,watchPostEffect,defineAsyncComponent} from 'vue'
 import ToolGuide from './ToolGuide.vue'
 import ToolFooter from './ToolFooter.vue'
@@ -710,6 +715,7 @@ async function record(){
      </section>
      <section v-if="!stats.error" class="answers">
       <div class="bar"><h2>原子配置</h2><span>{{sample?'原本フレーム':'Step'}} {{frame.step}}</span></div>
+      <div v-if="dim===3" class="checks" :inert="recording"><button v-for="{indices,label} in axisViews" :key="label" type="button" class="action" @click="setAxis(indices)">{{label}}</button></div>
       <canvas ref="canvas" width="1440" height="952" aria-label="回転可能な原子配置" @pointerdown="grab" @pointermove="move" @pointerup="release" @pointercancel="drag=null"></canvas>
       <div class="player" :inert="recording">
        <button aria-label="前のフレーム" :disabled="playing||!f.t" @click="f.t--">◀</button>

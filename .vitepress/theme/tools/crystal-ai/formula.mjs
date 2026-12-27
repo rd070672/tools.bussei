@@ -38,6 +38,23 @@ export function parseFormula(text,z=1){
   return {atom:result,formula:s}
 }
 
+// Only property searches interpret a standalone X. Xe remains xenon.
+export const hasSubstitution=text=>/X(?![a-z])/.test(text)
+export function substitutions(text,z,pool){
+  if(!hasSubstitution(text))throw Error('置換する元素を X で指定してください。')
+  const fixed=new Set(text.match(/[A-Z][a-z]?/g))
+  const plans=[]
+  for(const id of new Set(pool)){
+    const symbol=symbols[id-1]
+    if(fixed.has(symbol))continue
+    const plan=parseFormula(text.replace(/X(?![a-z])/g,symbol),z)
+    if(plan.atom.some(k=>!pool.includes(k)))throw Error('物性モデルの学習対象外の元素が含まれます。化学式モードをお使いください。')
+    plans.push({...plan,z})
+  }
+  if(!plans.length)throw Error('置換できる元素がありません。')
+  return plans
+}
+
 export const properties=[
   {label:'バンドギャップ',unit:'eV',value:2,tolerance:.3,step:.1,precision:2},
   {label:'磁気モーメント密度の絶対値',unit:'μB/Å³',value:.08,tolerance:.02,step:.005,precision:4},
@@ -46,19 +63,19 @@ export const properties=[
 ]
 export const searchProperties=[...properties,
   {label:'形成エネルギー',unit:'eV/atom',tolerance:.1,precision:3},
-  {label:'凸包からの距離',unit:'meV/atom',tolerance:20,precision:1}
+  {label:'凸包からの距離',unit:'meV/atom',tolerance:20,precision:1},
+  {label:'せん断弾性率',unit:'GPa',tolerance:10,precision:2},
+  {label:'ヤング率',unit:'GPa',tolerance:25,precision:2},
+  {label:'ポアソン比',unit:'',tolerance:.05,precision:4}
 ]
-export function discoveryTargets(){
-  return searchProperties.map((_,key)=>({key,mode:'bounds',enabled:true,lower:key===1 ? 0.02 : '',upper:key===4?0:key===5?50:''}))
-}
 export function newTargets(){
-  return properties.map(({value,tolerance},key)=>({value,tolerance,key,enabled:key===0,mode:'center',lower:'',upper:''}))
+  return searchProperties.map(({value,tolerance},key)=>({value,tolerance,key,enabled:key===0,mode:key<4?'center':'bounds',lower:'',upper:''}))
 }
 const nonnegative=x=>Number.isFinite(x)&&x>=0
 export function validTarget(t){
   if(!Number.isInteger(t?.key)||!searchProperties[t.key])return false
   if(t.mode==='bounds'){
-    const valid=t.key===4?Number.isFinite:nonnegative
+    const valid=t.key===4?Number.isFinite:t.key===8?x=>Number.isFinite(x)&&x>=-1&&x<=.5:nonnegative
     return (t.lower!==null||t.upper!==null)&&
       (t.lower===null||valid(t.lower))&&(t.upper===null||valid(t.upper))&&
       (t.lower===null||t.upper===null||t.lower<=t.upper)&&Number.isFinite(t.scale)&&t.scale>0
@@ -77,7 +94,7 @@ export function validateTargets(rows,optional=false){
       if(lower==null&&upper==null)continue
       // Use the property's default tolerance only to normalize violations across units.
       const t={key,mode:'bounds',lower,upper,scale:searchProperties[key].tolerance}
-      if(!validTarget(t))throw Error([searchProperties[key].label,key===4?'上下限を数値で入力し、下限が上限を超えないようにしてください。':'下限・上限は 0 以上とし、下限が上限を超えないようにしてください。'].join(' — '))
+      if(!validTarget(t))throw Error([searchProperties[key].label,key===8?'ポアソン比は −1～0.5 とし、下限が上限を超えないようにしてください。':key===4?'上下限を数値で入力し、下限が上限を超えないようにしてください。':'下限・上限は 0 以上とし、下限が上限を超えないようにしてください。'].join(' — '))
       active.push(t)
     }else{
       const t={key,value,tolerance}

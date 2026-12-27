@@ -1,4 +1,9 @@
 <script setup>
+import {axisViews,axisVector,angles} from './axis-views.mjs'
+function setAxis(indices){
+ const [a,e]=angles(axisVector(indices,g.value.cell),true)
+ az.value=a;el.value=e
+}
 import ElementField from './ElementField.vue'
 import {computed,ref,shallowRef,watch,onMounted,onBeforeUnmount} from 'vue'
 import SqsExport from './SqsExport.vue'
@@ -149,7 +154,7 @@ const scene=computed(()=>{
     </section>
     <section class="answers">
      <template v-if="g && selected">
-      <div class="bar"><h2 v-if="heusler">Co₂MnAl · {{orders[order]}}</h2><h2 v-else>{{mode==='random'?'配置 '+(index+1):'探索結果'}} · {{p.kind.toUpperCase()}}</h2><button class="action" @click="az=28;el=23">視点を戻す</button></div>
+      <div class="bar"><h2 v-if="heusler">Co₂MnAl · {{orders[order]}}</h2><h2 v-else>{{mode==='random'?'配置 '+(index+1):'探索結果'}} · {{p.kind.toUpperCase()}}</h2><div class="buttons"><button class="action" @click="az=28;el=23">視点を戻す</button><button v-for="{indices,label} in axisViews" :key="label" type="button" class="action" @click="setAxis(indices)">{{label}}</button></div></div>
       <table v-if="heusler" class="pairs">
        <caption>Warren–Cowley の短範囲規則度 α</caption>
        <thead><tr><th>ペア</th><th>第1近接</th><th>第2近接</th></tr></thead>
