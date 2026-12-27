@@ -1,0 +1,37 @@
+import {constrain,groupPlans} from './symmetry.mjs'
+import {loadCSP} from './csp.mjs'
+import {loadScreen,descriptor,proposals} from './screen.mjs'
+
+export function createSearch(read,postMessage,prepareFormula){
+  let model,screen
+  return async data=>{
+    const {seed,count,steps,atom}=data
+    try{
+      const project=data.group&&atom?await prepareFormula(data):null
+      if(data.group&&atom&&!project)return
+      screen??=await loadScreen(read)
+      const plans=atom?[{atom}]:data.group?groupPlans(screen,data):proposals(screen,data)
+      if(!plans.length){postMessage({error:'pool'});return}
+      model??=await loadCSP(read,fraction=>postMessage({fraction}))
+      for(let i=0;i<count;i++){
+        const plan=plans[i%plans.length],atoms=plan.atom
+        let nextPreview=0
+        const frames=model.sample(atoms,seed+i,steps,(step,snapshot)=>{
+          const now=performance.now()
+          const show=now>=nextPreview||step===steps
+          if(show)nextPreview=now+100
+          postMessage({step,i,atoms,snapshot:show?snapshot:undefined})
+        })
+        if(data.group){
+          try{frames[frames.length-1]=project?project(frames.at(-1),seed+i):constrain(frames.at(-1),data.group)}
+          catch{continue}
+        }
+        const {base,coords,atom:finalAtoms}=frames.at(-1)
+        const prediction=finalAtoms.every(z=>screen.meta.elements[z-1])?
+          screen.structure(descriptor(finalAtoms,base,coords)):null
+        postMessage({frames,seed:seed+i,i,prediction})
+      }
+      postMessage({done:true})
+    }catch(error){postMessage({error:model?'sampling':'loading'})}
+  }
+}

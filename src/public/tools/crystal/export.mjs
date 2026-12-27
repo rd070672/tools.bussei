@@ -25,9 +25,16 @@ export function exportCIF(model,group) {
   const { base, atoms } = rightHanded(model)
   if (atoms.some(a => !symbols.includes(a.s)))
     throw Error('CIF の保存には元素記号が必要です。POSCAR に元素行を追加してから読み込んでください。')
-  // The optional constrained binary cell has one independent site per species.
+  // Retain one representative per symmetry orbit, including distinct sites of the same element.
   const sg=group?.ops?group:null
-  const sites=sg?atoms.filter((a,i)=>atoms.findIndex(b=>b.s===a.s)===i):atoms
+  const sites=[]
+  for(const atom of atoms){
+    if(sg&&sites.some(site=>site.s===atom.s&&sg.ops.some(op=>atom.p.every((x,i)=>{
+      const d=x-op[9+i]/12-site.p.reduce((v,y,j)=>v+y*op[3*i+j],0)
+      return Math.abs(d-Math.round(d))<1e-6
+    }))))continue
+    sites.push(atom)
+  }
   const keys = ['length_a','length_b','length_c','angle_alpha','angle_beta','angle_gamma']
   return [
     'data_crystal',

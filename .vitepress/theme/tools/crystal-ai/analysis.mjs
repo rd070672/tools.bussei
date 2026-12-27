@@ -62,7 +62,8 @@ export function diffraction(model){
 export function candidate(frames,seed){
   const model=decoded(frames.at(-1))
   model.credit=(frames[0].base?'Chemeleon-DNG CSP Alex-MP-20 steps '+frames.at(-1).step:'Chemeleon2 MP-20 v1 DDIM50')+' seed '+seed+' | unrelaxed'
-  const group=frames.at(-1).group
+  const {group,assignment,units}=frames.at(-1)
   if(group)model.credit+=' | symmetry constrained SG '+group
-  return {model,seed,frames,stats:metrics(model),group}
+  if(assignment)model.credit+=' | '+assignment+' sites'+(units?' | Z='+units:'')
+  return {model,seed,frames,stats:metrics(model),group,assignment,units}
 }

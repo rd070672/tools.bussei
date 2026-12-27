@@ -38,7 +38,7 @@ export function snapshotOf(row){
   const {model,seed,input,values,targets,match,origin,required,group,steps}=row
   const frame={
     base:model.base,atom:model.atoms.map(a=>symbols.indexOf(a.s)+1),
-    coords:model.atoms.flatMap(a=>a.p),step:steps??row.frames.at(-1).step,group
+    coords:model.atoms.flatMap(a=>a.p),step:steps??row.frames.at(-1).step,group,assignment:row.assignment,units:row.units
   }
   return {frame,seed,input,values,targets,match,origin,required}
 }
@@ -59,6 +59,8 @@ export function restore(record){
      frame.coords.length!==frame.atom.length*3||!frame.coords.every(Number.isFinite)||
      frame.base.length!==3||!frame.base.every(r=>r.length===3&&r.every(Number.isFinite))||
      (frame.group!=null&&(!Number.isInteger(frame.group)||frame.group<1||frame.group>230))||
+     (frame.assignment!=null&&(!frame.group||!['literature','automatic'].includes(frame.assignment)))||
+     (frame.units!=null&&(!Number.isInteger(frame.units)||frame.units<1||frame.units>20||frame.atom.length%frame.units!==0))||
      (values!=null&&(values.length!==4||!values.every(Number.isFinite)))||
      (targets&&!targets.every(validTarget))||
      (required!=null&&(!Number.isInteger(required)||required<1||required>99))||

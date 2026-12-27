@@ -26,6 +26,7 @@ import gth from '../dft/gth.json'
 import ElementField from '../ElementField.vue'
 import ElementPicker from './ElementPicker.vue'
 import {parseFormula,properties,newTargets,validateTargets,targetLabel} from './formula.mjs'
+import {prototypes,prototypeFor} from './prototypes.mjs'
 import {cspSteps} from '../../../../src/public/chemeleon2/csp.mjs'
 import {evaluateTargets,compareTargets,matchesTarget} from '../../../../src/public/chemeleon2/screen.mjs'
 import metadata from '../../../../src/public/chemeleon2/screen-v1/manifest.json'
@@ -53,12 +54,26 @@ const chemical=ref('TiO2'),z=ref(1),steps=ref(64),limit=ref(6)
 const marks=ref({}),lock=ref(false),targets=ref(newTargets())
 const emptyRuns=()=>({space:[],formula:[],target:[]})
 const runs=shallowRef(emptyRuns())
-const fixedFormula=computed(()=>mode.value==='formula'||(mode.value==='target'&&lock.value))
+const formulaGroup=ref(false),spaceFormula=ref(false),guide=ref(true),choices=ref([])
+const fixedFormula=computed(()=>mode.value==='formula'||(mode.value==='target'&&lock.value)||(usesGroup.value&&spaceFormula.value))
+const joint=computed(()=>fixedFormula.value&&(usesGroup.value||formulaGroup.value))
+const guideExample=computed(()=>{
+  if(!joint.value)return null
+  try{return prototypeFor(sg.value,parseFormula(chemical.value,z.value).atom)}catch{return null}
+})
+function example(p){
+  chemical.value=p.formula;z.value=p.z;system.value=-1;sg.value=p.group
+  if(usesGroup.value)spaceFormula.value=true
+  else formulaGroup.value=true
+  guide.value=true
+}
+
 const atomCount=computed(()=>{try{return parseFormula(chemical.value,z.value).atom.length}catch{return '—'}})
 const {frontmatter,isDark}=useData()
 const mode=ref('live'), material=ref('TiO2'), count=ref(2), n=ref(6), seed=ref(43)
 const index=ref(1), frame=ref(10), playing=ref(false), repeat=ref(true)
 const canvas=ref(), colors=ref([]), busy=ref(false), progress=ref(0), message=ref(''), error=ref('')
+watch([mode,chemical,z,sg,joint,guide],()=>{choices.value=[];error.value=''})
 const snapshot=shallowRef(null), follow=ref(true)
 const watching=computed(()=>busy.value&&follow.value)
 const totalSteps=computed(()=>mode.value==='live'?50:steps.value)
@@ -189,6 +204,7 @@ function reset(){
   sg.value=225;system.value=-1;pair.value=[0,0]
   count.value=2;n.value=6;seed.value=43;repeat.value=true;tolerance.value=.1
   chemical.value='TiO2';z.value=1;steps.value=64;limit.value=6
+  formulaGroup.value=false;spaceFormula.value=false;guide.value=true;choices.value=[]
   targets.value=newTargets();marks.value={};lock.value=false
   material.value='TiO2';mode.value='live';message.value=''
   choose(1)
@@ -203,7 +219,10 @@ function request(){
     return {...job,n:n.value,steps:50}
   }
   if(fixedFormula.value)Object.assign(job,parseFormula(chemical.value,z.value))
-  if(usesGroup.value){
+  if(joint.value){
+    job.group=sg.value
+    job.prototype=!!guideExample.value&&guide.value
+  }else if(usesGroup.value){
     job.group=sg.value
     if(pair.value[0]&&pair.value[0]===pair.value[1])throw Error('異なる 2 元素を指定してください。')
     job.pair=pair.value.slice()
@@ -231,7 +250,8 @@ function run(){
   if(busy.value)return
   let job
   try{job=request()}catch(e){error.value=e.message;message.value='';return}
-  const kind=mode.value,script=kind==='live'?'generate':'search'
+  choices.value=[]
+  const kind=mode.value,script=kind==='live'?'generate':joint.value?'joint':'search'
   if(backend!==script)terminate()
   backend=script
   stopPlay();frame.value=last.value
@@ -250,9 +270,17 @@ function run(){
     error.value='モデルを実行できませんでした。通信環境と WebAssembly SIMD 対応を確認してください。収録例はそのまま使えます。'
   }
   try{
-    worker??=new Worker('/chemeleon2/'+script+'.worker.mjs',{type:'module'})
+    worker??=script==='joint'
+      ?new Worker(new URL('./joint.worker.mjs',import.meta.url),{type:'module'})
+      :new Worker('/chemeleon2/'+script+'.worker.mjs',{type:'module'})
     worker.onerror=fail
     worker.onmessage=({data})=>{
+      if(data.error==='multiplicity'){
+        busy.value=false;message.value=''
+        choices.value=data.choices
+        error.value=choices.value.length?'指定した式数ではワイコフ位置の多重度が合いません。':'20 原子以内で組成を満たす配置がありません。空間群または化学式を変更してください。'
+        return
+      }
       if(data.error==='pool'){
         busy.value=false;message.value=''
         error.value='条件を満たす組成がありません。使用元素や原子数を見直してください。'
@@ -289,9 +317,9 @@ function run(){
           saveRows();choose(0)
         }
         const failed=job.count-results.length
-        message.value='生成完了　'+results.length+' 件'+(failed?'　格子・座標の異常で除外 '+failed+' 件':'')
+        message.value='生成完了　'+results.length+' 件'+(failed?(script==='joint'?'　制約を満たさず除外 ':'　格子・座標の異常で除外 ')+failed+' 件':'')
         if(job.targets)message.value+='　許容範囲内 '+results.filter(r=>r.match).length+' 件'
-        if(!results.length)error.value='表示できる候補がありません。シードを変えてください。'
+        if(!results.length)error.value=script==='joint'?'組成・指定空間群・原子間距離を同時に満たす構造がありません。式数やシードを変更してください。':'表示できる候補がありません。シードを変えてください。'
       }
     }
     worker.postMessage(job)
@@ -305,15 +333,15 @@ function transfer(target){
   }catch{error.value='別タブを開けません。ポップアップを許可して再度お試しください。'}
 }
 function candidatesCSV(){
-  return ['id,cell_formula,seed,density_g_cm3,volume_A3_per_atom,min_distance_A,energy_eV_per_atom,mean_abs_moment_muB,max_force_eV_A,gap_eV,abs_mag_density_muB_A3,bulk_GPa,target_gap,tol_gap,target_mag,tol_mag,target_bulk,tol_bulk,target_density,tol_density,within_targets,steps,space_group,required_element,mode,'+crystalColumns+','+energyColumns+',min_gap,max_gap,min_mag,max_mag,min_bulk,max_bulk,min_density,max_density,'+stabilityColumns,
-    ...rows.value.map(({model,seed,stats,info,values,targets,match,frames,steps,group,required,origin},i)=>[i+1,formula(model),seed??(info?(info.seed??20261204):null),stats.density,stats.v,stats.distance,info?.energy,info?.moment,info?.force,...(values?.slice(0,3)??['','','']),...properties.flatMap((_,k)=>{
+  return ['id,cell_formula,seed,density_g_cm3,volume_A3_per_atom,min_distance_A,energy_eV_per_atom,mean_abs_moment_muB,max_force_eV_A,gap_eV,abs_mag_density_muB_A3,bulk_GPa,target_gap,tol_gap,target_mag,tol_mag,target_bulk,tol_bulk,target_density,tol_density,within_targets,steps,space_group,required_element,mode,'+crystalColumns+','+energyColumns+',min_gap,max_gap,min_mag,max_mag,min_bulk,max_bulk,min_density,max_density,'+stabilityColumns+',formula_units,site_assignment',
+    ...rows.value.map(({model,seed,stats,info,values,targets,match,frames,steps,group,required,origin,units,assignment},i)=>[i+1,formula(model),seed??(info?(info.seed??20261204):null),stats.density,stats.v,stats.distance,info?.energy,info?.moment,info?.force,...(values?.slice(0,3)??['','','']),...properties.flatMap((_,k)=>{
       const t=targets?.find(t=>t.key===k)
       return [t?.value,t?.tolerance]
     }),match,frames?.at(-1).step??steps??(info?256:null),group,required?symbols[required-1]:'',origin??'example',...crystalFields(model,lookup(model),tolerance.value),...energyFields(energies.get(model)),
       ...properties.flatMap((_,k)=>{
         const t=targets?.find(t=>t.key===k)
         return [t?.lower,t?.upper]
-      }),...stabilityFields(estimate(model,stats))].join(','))].join('\n')
+      }),...stabilityFields(estimate(model,stats)),units,assignment].join(','))].join('\n')
 }
 function save(type){
   const {model,seed:id}=selected.value
@@ -327,7 +355,7 @@ const xrdPlot=ref(null)
 const files=computed(()=>{
  const items=[
   file('candidates.csv','',candidatesCSV),
-  jsonFile('conditions.json','条件 JSON',()=>({mode:mode.value,selected:index.value+1,targets:selected.value?.targets,tolerance_A:tolerance.value,wavelength_A:1.54056,fwhm_deg:.15,visible:curves.value.map(s=>s.id+1)})),
+  jsonFile('conditions.json','条件 JSON',()=>({mode:mode.value,selected:index.value+1,formula:selected.value?.input,space_group:selected.value?.group,formula_units:selected.value?.units,site_assignment:selected.value?.assignment,targets:selected.value?.targets,tolerance_A:tolerance.value,wavelength_A:1.54056,fwhm_deg:.15,visible:curves.value.map(s=>s.id+1)})),
   file('structure.png','結晶構造 PNG',()=>canvasPng(canvas.value))
  ]
  rows.value.forEach(({model,group},i)=>{
@@ -366,29 +394,7 @@ const files=computed(()=>{
           </div>
           <p v-if="mode==='live'" class="hint">原子数を指定すると、AI が元素、格子、原子位置をまとめて生成します。</p>
           <fieldset :disabled="busy">
-            <template v-if="usesGroup">
-              <label>結晶系<select id="crystal-system" v-model="system" @change="changeSystem">
-                <option :value="-1">すべて</option>
-                <option v-for="(name,i) in systems" :key="i" :value="i">{{name}}</option>
-              </select></label>
-              <label>空間群<select id="space-group" v-model="sg">
-                <option v-for="g in groupList" :key="g.n" :value="g.n">{{groupTitle(g.n)}}</option>
-              </select></label>
-              <div class="buttons presets">
-                <button v-for="g in [62,194,225,227,229]" :key="g" class="action" @click="system=-1;sg=g">{{g}}</button>
-              </div>
-              <div class="fields sites">
-                <label v-for="(label,i) in ['元素 A','元素 B']" :key="label">{{label}}
-                  <ElementField inline optional :label="label" :allowed="supported.map(k=>symbols[k-1])" :exclude="[symbols[pair[1-i]-1]]"
-                    :model-value="symbols[pair[i]-1]||''" @update:model-value="pair[i]=symbols.indexOf($event)+1"/>
-                </label>
-              </div>
-              <ElementPicker v-model:pair="pair"/>
-              <p v-if="groupFormula" class="hint"><span>組成式</span>　<strong>{{groupFormula}}</strong></p>
-              <p v-else class="hint">指定なしの元素は候補ごとに自動で選びます。片方だけ固定することもできます。</p>
-              <p class="hint"><span>ワイコフ位置</span>　{{siteSummary(sg)}}　·　{{groupSpec(sg).counts[0]+groupSpec(sg).counts[1]}} <span>原子</span></p>
-              <p class="hint">AI の提案を二元系の配置に合わせ、最後に対称操作で展開します。</p>
-            </template>
+            <label v-if="usesGroup" class="check joint-toggle"><input type="checkbox" v-model="spaceFormula">化学式を指定する（三元系・四元系対応）</label>
             <template v-if="hasGoals">
               <p class="hint">物性ごとに条件を選べます。下限・上限は空欄にした側の制限がなくなります。</p>
               <div v-for="t in targets" :key="t.key" class="goal">
@@ -429,6 +435,40 @@ const files=computed(()=>{
                 <label>セル内の式数 Z<input v-model.number="z" type="number" min="1" max="20" step="1"></label>
                 <div>{{atomCount}} / 20 原子</div>
               </div>
+              <label v-if="!usesGroup" class="check joint-toggle"><input type="checkbox" v-model="formulaGroup">空間群も指定する</label>
+              <div class="buttons joint-examples">
+                <button v-for="p in prototypes" :key="p.group" class="action" type="button" @click="example(p)">{{subscript(p.formula)}} · No. {{p.group}}</button>
+              </div>
+            </template>
+            <template v-if="usesGroup||joint">
+              <label>結晶系<select id="crystal-system" v-model="system" @change="changeSystem">
+                <option :value="-1">すべて</option>
+                <option v-for="(name,i) in systems" :key="i" :value="i">{{name}}</option>
+              </select></label>
+              <label>空間群<select id="space-group" v-model="sg">
+                <option v-for="g in groupList" :key="g.n" :value="g.n">{{groupTitle(g.n)}}</option>
+              </select></label>
+              <div class="buttons presets">
+                <button v-for="g in [62,82,194,225,227,229]" :key="g" class="action" @click="system=-1;sg=g">{{g}}</button>
+              </div>
+            </template>
+            <template v-if="joint">
+              <label v-if="guideExample" class="check"><input type="checkbox" v-model="guide">文献の原子配置を使う</label>
+              <p v-if="guideExample&&guide" class="hint">文献の配置を基に、AI が提案した体積と座標の変化を反映します。全サイトを完全占有とします。</p>
+              <p v-else class="hint">元素ごとの原子数に合うワイコフ位置を自動で探します。式数 Z は慣用胞に含まれる化学式の数です。</p>
+            </template>
+            <template v-if="usesGroup&&!joint">
+              <div class="fields sites">
+                <label v-for="(label,i) in ['元素 A','元素 B']" :key="label">{{label}}
+                  <ElementField inline optional :label="label" :allowed="supported.map(k=>symbols[k-1])" :exclude="[symbols[pair[1-i]-1]]"
+                    :model-value="symbols[pair[i]-1]||''" @update:model-value="pair[i]=symbols.indexOf($event)+1"/>
+                </label>
+              </div>
+              <ElementPicker v-model:pair="pair"/>
+              <p v-if="groupFormula" class="hint"><span>組成式</span>　<strong>{{groupFormula}}</strong></p>
+              <p v-else class="hint">指定なしの元素は候補ごとに自動で選びます。片方だけ固定することもできます。</p>
+              <p class="hint"><span>ワイコフ位置</span>　{{siteSummary(sg)}}　·　{{groupSpec(sg).counts[0]+groupSpec(sg).counts[1]}} <span>原子</span></p>
+              <p class="hint">AI の提案を二元系の配置に合わせ、最後に対称操作で展開します。</p>
             </template>
             <div class="fields">
               <label v-if="mode==='live'">原子数（1～20）<input v-model.number="n" type="number" min="1" max="20" step="1"></label>
@@ -449,6 +489,10 @@ const files=computed(()=>{
           <progress v-if="busy" :value="progress" max="1" aria-label="進捗"></progress>
           <p role="status" class="status">{{message}}</p>
           <p v-if="error" class="problem">{{error}}</p>
+          <div v-if="choices.length" class="buttons joint-examples">
+            <span>多重度に合う式数</span>
+            <button v-for="v in choices" :key="v" class="action" @click="z=v">Z = {{v}}</button>
+          </div>
           <p v-if="mode==='live'" class="hint">初回生成時に約 123 MB のモデルを読み込みます。計算はこの端末内で行います。</p>
           <p v-else class="hint">初回は約 13 MB を読み込みます。64・128 ステップは短縮版です。原子数が増えると計算時間が長くなります。</p>
         </template>
@@ -490,9 +534,17 @@ const files=computed(()=>{
         <h2>Chemeleon2</h2>
         <p>原子数を指定すると、AI が元素、格子、原子位置をまとめて生成します。</p>
       </section>
+      <section v-else-if="!watching && !selected && joint" class="answers intro">
+        <h2>化学式と空間群から生成</h2>
+        <div class="symmetry-summary">
+          <strong>{{subscript(chemical)}} · {{groupTitle(sg)}}</strong>
+          <p>Z = {{z}}　·　{{atomCount}} <span>原子</span></p>
+        </div>
+        <p>AI が提案した構造に対称操作を適用し、組成と空間群が一致する候補を表示します。</p>
+      </section>
       <section v-else-if="!watching && !selected && mode==='space'" class="answers intro">
         <h2>空間群から結晶をつくる</h2>
-        <p>230 種類の空間群から 1 つを選ぶだけで生成できます。各群で 1 通りの二元系配置を使います。</p>
+        <p>230 種類の空間群から 1 つを選ぶだけで生成できます。三元系・四元系では「化学式を指定する」を選んでください。</p>
         <div class="symmetry-summary">
           <strong>{{groupTitle(sg)}}</strong>
           <p>{{systems[systemOf(sg)]}}　·　{{standard[sg-1].ops.length}} <span>対称操作</span></p>
@@ -533,7 +585,7 @@ const files=computed(()=>{
           </div>
           <progress :value="snapshot?.step??0" :max="totalSteps" aria-label="表示中の拡散ステップ"></progress>
           <p class="hint">計算途中の構造です。拡散ステップは結晶成長の時間を表しません。</p>
-          <p v-if="usesGroup" class="hint">途中は組成を固定した AI の提案です。最終段階で空間群の制約を適用します。</p>
+          <p v-if="usesGroup||joint" class="hint">途中は組成を固定した AI の提案です。最終段階で空間群の制約を適用します。</p>
           <p v-if="mode==='live'" class="hint">自由生成では途中で元素が変わることがあります。</p>
         </div>
         <template v-else>
@@ -544,8 +596,14 @@ const files=computed(()=>{
           <button class="minor" @click="stopPlay();frame=last">最終</button>
         </div>
         <p v-if="pending" class="hint">途中の復元像です。物性値と回折図は最終構造の値です。保存・転送には「最終」を押してください。</p>
-        <p class="hint" v-if="selected.group&&pending"><span>指定空間群</span>　{{groupTitle(selected.group)}}　·　{{siteSummary(selected.group)}}</p>
-        <p class="hint" v-else-if="selected.group"><span>指定空間群</span>　{{groupTitle(selected.group)}}　·　{{siteSummary(selected.group)}}　<span>対称操作を確認済み</span></p>
+        <p class="hint" v-if="selected.group">
+          <span>指定空間群</span>　{{groupTitle(selected.group)}}
+          <template v-if="!selected.input">　·　{{siteSummary(selected.group)}}</template>
+          <span v-if="selected.assignment==='literature'">　文献配置を使用</span>
+          <span v-if="selected.assignment==='automatic'">　自動配置</span>
+          <span v-if="selected.units">　Z = {{selected.units}}</span>
+          <span v-if="!pending">　対称操作を確認済み</span>
+        </p>
         <p v-if="pending&&selected.group" class="hint">途中は組成を固定した AI の提案です。最終段階で空間群の制約を適用します。</p>
         <p class="hint" v-if="partial">色付き部分が占有率、白い扇形が空孔率を示します。部分占有は CIF で保存できます。</p>
         <p class="hint" v-if="gallery&&selected.origin==='viewer'">{{selected.model.note}}</p>
@@ -694,6 +752,10 @@ const files=computed(()=>{
 .stability strong{white-space:nowrap}
 .stability .property-row p{font-size:12px;color:var(--muted);margin:2px 0 0}
 .presets{margin:10px 0 16px}
+.joint-toggle{margin:14px 0}
+.joint-examples{margin:10px 0 16px;gap:6px;flex-wrap:wrap}
+.joint-examples button{padding:6px 10px;font-size:13px}
+.symmetry-summary strong{overflow-wrap:anywhere}
 .presets button{padding:4px 8px}
 .intro h2{font-size:22px;font-weight:650}
 .intro p{margin:16px 0;line-height:1.8}
