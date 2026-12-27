@@ -1,7 +1,7 @@
 <script setup>
 import { nextTick, ref, watch } from 'vue'
 import { withBase } from 'vitepress'
-const props = defineProps({ items: { type: Array, required: true }, home: Boolean })
+const props = defineProps({ items: { type: Array, required: true }, home: Boolean, nested: Boolean })
 const previewCount = 6
 const expanded = ref(false)
 const cards = ref()
@@ -24,7 +24,7 @@ async function togglePreview(event) {
     <a v-for="(item, index) in items" :key="item.link" :href="withBase(item.link)" :title="item.text + ' — ' + item.summary"
       :class="{ 'past-preview': home && !expanded && index >= previewCount }">
       <span v-if="home" class="category">{{ item.category }}</span>
-      <h3>{{ item.text }}</h3>
+      <component :is="nested ? 'h4' : 'h3'" class="card-title">{{ item.text }}</component>
       <p>{{ item.summary }}</p>
     </a>
   </div>
@@ -68,8 +68,8 @@ async function togglePreview(event) {
 }
 .cards a:hover, .cards a:focus-visible { border-color: var(--vp-c-brand-1); }
 .cards a:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; }
-.cards a:hover h3, .cards a:focus-visible h3 { color: var(--vp-c-brand-1); }
-.cards h3 {
+.cards a:hover .card-title, .cards a:focus-visible .card-title { color: var(--vp-c-brand-1); }
+.cards .card-title {
   margin: 0 24px 10px 0;
   font-weight: 650;
   font-size: 18px;
@@ -93,7 +93,7 @@ async function togglePreview(event) {
   font-weight: 600;
   color: var(--vp-c-brand-1);
 }
-.home h3 { margin: 0 0 6px; font-size: 16px; }
+.home .card-title { margin: 0 0 6px; font-size: 16px; }
 @media (max-width: 959px) {
   .cards.home { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
@@ -130,20 +130,20 @@ async function togglePreview(event) {
   .toggle[aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); }
   .cards a { padding: 16px 18px; }
   .cards a::after { top: 15px; right: 16px; }
-  .cards h3 { margin-bottom: 6px; }
+  .cards .card-title { margin-bottom: 6px; }
   .category { margin-bottom: 4px; }
 }
 /* Keep all category grids on the same rhythm, including filtered results. */
 .cards:not(.home) {gap:clamp(16px,1.8vw,24px)}
 .cards:not(.home) a {background:var(--vp-c-bg);box-shadow:0 4px 14px #18153708;min-width:0}
 .cards:not(.home) a::after {content:'→';font-weight:500}
-.cards:not(.home) :is(h3,p) {display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;text-overflow:ellipsis;overflow-wrap:anywhere}
-.cards:not(.home) h3 {height:2lh;-webkit-line-clamp:2;text-wrap:pretty}
+.cards:not(.home) :is(.card-title,p) {display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;text-overflow:ellipsis;overflow-wrap:anywhere}
+.cards:not(.home) .card-title {height:2lh;-webkit-line-clamp:2;text-wrap:pretty}
 .cards:not(.home) p {height:3lh;-webkit-line-clamp:3;font-size:15px}
-.cards:not(.home) h3 {height:auto;min-height:1lh;-webkit-line-clamp:unset}
+.cards:not(.home) .card-title {height:auto;min-height:1lh;-webkit-line-clamp:unset}
 @media(max-width:570px) {
   .cards:not(.home) {gap:12px}
-  .cards:not(.home) h3 {font-size:16px;height:auto}
+  .cards:not(.home) .card-title {font-size:16px;height:auto}
   .cards:not(.home) p {height:2lh;-webkit-line-clamp:2;font-size:14px}
 }
 </style>

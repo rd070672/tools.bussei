@@ -97,6 +97,15 @@ export function driveFactor(mode,u){
 }
 // Align the extrema of sine and triangle and all sinc zeros with saved samples.
 export const cycleIntervals=400
+// Resolve the input ceiling before cycle alignment. Passing the rounded
+// cycle dt back into timing() could add an extra block of 400 steps.
+export function integrationPlan(p){
+ const {manualDt,...input}=p
+ if(manualDt!=null)input.dt=manualDt
+ const g=mesh(input)
+ if(manualDt==null)input.dt=Math.min(input.dt,Math.floor(g.limit*1e5)/1e5)
+ return {...g,...timing(input),stepCap:input.dt}
+}
 export function timing(p){
  if(!isCycle(p))return {steps:p.steps,dt:p.dt}
  if(!Number.isFinite(p.dt)||p.dt<.00001||p.dt>1)throw Error('時間刻みは 0.00001 ～ 1 ps で指定してください。')

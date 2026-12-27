@@ -205,14 +205,15 @@ function paint(c,display){
    if(right&&right.grain!==grain){ctx.moveTo(u,v);ctx.lineTo(u,v+k*g.dy)}
    if(top&&top.grain!==grain){ctx.moveTo(u,v);ctx.lineTo(u-k*g.dx,v)}
   }
-  // A light casing separates the boundary from both ends of the m scale.
+  const boundaryWidth=6.4
+  // Keep a 1.2 px light edge on each side of the grain boundary.
   if(display==='m'){
    ctx.strokeStyle='rgba(255,255,255,.94)'
-   ctx.lineWidth=5.6
+   ctx.lineWidth=boundaryWidth+2.4
    ctx.stroke()
   }
   ctx.strokeStyle='#000'
-  ctx.lineWidth=3.2
+  ctx.lineWidth=boundaryWidth
   ctx.stroke()
   ctx.restore()
  }

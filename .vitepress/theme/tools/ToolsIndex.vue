@@ -1,36 +1,60 @@
 <script setup>
-import {computed,ref} from 'vue'
-import { groups, simulations } from './menu.mjs'
+import { onMounted, onUnmounted } from 'vue'
+import { fields, simulations } from './menu.mjs'
 import ToolCards from './ToolCards.vue'
-const query=ref('')
-const visible=computed(()=>{
- const words=query.value.toLowerCase().trim().split(/\s+/)
- return groups.map(group=>({group,items:group.items.filter(t=>words.every(w=>[t.text,t.category,t.keywords,t.summary,t.link].join(' ').toLowerCase().includes(w)))})).filter(g=>g.items.length)
+
+// A second click on the same hero link doesn't trigger hashchange.
+function reveal(event) {
+  const link = event.type === 'click' ? event.target.closest('a') : location
+  if (link?.origin !== location.origin || link.pathname !== location.pathname) return
+  if (link.hash !== '#catalog' && link.hash !== '#simulations') return
+  const section = document.getElementById(link.hash.slice(1))
+  if (section && !section.open) {
+    section.open = true
+    section.scrollIntoView()
+  }
+}
+onMounted(() => {
+  document.addEventListener('click', reveal, true)
+  window.addEventListener('hashchange', reveal)
+})
+onUnmounted(() => {
+  document.removeEventListener('click', reveal, true)
+  window.removeEventListener('hashchange', reveal)
 })
 </script>
 
 <template>
-  <main id="catalog" class="bussei-frame catalog">
-    <input v-model="query" type="search" aria-label="ツールを検索" placeholder="名前・測定法・目的で検索　例　XRD、磁歪、SQS">
-    <p v-if="!visible.length" role="status">該当するツールがありません。検索語を変えてください。</p>
-    <section v-for="{group,items} in visible" :key="group.text" :id="group === simulations ? 'simulations' : undefined">
-      <h2>{{ group.text }}</h2>
-      <ToolCards :items="items" />
-    </section>
+  <main class="bussei-frame catalog">
+    <details id="catalog" open>
+      <summary><h2>分野別ツール</h2></summary>
+      <section v-for="group in fields" :key="group.text">
+        <h3>{{ group.text }}</h3>
+        <ToolCards :items="group.items" nested />
+      </section>
+    </details>
+    <details id="simulations" open>
+      <summary><h2>シミュレーション</h2></summary>
+      <ToolCards :items="simulations.items" />
+    </details>
   </main>
 </template>
 
 <style scoped>
-input{padding:12px 16px;border:1px solid var(--vp-c-divider);border-radius:10px;width:min(100%,580px);margin-bottom:24px;background:var(--vp-c-bg)}
-.catalog {padding-top:40px;scroll-margin-top:110px}
-section {scroll-margin-top:150px}
-section + section {margin-top:32px}
-h2 {
-  margin:0 0 16px;
-  padding-bottom:10px;
-  border-bottom:2px solid var(--vp-c-brand-1);
-  font-size:1.25rem;
-  line-height:1.6;
-  font-weight:600;
+.catalog { padding-top: 40px; }
+details { scroll-margin-top: 90px; }
+details + details, section + section { margin-top: 32px; }
+summary {
+  cursor: pointer;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--vp-c-brand-1);
+  font-size: 1.25rem;
+  line-height: 1.6;
+  font-weight: 600;
 }
+details[open] > summary { margin-bottom: 16px; }
+summary::marker, summary:hover { color: var(--vp-c-brand-1); }
+summary:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 4px; }
+h2 { display: inline; font: inherit; }
+h3 { margin-bottom: 12px; font-size: 1.125rem; line-height: 1.6; font-weight: 650; }
 </style>
