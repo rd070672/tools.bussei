@@ -2552,5 +2552,8 @@
   "き裂進展の原理・計算例と適用範囲": "Crack growth theory, examples and limitations",
   "腐食の原理・計算例と適用範囲": "Corrosion theory, examples and limitations",
   "曲線は全領域の充填まで": "The curve extends to complete filling",
-  "選べる時刻は停止条件の範囲内です": "but you can select times only up to the stopping point"
+  "選べる時刻は停止条件の範囲内です": "but you can select times only up to the stopping point",
+  "カルロリ・ド・ジャンヌ・マトリコン状態": "Caroli–de Gennes–Matricon state",
+  "マヨラナゼロモード": "Majorana zero mode",
+  "準一次元電子系": "Quasi-one-dimensional electron system"
 }
