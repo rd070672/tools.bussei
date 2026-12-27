@@ -150,11 +150,11 @@ const grain=computed(()=>{
 </script>
 
 <template>
- <PhaseEnergy :settings="p"/>
  <div class="workbench">
   <section class="editor">
    <div class="bar"><h2>{{modes[mode]}}</h2><button class="reset" @click="reset">初期値に戻す</button></div>
    <p class="intro">{{hints[mode]}}</p>
+   <PhaseEnergy :settings="p"/>
    <component v-for="group in groups" :key="group.title" :is="group.basic?'div':'details'" :class="{fold:!group.basic}">
     <summary v-if="!group.basic">{{group.title}}<small>{{group.info}}</small></summary>
    <div class="fields">
@@ -171,6 +171,33 @@ const grain=computed(()=>{
   <section class="answers">
    <div class="bar"><h2>計算結果</h2><button class="action run" v-if="busy" @click="stop">停止</button><button class="action run" v-else :disabled="!frame" @click="run">計算開始</button></div>
    <p role="alert" class="problem" v-if="error">{{error}}</p>
+   <section v-if="frame" class="results">
+    <div class="timing" data-playback>
+     <button v-if="busy" @click="stop">停止</button>
+     <button v-else :disabled="frames.length<2" @click="replay">{{playing?'一時停止':'再生'}}</button>
+     <input type="range" min="0" :max="frames.length-1" v-model.number="pos" aria-label="表示ステップ" :disabled="busy||playing">
+     <span>{{frame.step}} / {{p.steps}} step　t = {{fmt(frame.time)}}</span>
+    </div>
+    <div class="views" :class="{three:names.length%3===0}">
+     <div v-for="([key,title],i) in names" :key="key">
+      <div class="bar"><h3>{{title}}</h3><button @click="save(i)">PNG</button></div>
+      <div class="plot">
+       <canvas :ref="c=>canvases[i]=c" :aria-label="title" @click="read" @pointermove="read"/>
+       <i v-if="probe!=null" :style="{left:100*(probe%p.n+.5)/p.n+'%',top:100*(Math.floor(probe/p.n)+.5)/p.n+'%'}"/>
+      </div>
+      <div v-if="key!=='id'" class="scale" :style="{background:ramp(key)}"/>
+      <div class="bar ticks">
+       <span>{{key==='id'?'粒ごとに色分け':fmt(limits[i][0])}}</span>
+       <strong v-if="probe!=null">{{fmt(frame.fields[i][probe])}}</strong>
+       <span v-if="key!=='id'">{{fmt(limits[i][1])}}</span>
+      </div>
+     </div>
+    </div>
+    <p v-if="mode==='precip'">濃度変化の図では、青が溶質の減少、白が変化なし、赤が増加です。小粒子の中心と大粒子の縁を比べてください。</p>
+    <p v-if="probe!=null"><span>格子点</span> ({{probe%p.n}}, {{p.n-1-Math.floor(probe/p.n)}})
+     <template v-if="p.layout&&grain">　ID {{grain.id}}　<span>面積</span> {{grain.area}}　<span>隣接粒数</span> {{grain.count}}</template>
+    </p>
+   </section>
    <KeepAlive>
     <PhaseHistory v-if="frame" ref="timePlot" :frames="frames" :pos="pos" :settings="p" :busy="busy"
      :preferred="preferred" :labels="available" @seek="stop();pos=$event"/>
@@ -178,46 +205,21 @@ const grain=computed(()=>{
    <details v-if="frame" class="fold"><summary>この時点の数値</summary>
     <dl><div v-for="k in keys" :key="k"><dt>{{labels[k]}}</dt><dd>{{fmt(frame.metrics[k])}}</dd></div></dl>
    </details>
+   <template v-if="frame">
+    <details v-if="p.layout" class="fold hist"><summary>粒径分布（円相当径）</summary>
+     <div class="bins"><div v-for="(v,i) in histogram.bins" :key="i">
+      <span>{{v}}</span><b :style="{height:80*v/histogram.max+'px'}"></b><small>{{i*histogram.width}}</small>
+     </div></div>
+     <p class="hint"><span>横軸は各区間の下限、棒の上は粒数です。区間幅</span> {{histogram.width}}</p>
+    </details>
+    <DomainSpectrum v-if="!p.layout" :key="mode" :frames="frames" :pos="pos" :n="p.n" :field="mode==='corrosion'?1:0" :label="names[mode==='corrosion'?1:0][1]"/>
+    <details class="fold"><summary>結果を保存（CSV・PNG・JSON・ZIP）</summary>
+    <p>PNG は各図の画像、分布 CSV は左下原点の格子データ、時系列 CSV は統計量と入力条件です。</p>
+    <SimulationFiles :name="'phase-'+mode+'-'+frame.step" :items="files"/>
+    </details>
+   </template>
   </section>
  </div>
- <section v-if="frame" class="results">
-  <div class="timing" data-playback>
-   <button v-if="busy" @click="stop">停止</button>
-   <button v-else :disabled="frames.length<2" @click="replay">{{playing?'一時停止':'再生'}}</button>
-   <input type="range" min="0" :max="frames.length-1" v-model.number="pos" aria-label="表示ステップ" :disabled="busy||playing">
-   <span>{{frame.step}} / {{p.steps}} step　t = {{fmt(frame.time)}}</span>
-  </div>
-  <div class="views">
-   <div v-for="([key,title],i) in names" :key="key">
-    <div class="bar"><h3>{{title}}</h3><button @click="save(i)">PNG</button></div>
-    <div class="plot">
-     <canvas :ref="c=>canvases[i]=c" :aria-label="title" @click="read" @pointermove="read"/>
-     <i v-if="probe!=null" :style="{left:100*(probe%p.n+.5)/p.n+'%',top:100*(Math.floor(probe/p.n)+.5)/p.n+'%'}"/>
-    </div>
-    <div v-if="key!=='id'" class="scale" :style="{background:ramp(key)}"/>
-    <div class="bar ticks">
-     <span>{{key==='id'?'粒ごとに色分け':fmt(limits[i][0])}}</span>
-     <strong v-if="probe!=null">{{fmt(frame.fields[i][probe])}}</strong>
-     <span v-if="key!=='id'">{{fmt(limits[i][1])}}</span>
-    </div>
-   </div>
-  </div>
-  <p v-if="mode==='precip'">濃度変化の図では、青が溶質の減少、白が変化なし、赤が増加です。小粒子の中心と大粒子の縁を比べてください。</p>
-  <p v-if="probe!=null"><span>格子点</span> ({{probe%p.n}}, {{p.n-1-Math.floor(probe/p.n)}})
-   <template v-if="p.layout&&grain">　ID {{grain.id}}　<span>面積</span> {{grain.area}}　<span>隣接粒数</span> {{grain.count}}</template>
-  </p>
-  <details v-if="p.layout" class="fold hist"><summary>粒径分布（円相当径）</summary>
-   <div class="bins"><div v-for="(v,i) in histogram.bins" :key="i">
-    <span>{{v}}</span><b :style="{height:80*v/histogram.max+'px'}"></b><small>{{i*histogram.width}}</small>
-   </div></div>
-   <p class="hint"><span>横軸は各区間の下限、棒の上は粒数です。区間幅</span> {{histogram.width}}</p>
-  </details>
-  <DomainSpectrum v-if="!p.layout" :key="mode" :frames="frames" :pos="pos" :n="p.n" :field="mode==='corrosion'?1:0" :label="names[mode==='corrosion'?1:0][1]"/>
-  <details class="fold"><summary>結果を保存（CSV・PNG・JSON・ZIP）</summary>
-  <p>PNG は各図の画像、分布 CSV は左下原点の格子データ、時系列 CSV は統計量と入力条件です。</p>
-  <SimulationFiles :name="'phase-'+mode+'-'+frame.step" :items="files"/>
-  </details>
- </section>
  <details class="notes fold"><summary>{{modes[mode]}}の原理・計算例と適用範囲</summary>
  <article class="vp-doc" data-model>
   <p v-if="extended(p)" :data-tex="extensions[mode].formula">{{extensions[mode].title}}　{{extensions[mode].formula}}</p>
@@ -352,8 +354,9 @@ const grain=computed(()=>{
 
 <style scoped src="./tools.css"></style>
 <style scoped src="./simulation-ui.css"></style>
+<style scoped src="./phase-layout.css"></style>
 <style scoped>
-.fields,.views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
 .fields label{display:flex;flex-direction:column;justify-content:flex-end;min-width:0}
 label input,label select{margin-top:5px}
 .reset,.results button{color:var(--accent);font-size:14px;font-weight:600}
@@ -364,7 +367,6 @@ svg{width:100%;display:block}
 .ticks{font-size:13px;padding-inline:3%}
 .timing,.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0}
 .timing input{flex:1;min-width:84px;accent-color:var(--accent)}
-.views{grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:24px;margin-bottom:15px}
 .plot{position:relative}.plot i{position:absolute;width:12px;height:12px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #151d30;transform:translate(-50%,-50%);pointer-events:none}
 canvas{width:100%;aspect-ratio:1;display:block;cursor:crosshair;image-rendering:pixelated;border-radius:8px}
 .scale{height:8px;margin:9px 0 4px;border-radius:5px}
@@ -377,5 +379,5 @@ canvas{width:100%;aspect-ratio:1;display:block;cursor:crosshair;image-rendering:
 .potential{margin-inline:auto}
 .notes :deep(mjx-container[display="true"]){margin:.75em 0!important}
 .notes .hint{margin:16px 0}
-@media(max-width:720px){.fields{gap:8px}.fields label{font-size:13px}.views{grid-template-columns:1fr}.timing{font-size:13px}.editor{padding:16px 12px}.reset{font-size:13px}}
+@media(max-width:720px){.fields{gap:8px}.fields label{font-size:13px}.timing{font-size:13px}.editor{padding:16px 12px}.reset{font-size:13px}}
 </style>

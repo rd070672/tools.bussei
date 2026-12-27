@@ -65,7 +65,7 @@ defineExpose({svg,legend,metric,label})
   <p v-else-if="!busy">グラフをクリックすると、その時点の組織を表示します。</p>
   <details class="fold">
    <summary>条件を変えて重ね書き<small v-if="reference">保持中　{{reference.label}} · {{reference.rows.at(-1).step}} ステップ</small></summary>
-   <p>曲線を保持してから条件を変え、同じ現象で再計算します。現象を変えると保持した曲線は消えます。</p>
+   <p>曲線を保持してから条件を変え、同じモデルで再計算します。モデルを変えると保持した曲線は消えます。</p>
    <button type="button" class="action" :disabled="busy||rows.length<2" @click="retain">{{reference?'比較曲線を更新':'現在の曲線を保持'}}</button>
    <template v-if="reference">
     <button type="button" class="action" @click="reference=null">解除</button>

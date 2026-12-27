@@ -1,0 +1,17 @@
+.answers{container-type:inline-size;overflow-wrap:anywhere}
+.results{margin-bottom:20px}
+.views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:14px}
+.views .bar{gap:4px;margin-bottom:7px;font-size:13px}
+.views .bar h3{font-size:15px;line-height:1.5}
+.views .bar button{padding:4px 7px;font-size:12px}
+.views>div{min-width:0;display:flex;flex-direction:column}
+.views .plot{margin-top:auto}
+@media(min-width:768px){
+ .workbench{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+}
+@container (min-width:600px){
+ .views.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container (max-width:410px){
+ .views{grid-template-columns:1fr}
+}

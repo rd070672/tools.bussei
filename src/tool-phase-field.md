@@ -3,7 +3,7 @@ layout: page
 sidebar: false
 aside: false
 title: フェーズフィールドシミュレーション
-description: 酸化・体積膨張を含む10種類の現象で自由エネルギーの項を選び、二次元の分布と時系列を比較できます。
+description: 酸化・体積膨張を含む10種類のモデルで自由エネルギーの項を選び、二次元の分布と時系列を比較できます。
 toolPath: /tools/phase-field
 ---
 <script setup>

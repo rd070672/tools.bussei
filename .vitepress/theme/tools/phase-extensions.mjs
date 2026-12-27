@@ -76,7 +76,7 @@ export function extraKeys(p){
  return Object.keys(extensions[p.mode].fields).filter(k=>p.thermal!=='isothermal'||!['diffusivity','heatCapacity','lossRate'].includes(k))
 }
 export function checkExtras(p){
- if(typeof p.advanced!=='boolean')throw Error('拡張モデルの選択を確認してください。')
+ if(typeof p.advanced!=='boolean')throw Error('自由エネルギーの選択を確認してください。')
  for(const key of extraKeys(p)){
   const [name,preset,lo,hi]=extensions[p.mode].fields[key],v=p[key]
   if(typeof preset==='object'){
