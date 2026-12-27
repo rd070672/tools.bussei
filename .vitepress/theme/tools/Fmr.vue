@@ -24,7 +24,7 @@ function save(){
 <template>
   <LabPanel :confirm-reset="v.data !== defaults().data ? '入力した線幅データを消去し、最初の例に戻しますか？' : ''" label="測定条件" :result="r" @reset="v=defaults(); fitMode=true">
     <template #input>
-      <div class="switch">
+      <div class="switch" role="group" aria-label="計算の種類" data-share-switch>
         <button :aria-pressed="fitMode" @click="fitMode=true">線幅から α</button>
         <button :aria-pressed="!fitMode" @click="fitMode=false">共鳴条件</button>
       </div>

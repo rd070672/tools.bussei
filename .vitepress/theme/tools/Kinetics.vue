@@ -30,7 +30,7 @@ async function load(e){
 <template>
 <LabPanel :result="result" label="結晶化データ" @reset="v=defaults();msg=''" :confirm-reset="v.hold!==defaults().hold||v.ramp!==defaults().ramp?'入力を消して例に戻しますか？':''">
  <template #input>
-  <div class="switch"><button :aria-pressed="!v.iso" @click="v.iso=false;v.lo=v.hi=''">Kissinger</button><button :aria-pressed="v.iso" @click="v.iso=true;v.lo=v.hi=''">JMAK</button></div>
+  <div class="switch" role="group" aria-label="計算の種類" data-share-switch><button :aria-pressed="!v.iso" @click="v.iso=false;v.lo=v.hi=''">Kissinger</button><button :aria-pressed="v.iso" @click="v.iso=true;v.lo=v.hi=''">JMAK</button></div>
   <div class="fields">
    <template v-if="v.iso"><label>時間 t<select v-model="v.minutes"><option :value="false">s</option><option :value="true">min</option></select></label>
    <label>結晶化率 X<select v-model="v.percent"><option :value="true">%</option><option :value="false">0〜1</option></select></label></template>

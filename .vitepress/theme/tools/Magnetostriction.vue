@@ -23,11 +23,11 @@ function reverse(inverse) {
   <LabPanel label="結晶と材料定数" :result="r" @reset="reset()">
     <template #input>
       <h3 class="sub">結晶系</h3>
-      <div class="switch">
+      <div class="switch" role="group" aria-label="結晶系" data-share-switch>
         <button v-for="(s,id) in crystals" :key="id" :aria-pressed="v.system===id" @click="v.system!==id && reset(id)">{{ s.text }}</button>
       </div>
       <h3 class="sub">変換方向</h3>
-      <div class="switch">
+      <div class="switch" role="group" aria-label="変換方向" data-share-switch>
         <button v-for="mode in [false,true]" :key="String(mode)" :disabled="!!toggle.error" :aria-pressed="v.inverse===mode" @click="reverse(mode)">
           {{ mode?'磁歪 → b':'b → 磁歪' }}
         </button>
