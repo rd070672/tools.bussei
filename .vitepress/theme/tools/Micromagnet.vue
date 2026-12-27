@@ -4,7 +4,7 @@ import {frameIndex} from './plot-position.mjs'
 import LabPanel from './LabPanel.vue'
 import MagnetTimeline from './MagnetTimeline.vue'
 import MagnetSweep from './MagnetSweep.vue'
-import {standard,disk,preset,extraMaterial,materials,mesh,flipStep,timing,isCycle,waveform,frequencies} from './magnetics.mjs'
+import {standard,disk,preset,extraMaterial,materials,integrationPlan,flipStep,isCycle,waveform,frequencies} from './magnetics.mjs'
 import {seriesFor,sweepRows} from './magnet-sweep.mjs'
 import {evaluate} from './analysis.mjs'
 import workerUrl from './magnet.worker.mjs?worker&url'
@@ -45,7 +45,7 @@ const layerCount=computed({get:()=>media.value.length,set:n=>{
  for(let i=n-1;i<active.length;i++)inactiveLayers.set(i,active[i])
  const others=active.slice(0,n-1)
  while(others.length<n-1)others.push(inactiveLayers.get(others.length)??{...extraMaterial(),t:3,gap:1,J:.5,invert:false})
- layer.value=0;p.value.others=others;fitDt()
+ layer.value=0;p.value.others=others
 }})
 const configs=new Map()
 async function offlineAssets(){
@@ -54,13 +54,23 @@ async function offlineAssets(){
 }
 function changeMaterial(q,key){
  Object.assign(q,{material:key},materials[key])
- fitDt()
+}
+const automatic=computed(()=>p.value.manualDt==null)
+function parameters(){
+ const {manualDt,...params}=toRaw(p.value)
+ params.dt=grid.value.stepCap??manualDt??params.dt
+ return params
 }
 function share(data){
- if(!data){if(grid.value.error)throw Error();return structuredClone(toRaw(p.value))}
+ if(!data){
+  if(grid.value.error)throw Error()
+  const params=structuredClone(parameters())
+  if(automatic.value)params.autoStepCap=p.value.dt
+  return params
+ }
  // Accept only finite numbers, booleans and known options, never arbitrary
  // strings from the URL in a CSV or a material selector.
- const base=preset(data.mode??'single')
+ const base={...preset(data.mode??'single'),autoStepCap:0}
  const enums={mode:Object.keys(structures),material:Object.keys(materials),shape:['ellipse','ring','box'],
   start:['random','uniform','wall','vortex','angles'],axis:axes,anisotropy:['uniaxial','cubic'],
   boundary:['fixed','film','free'],waveform:Object.keys(waveNames),texture:['plane','aligned','isotropic']}
@@ -77,12 +87,15 @@ function share(data){
   }
   return result
  }
- const next=read(data,base)
+ const {autoStepCap,...next}=read(data,base)
+ // Links saved before automatic stepping keep the original explicit dt.
+ if(autoStepCap===0){next.manualDt=next.dt;next.dt=base.dt}
+ else next.dt=autoStepCap
  if(base.others){
   if(!Array.isArray(data.others)||data.others.length>3)throw Error()
   next.others=data.others.map(q=>read(q,base.others[0]))
  }
- mesh(next)
+ integrationPlan(next)
  example(next)
 }
 const view=ref('magnetization'),axis=ref('time')
@@ -108,14 +121,14 @@ const swept=computed(()=>isCycle(p.value))
 const series=computed(()=>seriesFor(p.value))
 const sweep=computed(()=>sweepRows(frames.value,series.value))
 const grid=computed(()=>evaluate(()=>{
- const g=mesh(p.value)
+ const g=integrationPlan(p.value)
  const rows=[['計算セル',g.nx+' × '+g.ny+' × '+g.nz,''],['セル寸法',fmt(g.dx)+' × '+fmt(g.dy)+' × '+(g.nz===1?p.value.t:media.value.map(q=>q.t).join(' / ')),'nm']]
  if(g.ell)rows.push(['交換長',g.props.map(q=>fmt(q.ell)).join(' / '),'nm'])
  if(g.nz>1)rows.push(['総厚（スペーサー含む）',g.depth,'nm'])
  if(g.stats){
   rows.push(['実粒数',g.stats.count,''],['平均円相当径',g.stats.diameter,'nm'],['最小径 ～ 最大径',fmt(g.stats.smallest)+' ～ '+fmt(g.stats.largest),'nm'])
  }
- return {...g,...timing(p.value),rows}
+ return {...g,rows}
 }))
 const wall=computed(()=>{
  const j=idx.value,rows=frames.value
@@ -128,7 +141,9 @@ const current=computed(()=>frames.value[idx.value])
 const complete=computed(()=>frames.value.at(-1)?.step===grid.value.steps)
 const range=computed(()=>Math.max(1,...frames.value.map(r=>Math.abs(r.mechanical?.strain[component.value]||0)*1e6)))
 const flip=computed(()=>flipStep(p.value))
-const fitDt=()=>{if(!grid.value.error&&p.value.dt>grid.value.limit)p.value.dt=Math.floor(grid.value.limit*1e5)/1e5}
+function setAutomatic(enabled){
+ p.value.manualDt=enabled?null:(grid.value.stepCap??p.value.dt)
+}
 function example(preset,switching=false){
  if(!switching&&preset.mode==='layers')inactiveLayers.clear()
  p.value={...preset}
@@ -160,7 +175,7 @@ function commitChat(next,expected){
   frames.value=saved.frames;idx.value=saved.idx;component.value=saved.component;arrows.value=saved.arrows
   return true
  }
- const saved={params:{...p.value},frames:frames.value,idx:idx.value,component:component.value,arrows:arrows.value}
+ const saved={params:{...toRaw(p.value)},frames:frames.value,idx:idx.value,component:component.value,arrows:arrows.value}
  example({...next})
  previousRun.value=saved
  return true
@@ -178,7 +193,7 @@ function run(){
   if(data.step===grid.value.steps)stop()
  }
  w.onerror=()=>{if(worker===w){error.value='計算を開始できません。再読み込みしてください。';stop()}}
- try{w.postMessage(toRaw(p.value))}
+ try{w.postMessage(parameters())}
  catch(e){stop();error.value=e.message}
 }
 function draw(){paint(canvas.value,map.value)}
@@ -245,7 +260,8 @@ async function save(id,format){
  }
  const filename=map.value==='structure'&&id==='magnetization'&&format==='png'?'structure':id==='magnetization'&&format==='png'?id+'-m'+axes[component.value]+'-'+current.value.step:id
  try{
-  const data=exportData(structuredClone(toRaw(p.value)),frames.value,idx.value,grid.value.cells)
+  const data=exportData(structuredClone(parameters()),frames.value,idx.value,grid.value.cells)
+  data.settings.automatic_step=automatic.value
   data.settings.display_component=axes[component.value]
   data.settings.in_plane_arrows=arrows.value
   data.settings.display_layer=layer.value+1
@@ -316,7 +332,7 @@ import {wallCenter} from './magnetics.mjs'
    </div>
    <details class="fold"><summary>格子と初期配置<small>長辺 {{p.n}} 分割</small></summary>
    <div class="fields">
-    <label>長辺分割数（8～64）<input type="number" v-model.number="p.n" min="8" max="64" @change="fitDt"></label>
+    <label>長辺分割数（8～64）<input type="number" v-model.number="p.n" min="8" max="64"></label>
     <div v-if="p.start==='random'" class="wide seed">
      <label>シード値（3次元のランダム配向）<input type="number" min="0" max="4294967295" v-model.number="p.seed"></label>
      <button class="sample" @click="p.seed=(p.seed+1)>>>0">別の初期配置</button>
@@ -324,9 +340,9 @@ import {wallCenter} from './magnetics.mjs'
    </div>
    <p class="hint">円は幅と高さを同じにします。リングの内径は外径の半分です。</p>
    <div class="switch">
-    <button v-for="n in [24,32,64]" :key="n" :aria-pressed="p.n===n" @click="p.n=n;fitDt()">長辺 {{n}}</button>
+    <button v-for="n in [24,32,64]" :key="n" :aria-pressed="p.n===n" @click="p.n=n">長辺 {{n}}</button>
    </div>
-   <p class="hint">縦横比に応じて短辺を分割します。材料・分割数の選択時に必要なら時間刻みを短くします。</p>
+   <p class="hint">縦横比に応じて短辺を分割します。</p>
    </details>
    <fieldset v-if="mode==='grains'||mode==='nano'">
     <legend>{{mode==='nano'?'ナノ結晶の分散':'結晶粒の分布'}}</legend>
@@ -371,7 +387,7 @@ import {wallCenter} from './magnetics.mjs'
     <p class="wide hint" v-if="mode==='layers'&&p.interlayer">J は隣接する磁性層ごとに指定します。正で平行、負で反平行が安定です。</p>
     <p class="wide hint" v-if="p.surface">Kₛ は両界面の合計です。正なら膜法線（±z）、負なら膜面内を好み、膜が薄いほど寄与が大きくなります。</p>
     <template v-if="p.elastic">
-     <label class="wide">力学的境界条件<select v-model="p.boundary" @change="fitDt">
+     <label class="wide">力学的境界条件<select v-model="p.boundary">
       <option value="free">自由膜（平均応力ゼロ）</option>
       <option value="film">基板拘束（面内ひずみ固定）</option>
       <option value="fixed">全ひずみ固定（片方向）</option>
@@ -438,15 +454,18 @@ import {wallCenter} from './magnetics.mjs'
      <label>μ₀Hᵧ (mT)<input v-model.number="p.hy" type="number" step="any"></label>
      <label>μ₀H𝓏 (mT)<input v-model.number="p.hz" type="number" step="any"></label>
     </div>
-    <p class="hint" v-if="flip!==null">μ₀Hₓ = {{-p.hx}} → {{p.hx}} mT　 ({{fmt(flip*p.dt)}} ps)</p>
+    <p class="hint" v-if="flip!==null&&!grid.error">μ₀Hₓ = {{-p.hx}} → {{p.hx}} mT　 ({{fmt(flip*grid.dt)}} ps)</p>
     <p class="hint" v-if="drive==='sinc'">中心 {{fmt(1000/p.frequencyGHz)}} ps で最大となる単発パルスです。周波数は理想波形の帯域上限です。y、z 方向は一定です。</p>
     <p class="hint" v-else-if="swept">0 → +{{p.hx}} → 0 → −{{p.hx}} → 0 mT（各 {{fmt(250/p.frequencyGHz)}} ps）。y、z 方向は一定です。</p>
    </details>
    <details class="fold"><summary>時間積分<small v-if="!grid.error">{{fmt(grid.dt)}} ps × {{grid.steps}} ステップ</small></summary>
    <div class="fields">
-    <label>{{swept?'時間刻みの上限':'時間刻み'}} (ps)<input type="number" v-model.number="p.dt" step="any"></label>
+    <label class="wide arrow"><input type="checkbox" :checked="automatic" @change="setAutomatic($event.target.checked)">時間刻みを自動設定</label>
+    <label v-if="automatic">時間刻み (ps)<input type="number" :value="grid.error?'':fmt(grid.dt)" readonly></label>
+    <label v-else>{{swept?'時間刻みの上限':'時間刻み'}} (ps)<input type="number" v-model.number="p.manualDt" step="any"></label>
     <label v-if="!swept">ステップ数 (最大20000)<input type="number" v-model.number="p.steps" min="1" max="20000"></label>
-    <p v-else-if="!grid.error" class="wide hint">{{drive==='sinc'?'単発パルス':'1 周期'}}　{{fmt(grid.dt)}} ps × {{grid.steps}} = {{fmt(grid.dt*grid.steps)}} ps</p>
+    <p v-if="automatic" class="wide hint">格子・材料・相互作用に応じて、計算例の刻み以下に調整します。<span v-if="swept">波形の終点に合うようにステップ数を調整します。</span></p>
+    <p v-if="!grid.error" class="wide hint"><span v-if="swept">{{drive==='sinc'?'単発パルス':'1 周期'}}　</span>{{fmt(grid.dt)}} ps × {{grid.steps}} = {{fmt(grid.dt*grid.steps)}} ps</p>
    </div>
    </details>
   </template>
@@ -475,7 +494,7 @@ import {wallCenter} from './magnetics.mjs'
    </div>
    <p v-if="grid.ell&&grid.props.some(q=>Math.max(grid.dx,grid.dy,q.t)>q.ell)" class="warn">セル寸法が交換長を超えています。分割数を増やすか、寸法を見直してください。</p>
    <p class="reading" v-if="busy">計算中　{{current?fmt(current.time):0}} / {{fmt(grid.steps*grid.dt)}} ps</p>
-   <button v-if="grid.dt>grid.limit" class="sample" @click="fitDt"><span>時間刻みを調整</span> → {{Math.floor(grid.limit*1e5)/1e5}} ps</button>
+   <button v-if="grid.dt>grid.limit" class="sample" @click="setAutomatic(true)">時間刻みを自動設定</button>
    <p v-if="grid.steps>1000000" class="warn">100 万ステップを超えるため、計算に時間がかかります。途中で停止して保存できます。</p>
    <p v-if="error" role="alert">{{error}}</p>
    <div class="legend" data-playback v-if="grid.stats">
@@ -623,7 +642,7 @@ import {wallCenter} from './magnetics.mjs'
     <path d="M7 18H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-6l-6 4zM7 9h10M7 13h6"/>
    </svg>質問する
   </button>
-  <MagnetChat v-if="chatOpen" :params="p" :busy="busy" :revision="revision" :has-results="!!frames.length"
+  <MagnetChat v-if="chatOpen" :params="parameters()" :busy="busy" :revision="revision" :has-results="!!frames.length"
     :can-undo="!!previousRun" :commit="commitChat" @close="closeChat"/>
  </Teleport>
 </template>

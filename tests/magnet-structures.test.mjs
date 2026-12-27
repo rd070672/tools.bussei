@@ -1,9 +1,34 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {preset,mesh,solver,layerTensor,mu0,tensor,materials} from '../.vitepress/theme/tools/magnetics.mjs'
+import {preset,mesh,solver,layerTensor,mu0,tensor,materials,integrationPlan,timing} from '../.vitepress/theme/tools/magnetics.mjs'
 import {exportData} from '../.vitepress/theme/tools/magnet-export.mjs'
 const near=(a,b,t=1e-8)=>assert.ok(Math.abs(a-b)<t,a+' vs '+b)
 const small=mode=>({...preset(mode),n:8,lx:32,ly:24,dt:.01,steps:100})
+test('automatic time steps tighten and recover without changing the preset or a manual step',()=>{
+ for(const mode of ['single','grains','nano','layers']){
+  const p=preset(mode),fine={...p,n:48}
+  const a=integrationPlan(fine)
+  assert.ok(a.dt<=a.limit && a.dt<p.dt)
+  assert.deepEqual(timing({...p,dt:a.stepCap}),{steps:a.steps,dt:a.dt})
+  assert.equal(integrationPlan({...fine,exchange:false}).stepCap,p.dt)
+  assert.equal(integrationPlan(p).stepCap,p.dt)
+  assert.equal(integrationPlan({...fine,manualDt:.0001}).stepCap,.0001)
+  assert.ok(integrationPlan({...fine,manualDt:1}).dt>a.limit)
+  assert.throws(()=>integrationPlan({...p,manualDt:''}))
+ }
+})
+test('automatic time steps preserve waveform duration and the step used in saved results',()=>{
+ for(const waveform of ['sine','sinc','triangle']){
+  const p={...preset('single'),n:24,waveform,frequencyGHz:2}
+  const g=integrationPlan(p),input={...p,dt:g.stepCap}
+  near(g.dt*g.steps,waveform==='sinc'?1000:500)
+  const first=run(input,1)
+  assert.equal(first.time,g.dt)
+  const {settings}=exportData(input,[first],0,g.cells)
+  assert.equal(settings.dt,g.dt)
+  assert.equal(settings.steps,g.steps)
+ }
+})
 const run=(p,n=10,fast=false)=>{
  const s=solver(p,fast)
  for(let i=0;i<n;i++)s.tick()
