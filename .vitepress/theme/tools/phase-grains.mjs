@@ -4,9 +4,9 @@ import {field,clamp,h,dh,elasticity,dots} from './phase-core.mjs'
 // track nonzero fields. Only these and their stencil neighbours can evolve.
 export function grainModel(p,[l,r,u,d],rng){
  const {n,count,width,gamma,mobility}=p, periodic=p.boundary==='periodic'
- const size=n*n, stored=p.stored||0, nuclei=p.nuclei||0, circular=p.layout==='circle'
+ const size=n*n, stored=p.useStored?p.stored:0, nuclei=p.nuclei||0, circular=p.layout==='circle'
  const total=circular?2:count+nuclei, stride=total, groups=Math.ceil(total/32)
- const k=gamma*width,W=gamma/width,dt=.095
+ const k=p.useGradient?gamma*width:0,W=p.useLocal?gamma/width:0,dt=.095
  const elastic=elasticity(p),q=field(n),sum=field(n),pinned=new Uint8Array(size)
  let active=new Int32Array(size*groups),next=active.slice()
  let eta=new Float32Array(size*stride),dest=eta.slice()
@@ -86,12 +86,13 @@ export function grainModel(p,[l,r,u,d],rng){
    energy+=W*((1-sum[i])**2/4+(sum[i]**2-fourth)/2)
    strain+=.5*q[i]*force[i]
    boundary[i]=1-max
-   areas[ids[i]]++;area++
+   if(ids[i])areas[ids[i]]++
+   area++
    if(ids[i]>count)rx++
   }
   const diameters=areas.map(v=>2*Math.sqrt(v/Math.PI)),live=diameters.filter(v=>v>0)
   for(let i=0;i<size;i++)sizes[i]=diameters[ids[i]]
-  const diameter=live.reduce((s,v)=>s+v,0)/live.length
+  const diameter=live.reduce((s,v)=>s+v,0)/Math.max(1,live.length)
   const metrics={...(nuclei?{recrystallized:100*rx/area}:{}),...(circular?{radius2:areas[2]/Math.PI}:{}),grains:live.length,
    diameter,diameter2:diameter**2,energy:(energy+strain)/size,elasticEnergy:strain/size}
   return {fields:[ids,boundary,sizes],metrics,areas}

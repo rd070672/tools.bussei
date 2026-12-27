@@ -1,4 +1,6 @@
 <script setup>
+import PhaseEnergy from './PhaseEnergy.vue'
+import {activeCoefficients,switches} from './phase-energy.mjs'
 import PhaseHistory from './PhaseHistory.vue'
 import DomainSpectrum from './DomainSpectrum.vue'
 import {computed,h,ref,shallowRef,onBeforeUnmount,onMounted,watch} from 'vue'
@@ -19,30 +21,21 @@ const frames=shallowRef([]),pos=ref(0),probe=ref(null),canvases=[]
 const frame=computed(()=>frames.value[pos.value])
 const names=computed(()=>maps(p.value))
 const fields=computed(()=>inputs(p.value))
-const keys=computed(()=>Object.keys(frame.value?.metrics||{}).filter(k=>k!=='elasticEnergy'||p.value.elastic!=='off'))
+const keys=computed(()=>Object.keys(frame.value?.metrics||{}).filter(k=>k!=='elasticEnergy'||(p.value.elastic!=='off'&&p.value.useStrain!==false)))
 const available=computed(()=>Object.fromEntries(keys.value.map(k=>[k,labels[k]])))
 const preferred=computed(()=>p.value.layout==='circle'?'radius2':({
  grain:'diameter',recrystal:'recrystallized',spinodal:'deviation',precip:'particles',
- martensite:'amplitude',order:'amplitude',crack:'tip',corrosion:'loss'
+ martensite:'amplitude',order:'amplitude',crack:'tip',corrosion:'loss',oxidation:'oxide'
 })[props.mode])
-// Keep the model's field order for shared settings URLs.
 const groups=computed(()=>{
  const model=p.value
- const sections=[
-  ['基本条件',['layout','count','nuclei','stored','mean','noise','radius','matrix','a','law','pit','drive','load','notch']],
-  [props.mode==='grain'?'粒界と固定粒子':'粒界と境界条件',['boundary','gamma','width','boost','pins','pinRadius'],controls.boundary[1][model.boundary]],
-  [props.mode==='corrosion'?'障壁と拡散':'自由エネルギー',['well','kappa','barrier','diffusion']],
-  ['弾性エネルギー',['elastic','strength'],controls.elastic[1][model.elastic]],
-  [model.mobility==null?'数値計算条件':'数値計算条件・移動度',['mobility','n','steps','seed'],model.n+' × '+model.n+' · '+model.steps+' ステップ']
+ const coefficients=activeCoefficients(model)
+ const numeric=['mobility','n','steps','seed']
+ const items=fields.value.filter(k=>!coefficients.includes(k))
+ return [
+  {title:'初期・境界条件',basic:true,items:items.filter(k=>!numeric.includes(k))},
+  {title:model.mobility==null?'数値計算条件':'数値計算条件・移動度',info:model.n+' × '+model.n+' · '+model.steps+' ステップ',items:items.filter(k=>numeric.includes(k))}
  ]
- if(props.mode==='crack')sections[0][1].push('gc','length')
- const groups=[]
- for(const key of fields.value){
-  const [title,,info]=sections.find(([,list])=>list.includes(key))
-  if(groups.at(-1)?.title!==title)groups.push({title,info,basic:title==='基本条件',items:[]})
-  groups.at(-1).items.push(key)
- }
- return groups
 })
 const fmt=x=>Math.abs(x)>0&&Math.abs(x)<.0001?x.toExponential(2):Number(x.toFixed(5))
 let worker,timer
@@ -108,7 +101,7 @@ function save(i){
 const timePlot=ref(null),potentialPlot=ref(null)
 const files=computed(()=>{
  const {fields:grids,step}=frame.value,n=p.value.n,mode=props.mode
- const params=['mode',...fields.value],stats=Object.keys(frame.value.metrics)
+ const params=['mode',...Object.keys(switches(p.value)),...fields.value,...(p.value.elastic==='off'?['elastic']:[])],stats=Object.keys(frame.value.metrics)
  const keys=names.value.map(a=>a[0])
  const items=[
   ...keys.map((k,i)=>file([mode,k,step].join('-')+'.png','',()=>canvasPng(canvases[i]))),
@@ -154,6 +147,7 @@ const grain=computed(()=>{
 </script>
 
 <template>
+ <PhaseEnergy :settings="p"/>
  <div class="workbench">
   <section class="editor">
    <div class="bar"><h2>{{modes[mode]}}</h2><button class="reset" @click="reset">初期値に戻す</button></div>
@@ -161,7 +155,7 @@ const grain=computed(()=>{
    <component v-for="group in groups" :key="group.title" :is="group.basic?'div':'details'" :class="{fold:!group.basic}">
     <summary v-if="!group.basic">{{group.title}}<small>{{group.info}}</small></summary>
    <div class="fields">
-    <label v-for="k in group.items" :key="k">{{controls[k][0]}}
+    <label v-for="k in group.items" :key="k">{{mode==='oxidation'&&k==='radius'?'初期核の半径':controls[k][0]}}
      <select v-if="typeof controls[k][1]==='object'" v-model="p[k]" :name="k">
       <option v-for="(name,v) in controls[k][1]" :key="v" :value="k==='n'?Number(v):v" :disabled="v==='circle'&&mode==='recrystal'">{{name}}</option>
      </select>
@@ -223,12 +217,13 @@ const grain=computed(()=>{
  </section>
  <details class="notes fold"><summary>{{modes[mode]}}の原理・計算例と適用範囲</summary>
  <article class="vp-doc" data-model>
+  <p>以下は各項を含めた基準式です。計算では選択を外した項と、その変分を 0 とします。</p>
   <template v-if="p.layout">
    <p v-if="mode==='grain'">粒界にはエネルギーがあるため、曲がった粒界は全長を減らす向きに動きます。孤立した円形粒は縮み、多結晶では隣り合う粒がその領域を占めます。</p>
    <p v-else>加工で転位が蓄積した母相は、転位の少ない再結晶粒よりも高いエネルギーをもちます。この差が新粒の成長を促し、粒界の曲率は小さな核を縮める方向に働きます。</p>
    <p>各粒の秩序変数 ηᵢ は粒内で 1、他の粒内で 0 に近づきます。粒界の自由エネルギー密度は、複数の粒が重なることへの抵抗と、空間変化に伴うエネルギーからなります。</p>
    <Equation name="grains"/>
-   <template v-if="mode==='recrystal'">
+   <template v-if="mode==='recrystal'&&p.useStored">
     <p>加工粒にだけ蓄積エネルギーを加えます。E を 0 にすると、蓄積エネルギー差による駆動力が消えます。</p>
     <Equation name="stored"/>
    </template>
@@ -278,7 +273,7 @@ const grain=computed(()=>{
      <Equation name="order"/>
     </template>
    </template>
-   <figure v-if="frame" class="potential">
+   <figure v-if="frame&&p.useLocal" class="potential">
     <figcaption>化学自由エネルギー密度（弾性項を除く）</figcaption>
     <svg ref="potentialPlot" viewBox="0 0 360 118" aria-label="f(v)">
      <path d="M12 9V105H348M180 9V105" fill="none" stroke="currentColor" opacity=".4"/>
@@ -300,6 +295,18 @@ const grain=computed(()=>{
    <Equation name="damage"/>
    <p>上下端を逆方向に動かし、全ステップの 70% で変位を固定します。各ステップで変位の緩和は10回です。面内の引張破壊は扱いません。</p>
    <a href="https://newfrac.github.io/fenicsx-fracture/notebooks/phase-field/phase-field.html">NewFrac · Gradient damage and brittle fracture</a>
+  </template>
+  <template v-else-if="mode==='oxidation'">
+   <p>金属を φ = 0、酸化物を φ = 1 とし、h = φ²(3−2φ) を酸化物の割合とします。全酸素量 C を可動酸素 c と結合酸素 νh に分け、C を固定して相の変分を取ります。</p>
+   <Equation name="oxide"/>
+   <Equation name="oxideRate"/>
+   <p>上端濃度固定では表面に半円形核を置き、初期の内部可動酸素を 0 とします。他の辺では酸素流束を 0 とします。閉鎖系では中央の円形核と一様な初期濃度を与え、全酸素量を保存します。各ステップで 0 ≤ φ ≤ 1、νh ≤ C に制限します。</p>
+   <p>界面の勾配係数 K の主値は κ(1±α) です。閉鎖系で 150 ステップ後の組織を θ = 0° と 90° で比較すると、異方性の効果が分かります。</p>
+   <Equation name="oxideTensor"/>
+   <p>R は Pilling–Bedworth 比です。基準体積あたりの自由体積膨張率 e* に対して、局所的に体積変化を完全に拘束したときの圧力を P とします。弾性エネルギーの変分が酸化を抑えます。</p>
+   <Equation name="oxideStrain"/>
+   <p>表示は変形前の座標です。自由膨張率は拘束を解いた場合の体積変化の指標です。変位場の力学平衡、塑性緩和、皮膜の剥離、電荷移動は扱いません。開放系では酸素供給により系内の自由エネルギーが増える場合があります。</p>
+   <a href="https://doi.org/10.1038/s41529-020-00125-6">酸化と固有ひずみの連成に関する研究（本モデルは簡略化した教材用の式）</a>
   </template>
   <template v-else>
    <p>金属を φ が 1 の領域、電解液を 0 の領域とします。金属の溶解に伴って界面が後退し、溶け出した金属成分が電解液中を拡散します。</p>

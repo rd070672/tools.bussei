@@ -18,8 +18,8 @@ const model=(mode,options={})=>createModel({...defaults(mode),...options})
 function advance(s,n){s.advance(n);return s.frame()}
 function close(x,y,eps=1e-10){assert.ok(Math.abs(x-y)<eps,x+' ≠ '+y)}
 
-test('all eight additional modes validate, reject invalid grids and reproduce their initial state',()=>{
- assert.equal(Object.keys(modes).length,9)
+test('all nine additional modes validate, reject invalid grids and reproduce their initial state',()=>{
+ assert.equal(Object.keys(modes).length,10)
  for(const mode of Object.keys(modes).slice(1)){
   const p=defaults(mode)
   validate(p)

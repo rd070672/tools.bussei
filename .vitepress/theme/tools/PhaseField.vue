@@ -1,4 +1,5 @@
 <script setup>
+import PhaseEnergy from './PhaseEnergy.vue'
 import PhaseHistory from './PhaseHistory.vue'
 import DomainSpectrum from './DomainSpectrum.vue'
 import {ref,computed,watch,onBeforeUnmount,shallowRef,onMounted} from 'vue'
@@ -6,7 +7,7 @@ import ToolGuide from './ToolGuide.vue'
 import ToolFooter from './ToolFooter.vue'
 import PhaseExperiment from './PhaseExperiment.vue'
 import {modes} from './phase-models.mjs'
-import {alloys,parameters,settings,simulation} from './solidification.mjs'
+import {alloys,parameters,settings,simulation,solidInputs} from './solidification.mjs'
 import SimulationFiles from './SimulationFiles.vue'
 import {file,jsonFile,canvasPng,plotFile} from './simulation-files.mjs'
 import {evaluate} from './analysis.mjs'
@@ -42,7 +43,7 @@ const limits=computed(()=>{
  })
 })
 const main=[['c0','初期濃度 (%)',.1],['under','過冷度 (K)',.5],['anis','界面移動度の異方性',.05],['angle','優先成長方位 (°)',5],['steps','ステップ数',100]]
-const extra=[['tm','溶媒の融点 (K)',1],['slope','液相線の傾き (K/%)',.1],['k','平衡分配係数',.01],['D','液相拡散係数 (10⁻⁹ m²/s)',.1],['diff','熱拡散係数（無次元）',.1],['heat','有効な潜熱昇温量 (K)',.5],['noise','界面の揺らぎ',.01],['seed','シード値',1]]
+const extra=[['tm','溶媒の融点 (K)',1],['slope','液相線の傾き (K/%)',.1],['D','液相拡散係数 (10⁻⁹ m²/s)',.1],['diff','熱拡散係数（無次元）',.1],['heat','有効な潜熱昇温量 (K)',.5],['noise','界面の揺らぎ',.01],['seed','シード値',1]]
 const fmt=v=>Number(v.toFixed(4))
 let worker,timer
 function stop(){
@@ -110,7 +111,7 @@ function saveMap(i){
 const timePlot=ref(null)
 const solidLabels=computed(()=>({solid:'固相率 (%)',mean:'平均'+alloy.value.solute+'濃度 (%)',temp:'平均温度 (K)'}))
 const files=computed(()=>{
- const {n,key}=p.value,{step,fields:[a,b,c]}=frame.value,params=Object.keys(p.value)
+ const {n,key}=p.value,{step,fields:[a,b,c]}=frame.value,params=solidInputs(p.value)
  return [
   ...['phi','concentration','temperature'].map((field,i)=>file(key+'-'+field+'-'+step+'.png','',()=>canvasPng(maps[i]))),
   file(key+'-'+step+'.csv','分布をCSVで保存',()=>[['x_cell','y_cell','phi',alloy.value.solute+'_pct','temperature_K','step'],...Array.from(a,(v,i)=>[i%n,n-1-Math.floor(i/n),v,b[i],c[i],step])]),
@@ -123,9 +124,9 @@ const files=computed(()=>{
 <template>
  <div class="physics-tool">
   <header class="tool-hero"><div class="tool-wrap"><p class="tool-label">Tools</p><h1>フェーズフィールドシミュレーション</h1>
-   <p class="tool-desc">9種類の現象から一つを選び、組織や物性の変化を二次元で観察できます。</p>
+   <p class="tool-desc">酸化・体積膨張を含む10種類の現象で自由エネルギーの項を選び、二次元の分布と時系列を比較できます。</p>
   </div></header>
-  <main class="tool-wrap tool-body" data-conditions>
+  <main class="tool-wrap tool-body" data-conditions data-settings-version="2">
    <ToolGuide @reset="reset" :hide-sources="mode!=='solid'"/>
    <section class="modes">
     <h2>現象を選択</h2>
@@ -137,6 +138,7 @@ const files=computed(()=>{
    </section>
    <PhaseExperiment v-if="mode!=='solid'" :key="mode" :mode="mode" ref="experiment"/>
    <template v-else>
+   <PhaseEnergy :settings="p"/>
    <div class="workbench">
     <section class="editor">
      <div class="bar"><h2>凝固条件</h2><button class="reset" @click="p=parameters(p.key)">この合金の初期値</button></div>
@@ -146,7 +148,7 @@ const files=computed(()=>{
      </div>
      <details class="fold"><summary>界面と成長方位<small>異方性 {{p.anis}} · {{p.angle}}°</small></summary>
       <div class="fields">
-      <label v-for="[k,title,step] in main.slice(2,4)" :key="k">{{k==='c0'?alloy.solute+' ':''}}{{title}}<input type="number" :step="step" v-model.number="p[k]"></label>
+      <label v-for="[k,title,step] in main.slice(2,4).filter(([k])=>solidInputs(p).includes(k))" :key="k">{{k==='c0'?alloy.solute+' ':''}}{{title}}<input type="number" :step="step" v-model.number="p[k]"></label>
       </div>
      </details>
      <details class="fold"><summary>数値計算条件<small>{{p.n}} × {{p.n}} · {{p.steps}} ステップ</small></summary>
@@ -156,7 +158,7 @@ const files=computed(()=>{
      </div>
      </details>
      <details class="fold"><summary>合金の物性値とモデル係数</summary>
-      <div class="fields"><label v-for="[k,title,step] in extra" :key="k">{{title}}<input type="number" :step="step" v-model.number="p[k]"></label></div>
+      <div class="fields"><label v-for="[k,title,step] in extra.filter(([k])=>solidInputs(p).includes(k))" :key="k">{{title}}<input type="number" :step="step" v-model.number="p[k]"></label></div>
      </details>
      <p class="hint">合金を選ぶと物性と計算条件が切り替わります。</p>
     </section>
@@ -208,7 +210,7 @@ const files=computed(()=>{
     </details>
    </section>
    </template>
-   <details v-if="mode==='solid'" class="fold notes"><summary>凝固の原理・計算例と適用範囲</summary><div class="vp-doc"><slot/></div></details>
+   <details v-if="mode==='solid'" class="fold notes"><summary>凝固の原理・計算例と適用範囲</summary><div class="vp-doc"><p>以下は全項を選んだ初期値での式です。選択を外した項の寄与は 0 です。</p><slot/></div></details>
    <ToolFooter/>
   </main>
  </div>
@@ -217,6 +219,8 @@ const files=computed(()=>{
 <style scoped src="./simulation-ui.css"></style>
 <style scoped>
 .physics-tool :deep(mjx-container[display="true"] > svg){max-width:100%;height:auto}
+.mode-row.phenomena{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:850px){.mode-row.phenomena{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .notes{width:100%;max-width:none}
 @media(max-width:520px){
  .notes :deep(table){display:table;table-layout:fixed;width:100%}

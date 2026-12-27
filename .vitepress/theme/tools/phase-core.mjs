@@ -70,9 +70,9 @@ export function scalarPotential(p,x){
  return x*x*(a/2+x*x*(b/4+x*x*c/6))
 }
 export function coefficients(p){
- const sixth=p.well==='sixth'
- if(p.mode==='spinodal'||p.mode==='precip')return sixth?[-1,0,1]:[-1,1,0]
- return sixth?[p.a,-1,1]:[p.a,1,0]
+ if(!p.useLocal)return [0,0,0]
+ const a=p.a??p.quad
+ return p.well==='sixth'?[a,p.quartic6,p.sixth]:[a,p.quartic,0]
 }
 
 // Four-connected precipitates on the periodic grid, thresholded at c=0.5.
@@ -98,16 +98,20 @@ function clusters(x,neighbors){
 }
 
 export function scalarModel(p,neighbors,rng){
- const {n,mode,kappa,mobility}=p,[l,r,u,d]=neighbors
+ const {n,mode,mobility}=p,kappa=p.useGradient?p.kappa:0,[l,r,u,d]=neighbors
  const conserved=mode==='spinodal'||mode==='precip', order=mode==='order'
- const [a,b,c]=coefficients(p), dt=conserved?.019:.09
+ const [a,b,c]=coefficients(p)
+ // A negative quartic needs a stabilizing sixth-order term. Reduce the
+ // explicit step for steep potentials and strong quadratic strain coupling.
+ const stiff=c>0||b>1||p.elastic!=='off'&&p.strength>1
+ const dt=conserved?(stiff?.009:.019):(stiff?.05:.09)
  const x=field(n),mu=field(n),q=field(n),elastic=elasticity(p)
  const sites=mode==='precip'?dots(n,p.count,p.radius,rng):[]
  let mean=0
  for(let i=0;i<x.length;i++){
   if(sites.length){
    const dist=distance(i%n+.5,Math.floor(i/n)+.5,n,true,sites)
-   x[i]=p.matrix+(1-p.matrix)*.5*(1-Math.tanh(dist/Math.sqrt(2*kappa)))
+   x[i]=p.matrix+(1-p.matrix)*.5*(1-Math.tanh(dist/Math.sqrt(2*(kappa||.65))))
   }else x[i]=(2*rng()-1)*p.noise
   mean+=x[i]
  }

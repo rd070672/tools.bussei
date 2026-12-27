@@ -1,4 +1,5 @@
 export const hints={
+ oxidation:'φ = 1 が酸化物、0 が金属です。表面の核から酸化が進む様子を、体積比 R = 1 と 1.3 で比較できます。',
  grain:'粒界が移動し、小さな粒が消える過程を観察します。単一円形粒では半径の2乗の変化を調べられます。',
  recrystal:'蓄積エネルギーの低い新粒（カラー）が加工組織（灰色）を置き換えます。E を 0 にした結果と比較してください。',
  spinodal:'均一な母相に微小な濃度揺らぎを与えます。平均濃度を保ちながら濃度の標準偏差がどう変わるか調べます。',
@@ -9,6 +10,7 @@ export const hints={
  corrosion:'上側が電解液、下側が金属です。溶解の駆動力と拡散移動度を変え、界面の後退と金属濃度を比較します。'
 }
 export const labels={
+ oxide:'酸化物面積率 (%)',inventory:'平均全酸素量',expansion:'平均自由体積膨張率 (%)',pressure:'平均拘束圧力',
  particles:'析出粒子数',largestArea:'最大粒子の面積（格子数）',
  grains:'残存粒数',diameter:'平均円相当径 D',diameter2:'平均径の2乗 D²',
  recrystallized:'再結晶面積率 (%)',radius2:'円形粒の R²',
@@ -19,8 +21,14 @@ export const labels={
  loss:'金属の減少率 (%)',depth:'最大侵食深さ'
 }
 export function maps(p){
+ if(p.mode==='oxidation'){
+  const list=[['oxide','酸化物相 φ',0,1]]
+  if(p.useOxygen)list.push(['oxygen','可動酸素濃度 c',0,Math.max(1,p.oxygen)])
+  if(p.useExpansion)list.push(['expansion','自由体積膨張率 (%)',Math.min(0,100*(p.pbr-1)),Math.max(0,100*(p.pbr-1))],['pressure','拘束圧力（圧縮正）'])
+  return list
+ }
  if(p.layout)return [['id','粒番号'],['boundary','粒界指標',0,1],['diameter','円相当径',0,.5*p.n]]
- if(p.mode==='crack')return [['damage','損傷度 d',0,1],['displacement','面外変位 u',-p.load*p.n/2,p.load*p.n/2],['elastic','弾性エネルギー密度']]
+ if(p.mode==='crack')return [['damage','損傷度 d',0,1],['displacement','面外変位 u',p.useStrain?-p.load*p.n/2:0,p.useStrain?p.load*p.n/2:0],['elastic','弾性エネルギー密度']]
  if(p.mode==='corrosion')return [['metal','金属相 φ',0,1],['concentration','金属濃度 c',0,1],['mu','化学ポテンシャル μ']]
  const result=p.a!=null?[['eta',p.mode==='order'?'規則度 η':'変態ひずみ η',-1.25,1.25],['derivative','δF/δη']]:
   [['concentration','濃度 c',0,1],['mu','μₓ = δF/δx']]

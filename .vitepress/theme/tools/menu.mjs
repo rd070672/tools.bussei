@@ -68,7 +68,7 @@ export const groups = [
       { text: 'モンテカルロシミュレーション', link: '/tools/monte-carlo', keywords: 'モンテカルロ Ising Potts スピン 規則化 結晶粒 拡散 KMC パーコレーション', summary: '磁気秩序、合金の原子配置、粒成長、拡散、粒子の連結性を確率モデルで比較します。' },
       { text: '核生成・結晶成長シミュレーション', link: '/tools/nano', keywords: '核生成 結晶成長 ナノ結晶 アモルファス 多結晶 ボロノイ Voronoi 粒径分布 粒界 金属ガラス', summary: 'アモルファス中の結晶成長とボロノイ多結晶を比較し、粒径分布と粒界の面積率を調べます。' },
       { text: 'マイクロ磁気シミュレーション', link: '/tools/micromagnetics', keywords: 'LLG 磁区 磁化過程 マイクロマグネティクス', summary: '薄膜の形状、寸法、材料定数、磁場を指定し、磁化分布の時間変化を計算します。' },
-      { text: 'フェーズフィールドシミュレーション', link: '/tools/phase-field', keywords: 'フェーズフィールド 二元合金 デンドライト 凝固 樹枝状晶 Allen-Cahn Cahn-Hilliard Ni-Cu Si-As 熱拡散 粒成長 再結晶 スピノーダル分解 析出 粗大化 マルテンサイト 規則 不規則 き裂 腐食 弾性エネルギー', summary: '凝固・粒成長・相分離・再結晶など9種類の現象を計算し、二次元の分布と時系列で比較できます。' },
+      { text: 'フェーズフィールドシミュレーション', link: '/tools/phase-field', keywords: 'フェーズフィールド 二元合金 デンドライト 凝固 樹枝状晶 Allen-Cahn Cahn-Hilliard Ni-Cu Si-As 熱拡散 粒成長 再結晶 スピノーダル分解 析出 粗大化 マルテンサイト 規則 不規則 き裂 腐食 酸化 体積膨張 異方性 弾性エネルギー', summary: '酸化・体積膨張を含む10種類の現象で自由エネルギーの項を選び、二次元の分布と時系列を比較できます。' },
       { text: 'FDTDシミュレーション', link: '/tools/fdtd', keywords: '電磁波 光学 反射 屈折 スリット 多層膜 電波吸収 導波路 共振器 フォトニック結晶 FDTD', summary: '電磁波の伝搬を可視化し、多層膜の反射率・透過率・吸収率や共振特性を調べます。' },
       { text: 'プラズマシミュレーション', link: '/tools/plasma', keywords: '荷電粒子 サイクロトロン ドリフト デバイ長 PIC プラズマ振動 シース イオン 衝突', summary: '荷電粒子の運動、電子の集団振動、電極シース、基板へのイオン入射を計算します。' },
       { text: '電磁界シミュレーション', link: '/tools/electromagnetics', keywords: '静磁場 電磁誘導 磁束線 磁石 コイル 渦電流 静電場 電流分布 FEM', summary: '磁石やコイル、電極、導体の形状と物性を選び、磁束密度・電位・電流分布を調べます。' },
