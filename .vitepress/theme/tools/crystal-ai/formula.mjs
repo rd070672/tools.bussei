@@ -44,21 +44,29 @@ export const properties=[
   {label:'体積弾性率',unit:'GPa',value:150,tolerance:20,step:5,precision:1},
   {label:'密度',unit:'g/cm³',value:5,tolerance:.5,step:.1,precision:2}
 ]
+export const searchProperties=[...properties,
+  {label:'形成エネルギー',unit:'eV/atom',tolerance:.1,precision:3},
+  {label:'凸包からの距離',unit:'meV/atom',tolerance:20,precision:1}
+]
+export function discoveryTargets(){
+  return searchProperties.map((_,key)=>({key,mode:'bounds',enabled:true,lower:key===1 ? 0.02 : '',upper:key===4?0:key===5?50:''}))
+}
 export function newTargets(){
   return properties.map(({value,tolerance},key)=>({value,tolerance,key,enabled:key===0,mode:'center',lower:'',upper:''}))
 }
 const nonnegative=x=>Number.isFinite(x)&&x>=0
 export function validTarget(t){
-  if(!Number.isInteger(t?.key)||!properties[t.key])return false
+  if(!Number.isInteger(t?.key)||!searchProperties[t.key])return false
   if(t.mode==='bounds'){
+    const valid=t.key===4?Number.isFinite:nonnegative
     return (t.lower!==null||t.upper!==null)&&
-      (t.lower===null||nonnegative(t.lower))&&(t.upper===null||nonnegative(t.upper))&&
+      (t.lower===null||valid(t.lower))&&(t.upper===null||valid(t.upper))&&
       (t.lower===null||t.upper===null||t.lower<=t.upper)&&Number.isFinite(t.scale)&&t.scale>0
   }
-  return t.mode==null&&nonnegative(t.value)&&Number.isFinite(t.tolerance)&&t.tolerance>0
+  return t.key<properties.length&&t.mode==null&&nonnegative(t.value)&&Number.isFinite(t.tolerance)&&t.tolerance>0
 }
 
-export function validateTargets(rows){
+export function validateTargets(rows,optional=false){
   const active=[]
   for(const row of rows){
     if(!row.enabled)continue
@@ -68,8 +76,8 @@ export function validateTargets(rows){
       const upper=row.upper===''?null:row.upper
       if(lower==null&&upper==null)continue
       // Use the property's default tolerance only to normalize violations across units.
-      const t={key,mode:'bounds',lower,upper,scale:properties[key].tolerance}
-      if(!validTarget(t))throw Error([properties[key].label,'下限・上限は 0 以上とし、下限が上限を超えないようにしてください。'].join(' — '))
+      const t={key,mode:'bounds',lower,upper,scale:searchProperties[key].tolerance}
+      if(!validTarget(t))throw Error([searchProperties[key].label,key===4?'上下限を数値で入力し、下限が上限を超えないようにしてください。':'下限・上限は 0 以上とし、下限が上限を超えないようにしてください。'].join(' — '))
       active.push(t)
     }else{
       const t={key,value,tolerance}
@@ -77,7 +85,7 @@ export function validateTargets(rows){
       active.push(t)
     }
   }
-  if(!active.length)throw Error('物性を選び、目標値と許容幅、または下限・上限のいずれかを入力してください。')
+  if(!active.length&&!optional)throw Error('物性を選び、目標値と許容幅、または下限・上限のいずれかを入力してください。')
   return active
 }
 

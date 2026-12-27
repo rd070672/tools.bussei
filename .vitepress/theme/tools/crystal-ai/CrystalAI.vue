@@ -1,7 +1,7 @@
 <script setup>
 import SimulationFiles from '../SimulationFiles.vue'
 import {file,jsonFile,plotFile,canvasPng} from '../simulation-files.mjs'
-import {ref,shallowRef,shallowReactive,computed,onMounted,onBeforeUnmount,watch} from 'vue'
+import {ref,shallowRef,shallowReactive,computed,nextTick,onMounted,onBeforeUnmount,watch} from 'vue'
 import CrystalEnergy from './CrystalEnergy.vue'
 import {loadStability,stabilityMetrics,stabilityColumns,stabilityFields} from './stability.mjs'
 import {energyColumns,energyFields} from './energy.mjs'
@@ -24,15 +24,16 @@ import demo from './demo.json'
 import gth from '../dft/gth.json'
 
 import ElementField from '../ElementField.vue'
+import Discovery from './Discovery.vue'
 import ElementPicker from './ElementPicker.vue'
-import {parseFormula,properties,newTargets,validateTargets,targetLabel} from './formula.mjs'
+import {parseFormula,properties,searchProperties,newTargets,validateTargets,targetLabel} from './formula.mjs'
 import {prototypes,prototypeFor} from './prototypes.mjs'
 import {cspSteps} from '../../../../src/public/chemeleon2/csp.mjs'
 import {evaluateTargets,compareTargets,matchesTarget} from '../../../../src/public/chemeleon2/screen.mjs'
 import metadata from '../../../../src/public/chemeleon2/screen-v1/manifest.json'
 import {template as groupSpec,groupAtoms} from '../../../../src/public/chemeleon2/symmetry.mjs'
 import {loadFavorites,updateFavorites,snapshotOf,viewerRow,sameRecord,storageKey} from './favorites.mjs'
-const modes={live:'自由生成',space:'空間群から生成',formula:'化学式から生成',target:'物性から探索',examples:'構造例・お気に入り'}
+const modes={live:'自由生成',space:'空間群から生成',formula:'化学式から生成',target:'物性から探索',discovery:'元素・空間群から探索',examples:'構造例・お気に入り'}
 const sg=ref(225),system=ref(-1),pair=ref([0,0])
 const supported=metadata.elements.flatMap((x,i)=>x?[i+1]:[]).sort((a,b)=>symbols[a-1].localeCompare(symbols[b-1]))
 const groupList=computed(()=>standard.filter(g=>system.value<0||systemOf(g.n)===system.value))
@@ -52,7 +53,7 @@ const groupFormula=computed(()=>{
 })
 const chemical=ref('TiO2'),z=ref(1),steps=ref(64),limit=ref(6)
 const marks=ref({}),lock=ref(false),targets=ref(newTargets())
-const emptyRuns=()=>({space:[],formula:[],target:[]})
+const emptyRuns=()=>({space:[],formula:[],target:[],discovery:[]})
 const runs=shallowRef(emptyRuns())
 const formulaGroup=ref(false),spaceFormula=ref(false),guide=ref(true),choices=ref([])
 const fixedFormula=computed(()=>mode.value==='formula'||(mode.value==='target'&&lock.value)||(usesGroup.value&&spaceFormula.value))
@@ -75,8 +76,10 @@ const index=ref(1), frame=ref(10), playing=ref(false), repeat=ref(true)
 const canvas=ref(), colors=ref([]), busy=ref(false), progress=ref(0), message=ref(''), error=ref('')
 watch([mode,chemical,z,sg,joint,guide],()=>{choices.value=[];error.value=''})
 const snapshot=shallowRef(null), follow=ref(true)
+const discovery=computed(()=>mode.value==='discovery')
+const outputPanel=ref(),batchSize=ref(0),batchSteps=ref(0)
 const watching=computed(()=>busy.value&&follow.value)
-const totalSteps=computed(()=>mode.value==='live'?50:steps.value)
+const totalSteps=computed(()=>mode.value==='live'?50:discovery.value?batchSteps.value:steps.value)
 const live=shallowRef(demo.map((f,i)=>({...candidate(f,42+i),origin:'live'}))), initial=live.value
 const fromCatalog=computed(()=>typeof material.value==='number')
 const stored=computed(()=>{
@@ -120,7 +123,7 @@ const estimating=computed(()=>!stability.value&&!stabilityError.value)
 const analyzing=computed(()=>rows.value.some(r=>!lookup(r.model)))
 const unavailable=computed(()=>[...new Set(selected.value.model.atoms.filter(a=>!Object.hasOwn(gth.PBE,a.s)).map(a=>a.s))])
 const fixed=(x,p=2)=>Number.isFinite(x)?x.toFixed(p):'—'
-const title=r=>r.origin==='viewer'&&r.model.name?r.model.name:withSpaceGroup(subscript(r.info?material.value:formula(r.model)),r.info?.group??r.group)
+const title=r=>r.origin==='discovery'?subscript(r.input)+' · Z = '+r.units:r.origin==='viewer'&&r.model.name?r.model.name:withSpaceGroup(subscript(r.info?material.value:formula(r.model)),r.info?.group??r.group)
 const savedIndex=computed(()=>{
   const r=selected.value
   if(!r||gallery.value)return -1
@@ -246,12 +249,20 @@ function request(){
   return job
 }
 let backend
-function run(){
+function run(discoveryJob){
   if(busy.value)return
   let job
-  try{job=request()}catch(e){error.value=e.message;message.value='';return}
+  try{job=discovery.value?discoveryJob:request()}catch(e){error.value=e.message;message.value='';return}
+  if(discovery.value){
+    if(job.targets?.some(t=>t.key>=4)&&!stability.value){
+      error.value='エネルギー予測モデルを読み込めません。読み込み後に再試行してください。'
+      return
+    }
+    batchSize.value=job.count;batchSteps.value=job.steps
+    nextTick(()=>outputPanel.value?.scrollIntoView({block:'start'}))
+  }
   choices.value=[]
-  const kind=mode.value,script=kind==='live'?'generate':joint.value?'joint':'search'
+  const kind=mode.value,script=kind==='live'?'generate':(joint.value||discovery.value)?'joint':'search'
   if(backend!==script)terminate()
   backend=script
   stopPlay();frame.value=last.value
@@ -298,13 +309,17 @@ function run(){
       }else if(data.frames){
         let row
         try{row=candidate(data.frames,data.seed)}catch{return}
-        row.input=job.formula
+        row.input=data.formula??job.formula
+        if(job.settings)row.settings=job.settings
         row.origin=kind
         if(data.prediction){
           row.values=data.prediction
           row.values[3]=row.stats.density
           row.targets=job.targets
-          if(job.targets)Object.assign(row,evaluateTargets(row.values,job.targets))
+          if(job.targets){
+            const energy=job.targets.some(t=>t.key>=4)?estimate(row.model,row.stats):null
+            Object.assign(row,evaluateTargets([...row.values,energy?.formation,energy?.above],job.targets))
+          }
         }
         results.push(row)
         saveRows()
@@ -333,15 +348,19 @@ function transfer(target){
   }catch{error.value='別タブを開けません。ポップアップを許可して再度お試しください。'}
 }
 function candidatesCSV(){
-  return ['id,cell_formula,seed,density_g_cm3,volume_A3_per_atom,min_distance_A,energy_eV_per_atom,mean_abs_moment_muB,max_force_eV_A,gap_eV,abs_mag_density_muB_A3,bulk_GPa,target_gap,tol_gap,target_mag,tol_mag,target_bulk,tol_bulk,target_density,tol_density,within_targets,steps,space_group,required_element,mode,'+crystalColumns+','+energyColumns+',min_gap,max_gap,min_mag,max_mag,min_bulk,max_bulk,min_density,max_density,'+stabilityColumns+',formula_units,site_assignment',
-    ...rows.value.map(({model,seed,stats,info,values,targets,match,frames,steps,group,required,origin,units,assignment},i)=>[i+1,formula(model),seed??(info?(info.seed??20261204):null),stats.density,stats.v,stats.distance,info?.energy,info?.moment,info?.force,...(values?.slice(0,3)??['','','']),...properties.flatMap((_,k)=>{
+  return ['id,cell_formula,seed,density_g_cm3,volume_A3_per_atom,min_distance_A,energy_eV_per_atom,mean_abs_moment_muB,max_force_eV_A,gap_eV,abs_mag_density_muB_A3,bulk_GPa,target_gap,tol_gap,target_mag,tol_mag,target_bulk,tol_bulk,target_density,tol_density,within_targets,steps,space_group,required_element,mode,'+crystalColumns+','+energyColumns+',min_gap,max_gap,min_mag,max_mag,min_bulk,max_bulk,min_density,max_density,'+stabilityColumns+',formula_units,site_assignment,search_formula,min_formation_eV_atom,max_formation_eV_atom,min_above_hull_meV_atom,max_above_hull_meV_atom',
+    ...rows.value.map(({model,seed,stats,info,values,targets,match,frames,steps,group,required,origin,units,assignment,input},i)=>[i+1,formula(model),seed??(info?(info.seed??20261204):null),stats.density,stats.v,stats.distance,info?.energy,info?.moment,info?.force,...(values?.slice(0,3)??['','','']),...properties.flatMap((_,k)=>{
       const t=targets?.find(t=>t.key===k)
       return [t?.value,t?.tolerance]
     }),match,frames?.at(-1).step??steps??(info?256:null),group,required?symbols[required-1]:'',origin??'example',...crystalFields(model,lookup(model),tolerance.value),...energyFields(energies.get(model)),
       ...properties.flatMap((_,k)=>{
         const t=targets?.find(t=>t.key===k)
         return [t?.lower,t?.upper]
-      }),...stabilityFields(estimate(model,stats)),units,assignment].join(','))].join('\n')
+      }),...stabilityFields(estimate(model,stats)),units,assignment,origin==='discovery'?input:'',
+      ...[4,5].flatMap(key=>{
+        const t=targets?.find(t=>t.key===key)
+        return [t?.lower,t?.upper]
+      })].join(','))].join('\n')
 }
 function save(type){
   const {model,seed:id}=selected.value
@@ -355,7 +374,7 @@ const xrdPlot=ref(null)
 const files=computed(()=>{
  const items=[
   file('candidates.csv','',candidatesCSV),
-  jsonFile('conditions.json','条件 JSON',()=>({mode:mode.value,selected:index.value+1,formula:selected.value?.input,space_group:selected.value?.group,formula_units:selected.value?.units,site_assignment:selected.value?.assignment,targets:selected.value?.targets,tolerance_A:tolerance.value,wavelength_A:1.54056,fwhm_deg:.15,visible:curves.value.map(s=>s.id+1)})),
+  jsonFile('conditions.json','条件 JSON',()=>({mode:mode.value,selected:index.value+1,formula:selected.value?.input,space_group:selected.value?.group,formula_units:selected.value?.units,site_assignment:selected.value?.assignment,discovery:selected.value?.settings,targets:selected.value?.targets,tolerance_A:tolerance.value,wavelength_A:1.54056,fwhm_deg:.15,visible:curves.value.map(s=>s.id+1)})),
   file('structure.png','結晶構造 PNG',()=>canvasPng(canvas.value))
  ]
  rows.value.forEach(({model,group},i)=>{
@@ -386,9 +405,18 @@ const files=computed(()=>{
     <div class="switch tabs" aria-label="探索方法">
       <button v-for="(label,key) in modes" :key="key" :data-mode="key" :aria-pressed="mode===key" :disabled="busy" @click="switchMode(key)">{{label}}</button>
     </div>
-    <div class="workbench">
+    <Discovery v-if="discovery" :busy="busy" @generate="run"/>
+    <div v-if="!discovery||busy||error||rows.length" class="workbench" ref="outputPanel">
       <section class="editor">
-        <template v-if="mode!=='examples'">
+        <template v-if="discovery">
+          <h2>構造生成の結果</h2>
+          <button v-if="busy" class="go" @click="terminate();message='生成を中止しました'">生成を中止</button>
+          <progress v-if="busy" :value="progress" max="1" aria-label="進捗"></progress>
+          <p role="status" class="status">{{message}}</p>
+          <p v-if="error" class="problem">{{error}}</p>
+          <button v-if="stabilityError" class="minor" @click="prepareStability">再試行</button>
+        </template>
+        <template v-else-if="mode!=='examples'">
           <div class="bar"><h2>{{mode==='live'?'Chemeleon2':hasGoals?'目標物性':'Chemeleon-DNG'}}</h2>
             <span class="unit">{{mode==='live'?'LDM + VAE':'Alex-MP-20 · CSP'}}</span>
           </div>
@@ -554,6 +582,7 @@ const files=computed(()=>{
         </div>
         <p>生成後の原子配置と格子が指定した空間群の全対称操作を満たすか確認します。構造の安定性は別途評価してください。</p>
       </section>
+      <section v-else-if="!watching && !selected && discovery" class="answers intro"><p>組成候補の一覧から別の候補を選べます。</p></section>
       <section v-else-if="!watching && !selected" class="answers intro">
         <h2>{{mode==='formula'?'化学式から結晶をつくる':'目標物性に近い結晶を探す'}}</h2>
         <p v-if="mode==='formula'">例えば TiO₂ で Z を 2 にすると、Ti が 2 個、O が 4 個のセルを生成します。同じ組成でもシードを変えると別の構造が得られます。</p>
@@ -567,7 +596,7 @@ const files=computed(()=>{
       </section>
       <section v-else class="answers">
         <div class="bar">
-          <h2 v-if="watching" class="live-heading"><span>生成中</span> {{(snapshot?.i??0)+1}} / {{count}}　{{shown?subscript(formula(shown)):''}}</h2>
+          <h2 v-if="watching" class="live-heading"><span>生成中</span> {{(snapshot?.i??0)+1}} / {{discovery?batchSize:count}}　{{shown?subscript(formula(shown)):''}}</h2>
           <h2 v-else>候補 {{index+1}}　{{title(selected)}}</h2>
           <div class="buttons"><button v-if="canRepeat" class="action" @click="repeat=!repeat" :aria-pressed="repeat">{{repeat?'1 × 1 × 1 に戻す':'2 × 2 × 2 で表示'}}</button>
           <button class="action" @click="view?.reset()">視点を戻す</button></div>
@@ -585,7 +614,7 @@ const files=computed(()=>{
           </div>
           <progress :value="snapshot?.step??0" :max="totalSteps" aria-label="表示中の拡散ステップ"></progress>
           <p class="hint">計算途中の構造です。拡散ステップは結晶成長の時間を表しません。</p>
-          <p v-if="usesGroup||joint" class="hint">途中は組成を固定した AI の提案です。最終段階で空間群の制約を適用します。</p>
+          <p v-if="usesGroup||joint||discovery" class="hint">途中は組成を固定した AI の提案です。最終段階で空間群の制約を適用します。</p>
           <p v-if="mode==='live'" class="hint">自由生成では途中で元素が変わることがあります。</p>
         </div>
         <template v-else>
@@ -608,6 +637,7 @@ const files=computed(()=>{
         <p class="hint" v-if="partial">色付き部分が占有率、白い扇形が空孔率を示します。部分占有は CIF で保存できます。</p>
         <p class="hint" v-if="gallery&&selected.origin==='viewer'">{{selected.model.note}}</p>
         <p class="hint" v-else-if="gallery">{{modes[selected.origin]??modes.target}}　·　Seed {{selected.seed}}　·　{{selected.steps}} <span>ステップ</span><template v-if="selected.input">　·　{{selected.input}}</template></p>
+        <p class="hint" v-if="selected.origin==='discovery'">{{subscript(selected.input)}} · {{groupTitle(selected.group)}} · Seed {{selected.seed}}</p>
         <p class="hint" v-if="selected.required"><span>必須元素</span>　{{symbols[selected.required-1]}}</p>
         <div class="facts">
           <div><span>密度（g/cm³）</span><b>{{fixed(selected.stats.density)}}</b></div>
@@ -618,7 +648,7 @@ const files=computed(()=>{
         <p v-if="selected.stats.distance<1" class="problem">原子間距離が 1 Å 未満です。原子の重なりを確認してください。</p>
         <div v-if="selected.values" class="estimates">
           <h3>生成構造の物性</h3>
-          <p v-if="selected.targets && selected.input" class="hint">化学式を固定し、生成後の物性で比較しています。</p>
+          <p v-if="selected.targets && selected.input && selected.origin!=='discovery'" class="hint">化学式を固定し、生成後の物性で比較しています。</p>
           <p v-if="selected.targets" class="match">{{selected.match?'全目標が許容範囲内':'許容範囲外の目標あり'}}</p>
           <div class="property-row" v-for="(prop,k) in properties" :key="k">
             <div>{{prop.label}} <small>{{prop.unit}}</small>
@@ -634,6 +664,10 @@ const files=computed(()=>{
         <p v-else-if="selected.input" class="hint">物性の学習対象外の元素を含むため、推定値は表示しません。</p>
         <section v-if="!partial&&!unnamed" class="estimates stability">
           <h3>形成エネルギーと相安定性の予測</h3>
+          <p class="hint" v-for="t in selected.targets?.filter(t=>t.key>=4)" :key="t.key">
+            {{searchProperties[t.key].label}}　{{targetLabel(t)}} {{searchProperties[t.key].unit}}
+            · {{!prediction?'判定不可':matchesTarget(t.key===4?prediction.formation:prediction.above,t)?'範囲内':'範囲外'}}
+          </p>
           <template v-if="prediction">
             <div class="property-row">
               <div>形成エネルギー（単体基準）<p>検証時の平均絶対誤差　{{fixed(stabilityMetrics.mae[0],3)}} eV/atom</p></div>
@@ -738,7 +772,8 @@ const files=computed(()=>{
 .symmetry-summary p:last-child{margin:0}
 .favorite{margin-top:16px;font-size:14px}
 .favorite small{color:var(--muted)}
-.tabs{max-width:1050px;margin:0 auto 18px;background:var(--vp-c-bg-soft);border:1px solid var(--line)}
+.workbench{scroll-margin-top:86px}
+.tabs{max-width:1120px;margin:0 auto 18px;background:var(--vp-c-bg-soft);border:1px solid var(--line)}
 .goal{padding:8px 0;border-bottom:1px solid var(--line)}
 .check{display:flex;align-items:center;gap:9px;cursor:pointer;margin:0}
 .check input{width:16px;height:16px;accent-color:var(--accent);margin:0;flex:none}
@@ -764,7 +799,7 @@ const files=computed(()=>{
 .property-row p,.property-row small{font-size:12px;color:var(--muted)}
 .property-row p span,.match{color:var(--accent);font-weight:600}
 @media(max-width:980px){.tabs{display:grid;grid-template-columns:repeat(3,1fr);border-radius:14px}.tabs button{padding:8px 4px}}
-@media(max-width:600px){.tabs{display:grid;grid-template-columns:1fr 1fr;border-radius:14px}.tabs button{padding:8px 2px}.tabs button:last-child{grid-column:1/-1}}
+@media(max-width:600px){.tabs{display:grid;grid-template-columns:1fr 1fr;border-radius:14px}.tabs button{padding:8px 2px}}
 .editor,.answers,.box{padding:22px}
 fieldset{min-width:0;border:0;padding:0;margin:0}
 .box{margin-top:18px;border:1px solid var(--line);border-radius:14px;background:var(--vp-c-bg)}

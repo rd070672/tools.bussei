@@ -51,7 +51,7 @@ export function restore(record){
     return {...viewerRow(model),record}
   }
   const {frame,seed,input,values,targets,match,origin,required}=record
-  if(!['live','space','formula','target','hybrid'].includes(origin)||
+  if(!['live','space','formula','target','discovery','hybrid'].includes(origin)||
      !Number.isInteger(seed)||seed<0||seed>4294967295||
      ![50,64,128,256].includes(frame.step)||!Array.isArray(frame.atom)||
      !frame.atom.length||frame.atom.length>(frame.group?240:20)||

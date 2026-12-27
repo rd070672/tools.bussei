@@ -65,6 +65,7 @@ export async function loadScreen(read){
   return {meta,...nets}
 }
 function deviation(x,t){
+  if(!Number.isFinite(x))return Infinity
   if(t.mode!=='bounds')return Math.abs(x-t.value)/t.tolerance
   if(t.lower!=null&&x<t.lower)return (t.lower-x)/t.scale
   if(t.upper!=null&&x>t.upper)return (x-t.upper)/t.scale
