@@ -3,7 +3,7 @@ export function kinetics(v){
  const iso=v.iso,raw=v.data.trim().split(/\r?\n/).filter(s=>s.trim())
  if(raw.length>5001)throw Error('5,000行以内にしてください。')
  const points=[]
- let skipped=0
+ let skipped=0,early=false
  for(const [i,line] of raw.entries()){
   const parts=line.trim().split(/\s*[,;\t]\s*| +/).map(x=>x.replace(/^"(.*)"$/,'$1'))
   if(parts.length!==2)throw Error((i+1)+'行目を2列にしてください。')
@@ -12,9 +12,11 @@ export function kinetics(v){
   const b=number(parts[1],(i+1)+'行目の第2列')
   if(iso){
    const f=b/(v.percent?100:1)
-   if(a<0||a===0&&f!==0)throw Error('時間は正の値にしてください。時刻0では結晶化率0のみ指定できます。')
+   if(a<0)throw Error('時間は0以上にしてください。')
    if(f<0||f>1)throw Error('結晶化率の単位と範囲を確認してください。')
-   if(f===0||f===1){skipped++;continue}
+   // ln t is undefined at t = 0. Curves with initial nuclei start above 0%.
+   if(a===0&&f>0)early=true
+   if(a===0||f===0||f===1){skipped++;continue}
    points.push([Math.log(a),Math.log(-Math.log1p(-f)),a,b])
   }else{
    const T=positive(b+(v.celsius?273.15:0),'絶対温度')
@@ -51,5 +53,5 @@ export function kinetics(v){
  rows.push(['決定係数 R²',1-ss/yy,''],['傾き',slope,''],['切片',b,''],['回帰に使用',n,'点'])
  const bounds=j=>[Math.min(...points.map(p=>p[j])),Math.max(...points.map(p=>p[j]))]
  const [lo,hi]=bounds(0),[a,z]=bounds(1),bottom=Math.min(a,fit(lo),fit(hi)),top=Math.max(z,fit(lo),fit(hi))
- return {rows,interval,residuals,available,points,fit,skipped,lo,hi,bottom,top,X:q=>83+397*(q-lo)/(hi-lo),Y:q=>241-212*(q-bottom)/(top-bottom)}
+ return {rows,interval,residuals,available,points,fit,skipped,early,lo,hi,bottom,top,X:q=>83+397*(q-lo)/(hi-lo),Y:q=>241-212*(q-bottom)/(top-bottom)}
 }

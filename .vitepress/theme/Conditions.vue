@@ -21,6 +21,10 @@ function fields(){
 }
 function kind(el){return el.type==='select-one'?'s':el.type==='checkbox'?'c':el.type==='radio'?'r':'n'}
 function value(el){return kind(el)==='s'?el.selectedIndex:kind(el)==='n'?el.value:Number(el.checked)}
+// Mode buttons marked for sharing decide which inputs exist, so links store them too.
+const switches=()=>[...document.querySelectorAll('.physics-tool [data-share-switch]')]
+const choices=el=>[...el.querySelectorAll('button')]
+const pressed=()=>switches().map(el=>choices(el).findIndex(b=>b.getAttribute('aria-pressed')==='true'))
 // Reject incompatible positional links before applying any values.
 const settingsVersion=()=>Number(document.querySelector('.physics-tool [data-conditions]')?.dataset.settingsVersion||1)
 function adapter(){
@@ -38,7 +42,7 @@ async function state(){
  if(!tool&&(!cells.length||cells.length>120||cells.some(([type,v])=>type==='n'&&!numeric(v))))throw Error()
  const url=new URL(location.href)
  url.searchParams.delete('from')
- url.hash='settings='+encodeURIComponent(JSON.stringify([tool?.schema||settingsVersion(),cells]))
+ url.hash='settings='+encodeURIComponent(JSON.stringify([tool?.schema||settingsVersion(),cells,...(!tool&&switches().length?[pressed()]:[])]))
  if(url.href.length>7800)throw Error()
  return {url:url.href,details:tool?JSON.stringify(cells,null,2):''}
 }
@@ -47,7 +51,7 @@ async function restore(){
  if(!location.hash.startsWith('#settings='))return
  try{
   if(location.hash.length>7900)throw Error()
-  const [schema,cells]=JSON.parse(decodeURIComponent(location.hash.slice(10)))
+  const [schema,cells,modes]=JSON.parse(decodeURIComponent(location.hash.slice(10)))
   const tool=adapter()
   if(tool){
    if(schema!==tool.schema||!cells||typeof cells!=='object')throw Error()
@@ -66,6 +70,13 @@ async function restore(){
   }
   const v2=phase&&schema===2
   if(!v2&&schema!==settingsVersion())throw Error()
+  // Links made before modes were stored omit the third entry.
+  if(modes!==undefined){
+   const buttons=switches().map(choices)
+   if(!Array.isArray(modes)||modes.length!==buttons.length||modes.some((m,i)=>!Number.isInteger(m)||!buttons[i][m]))throw Error()
+   modes.forEach((m,i)=>buttons[i][m].click())
+   await nextTick()
+  }
   for(let i=0;i<cells.length;i++){
    const el=fields()[i]
    // New options follow the term switches and precede all coefficients.
@@ -118,6 +129,7 @@ async function copy(link){
    const label=el.getAttribute('aria-label')||el.labels?.[0]?.childNodes?.[0]?.textContent.trim()||el.id||'#'+(i+1)
    return label.slice(0,55)+' = '+(el.selectedOptions?.[0]?.textContent||value(el))
   })
+  if(!details)lines.unshift(...switches().map((el,i)=>el.getAttribute('aria-label')+' = '+choices(el)[pressed()[i]]?.textContent.trim()))
   const mu=['domain-wall','magnetic-units','skin-depth'].includes(id)?'μ₀ ≈ 4π × 10⁻⁷ H/m · ':''
   const date=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'})
   const text=[document.querySelector('.physics-tool h1')?.textContent,'Bussei Tools · '+version+' · '+date+' JST',...lines,formula,
