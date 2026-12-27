@@ -1,15 +1,15 @@
 <script setup>
-import {ref,computed,shallowRef,watch,onBeforeUnmount,onMounted,defineAsyncComponent,nextTick} from 'vue'
+import {toRaw,ref,computed,shallowRef,watch,onBeforeUnmount,onMounted,defineAsyncComponent,nextTick} from 'vue'
 import {frameIndex} from './plot-position.mjs'
 import LabPanel from './LabPanel.vue'
 import MagnetTimeline from './MagnetTimeline.vue'
 import MagnetSweep from './MagnetSweep.vue'
-import {standard,disk,cycle,materials,mesh,flipStep,timing,isCycle,waveform,frequencies} from './magnetics.mjs'
+import {standard,disk,preset,extraMaterial,materials,mesh,flipStep,timing,isCycle,waveform,frequencies} from './magnetics.mjs'
 import {seriesFor,sweepRows} from './magnet-sweep.mjs'
 import {evaluate} from './analysis.mjs'
 import MagnetSave from './MagnetSave.vue'
 import {exportData,download,csvBlob,canvasPng,chartPng,archive} from './magnet-export.mjs'
-const defaults={...cycle,steps:disk.steps}
+const defaults=preset('single')
 const MagnetChat=defineAsyncComponent(()=>import('./ask/MagnetChat.vue'))
 const chatEnabled=ref(false),chatOpen=ref(false),chatButton=ref()
 const previousRun=shallowRef(null),revision=ref(0)
@@ -31,7 +31,49 @@ const structures={
  nano:['二相組織（アモルファス母相＋ナノ結晶）','アモルファス母相に多数のナノ結晶を分散させ、粒径、結晶化率、各相の物性を分ける構造です。'],
  layers:['積層膜','各層の膜厚・材料定数を個別に指定し、層間の磁気結合を扱う構造です。']
 }
-const mode=ref('single')
+const mode=computed(()=>p.value.mode||'single')
+const layer=ref(0),map=ref('m'),borders=ref(true)
+const media=computed(()=>[p.value,...(p.value.others||[])])
+const labels=computed(()=>media.value.map((q,i)=>mode.value==='layers'?'L'+(i+1):mode.value==='nano'?(i?'ナノ結晶':'母相'):'全体'))
+const regionSeries=computed(()=>labels.value.map((label,i)=>({label,key:'r'+i,color:['#2475cf','#c55321','#008778','#9561bf'][i]})))
+const regionRows=computed(()=>frames.value.map(r=>({time:r.time,group:Object.fromEntries(r.groups.map((v,i)=>['r'+i,v[component.value]]))})))
+const layerCount=computed({get:()=>media.value.length,set:n=>{
+ const others=p.value.others.slice(0,n-1)
+ while(others.length<n-1)others.push({...extraMaterial(),t:3,gap:1,J:.5,invert:false})
+ layer.value=0;p.value.others=others;fitDt()
+}})
+const configs=new Map()
+function changeMaterial(q,key){
+ Object.assign(q,{material:key},materials[key])
+ fitDt()
+}
+function share(data){
+ if(!data){if(grid.value.error)throw Error();return structuredClone(toRaw(p.value))}
+ // Accept only finite numbers, booleans and known options, never arbitrary
+ // strings from the URL in a CSV or a material selector.
+ const base=preset(data.mode??'single')
+ const enums={mode:Object.keys(structures),material:Object.keys(materials),shape:['ellipse','ring','box'],
+  start:['random','uniform','wall','vortex','angles'],axis:axes,anisotropy:['uniaxial','cubic'],
+  boundary:['fixed','film','free'],waveform:Object.keys(waveNames),texture:['plane','aligned','isotropic']}
+ function read(q,model){
+  const result={...model}
+  for(const [key,v] of Object.entries(q)){
+   if(key==='others')continue
+   if(Object.hasOwn(enums,key)){
+    if(!enums[key].includes(v))throw Error()
+   }else if(typeof model[key]==='boolean'?typeof v!=='boolean':!Number.isFinite(v)||!(Object.hasOwn(model,key)||['theta','phi'].includes(key)))throw Error()
+   result[key]=v
+  }
+  return result
+ }
+ const next=read(data,base)
+ if(base.others){
+  if(!Array.isArray(data.others)||data.others.length>3)throw Error()
+  next.others=data.others.map(q=>read(q,base.others[0]))
+ }
+ mesh(next)
+ example(next)
+}
 const view=ref('magnetization'),axis=ref('time')
 const fieldViews=['loop','field','slope']
 const waveNames={sine:'正弦波',triangle:'三角波',sinc:'Sinc 波',constant:'一定磁場',reverse:'磁場反転'}
@@ -42,27 +84,31 @@ function seek(i){
  idx.value=i
 }
 function selectMode(key){
- pause()
- mode.value=key
+ if(key===mode.value)return
+ configs.set(mode.value,p.value)
+ example(configs.get(key)||preset(key))
 }
 const drive=computed({
  get:()=>waveform(p.value),
  set:value=>{p.value={...p.value,waveform:value,sine:value==='sine',reverse:value==='reverse'}}
 })
 const swept=computed(()=>isCycle(p.value))
-const selectedMaterial=computed({get:()=>p.value.material,set:material})
 const series=computed(()=>seriesFor(p.value))
 const sweep=computed(()=>sweepRows(frames.value,series.value))
 const grid=computed(()=>evaluate(()=>{
  const g=mesh(p.value)
- const rows=[['計算セル',g.nx+' × '+g.ny+' × 1',''],['セル寸法',fmt(g.dx)+' × '+fmt(g.dy)+' × '+p.value.t,'nm']]
- if(g.ell)rows.push(['交換長',g.ell,'nm'])
+ const rows=[['計算セル',g.nx+' × '+g.ny+' × '+g.nz,''],['セル寸法',fmt(g.dx)+' × '+fmt(g.dy)+' × '+(g.nz===1?p.value.t:media.value.map(q=>q.t).join(' / ')),'nm']]
+ if(g.ell)rows.push(['交換長',g.props.map(q=>fmt(q.ell)).join(' / '),'nm'])
+ if(g.nz>1)rows.push(['総厚（スペーサー含む）',g.depth,'nm'])
+ if(g.stats){
+  rows.push(['実粒数',g.stats.count,''],['平均円相当径',g.stats.diameter,'nm'],['最小径 ～ 最大径',fmt(g.stats.smallest)+' ～ '+fmt(g.stats.largest),'nm'])
+ }
  return {...g,...timing(p.value),rows}
 }))
 const wall=computed(()=>{
  const j=idx.value,rows=frames.value
  if(!rows[j]||grid.value.error)return null
- const pos=i=>wallCenter(grid.value,rows[i].m,component.value)
+ const pos=i=>wallCenter(grid.value,rows[i].m,component.value,layer.value)
  const x=pos(j),old=j?pos(j-1):null
  return x==null?null:{x,v:old==null?null:(x-old)*1000/(rows[j].time-rows[j-1].time)}
 })
@@ -71,13 +117,9 @@ const complete=computed(()=>frames.value.at(-1)?.step===grid.value.steps)
 const range=computed(()=>Math.max(1,...frames.value.map(r=>Math.abs(r.mechanical?.strain[component.value]||0)*1e6)))
 const flip=computed(()=>flipStep(p.value))
 const fitDt=()=>{if(!grid.value.error&&p.value.dt>grid.value.limit)p.value.dt=Math.floor(grid.value.limit*1e5)/1e5}
-function material(key){
- p.value={...p.value,material:key,...materials[key]}
- fitDt()
-}
 function example(preset){
- mode.value='single'
  p.value={...preset}
+ layer.value=0;map.value='m';borders.value=true;chatOpen.value=false
  component.value=0;arrows.value=true
 }
 let worker,timer
@@ -112,7 +154,7 @@ function commitChat(next,expected){
 onBeforeUnmount(()=>{clear();exportController?.abort()})
 function run(){
  clear()
- if(mode.value!=='single'||grid.value.error||grid.value.dt>grid.value.limit)return
+ if(grid.value.error||grid.value.dt>grid.value.limit)return
  const w=new Worker(new URL('./magnet.worker.mjs',import.meta.url),{type:'module'})
  worker=w;busy.value=true
  w.onmessage=({data})=>{
@@ -122,29 +164,41 @@ function run(){
   if(data.step===grid.value.steps)stop()
  }
  w.onerror=()=>{if(worker===w){error.value='計算を開始できません。再読み込みしてください。';stop()}}
- w.postMessage({...p.value})
+ w.postMessage(toRaw(p.value))
 }
 function draw(){
  const c=canvas.value,g=grid.value
  if(!c||g.error)return
  const m=current.value?.m||g.initial,ctx=c.getContext('2d')
+ const cells=g.cells.slice(layer.value*g.planeSize,(layer.value+1)*g.planeSize)
+ const offset=3*g.planeSize*layer.value
  const k=960/Math.max(p.value.lx,p.value.ly),len=.38*k*Math.min(g.dx,g.dy)
  c.width=Math.round(k*p.value.lx);c.height=Math.round(k*p.value.ly)
- g.cells.forEach(({x,y},a)=>{
-  const u=c.width/2+x*k,v=c.height/2-y*k,w=m[3*a+component.value]
-  ctx.fillStyle='hsl('+(w>0?12:215)+' 80% '+(95-55*Math.abs(w))+'%)'
+ cells.forEach(({x,y,grain,group},a)=>{
+  const u=c.width/2+x*k,v=c.height/2-y*k,w=m[offset+3*a+component.value]
+  ctx.fillStyle=map.value==='structure'?(mode.value==='nano'?(group?'#dd8134':'#adcce3'):'hsl('+(grain*137.508%360)+' 52% 69%)'):'hsl('+(w>0?12:215)+' 80% '+(95-55*Math.abs(w))+'%)'
   ctx.fillRect(u-k*g.dx/2,v-k*g.dy/2,k*g.dx+.3,k*g.dy+.3)
  })
- if(!arrows.value)return
- g.cells.forEach(({x,y},a)=>{
-  const u=c.width/2+x*k,v=c.height/2-y*k,dx=m[3*a]*len,dy=-m[3*a+1]*len
-  ctx.strokeStyle=Math.abs(m[3*a+component.value])>.65?'white':'#132740';ctx.lineWidth=Math.max(1.8,.13*len)
+ if(g.stats&&borders.value){
+  ctx.beginPath();ctx.strokeStyle='#20283ea8';ctx.lineWidth=1.7
+  for(const {x,y,i,j,grain} of cells){
+   const u=c.width/2+(x+g.dx/2)*k,v=c.height/2-(y+g.dy/2)*k
+   const right=i<g.nx-1&&cells[g.index.get(i+1+j*g.nx)],top=cells[g.index.get(i+(j+1)*g.nx)]
+   if(right&&right.grain!==grain){ctx.moveTo(u,v);ctx.lineTo(u,v+k*g.dy)}
+   if(top&&top.grain!==grain){ctx.moveTo(u,v);ctx.lineTo(u-k*g.dx,v)}
+  }
+  ctx.stroke()
+ }
+ if(!arrows.value||map.value==='structure')return
+ cells.forEach(({x,y,grain,group},a)=>{
+  const u=c.width/2+x*k,v=c.height/2-y*k,dx=m[offset+3*a]*len,dy=-m[offset+3*a+1]*len
+  ctx.strokeStyle=Math.abs(m[offset+3*a+component.value])>.65?'white':'#132740';ctx.lineWidth=Math.max(1.8,.13*len)
   ctx.beginPath();ctx.moveTo(u-dx,v-dy);ctx.lineTo(u+dx,v+dy)
   for(const s of [-1,1]){ctx.moveTo(u+dx,v+dy);ctx.lineTo(u+.35*dx+s*.47*dy,v+.35*dy-s*.47*dx)}
   ctx.stroke()
  })
 }
-watch([grid,current,canvas,component,arrows],draw,{flush:'post'})
+watch([grid,current,canvas,component,arrows,layer,map,borders],draw,{flush:'post'})
 onMounted(draw)
 const timePlot=ref(),energyPlot=ref(),mxPlot=ref(),fieldPlot=ref(),slopePlot=ref(),strainPlot=ref()
 const saving=ref(''),saveError=ref('')
@@ -161,18 +215,22 @@ async function save(id,format){
   'mx-field':mxPlot.value,'energy-field':fieldPlot.value,'energy-derivative':slopePlot.value,
   mechanics:{svg:strainPlot.value,title:'実ひずみの時間変化 (ppm)',legend:[{label:strains[component.value][1],color:colors[component.value]}]}
  }
- const filename=id==='magnetization'&&format==='png'?id+'-m'+axes[component.value]+'-'+current.value.step:id
+ const filename=map.value==='structure'&&id==='magnetization'&&format==='png'?'structure':id==='magnetization'&&format==='png'?id+'-m'+axes[component.value]+'-'+current.value.step:id
  try{
   const data=exportData({...p.value},frames.value,idx.value,grid.value.cells)
   data.settings.display_component=axes[component.value]
   data.settings.in_plane_arrows=arrows.value
+  data.settings.display_layer=layer.value+1
+  data.settings.display_map=map.value
+  data.settings.draw_boundaries=borders.value
+  if(grid.value.stats)data.settings.structure=grid.value.stats
   if(format==='csv')download(filename+'.csv',csvBlob(data.table(id)))
   else if(format==='png'){
    const image=id==='magnetization'?canvasPng(canvas.value):chartPng(plots[id],data.stamp)
    download(filename+'.png',await image)
   }else{
    // Capture all graphs before awaiting ZIP compression or another worker update.
-   const entries=[['magnetization',canvasPng(canvas.value)]]
+   const entries=[[map.value==='structure'?'structure':'magnetization',canvasPng(canvas.value)]]
    for(const key of data.charts)if(plots[key]?.svg)entries.push([key,chartPng(plots[key],data.stamp)])
    const images=Object.fromEntries(await Promise.all(entries.map(async([key,blob])=>[key,await blob])))
    const zip=await archive(data,images,exportController.signal,name=>{saving.value=name})
@@ -185,24 +243,24 @@ async function save(id,format){
 import {wallCenter} from './magnetics.mjs'
 </script>
 <template>
- <LabPanel label="薄膜の計算条件" :result="mode==='single'?grid:{rows:[]}" @reset="example(defaults)">
+ <LabPanel label="薄膜の計算条件" :result="grid" data-share="llg-2" @tool-settings="$event.detail.request=share" @reset="configs.clear();example(defaults)">
   <template #modes>
    <section class="modes">
     <h2>構造モード</h2>
-    <select v-model="mode" hidden aria-hidden="true" tabindex="-1" aria-label="構造モード" @change="pause">
-      <option v-for="([label],key) in structures" :key="key" :value="key">{{label}}{{key==='single'?'':'（準備中）'}}</option>
-     </select>
     <div class="mode-row" role="group" aria-label="構造モード">
      <button v-for="([label],key) in structures" :key="key" :aria-pressed="mode===key" :disabled="busy" @click="selectMode(key)">
-      {{label}}<small v-if="key!=='single'">準備中</small>
+      {{label}}
      </button>
     </div>
     <p class="hint">計算条件を変更すると前の結果が消えます。必要な結果は先に保存してください。</p>
    </section>
   </template>
   <template #input>
-   <template v-if="mode==='single'">
-   <details class="fold examples"><summary>計算例を選ぶ（磁化反転・磁歪・渦）</summary>
+   <div v-if="mode!=='single'" class="intro">
+    <p>{{structures[mode][1]}}</p>
+    <button class="sample" @click="example(preset(mode))">この構造の計算例に戻す</button>
+   </div>
+   <details v-else class="fold examples"><summary>計算例を選ぶ（磁化反転・磁歪・渦）</summary>
    <div class="samples">
     <button class="action" @click="example(defaults)">Fe 自由膜・x 方向正弦波（1 GHz）</button>
     <button class="action" @click="example({...standard,...materials.Fe,material:'Fe',elastic:true,boundary:'free',start:'uniform',hy:800,dt:.02,steps:2000,n:24})">Fe 自由膜の磁化回転と磁歪</button>
@@ -214,10 +272,14 @@ import {wallCenter} from './magnetics.mjs'
    </details>
    <div class="fields">
     <label>平面形状<select v-model="p.shape"><option value="box">長方形</option><option value="ellipse">楕円・円</option><option value="ring">リング</option></select></label>
-    <label>初期磁化<select v-model="p.start"><option value="random">ランダム</option><option value="uniform">一様（+x）</option><option value="vortex">渦</option><option value="wall">180° 磁壁</option></select></label>
+    <label>初期磁化<select v-model="p.start" @change="p.theta??=90;p.phi??=0"><option value="random">ランダム</option><option value="uniform">一様（+x）</option><option value="vortex">渦</option><option value="wall">180° 磁壁</option><option value="angles">一様（角度指定）</option></select></label>
     <label>幅 x (nm)<input type="number" v-model.number="p.lx" step="any"></label>
     <label>高さ y (nm)<input type="number" v-model.number="p.ly" step="any"></label>
-    <label>膜厚 (nm)<input type="number" v-model.number="p.t" step="any"></label>
+    <label v-if="mode!=='layers'">膜厚 (nm)<input type="number" v-model.number="p.t" step="any"></label>
+   </div>
+   <div class="fields" v-if="p.start==='angles'">
+    <label>+z からの極角 θ (°)<input type="number" v-model.number="p.theta" step="any"></label>
+    <label>+x からの方位角 φ (°)<input type="number" v-model.number="p.phi" step="any"></label>
    </div>
    <details class="fold"><summary>格子と初期配置<small>長辺 {{p.n}} 分割</small></summary>
    <div class="fields">
@@ -229,39 +291,41 @@ import {wallCenter} from './magnetics.mjs'
    </div>
    <p class="hint">円は幅と高さを同じにします。リングの内径は外径の半分です。</p>
    <div class="switch">
-    <button v-for="n in [24,32,64]" :key="n" :aria-pressed="p.n===n" @click="p.n=n;fitDt()">{{n}} × {{n}}</button>
+    <button v-for="n in [24,32,64]" :key="n" :aria-pressed="p.n===n" @click="p.n=n;fitDt()">長辺 {{n}}</button>
    </div>
    <p class="hint">縦横比に応じて短辺を分割します。材料・分割数の選択時に必要なら時間刻みを短くします。</p>
    </details>
-   <div class="fields">
-    <label class="wide">材料
-     <select v-model="selectedMaterial">
-      <option value="Py">パーマロイ（Ni–Fe）</option><option value="Fe">Fe（bcc）</option><option value="Ni">Ni（fcc）</option>
-     </select>
-    </label>
-   </div>
-   <details class="fold"><summary>材料定数<small>{{p.material}} · Mₛ {{p.ms}} kA/m · α {{p.alpha}}</small></summary>
-   <div class="fields">
-    <label>飽和磁化 Mₛ (kA/m)<input type="number" v-model.number="p.ms" step="any"></label>
-    <label>減衰定数 α<input type="number" v-model.number="p.alpha" step="any"></label>
-    <label>交換定数 A (pJ/m)<input type="number" v-model.number="p.A" step="any"></label>
-    <label>{{p.anisotropy==='cubic'?'K₁':'Kᵤ'}} (kJ/m³)<input v-model.number="p.K" type="number" step="any"></label>
-    <div v-show="p.elastic" class="wide fields">
-    <label>B₁ (MJ/m³)<input type="number" v-model.number="p.B1" step="any"></label>
-    <label>B₂ (MJ/m³)<input type="number" v-model.number="p.B2" step="any"></label>
-    <label v-for="k in ['C11','C12','C44']" :key="k">{{k}} (GPa)<input type="number" v-model.number="p[k]" step="any"></label>
-    <p class="wide hint" v-if="p.material==='Py'">パーマロイの弾性定数は Ni の仮値です。試料の値を指定してください。</p>
+   <fieldset v-if="mode==='grains'||mode==='nano'">
+    <legend>{{mode==='nano'?'ナノ結晶の分散':'結晶粒の分布'}}</legend>
+    <div class="fields">
+     <template v-if="mode==='nano'">
+      <label>粒径 (nm)<input v-model.number="p.diameter" type="number" step="any"></label>
+      <label>目標結晶化率 (%)<input v-model.number="p.fraction" type="number" step="any"></label>
+     </template>
+     <label v-else>ボロノイ母点数<input v-model.number="p.grainCount" type="number" min="2" max="512"></label>
+     <label v-if="p.crystal||p.elastic">結晶方位<select v-model="p.texture"><option value="isotropic">3次元ランダム</option><option value="plane">[001] 配向・面内ランダム</option><option value="aligned">全粒で軸を固定</option></select></label>
+     <label>組織シード<input v-model.number="p.structureSeed" type="number" min="0" max="4294967295"></label>
+     <button class="sample" @click="p.structureSeed=(p.structureSeed+1)>>>0">組織を再生成</button>
     </div>
-   </div>
-   <p class="hint">材料を選ぶと Mₛ・A・異方性・磁気弾性係数・弾性定数が変わります。α は緩和を観察するための設定値です。</p>
-   <button class="sample" @click="material(p.material)">材料定数を戻す</button>
-   </details>
+    <p class="hint" v-if="mode==='nano'">円柱状の結晶を重なりなく配置します。母相には有効物性を指定します。初期値は比較用の仮定です。</p>
+   </fieldset>
+   <fieldset v-if="mode==='layers'">
+    <legend>積層構造（下から +z 方向）</legend>
+    <label>磁性層数<select v-model="layerCount"><option v-for="n in [2,3,4]" :value="n" :key="n">{{n}}</option></select></label>
+    <div v-for="(q,i) in media" :key="i" class="fields sheet">
+     <label>L{{i+1}}　膜厚 (nm)<input type="number" v-model.number="q.t" step="any"></label>
+     <label v-if="i">直下の非磁性層 (nm)<input type="number" v-model.number="q.gap" step="any"></label>
+     <label v-if="i" class="wide arrow"><input type="checkbox" v-model="q.invert">L1 と逆向きに初期化</label>
+    </div>
+    <p class="hint">各磁性層内では厚さ方向に一様です。非磁性層の厚さは層間反磁場に反映されます。</p>
+   </fieldset>
    <details class="fold"><summary>相互作用と境界条件
-    <small>{{[...baseTerms,...options].filter(([k])=>p[k]).map(([,name])=>name.split('（')[0]).join('・')||'選択なし'}}</small>
+    <small>{{[...baseTerms,...options,...(mode==='layers'?[['interlayer','層間交換']]:[])].filter(([k])=>p[k]).map(([,name])=>name.split('（')[0]).join('・')||'選択なし'}}</small>
    </summary>
    <fieldset>
     <legend>自由エネルギーの選択</legend>
     <div class="terms">
+     <label v-if="mode==='layers'"><input type="checkbox" v-model="p.interlayer">層間交換</label>
      <label v-for="[key,label] in baseTerms" :key="key"><input type="checkbox" v-model="p[key]">{{label}}</label>
     </div>
     <div class="terms optional">
@@ -270,13 +334,7 @@ import {wallCenter} from './magnetics.mjs'
     </div>
    </fieldset>
    <div class="fields">
-    <template v-if="p.crystal">
-     <label>磁気異方性<select v-model="p.anisotropy"><option value="uniaxial">一軸</option><option value="cubic">立方晶</option></select></label>
-     <label v-if="p.anisotropy==='uniaxial'">異方性軸<select v-model="p.axis"><option v-for="a in axes" :key="a">{{a}}</option></select></label>
-    </template>
-    <label v-if="p.dmi">界面DMI D (mJ/m²)<input type="number" v-model.number="p.D" step="any"></label>
-    <label v-if="p.surface">界面異方性 Kₛ (mJ/m²)<input type="number" v-model.number="p.Ks" step="any"></label>
-    <p class="wide hint" v-if="p.dmi||p.surface">D と Kₛ は界面に依存します。初期値は比較用の例です。</p>
+    <p class="wide hint" v-if="mode==='layers'&&p.interlayer">J は隣接する磁性層ごとに指定します。正で平行、負で反平行が安定です。</p>
     <p class="wide hint" v-if="p.surface">Kₛ は両界面の合計です。正なら膜法線（±z）、負なら膜面内を好み、膜が薄いほど寄与が大きくなります。</p>
     <template v-if="p.elastic">
      <label class="wide">力学的境界条件<select v-model="p.boundary" @change="fitDt">
@@ -286,13 +344,46 @@ import {wallCenter} from './magnetics.mjs'
      </select></label>
      <p class="wide hint" v-if="p.boundary!=='fixed'">弾性エネルギーを含めて一様ひずみを求めます。有効磁場には磁気弾性項を通じて反映します。弾性波は扱いません。</p>
      <p class="wide hint" v-else>全ひずみ固定では弾性エネルギーは一定です。加算しても磁化の運動は変わりません。</p>
-     <p class="wide hint" v-if="!p.B1&&!p.B2">磁気弾性係数がともにゼロです。Fe・Ni を選ぶか係数を入力してください。</p>
      <template v-if="p.boundary!=='free'">
      <p class="wide hint">拘束ひずみ（%）。せん断成分は工学せん断ひずみの半分です。</p>
      <label v-for="[key,label] in strains.filter(([k])=>p.boundary==='fixed'||['exx','eyy','exy'].includes(k))" :key="key">{{label}} (%)<input type="number" v-model.number="p[key]" step="any"></label>
      </template>
     </template>
    </div>
+   </details>
+   <details class="fold constants"><summary>材料定数<small>{{media.map((q,i)=>(media.length>1?labels[i]+' · ':'')+q.material+' · Mₛ '+q.ms+' kA/m · α '+q.alpha).join(' ／ ')}}</small></summary>
+    <p class="hint">選択した相互作用に必要な定数を表示します。材料を選び直すとその材料の標準値に戻ります。α、D、Kₛ は試料に合わせて指定してください。</p>
+    <div class="fields" v-if="p.exchange&&(mode==='grains'||mode==='nano')">
+     <label class="wide">{{mode==='grains'?'粒界':'異なる領域間'}}の交換係数（0～2）<input v-model.number="p.coupling" type="number" step="any"></label>
+     <p class="wide hint">1 で両側の A の調和平均、0 で交換を遮断します。</p>
+    </div>
+    <fieldset v-for="(q,i) in media" :key="i">
+     <legend v-if="media.length>1">{{labels[i]}}</legend>
+     <div class="fields">
+      <label class="wide">材料の初期値<select :value="q.material" @change="changeMaterial(q,$event.target.value)">
+       <option value="Py">パーマロイ（Ni–Fe）</option><option value="Fe">Fe（bcc）</option><option value="Ni">Ni（fcc）</option>
+      </select></label>
+      <label>飽和磁化 Mₛ (kA/m)<input type="number" v-model.number="q.ms" step="any"></label>
+      <label>減衰定数 α<input type="number" v-model.number="q.alpha" step="any"></label>
+      <label v-if="p.exchange">交換定数 A (pJ/m)<input type="number" v-model.number="q.A" step="any"></label>
+      <label v-if="i&&mode==='layers'&&p.interlayer">L{{i}}–L{{i+1}}　J (mJ/m²)<input type="number" v-model.number="q.J" step="any"></label>
+      <template v-if="p.crystal">
+       <label>磁気異方性<select v-model="q.anisotropy"><option value="uniaxial">一軸</option><option value="cubic">立方晶</option></select></label>
+       <label>{{q.anisotropy==='cubic'?'K₁':'Kᵤ'}} (kJ/m³)<input v-model.number="q.K" type="number" step="any"></label>
+       <label v-if="q.anisotropy==='uniaxial'">異方性軸<select v-model="q.axis"><option v-for="a in axes" :key="a">{{a}}</option></select></label>
+      </template>
+      <label v-if="p.dmi">界面 DMI D (mJ/m²)<input type="number" v-model.number="q.D" step="any"></label>
+      <label v-if="p.surface">界面異方性 Kₛ (mJ/m²)<input type="number" v-model.number="q.Ks" step="any"></label>
+      <template v-if="p.elastic">
+       <label>B₁ (MJ/m³)<input type="number" v-model.number="q.B1" step="any"></label>
+       <label>B₂ (MJ/m³)<input type="number" v-model.number="q.B2" step="any"></label>
+       <label v-for="k in ['C11','C12','C44']" :key="k">{{k}} (GPa)<input type="number" v-model.number="q[k]" step="any"></label>
+       <p class="wide hint" v-if="q.material==='Py'">パーマロイの弾性定数は Ni の仮値です。試料の値を指定してください。</p>
+       <p class="wide hint" v-if="!q.B1&&!q.B2">磁気弾性係数がともにゼロです。</p>
+      </template>
+     </div>
+     <button class="sample" @click="changeMaterial(q,q.material)">材料定数を戻す</button>
+    </fieldset>
    </details>
    <details v-if="p.zeeman" class="fold"><summary>外部磁場
     <small>{{waveNames[drive]}} · {{swept?p.frequencyGHz+' GHz · ':''}} {{p.hx}}, {{p.hy}}, {{p.hz}} mT</small>
@@ -324,50 +415,68 @@ import {wallCenter} from './magnetics.mjs'
     <p v-else-if="!grid.error" class="wide hint">{{drive==='sinc'?'単発パルス':'1 周期'}}　{{fmt(grid.dt)}} ps × {{grid.steps}} = {{fmt(grid.dt*grid.steps)}} ps</p>
    </div>
    </details>
-   </template>
-   <p v-else class="hint">このモードは準備中です。現在は均質な単層膜を計算できます。</p>
   </template>
   <template #actions>
-   <template v-if="mode==='single'">
     <button class="action run" v-if="busy" @click="stop">停止</button>
     <button class="action run" v-else @click="run" :disabled="grid.dt>grid.limit">計算開始</button>
-   </template>
   </template>
   <template #summary>
-   <details v-if="mode==='single'" class="fold mesh">
-    <summary>計算格子と交換長　{{grid.nx}} × {{grid.ny}} × 1</summary>
+   <details class="fold mesh">
+    <summary>計算格子と交換長　{{grid.nx}} × {{grid.ny}} × {{grid.nz}}</summary>
     <dl><div v-for="[name,value,unit] in grid.rows" :key="name"><dt>{{name}}</dt><dd>{{typeof value==='number'?fmt(value):value}} {{unit}}</dd></div></dl>
    </details>
   </template>
   <template #output>
-   <div v-if="mode!=='single'">
-    <h3>{{structures[mode][0]}}</h3>
-    <p>{{structures[mode][1]}}</p>
-    <button class="sample" @click="mode='single'">単層膜の設定に戻る</button>
+   <div v-if="grid.stats" class="structure-info">
+    <b>実粒数 {{grid.stats.count}}　平均円相当径 {{fmt(grid.stats.diameter)}} nm</b>
+    <p v-if="mode==='nano'">実結晶化率 {{fmt(grid.stats.fraction)}} %　目標 {{p.fraction}} %</p>
+    <p class="warn" v-if="mode==='nano'&&Math.abs(grid.stats.fraction-p.fraction)>3">目標との差が 3 ポイントを超えています。粒径・組織シード・分割数を確認してください。</p>
+    <p class="warn" v-if="grid.stats.singletons||mode==='grains'&&grid.stats.count!==p.grainCount">格子上で消失した粒または 1 セルの粒があります。分割数を増やしてください。</p>
    </div>
-   <template v-else>
-   <p v-if="grid.ell&&Math.max(grid.dx,grid.dy,p.t)>grid.ell" class="warn">セル寸法が交換長を超えています。分割数を増やすか、寸法を見直してください。</p>
+   <p v-if="grid.ell&&grid.props.some(q=>Math.max(grid.dx,grid.dy,q.t)>q.ell)" class="warn">セル寸法が交換長を超えています。分割数を増やすか、寸法を見直してください。</p>
    <p class="reading" v-if="busy">計算中　{{current?fmt(current.time):0}} / {{fmt(grid.steps*grid.dt)}} ps</p>
    <button v-if="grid.dt>grid.limit" class="sample" @click="fitDt"><span>時間刻みを調整</span> → {{Math.floor(grid.limit*1e5)/1e5}} ps</button>
    <p v-if="grid.steps>1000000" class="warn">100 万ステップを超えるため、計算に時間がかかります。途中で停止して保存できます。</p>
    <p v-if="error" role="alert">{{error}}</p>
-   <div class="legend">
+   <div class="legend" data-playback v-if="grid.stats">
+    <div class="switch">
+     <button :aria-pressed="map==='m'" @click="map='m'">磁化分布</button>
+     <button :aria-pressed="map==='structure'" @click="map='structure'">組織図</button>
+    </div>
+    <label class="arrow"><input type="checkbox" v-model="borders">粒界を重ねる</label>
+   </div>
+   <div class="legend" v-if="grid.nz>1" data-playback>
+    <b>表示層</b>
+    <div class="switch"><button v-for="(q,i) in media" :key="i" :aria-pressed="layer===i" @click="layer=i">L{{i+1}} · {{q.material}}</button></div>
+   </div>
+   <div class="legend" data-playback v-if="map==='m'">
     <b>色で示す成分</b>
     <div class="switch"><button v-for="(name,i) in names" :key="i" :aria-pressed="component===i" @click="component=i">{{name}}</button></div>
     <label class="arrow"><input type="checkbox" v-model="arrows">面内の矢印</label>
    </div>
-   <canvas ref="canvas" aria-label="磁化分布" :aria-description="names[component]"/>
-   <div class="legend"><span>−1</span><i/><span>+1</span><b>{{names[component]}}</b>　右 +x ／ 上 +y</div>
+   <canvas ref="canvas" :aria-label="map==='m'?'磁化分布':'組織図'" :aria-description="names[component]"/>
+   <div v-if="map==='structure'" class="legend">
+    <template v-if="mode==='nano'"><span class="swatch matrix">母相</span><span class="swatch particle">ナノ結晶</span></template>
+    <span v-else>色は結晶粒の識別用です。</span>
+   </div>
+   <div v-else class="legend"><span>−1</span><i/><span>+1</span><b>{{names[component]}}</b>　右 +x ／ 上 +y</div>
    <template v-if="current">
     <div class="run" data-playback>
      <button :disabled="busy||frames.length<2" @click="play">{{playing?'一時停止':'再生'}}</button>
      <input v-model.number="idx" type="range" min="0" :max="frames.length-1" aria-label="表示時刻" :disabled="busy" @input="pause">
     </div>
     <p class="reading">{{current.step}} / {{grid.steps}} ステップ　{{fmt(current.time)}} ps</p>
-    <p><span>平均磁化 / Mₛ</span>　{{current.avg.map(fmt).join(' , ')}}</p>
+    <p><span>平均磁化 / 平均 Mₛ</span>　{{current.avg.map(fmt).join(' , ')}}</p>
+    <table v-if="media.length>1">
+     <thead><tr><th>領域</th><th v-for="name in names" :key="name">{{name}}</th></tr></thead>
+     <tbody><tr v-for="(group,i) in current.groups" :key="i"><th>{{labels[i]}}</th><td v-for="(v,k) in group" :key="k">{{v.toFixed(4)}}</td></tr></tbody>
+    </table>
     <p><span>エネルギー密度</span>　{{fmt(current.E/1000)}} kJ/m³</p>
-    <details class="fold"><summary>磁場・トルクと磁壁の運動</summary>
+    <details class="fold"><summary>精度の確認・磁場・磁壁の運動</summary>
     <p v-if="p.zeeman">μ₀Hₓ = {{fmt(current.hx)}} mT<span v-if="p.hy">　μ₀Hᵧ = {{p.hy}} mT</span><span v-if="p.hz">　μ₀H𝓏 = {{p.hz}} mT</span></p>
+    <p v-if="p.exchange">面内交換結合の最大隣接角　{{fmt(current.angle)}}°</p>
+    <p>磁場の仕事　{{fmt(current.work/1000)}} kJ/m³<br>累積散逸量　{{fmt(current.loss/1000)}} kJ/m³</p>
+    <p v-if="current.loss < -1e-7*Math.max(1,Math.abs(current.E))" class="warn">散逸量が負です。時間刻みを半分にして比較してください。</p>
     <p v-if="current.maxTorque!=null">最大 |m × B_eff|　{{fmt(current.maxTorque*1000)}} mT</p>
     <p v-if="grid.ell">最大セル幅 / 交換長　{{fmt(Math.max(grid.dx,grid.dy)/grid.ell)}} <b v-if="Math.max(grid.dx,grid.dy)>grid.ell">分割を細かくして比較してください。</b></p>
     <details><summary>単一磁壁の位置と速度</summary>
@@ -380,6 +489,7 @@ import {wallCenter} from './magnetics.mjs'
     <label>グラフ
      <select v-model="view">
       <option value="magnetization">平均磁化</option>
+      <option v-if="frames.length>1&&media.length>1" value="regions">相・層別の平均磁化</option>
       <option v-if="frames.length>1" value="energy">エネルギー密度</option>
       <option v-if="current?.mechanical" value="strain">磁歪と弾性応答</option>
       <optgroup v-if="canSweep" label="磁場依存性">
@@ -398,6 +508,9 @@ import {wallCenter} from './magnetics.mjs'
     <div v-show="view==='magnetization'">
      <MagnetTimeline ref="timePlot" :p="p" :grid="grid" :frames="frames" :index="idx" :component="component" :names="names" :colors="colors" :axis="axis" @seek="seek"/>
     <MagnetSave v-if="current" plot="magnetization-time" label="平均磁化の時間変化" :png="!!timePlot?.svg" :disabled="!!saving" @save="save"/>
+    </div>
+    <div v-if="view==='regions'&&frames.length>1">
+     <MagnetSweep :rows="regionRows" :series="regionSeries" :index="idx" kind="group" :title="'相・層別の平均 '+names[component]" :axis="axis" :duration="grid.steps*grid.dt" :steps="grid.steps" @seek="seek"/>
     </div>
     <div v-if="frames.length>1" v-show="view==='energy'">
     <MagnetSweep ref="energyPlot" :rows="sweep" :series="series" :index="idx" kind="energy"
@@ -445,7 +558,8 @@ import {wallCenter} from './magnetics.mjs'
     <summary>磁化分布・時系列・一括保存</summary>
     <div class="run exports">
      <button :disabled="!!saving" @click="save('magnetization','csv')">磁化分布CSV</button>
-     <button :disabled="!!saving" @click="save('magnetization','png')">磁化分布PNG</button>
+     <button :disabled="!!saving" @click="save('magnetization','png')">{{map==='m'?'磁化分布PNG':'組織図PNG'}}</button>
+     <button v-if="mode!=='single'" :disabled="!!saving" @click="save('structure','csv')">構造CSV</button>
      <button :disabled="!!saving" @click="save('trajectory','csv')">時系列CSV</button>
      <button :disabled="!!saving" @click="save('all','zip')">一括ダウンロード（ZIP）</button>
     </div>
@@ -454,7 +568,6 @@ import {wallCenter} from './magnetics.mjs'
    </details>
     <p v-if="saving" role="status">保存中　{{saving}} <button class="sample" @click="cancelExport">中止</button></p>
     <p v-if="saveError" role="alert">{{saveError}}</p>
-   </template>
   </template>
   <template #notes>
    <details class="fold notes"><summary>LLG方程式・計算例と適用範囲</summary><div class="vp-doc"><slot/></div></details>
@@ -475,6 +588,13 @@ import {wallCenter} from './magnetics.mjs'
 <style scoped src="./simulation-ui.css"></style>
 <style scoped>
 .mesh{margin:0}
+.intro,.structure-info{background:var(--vp-c-bg-soft);border-radius:10px;padding:12px 14px;font-size:14px;margin:10px 0 15px}
+.sheet{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.swatch:before{content:'';display:inline-block;width:13px;height:13px;border-radius:3px;margin-right:5px}
+.matrix:before{background:#adcce3}.particle:before{background:#dd8134}
+.legend .switch{flex-wrap:wrap}
+@media(max-width:700px){.mode-row{grid-template-columns:1fr 1fr}}
+
 .reading{text-align:center;font-size:14px;font-variant-numeric:tabular-nums}
 .chart-tools{display:flex;align-items:end;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:14px;margin-top:12px}
 .chart-tools label{flex:2 1 190px;min-width:0}

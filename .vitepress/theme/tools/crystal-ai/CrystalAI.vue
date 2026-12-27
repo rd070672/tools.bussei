@@ -4,6 +4,8 @@ import SimulationFiles from '../SimulationFiles.vue'
 import {file,jsonFile,plotFile,canvasPng} from '../simulation-files.mjs'
 import {ref,shallowRef,shallowReactive,computed,onMounted,onBeforeUnmount,watch} from 'vue'
 import {predictElastic} from './elastic.mjs'
+import SunPanel from './SunPanel.vue'
+import {useReference} from './useReference.mjs'
 import CrystalEnergy from './CrystalEnergy.vue'
 import {loadStability,stabilityMetrics,stabilityColumns,stabilityFields} from './stability.mjs'
 import {energyColumns,energyFields} from './energy.mjs'
@@ -30,7 +32,7 @@ import ElementPicker from './ElementPicker.vue'
 import {parseFormula,hasSubstitution,substitutions,properties,searchProperties,newTargets,validateTargets,targetLabel} from './formula.mjs'
 import {prototypes,prototypeFor} from './prototypes.mjs'
 import {cspSteps} from '../../../../src/public/chemeleon2/csp.mjs'
-import {evaluateTargets,compareTargets,matchesTarget} from '../../../../src/public/chemeleon2/screen.mjs'
+import {evaluateTargets,compareTargets,matchesTarget,descriptor,loadNetwork} from '../../../../src/public/chemeleon2/screen.mjs'
 import metadata from '../../../../src/public/chemeleon2/screen-v1/manifest.json'
 import {template as groupSpec,groupAtoms} from '../../../../src/public/chemeleon2/symmetry.mjs'
 import {loadFavorites,updateFavorites,snapshotOf,viewerRow,sameRecord,storageKey} from './favorites.mjs'
@@ -131,6 +133,32 @@ function elasticValues(model,stats){
   return predictElastic(model.atoms.map(a=>symbols.indexOf(a.s)+1),stats.v)
 }
 const elastic=computed(()=>elasticValues(selected.value?.model,selected.value?.stats))
+const generatedBatch=computed(()=>mode.value!=='examples'&&rows.value!==initial)
+const {checks,loading:checkingDB,load:retryDB,scan:retryStructures,verify,pending:verifying,stop:stopVerification}=useReference(rows,generatedBatch,busy)
+const currentCheck=computed(()=>checks.value[index.value]??checks.value[0])
+const predictor=shallowRef(null),propertiesFailed=ref(false),fallback=new WeakMap()
+async function prepareProperties(){
+  propertiesFailed.value=false
+  try{
+    const r=await fetch('/chemeleon2/screen-v1/structure.bin')
+    if(!r.ok)throw Error('model')
+    predictor.value=await loadNetwork(await r.arrayBuffer(),metadata.structure.sha,109,4)
+  }catch{propertiesFailed.value=true}
+}
+onMounted(prepareProperties)
+function valuesFor({model,stats,values}){
+  if(values)return values
+  if(!predictor.value||model.atoms.length>20||!(stats.distance>=1))return null
+  if(fallback.has(model))return fallback.get(model)
+  const ids=model.atoms.map(a=>symbols.indexOf(a.s)+1)
+  if(ids.some(z=>!metadata.elements[z-1])||model.atoms.some(a=>(a.occ??1)!==1))return null
+  const input=descriptor(ids,model.base,model.atoms.flatMap(a=>a.p))
+  const v=predictor.value(input).map(x=>Math.max(0,x))
+  v[3]=stats.density
+  fallback.set(model,v)
+  return v
+}
+const shownValues=computed(()=>selected.value&&valuesFor(selected.value))
 const modelLink=computed(()=>{
   const m=selected.value?.model
   if(!m||partial.value||unnamed.value||m.atoms.length>20||!(selected.value.stats.distance>=1))return ''
@@ -276,7 +304,7 @@ function request(){
 }
 let backend
 function run(){
-  if(busy.value)return
+  if(busy.value||verifying.value)return
   let job
   try{job=request()}catch(e){error.value=e.message;message.value='';return}
   if(job.targets?.some(t=>t.key===4||t.key===5)&&!stability.value){
@@ -391,8 +419,8 @@ function transfer(target){
   }catch{error.value='別タブを開けません。ポップアップを許可して再度お試しください。'}
 }
 function candidatesCSV(){
-  return ['id,cell_formula,seed,density_g_cm3,volume_A3_per_atom,min_distance_A,energy_eV_per_atom,mean_abs_moment_muB,max_force_eV_A,gap_eV,abs_mag_density_muB_A3,bulk_GPa,target_gap,tol_gap,target_mag,tol_mag,target_bulk,tol_bulk,target_density,tol_density,within_targets,steps,space_group,required_element,mode,'+crystalColumns+','+energyColumns+',min_gap,max_gap,min_mag,max_mag,min_bulk,max_bulk,min_density,max_density,'+stabilityColumns+',formula_units,site_assignment,search_formula,min_formation_eV_atom,max_formation_eV_atom,min_above_hull_meV_atom,max_above_hull_meV_atom,shear_GPa,young_GPa,poisson_ratio,min_shear,max_shear,min_young,max_young,min_poisson,max_poisson,substitution_pattern',
-    ...rows.value.map(({model,seed,stats,info,values,targets,match,frames,steps,group,required,origin,units,assignment,input,pattern},i)=>[i+1,formula(model),seed??(info?(info.seed??20261204):null),stats.density,stats.v,stats.distance,info?.energy,info?.moment,info?.force,...(values?.slice(0,3)??['','','']),...properties.flatMap((_,k)=>{
+  return ['id,cell_formula,seed,density_g_cm3,volume_A3_per_atom,min_distance_A,energy_eV_per_atom,mean_abs_moment_muB,max_force_eV_A,gap_eV,abs_mag_density_muB_A3,bulk_GPa,target_gap,tol_gap,target_mag,tol_mag,target_bulk,tol_bulk,target_density,tol_density,within_targets,steps,space_group,required_element,mode,'+crystalColumns+','+energyColumns+',min_gap,max_gap,min_mag,max_mag,min_bulk,max_bulk,min_density,max_density,'+stabilityColumns+',formula_units,site_assignment,search_formula,min_formation_eV_atom,max_formation_eV_atom,min_above_hull_meV_atom,max_above_hull_meV_atom,shear_GPa,young_GPa,poisson_ratio,min_shear,max_shear,min_young,max_young,min_poisson,max_poisson,substitution_pattern,dft_stable,unique_in_list,novel_structure,sun_mp20,reference_count,comparison_stage,mp20_structures,matching_ids,dft_above_hull_meV_atom',
+    ...rows.value.map(({model,seed,stats,info,values,targets,match,frames,steps,group,required,origin,units,assignment,input,pattern},i)=>[i+1,formula(model),seed??(info?(info.seed??20261204):null),stats.density,stats.v,stats.distance,info?.energy,info?.moment,info?.force,...(valuesFor({values,model,stats})?.slice(0,3)??['','','']),...properties.flatMap((_,k)=>{
       const t=targets?.find(t=>t.key===k)
       return [t?.value,t?.tolerance]
     }),match,frames?.at(-1).step??steps??(info?256:null),group,required?symbols[required-1]:'',origin??'example',...crystalFields(model,lookup(model),tolerance.value),...energyFields(energies.get(model)),
@@ -406,7 +434,10 @@ function candidatesCSV(){
       }),...(elasticValues(model,stats)??['','','']),...[6,7,8].flatMap(key=>{
         const t=targets?.find(t=>t.key===key)
         return [t?.lower,t?.upper]
-      }),pattern].join(','))].join('\n')
+      }),pattern,...checks.value[i].flags,checks.value[i].sun,checks.value[i].records?.length,
+        checks.value[i].comparison?.hull?'relaxed':(checks.value[i].comparison?.matches?'input':''),
+        checks.value[i].comparison?.compared,checks.value[i].comparison?.matches?.join('|'),
+        checks.value[i].comparison?.hull?.above].join(','))].join('\n')
 }
 function save(type){
   const {model,seed:id}=selected.value
@@ -449,7 +480,7 @@ const files=computed(()=>{
     <ToolGuide @reset="reset"/>
     <h2 class="tool-heading">探索方法を選択</h2>
     <div class="switch tabs" aria-label="探索方法">
-      <button v-for="(label,key) in modes" :key="key" :data-mode="key" :aria-pressed="mode===key" :disabled="busy" @click="switchMode(key)">{{label}}</button>
+      <button v-for="(label,key) in modes" :key="key" :data-mode="key" :aria-pressed="mode===key" :disabled="busy||!!verifying" @click="switchMode(key)">{{label}}</button>
     </div>
     <div class="workbench">
       <section class="editor">
@@ -554,7 +585,7 @@ const files=computed(()=>{
             </div>
           </details>
           </fieldset>
-          <button v-if="!busy" class="go" @click="run">{{wildcard?'条件を満たす構造を探索':'結晶構造を生成'}}</button>
+          <button v-if="!busy" class="go" :disabled="!!verifying" @click="run">{{wildcard?'条件を満たす構造を探索':'結晶構造を生成'}}</button>
           <button v-else class="go" @click="terminate();message='生成を中止しました'">生成を中止</button>
           <progress v-if="busy" :value="progress" max="1" aria-label="進捗"></progress>
           <p role="status" class="status">{{message}}</p>
@@ -585,12 +616,18 @@ const files=computed(()=>{
         </template>
         <template v-if="rows.length">
         <div class="bar result"><h2>{{mode==='live'&&live===initial?'生成例':'候補一覧'}}</h2>
-          <button class="action" :disabled="analyzing||estimating" @click="save('csv')">CSV 保存</button>
+          <button class="action" :disabled="analyzing||estimating||!!verifying||checkingDB||(!predictor&&!propertiesFailed)" @click="save('csv')">CSV 保存</button>
         </div>
         <div class="picks">
           <button v-if="busy" :aria-pressed="watching" @click="stopPlay();frame=last;follow=true">生成中の構造</button>
-          <button v-for="(r,i) in rows" :key="i" :aria-pressed="!watching && index===i" @click="follow=false;choose(i)">
+          <button v-for="(r,i) in rows" :key="i" :aria-pressed="!watching && index===i" @click="follow=false;choose(i)" :disabled="!!verifying">
             <small>{{i+1}}</small> {{title(r)}} <span v-if="r.seed!=null">Seed {{r.seed}} {{r.match===undefined?'':r.match?'範囲内':'範囲外'}}</span>
+            <small v-if="checks[i]?.key" class="sun-mark">
+              <b v-if="checks[i].sun">SUN 候補</b>
+              <template v-else>
+                <b v-for="(flag,k) in checks[i].flags" :key="k" :class="{yes:flag}">{{'SUN'[k]}}{{flag===null?'?':flag?'✓':'×'}}</b>
+              </template>
+            </small>
             <small class="sg-result">
               <b v-if="lookup(r.model)?.number">{{groupTitle(lookup(r.model).number)}}</b>
               <b v-else-if="!lookup(r.model)">解析中…</b><b v-else>空間群未判定</b>
@@ -694,8 +731,11 @@ const files=computed(()=>{
         </div>
         <CrystalInfo :model="selected.model" :result="lookup(selected.model)" v-model:tolerance="tolerance"/>
         <p v-if="selected.stats.distance<1" class="problem">原子間距離が 1 Å 未満です。原子の重なりを確認してください。</p>
+        <SunPanel v-if="currentCheck?.key" :key="index" :assessment="currentCheck"
+          :records="currentCheck.records" :group="lookup(selected.model)?.number" :running="verifying" :disabled="busy||pending" @stop="stopVerification" @verify="verify(index,$event)" @rescan="retryStructures"
+          :failed="currentCheck.failed" @retry="retryDB(currentCheck.key)"/>
         <p v-if="modelLink"><a :href="modelLink" target="_blank" rel="noopener noreferrer">この構造を Data &amp; AI で予測・比較</a></p>
-        <div v-if="selected.values" class="estimates">
+        <div v-if="shownValues" class="estimates">
           <h3>生成構造の物性</h3>
           <p v-if="selected.targets && selected.input && !selected.pattern && selected.origin!=='discovery'" class="hint">化学式を固定し、生成後の物性で比較しています。</p>
           <p v-if="selected.pattern" class="hint">{{subscript(selected.pattern)}} → {{subscript(selected.input)}}</p>
@@ -704,14 +744,15 @@ const files=computed(()=>{
             <div>{{prop.label}} <small>{{prop.unit}}</small>
               <p v-for="t in selected.targets?.filter(t=>t.key===k)" :key="t.key">
                 目標 {{targetLabel(t)}}
-                <span>{{matchesTarget(selected.values[k],t)?'範囲内':'範囲外'}}</span>
+                <span>{{matchesTarget(shownValues[k],t)?'範囲内':'範囲外'}}</span>
               </p>
             </div>
-            <strong>{{fixed(selected.values[k],prop.precision)}}</strong>
+            <strong>{{fixed(shownValues[k],prop.precision)}}</strong>
           </div>
           <p class="hint">密度は生成セルの計算値です。他の 3 項目は未緩和構造に対する機械学習の推定値です。 <a href="#property-models">予測精度の図と学習データ</a></p>
         </div>
-        <p v-else-if="selected.input" class="hint">物性の学習対象外の元素を含むため、推定値は表示しません。</p>
+        <button v-else-if="propertiesFailed" class="minor" @click="prepareProperties">再試行</button>
+        <p v-else-if="predictor&&currentCheck?.key" class="hint">構造または元素が物性モデルの対象外です。</p>
         <section v-if="elastic" class="estimates">
           <h3>弾性特性の予測</h3>
           <div class="property-row" v-for="(prop,i) in searchProperties.slice(6)" :key="prop.label">
@@ -760,7 +801,7 @@ const files=computed(()=>{
       </section>
     </div>
     <template v-if="selected && !watching">
-    <SimulationFiles name="crystal-ai" :items="files" :disabled="analyzing||estimating||busy||pending||!shown"/>
+    <SimulationFiles name="crystal-ai" :items="files" :disabled="analyzing||estimating||!!verifying||checkingDB||(!predictor&&!propertiesFailed)||busy||pending||!shown"/>
     <section class="box">
       <div class="bar">
         <h2>粉末X線回折の比較</h2>
@@ -883,6 +924,9 @@ progress{width:100%;accent-color:var(--accent)}
 .editor,.answers{min-width:0;overflow-wrap:anywhere}
 .picks button,.buttons,.player,.legend,.ticks{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 .picks button{font-size:16px;padding:7px 10px}
+.sun-mark{display:inline-flex;gap:4px;font-size:12px}
+.sun-mark b{border-radius:5px;background:var(--vp-c-bg-soft);color:var(--muted);padding:2px 6px}
+.sun-mark .yes,.sun-mark b:only-child{background:var(--vp-c-brand-soft);color:var(--accent)}
 .picks button span{margin-left:auto;color:var(--muted);font-size:12px}
 .picks small{font-weight:400}
 .picks .sg-result{width:100%;display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}

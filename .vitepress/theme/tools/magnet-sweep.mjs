@@ -3,6 +3,7 @@ export function seriesFor(p){
  return [
   ['total','合計','#65748b',true],
   ['exchange','交換','#2475cf',p.exchange],
+  ['interlayer','層間交換','#bc4758',p.mode==='layers'&&p.interlayer],
   ['demag','反磁場','#b25312',p.demag],
   ['crystal','磁気異方性','#9265c6',p.crystal],
   ['zeeman','ゼーマン','#79881a',p.zeeman],

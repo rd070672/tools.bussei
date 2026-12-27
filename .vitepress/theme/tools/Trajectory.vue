@@ -1,7 +1,7 @@
 <script setup>
-import {axisViews,angles} from './axis-views.mjs'
+import {axisViews,angles as viewAngles} from './axis-views.mjs'
 function setAxis(indices){
- const [az,el]=angles(indices.map((v,i)=>v*(box.value?.[i]||1)),true)
+ const [az,el]=viewAngles(indices.map((v,i)=>v*(box.value?.[i]||1)),true)
  Object.assign(f.value,{az,el})
 }
 import {ref,computed,shallowRef,watch,onMounted,onBeforeUnmount,nextTick,watchPostEffect,defineAsyncComponent} from 'vue'

@@ -1,7 +1,5 @@
 import {phaseKey} from './energy.mjs'
 import {spaceSymbol} from '../../../../src/public/tools/crystal/space-symbol.mjs'
-import {descriptor} from '../../../../src/public/chemeleon2/screen.mjs'
-import {symbols} from '../../../../src/public/tools/crystal/cell.mjs'
 
 export function referencePart(key){
   let h=0
@@ -27,28 +25,14 @@ export function recordLink({src,id}){
   if(src==='JARVIS')return 'https://doi.org/10.6084/m9.figshare.6815699'
   return 'https://materialsproject.org/materials/'+encodeURIComponent(id)
 }
-export function signature(model,result){
-  if(!result?.number||!keyFor(model))return null
-  const sites=result.sites.map(s=>[s.element,s.m,s.symmetry].join(':')).sort().join('/')
-  const {atoms,base}=model
-  const geom=descriptor(atoms.map(a=>symbols.indexOf(a.s)+1),base,atoms.flatMap(a=>a.p)).slice(99)
-  return {group:result.number,sites,geom}
-}
-export function similar(a,b){
-  return a.group===b.group&&a.sites===b.sites&&
-    Math.abs(a.geom[0]-b.geom[0])<=Math.log(1.05)&&
-    a.geom.slice(1).every((v,i)=>Math.abs(v-b.geom[i+1])<=.05)
-}
-// U describes the visible generated batch, never the default gallery or saved items.
-// N is conservatively composition-level. A failed request never means novel.
-export function assess(items,batch){
-  return items.map(({key,records,signature:s,above,valid},i)=>{
-    const peers=items.filter((other,j)=>i!==j&&other.key===key)
-    const stable=valid&&Number.isFinite(above)?above<=0:null
-    const novel=key&&Array.isArray(records)?records.length===0:null
-    const unique=!batch||!s||!valid?null:peers.some(p=>p.signature&&similar(s,p.signature))?false:
-      peers.some(p=>!p.signature)?null:true
-    const flags=[stable,unique,novel]
-    return {stable,unique,novel,flags,sun:flags.includes(false)?false:flags.includes(null)?null:true}
-  })
+// Only a completed, force/stress-checked, common-method hull can pass S.
+// A composition reference without atomic coordinates cannot establish novelty.
+export function assess(comparison,records,batch){
+  const resolved=!!comparison?.matches
+  const stable=comparison?.hull?.stable??null
+  const unique=resolved&&batch?comparison.duplicates.length===0:null
+  const novel=!resolved?null:comparison.matches.length?false:
+    !Array.isArray(records)||records.some(r=>!comparison.checkedIds.includes(r.id))?null:true
+  const flags=[stable,unique,novel]
+  return {stable,unique,novel,flags,sun:flags.includes(false)?false:flags.includes(null)?null:true}
 }

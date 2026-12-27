@@ -23,6 +23,21 @@ export function exportData(p,frames,index,cells){
  const energy=r=>[r.E,...terms.map(k=>r.energies[k])]
  const slopeCols=series.map(s=>'d_'+s.key+'_dBx_J_m3_T')
  const slope=i=>series.map(s=>rows[i].slope[s.key])
+ const heterogeneous=p.mode&&p.mode!=='single'
+ const groupCols=heterogeneous?current.groups.flatMap((_,i)=>averages.map(k=>'region'+(i+1)+'_'+k)):[]
+ const diagnostics=['max_torque_T','max_exchange_angle_deg','work_J_m3','dissipation_J_m3',...groupCols]
+ const valuesFor=r=>[r.maxTorque,p.exchange?r.angle:null,r.work,r.loss,...(heterogeneous?r.groups.flat():[])]
+ const geometry=['layer','region','grain','z_nm','thickness_nm','Ms_kA_m']
+ const region=c=>c.group?p.others[c.group-1]:p
+ const position=c=>[c.layer+1,c.group+1,c.grain,c.z,c.t,region(c).ms]
+ if(heterogeneous){
+  conditions.push('mode',...['structureSeed','texture','grainCount','diameter','fraction','coupling','interlayer'].filter(k=>k in p))
+  params.push(...conditions.slice(params.length).map(k=>p[k]))
+  for(const [i,q] of p.others?.entries()??[])for(const [k,v] of Object.entries(q)){
+   conditions.push('region'+(i+2)+'_'+k);params.push(v)
+  }
+ }
+ if(p.start==='angles'){conditions.push('theta','phi');params.push(p.theta,p.phi)}
  const spatial=(r,i)=>[r.time,cells[i].x,cells[i].y,...r.m.subarray(3*i,3*i+3),r.hx]
  const specs={
   'magnetization-time':[['time_ps',...averages,...fields],r=>[r.time,...r.avg,...field(r)]],
@@ -35,17 +50,21 @@ export function exportData(p,frames,index,cells){
  function* table(id){
   if(id==='domains'||id==='magnetization'){
    const one=id==='magnetization'
-   yield [...coordinates,...(one?conditions:[])]
+   yield [...coordinates,...(heterogeneous?geometry:[]),...(one?conditions:[])]
    for(const r of one?[current]:frames)for(let i=0;i<cells.length;i++){
     const row=spatial(r,i)
+    if(heterogeneous)row.push(...position(cells[i]))
     yield one?[...row,...params]:row
    }
+  }else if(id==='structure'){
+   yield ['x_nm','y_nm',...geometry,...['a','b','c'].flatMap(k=>['x','y','z'].map(d=>k+'_'+d))]
+   for(const c of cells)yield [c.x,c.y,...position(c),...c.rotation]
   }else if(id==='trajectory'){
    // Preserve the original leading columns and the common settings on each row.
    yield ['time_ps',...averages,'energy_J_m3',fields[0],...(current.mechanical?strainColumns:[]),
-    ...energyCols.slice(1),...(swept?slopeCols:[]),...fields.slice(1),...conditions]
+    ...energyCols.slice(1),...(swept?slopeCols:[]),...fields.slice(1),...diagnostics,...conditions]
    for(const [i,r] of frames.entries())yield [r.time,...r.avg,r.E,r.hx,...(r.mechanical?strainValues(r.mechanical):[]),
-    ...terms.map(k=>r.energies[k]),...(swept?slope(i):[]),...field(r).slice(1),...params]
+    ...terms.map(k=>r.energies[k]),...(swept?slope(i):[]),...field(r).slice(1),...valuesFor(r),...params]
   }else{
    const [header,values]=specs[id]
    yield header
@@ -62,6 +81,7 @@ export async function archive(data,images,signal,progress){
  const {buildZip}=await import('./dft/archive.mjs')
  return buildZip(async({add,skipped})=>{
   await add('settings.json',JSON.stringify({...data.settings,display_time_ps:data.stamp},null,2))
+  if(data.settings.mode&&data.settings.mode!=='single')await add('structure.csv',csvLines(data.table('structure')))
   for(const id of ['trajectory','magnetization',...data.charts]){
    await add(id+'.csv',csvLines(data.table(id)))
    if(images[id])await add(id+'.png',new Uint8Array(await images[id].arrayBuffer()))
