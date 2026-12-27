@@ -122,10 +122,16 @@
 <div id="legend"></div>
 <p class="hint" id="measure"></p><p class="hint" id="notice"></p>
 <div class="toolbar" id="orient"><strong>視点</strong><button>[100]</button><button>[010]</button><button>[001]</button><button>[110]</button><button>[111]</button></div>
+<details class="setting"><summary data-en="View by direction or plane">方位・面指数を指定</summary>
 <div class="toolbar custom">
 <select id="orientation" aria-label="視線の指定方法"><option value="axis">方位 [uvw]</option><option value="normal">面法線 (hkl)</option></select>
 <input id="indices" aria-label="方位または面の指数" value="1 1 1" autocomplete="off" spellcheck="false">
 <button id="align">この方向から</button></div>
+</details>
+
+
+
+<details class="setting"><summary data-en="Cell, atom and bond display">格子枠・原子・結合線の表示</summary>
 <div class="toolbar options">
 <label><input type="checkbox" id="edges" checked>格子枠</label>
 <label><input type="checkbox" id="boundary" checked>境界の原子</label>
@@ -136,6 +142,16 @@
 <label>原子の大きさ<input id="size" type="range" min="40" max="185" value="100"></label>
 <label>結合距離（Å）<input type="number" min="0.1" step="0.1" id="cutoff" placeholder="自動"></label>
 </div>
+</details>
+
+
+
+
+
+
+
+
+
 <p class="hint">ドラッグで回転、ホイール・ピンチで拡大縮小。方位は整数3個を空白で区切って指定します。</p>
 </section>
 <section class="panel output">

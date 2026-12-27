@@ -29,7 +29,7 @@ function save(){
         <button :aria-pressed="!fitMode" @click="fitMode=false">共鳴条件</button>
       </div>
       <div class="fields">
-        <label class="wide">磁気回転比 |γ|/2π（GHz/T）<input type="number" step="any" v-model="v.gamma"></label>
+        <details class="wide condition-fold" data-fold-settings><summary>磁気回転比<small>{{v.gamma}} GHz/T</small></summary><label class="wide">磁気回転比 |γ|/2π（GHz/T）<input type="number" step="any" v-model="v.gamma"></label></details>
         <template v-if="fitMode">
           <label>線幅の定義<select v-model="v.shape"><option value="full">半値全幅</option><option value="half">半値半幅</option><option value="pp">微分形の峰間幅</option></select></label>
           <label>線幅の単位<select v-model="v.unit"><option>mT</option><option>Oe</option></select></label>

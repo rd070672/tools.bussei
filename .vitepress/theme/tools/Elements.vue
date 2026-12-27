@@ -1,4 +1,6 @@
 <script setup>
+import ElementLinks from './ElementLinks.vue'
+import {onElementLink} from './element-link.mjs'
 import { computed, ref } from 'vue'
 import DatabasePage from './DatabasePage.vue'
 import PeriodicTable from './PeriodicTable.vue'
@@ -13,6 +15,7 @@ const map=computed(()=>mapProperty(atoms,metric.value))
 const atom=computed(()=>atoms[z.value-1])
 const pins=ref([])
 const columns=computed(()=>[atom.value,...pins.value.filter(n=>n!==z.value).map(n=>atoms[n-1])])
+onElementLink(atoms,item=>{z.value=item.z})
 function toggle(n) {
   pins.value=pins.value.includes(n)?pins.value.filter(i=>i!==n):[...pins.value,n]
 }
@@ -52,6 +55,7 @@ function toggle(n) {
         </tbody>
       </table>
       <p class="hint">電子配置の [Ar] はアルゴンと同じ内側の電子配置、3d⁶ は 3d 軌道に電子が6個あることを表します。— は未収録です。密度や輸送特性は温度・圧力・結晶相に依存します。</p>
+      <ElementLinks :symbol="atom.symbol" :targets="['xray','xps']"/>
       <div class="group refs"><a v-for="a in columns" :key="a.z" :href="'https://pubchem.ncbi.nlm.nih.gov/element/'+a.z" target="_blank" rel="noopener">{{ a.symbol }} の PubChem 詳細 ↗</a></div>
     </section>
     <template #notes><slot /></template>

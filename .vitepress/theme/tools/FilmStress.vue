@@ -35,6 +35,9 @@ function save(){
         <label>薄膜<select v-model="v.coat" @change="v.coat && Object.assign(v,film(v.coat))">
           <option v-for="(_,m) in metals" :key="m">{{ m }}</option><option value="">手入力</option>
         </select></label>
+      </div>
+      <details class="condition-fold" data-fold-settings><summary>弾性定数と線膨張係数</summary>
+      <div class="fields">
         <label>基板 M（GPa）<input type="number" step="any" v-model="v.ms" @input="v.base=''"></label>
         <label>膜 E（GPa）<input type="number" step="any" v-model="v.ef" @input="v.coat=''"></label>
         <label>基板 α（10⁻⁶/K）<input type="number" step="any" v-model="v.as" @input="v.base=''"></label>
@@ -42,6 +45,7 @@ function save(){
         <label class="wide">膜のポアソン比 ν<input type="number" step="any" v-model="v.nu" @input="v.coat=''"></label>
       </div>
       <p class="hint">M は二軸弾性率、E はヤング率、α は線膨張係数です。初期値は室温付近のバルクの目安です。</p>
+      </details>
       <h3 class="sub">成膜と熱処理</h3>
       <div class="fields">
         <label>成膜前の反り（µm）<input type="number" step="any" v-model="v.before"></label>

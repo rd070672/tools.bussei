@@ -40,7 +40,13 @@ document.addEventListener('click', event => {
 }, true)
 new ResizeObserver(()=>parent.postMessage({height:document.body.offsetHeight}, '*')).observe(document.body)
 window.addEventListener('message', e=>{
-  if(e.source!==parent || typeof e.data?.dark!=='boolean')return
+  if(e.source!==parent)return
+  if(e.data?.showResult){
+    const target=document.querySelector('#xPattern,#images,#match')||document.querySelector('.viewer')
+    if(target)parent.postMessage({resultOffset:Math.round(target.getBoundingClientRect().top)},'*')
+    return
+  }
+  if(typeof e.data?.dark!=='boolean')return
   if(e.data.english)for(const label of document.querySelectorAll('[data-en]'))label.textContent=label.dataset.en
   document.documentElement.dataset.theme=e.data.dark?'dark':'light'
   window.dispatchEvent(new Event('palette'))

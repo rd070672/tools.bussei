@@ -337,6 +337,7 @@ const files=computed(()=>{
   </div></header>
   <main class="tool-wrap tool-body">
     <ToolGuide @reset="reset"/>
+    <h2 class="tool-heading">探索方法を選択</h2>
     <div class="switch tabs" aria-label="探索方法">
       <button v-for="(label,key) in modes" :key="key" :data-mode="key" :aria-pressed="mode===key" :disabled="busy" @click="switchMode(key)">{{label}}</button>
     </div>
@@ -407,11 +408,13 @@ const files=computed(()=>{
               <label v-else>拡散ステップ<select v-model="steps"><option v-for="k in cspSteps" :key="k" :value="k">{{k}}</option></select></label>
               <label>生成数<select v-model="count"><option v-for="k in [1,2,4,8]" :key="k" :value="k">{{k}}</option></select></label>
             </div>
+<details class="tool-fold settings" data-fold-settings><summary>生成条件の詳細<small>シード {{seed}}</small></summary>
             <label v-if="hasGoals&&!fixedFormula">拡散ステップ<select v-model="steps"><option v-for="k in cspSteps" :key="k" :value="k">{{k}}</option></select></label>
             <label for="aiSeed">乱数シード</label>
             <div class="seed"><input id="aiSeed" aria-label="乱数シード" type="number" v-model.number="seed" min="0" max="4294967295">
               <button class="minor" @click="seed=Math.floor(Math.random()*1e9)">変更</button>
             </div>
+          </details>
           </fieldset>
           <button v-if="!busy" class="go" @click="run">結晶構造を生成</button>
           <button v-else class="go" @click="terminate();message='生成を中止しました'">生成を中止</button>
@@ -620,7 +623,7 @@ const files=computed(()=>{
     </section>
     <p v-if="mode==='examples'" role="alert" class="problem">{{error}}</p>
     </template>
-    <div class="vp-doc notes"><slot/></div>
+    <details class="tool-fold notes"><summary>原理・使い方と適用範囲</summary><div class="vp-doc"><slot/></div></details>
     <ToolFooter/>
   </main>
 </div>

@@ -1,4 +1,5 @@
 <script setup>
+import ResultViews from '../ResultViews.vue'
 import {ref,shallowRef,computed,watch,onMounted,onBeforeUnmount,nextTick} from 'vue'
 import ToolGuide from '../ToolGuide.vue'
 import ToolFooter from '../ToolFooter.vue'
@@ -37,6 +38,13 @@ const profile=computed(()=>{
  if(!g||!d)return []
  return Array.from({length:vertical.value?g.h:g.n},(_,i)=>[(i+.5)*g.dx,d[vertical.value?cross.value[0]+i*g.n:cross.value[1]*g.n+i]])
 })
+const showOverlay=ref(true),byStep=ref(false)
+function seekTrace(index){
+ const step=byStep.value?trace.value[index][0]:trace.value[index][0]/duration.value
+ pause()
+ const dist=i=>Math.abs(r.value.frames[i].step-step)
+ pos.value=r.value.frames.reduce((best,_,i)=>dist(i)<dist(best)?i:best,0)
+}
 const spectrum=computed(()=>r.value?.spec?.map(row=>[row.f,row[specKey.value]]))
 const trace=computed(()=>{
  const a=r.value?.trace
@@ -49,9 +57,13 @@ const trace=computed(()=>{
    if(a[i]<a[lo])lo=i
    if(a[i]>a[hi])hi=i
   }
-  for(const i of lo===hi?[lo]:[Math.min(lo,hi),Math.max(lo,hi)])rows.push([(i+1)*duration.value,a[i]])
+  for(const i of lo===hi?[lo]:[Math.min(lo,hi),Math.max(lo,hi)])rows.push([(i+1)*(byStep.value?1:duration.value),a[i]])
  }
  return rows
+})
+const traceIndex=computed(()=>{
+ const t=frame.value?.step*(byStep.value?1:duration.value)
+ return trace.value.reduce((best,row,i,all)=>Math.abs(row[0]-t)<Math.abs(all[best][0]-t)?i:best,0)
 })
 const limit=computed(()=>high?r.value?.frames.length-1:359)
 const modelName=computed(()=>menu[p.value.mode][1][p.value.model])
@@ -199,6 +211,7 @@ function* gridRows(g,d,key,unit){
   </div></header>
   <main class="tool-wrap tool-body">
    <ToolGuide @reset="change(p.mode,p.model)" hide-sources/>
+   <h2 class="tool-heading">解析対象を選択</h2>
    <div class="modes">
     <button v-for="([s],k) in menu" :key="k" :aria-pressed="k===p.mode" @click="change(k)">{{s}}</button>
    </div>
@@ -248,22 +261,27 @@ function* gridRows(g,d,key,unit){
     </section>
    </div>
    <template v-if="r">
-    <div class="plots">
-     <section>
+    <ResultViews :key="p.mode" v-slot="{view:chart}" :options="[['cross','断面プロファイル'],high&&['spectrum','スペクトル'],high&&['wave','時間波形']]">
+    <div class="plots single-plot">
+     <div v-if="chart!=='wave'" class="compare-controls">
+      <button @click="showOverlay=true;retained={key:keepKey,profile,spectrum,specKey,model:modelName}">この結果を比較用に保持</button>
+      <button v-if="retained" @click="retained=null">比較を解除</button>
+      <label v-if="retained?.key===keepKey&&(chart==='cross'||retained.specKey===specKey)" class="plot-check"><input type="checkbox" v-model="showOverlay">{{retained.model}} を重ねる（破線）</label>
+      <p v-else-if="retained">表示量と断面方向を保持した結果に合わせると比較できます。</p>
+     </div>
+     <section v-show="chart==='cross'">
       <div class="bar"><h2>断面プロファイル</h2><button v-if="!layer" @click="vertical=!vertical">{{vertical?'↕':'↔'}}</button></div>
       <p>{{title}}</p>
-      <Plot ref="profilePlot" :precise="high" :points="profile" :axis="(vertical?'↓ ':'→ ')+length" :reference="retained?.key===keepKey?retained.profile:null"/>
-      <button @click="retained={key:keepKey,profile,spectrum,specKey,model:modelName}">この結果を比較用に保持</button>
-      <button v-if="retained" @click="retained=null">比較を解除</button>
-      <p v-if="retained?.key===keepKey"><span>破線は保持した結果です。</span> {{retained.model}}</p>
+      <Plot ref="profilePlot" :precise="high" :points="profile" :axis="(vertical?'↓ ':'→ ')+length" :reference="showOverlay&&retained?.key===keepKey?retained.profile:null"/>
+
      </section>
-     <section v-if="high">
+     <section v-show="chart==='spectrum'" v-if="high">
       <h2>{{layer?'多層膜スペクトル（伝達行列法）':'観測点のスペクトル'}}</h2>
       <select v-if="layer" v-model="specKey" name="spectrum"><option v-for="k in ['R','T','A','RL',...(p.back==='pec'?[]:['SE'])]" :key="k" :value="k">{{metricName(k,p)}}</option></select>
       <p v-else>{{te?'Hz (A/m)':'Ez (V/m)'}}</p>
-      <Plot ref="spectrumPlot" :precise="high" :points="spectrum" :axis="p.band" :reference="retained?.specKey===specKey&&retained.key===keepKey?retained.spectrum:null"/>
+      <Plot ref="spectrumPlot" :precise="high" :points="spectrum" :axis="p.band" :reference="showOverlay&&retained?.specKey===specKey&&retained.key===keepKey?retained.spectrum:null"/>
      </section>
-     <section v-if="high">
+     <section v-show="chart==='wave'" v-if="high">
       <div v-if="r.energyBudget">
        <h3>パルスのエネルギー収支（FDTD）</h3>
        <p>{{p.n}} 分割　反射 {{fmt(100*r.energyBudget.R)}} % · 透過 {{fmt(100*r.energyBudget.T)}} % · ジュール損失 {{fmt(100*r.energyBudget.A)}} % · 残差 {{fmt(100*r.energyBudget.residual)}} %</p>
@@ -272,17 +290,24 @@ function* gridRows(g,d,key,unit){
       <p v-else-if="layer">多層膜の TM パルスでは、反射・透過・ジュール損失の収支も計算します。</p>
       <h2>観測点の時間波形</h2>
       <p>{{te?'Hz (A/m)':'Ez (V/m)'}} · {{fmt(p.probeX)}}% {{layer?'':' / '+fmt(p.probeY)+'%'}}</p>
-      <Plot ref="tracePlot" :precise="high" :points="trace" :axis="timeUnit"/>
+      <label>横軸<select v-model="byStep"><option :value="false">時間 ({{timeUnit}})</option><option :value="true">ステップ</option></select></label>
+      <Plot ref="tracePlot" :precise="high" :points="trace" :axis="byStep?'Step':timeUnit" :index="traceIndex" @pick="seekTrace"/>
+      <p>グラフを選ぶと最も近い保存時刻の場を表示します。ステップ {{frame.step}} · {{fmt(frame.step*duration)}} {{timeUnit}}</p>
      </section>
-     <section class="save">
-      <h2>計算結果を以下の形式で保存</h2>
+    </div></ResultViews>
+    <details class="tool-fold"><summary>結果を保存<small>表示図・格子データ・計算条件</small></summary>
+
       <p>PNG は表示図、NPY と VTK は表示量の格子データ、JSON は条件と評価量です。</p>
       <SimulationFiles :name="(high?'fdtd-':'em-')+p.model" :items="files"/>
-     </section>
-    </div>
+    </details>
+
+<details class="tool-fold scan-options" ><summary>パラメータスイープ</summary>
     <Sweep class="sweep" :p="p" :r="r" :busy="busy" :scan="scan" @run="calculate"/>
+</details>
    </template>
-   <div class="notes vp-doc"><slot :mode="p.mode" :p="p"/></div>
+<details class="tool-fold notes"><summary>計算原理・適用範囲</summary>
+   <div class="vp-doc"><slot :mode="p.mode" :p="p"/></div>
+</details>
    <ToolFooter/>
   </main>
  </div>

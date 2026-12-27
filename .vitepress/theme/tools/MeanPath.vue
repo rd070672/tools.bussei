@@ -15,6 +15,7 @@ const r=computed(()=>evaluate(()=>meanPath(mode.value,v.value[mode.value])))
 <template>
   <LabPanel label="散乱の種類" :result="r" @reset="reset()">
     <template #input>
+      <p class="sub">輸送・散乱過程を選択</p>
       <div class="switch">
         <button v-for="(s,id) in modes" :key="id" :aria-pressed="mode===id" @click="mode=id">{{ s.label }}</button>
       </div>

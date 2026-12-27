@@ -1,4 +1,6 @@
 <script setup>
+import ElementLinks from './ElementLinks.vue'
+import {onElementLink} from './element-link.mjs'
 import { computed, ref } from 'vue'
 import { useData } from 'vitepress'
 import ToolGuide from './ToolGuide.vue'
@@ -6,6 +8,7 @@ import ToolFooter from './ToolFooter.vue'
 import PeriodicTable from './PeriodicTable.vue'
 import data from './xray-data.json'
 import { elementData, energyText, selection } from './xray.mjs'
+import {edgeOptions} from './xafs.mjs'
 
 const { frontmatter } = useData()
 const elements = data.map(elementData).map(a=>({...a,missing:!a.levels.length}))
@@ -21,6 +24,10 @@ const scale = computed(() => Math.max(edge.value?.energy ?? 0, ray.value?.energy
 const display = item => energyText(item.energy,unit.value)
 const diagrams = ref()
 const selectedNumber = computed({get: () => number.value, set: choose})
+onElementLink(elements,(item,id)=>{
+ choose(item.z)
+ if(item.levels.some(level=>level.id===id))edgeId.value=id
+})
 function choose(z) {
   number.value=z
   edgeId.value=edge.value?.id ?? 'K'
@@ -66,6 +73,7 @@ function selectRay(item) {
           <span v-if="edge">{{ edge.label }} 吸収端 {{ display(edge) }} {{ unit }}<template v-if="ray">　／　{{ ray.label }} 線 {{ display(ray) }} {{ unit }}</template></span>
           <span v-else>この元素の吸収端と蛍光線は未収録です。</span>
         </div>
+        <ElementLinks :symbol="atom.symbol" :edge="edge?.id" :targets="edge&&edgeOptions(atom.symbol).includes(edge.id)?['xafs','xps','elements']:['xps','elements']"/>
         <template v-if="edge">
           <div class="diagrams" ref="diagrams">
             <figure class="absorb">
@@ -131,7 +139,7 @@ function selectRay(item) {
           </div>
         </template>
       </section>
-      <div class="vp-doc notes"><slot /></div>
+      <details class="tool-fold notes"><summary>原理・使い方と適用範囲</summary><div class="vp-doc"><slot /></div></details>
       <ToolFooter />
     </main>
   </div>

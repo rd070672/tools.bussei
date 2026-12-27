@@ -98,7 +98,7 @@ function use(data){
  hasTe.value=!!data.te
  f.value={t:data.position??0,dim:d,cut:+cut.toPrecision(5),box:'',index:0,az:d===2?0:24,el:d===2?90:21,zoom:1,radius:1,cell:true,
   near:false,trail:false,bonds:false,color:'元素',teLimit:.12,gray:.28,element:'',ids:'',slice:false,axis:2,position:50,width:35,
-  a:'',b:'',ref:0,dt:'',start:0,end:rows.length-1,msdEl:'',drift:!!data.fromMD,affine:!!data.fromMD,moving:!!data.fromMD,origins:false,fps:10,angle:10,min:3,limit:.12,charts:['rdf','coord'],compare:true,forward:false,coordEl:'',
+  a:'',b:'',ref:0,dt:'',start:0,end:rows.length-1,msdEl:'',drift:!!data.fromMD,affine:!!data.fromMD,moving:!!data.fromMD,origins:false,fps:10,angle:10,min:3,limit:.12,charts:['rdf'],multi:false,compare:true,forward:false,coordEl:'',
   demo:data.demo,panel:'基本表示',format:video.value?'WebM':'GIF',lo:'',hi:'',filter:'',avg:0,adaptive:!first.sample,species:first.sample?'Te':'',cnaCut:first.sample?teCut:'',cnaOpacity:.36,show421:false,
   left:first.sample?'Te':'',center:first.sample?'Ge':'',right:first.sample?'Te':'',n:first.sample?6:12,target:first.sample?6:12,
   size:4,maxRing:8,focus:0,only:false,alt:false,clusterMin:3,res:8,depth:false,kind:'原子密度',mapEl:first.atoms[0].el}
@@ -213,6 +213,11 @@ const graphs=computed(()=>[
 ])
 function toggleGraph(id){
  const v=f.value
+ if(!v.multi){
+  if(id!=='vor'&&pending.value==='cells')cancel()
+  v.charts=[id]
+  return
+ }
  if(v.charts.includes(id)){
   v.charts=v.charts.filter(k=>k!==id)
   if(id==='vor'&&pending.value==='cells')cancel()
@@ -719,6 +724,7 @@ async function record(){
       <div class="legend" v-else>0 <b class="ramp"></b> {{fmt(mapping.max)}} · {{mode}}　灰色は未定義</div>
       <div class="graph-controls" :inert="recording">
        <div class="bar"><h3>再生に連動するグラフ</h3><span>Frame {{f.t}} / {{last}}</span></div>
+      <label class="plot-check"><input type="checkbox" v-model="f.multi" @change="!f.multi&&toggleGraph(f.charts[0]||'rdf')">複数のグラフを並べる</label>
        <div class="checks panels" aria-label="グラフの選択">
         <button v-for="[id,title] in graphs" :key="id" class="action" :aria-pressed="f.charts.includes(id)" @click="toggleGraph(id)">{{title}}</button>
        </div>
@@ -797,7 +803,7 @@ async function record(){
       <label v-if="frames[0].atoms.some(a=>a.fixed)"><input type="checkbox" v-model="f.moving">固定・駆動原子を除く</label>
       <label v-if="uniformTimes"><input type="checkbox" v-model="f.origins">複数起点で平均（各時間差で最大32起点）</label>
       <p v-if="msd[f.t][1]!=null">MSD　{{fmt(msd[f.t][1])}} Å²</p>
-      <p v-if="msd[f.t][1]==null">該当する可動原子がありません。</p><Plot v-else :points="msd" :reference="fit?.line" :index="f.t" :axis="averagedMSD?'Δt (ps)':times?'t (ps)':'Frame'"/>
+      <p v-if="msd[f.t][1]==null">該当する可動原子がありません。</p><Plot v-else :points="msd" :reference="fit?.line" :index="f.t" @pick="!recording&&jump($event)" :axis="averagedMSD?'Δt (ps)':times?'t (ps)':'Frame'"/>
       <label v-if="!frames.every((r,i)=>Number.isFinite(r.time)&&(!i||r.time>frames[i-1].time))">保存間隔 (fs)　等間隔の場合のみ<input type="number" step="any" min="0" v-model.number="f.dt"></label>
       <template v-if="times&&!variable&&!demo">
        <div class="pair"><label>{{averagedMSD?'開始フレーム差':'開始フレーム'}}<input type="number" :min="averagedMSD?0:refIndex" :max="last" v-model.number="f.start"></label>
@@ -811,7 +817,7 @@ async function record(){
         </template>
        </section>
       </div>
-      <Plot v-if="mode==='クラスター'&&track&&last" :points="trackSeries" :index="f.t" axis="Frame · 最大原子数"/>
+      <Plot v-if="mode==='クラスター'&&track&&last" :points="trackSeries" :index="f.t" @pick="!recording&&jump($event)" axis="Frame · 最大原子数"/>
       <template v-if="pt?.sizes.length&&['PTM','結晶粒'].includes(mode)">
        <h3>粒径分布（原子数）</h3>
        <div class="hist"><div v-for="[k,n] in histogram(pt.sizes)" :key="k"><span>{{k}}</span><i :style="{width:100*n/pt.sizes.length+'%'}"></i>{{n}} 粒</div></div>
@@ -842,6 +848,7 @@ async function record(){
       </div>
       <p v-if="f.near" class="minor">近傍を強調中です。選択原子と近傍以外は薄く表示します。</p>
       <p class="minor">ドラッグで回転、クリックで原子を選択</p>
+<details class="tool-fold movie" :open="recording"><summary>画像・動画を保存</summary>
       <div class="checks">
        <button class="action" @click="canvas.toBlob(b=>save('atoms.png',b))">PNG 保存</button>
        <select v-if="last" aria-label="動画形式" v-model="f.format" :disabled="recording"><option v-if="video">WebM</option><option>GIF</option></select>
@@ -850,11 +857,19 @@ async function record(){
       <p v-if="!video" class="minor">このブラウザはWebM録画に対応していません。</p>
       <p v-else-if="last&&colorTe" class="minor">色分けと凡例を含む全フレームを保存します。</p>
       <p v-else-if="last" class="minor">選択した fps で全フレームを書き出します。PTM・結晶粒・ボロノイ体積は静止画のみです。</p>
+</details>
+
+
+
+
+
+
+
      </section>
     </div>
     <div v-if="pending" class="pending" role="status">解析中… <button class="link" @click="cancel">中止</button></div>
    </template>
-   <div class="vp-doc notes"><slot/></div>
+   <details class="tool-fold notes"><summary>原理・使い方と適用範囲</summary><div class="vp-doc"><slot/></div></details>
    <ToolFooter/>
   </main>
  </div>

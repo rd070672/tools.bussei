@@ -33,6 +33,7 @@ function download(){
   </div>
   <p class="hint">スライダーの上限は現在の最長辺です。さらに長くする場合は数値を入力してください。</p>
   <p class="hint">係数は寸法比で決まります。楕円体は半径の2倍を入力します。</p>
+  <p class="sub">形状の例を適用</p>
   <div class="switch"><button @click="p={...p,shape:'ellipsoid',d:[50,50,50]}">球</button><button @click="p=defaults()">薄膜</button><button @click="p={...p,shape:'box',d:[500,20,20]}">細線</button></div>
  </template>
  <template #actions><button @click="download">CSV保存</button></template>

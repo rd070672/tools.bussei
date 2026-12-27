@@ -14,11 +14,22 @@ const view=computed(()=>{
  const locate=([u,v])=>[r===l?266:85+362*(u-l)/(r-l),t===b?87:153-132*(v-b)/(t-b)]
  const line=rows=>rows.map(v=>locate(v).join(',')).join(' ')
  const fmt=v=>!p.precise&&Math.abs(v)<1e-10?0:Number(v.toPrecision(4))
- return {band:line(bands),line:line(p.points),ref:line(p.reference||[]),pin:p.points.length===1?locate(p.points[0]):p.points[p.index]&&locate(p.points[p.index]),l:fmt(l),r:fmt(r),t:fmt(t),b:fmt(b)}
+ return {left:l,right:r,band:line(bands),line:line(p.points),ref:line(p.reference||[]),pin:p.points.length===1?locate(p.points[0]):p.points[p.index]&&locate(p.points[p.index]),l:fmt(l),r:fmt(r),t:fmt(t),b:fmt(b)}
 })
+const emit=defineEmits(['pick'])
+function pick(e){
+ if(p.index==null||!p.points.length)return
+ const m=svg.value.getScreenCTM()
+ if(!m)return
+ const x=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse()).x
+ const {left,right}=view.value
+ const target=left+(right-left)*(x-85)/362
+ const dist=i=>Math.abs(p.points[i][0]-target)
+ emit('pick',p.points.reduce((best,_,i)=>dist(i)<dist(best)?i:best,0))
+}
 </script>
 <template>
- <svg ref="svg" viewBox="0 0 470 200" role="img" :aria-label="axis">
+ <svg ref="svg" @click="pick" :style="{cursor:index!=null?'crosshair':null}" viewBox="0 0 470 200" role="img" :aria-label="axis">
   <path d="M85 21V153H447M85 21H447M85 87H447" fill="none" stroke="currentColor" opacity=".2"/>
   <polygon v-if="view.band" :points="view.band" fill="var(--accent)" fill-opacity=".18"/>
   <polyline v-if="view.ref" :points="view.ref" stroke="#e98c36" stroke-dasharray="6 3"/>

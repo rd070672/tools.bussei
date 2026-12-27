@@ -47,9 +47,13 @@ function download(){
     <p class="sub">k 経路を選択</p>
     <div class="paths"><button v-for="(s,i) in r.segments" :aria-pressed="i===pick" :key="i" @click="pick=i">{{s.from}} → {{s.to}}</button></div>
     <p class="hint">強調中の区間　{{S.from}} → {{S.to}}　{{S.size.toFixed(4)}} Å⁻¹</p>
+<details class="tool-fold section" ><summary>高対称点の分率座標</summary>
     <table><thead><tr><th>点</th><th>逆格子基底での分率座標</th></tr></thead>
      <tbody><tr v-for="(q,k) in r.points" :key="k" :class="{chosen:k===S.from||k===S.to}"><td>{{k}}</td><td>{{num(q)}}</td></tr></tbody>
     </table>
+</details>
+
+
     <details><summary>実格子・逆格子の基本ベクトル</summary><p v-for="(a,i) in r.cell" :key="i">a{{i+1}} = ({{num(a)}}) Å<br>b{{i+1}} = ({{num(r.basis[i])}}) Å⁻¹</p></details>
    </template>
   </template>

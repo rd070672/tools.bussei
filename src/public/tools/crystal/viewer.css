@@ -186,3 +186,10 @@ input[type=range] {width:96px}
 #defectPanel[open] {padding-bottom:8px}
 #outputFormat {max-width:100%}
 #allFiles:disabled {opacity:.5;cursor:default}
+
+.desk .switch{border-radius:10px;gap:5px}
+.desk .switch button{border-radius:8px;min-height:40px;line-height:1.45}
+details.setting{margin-top:12px;border-top:1px solid var(--line);font-size:14px}
+details.setting>summary{font-weight:600;padding:12px 0;cursor:pointer;line-height:1.6}
+details.setting>summary::marker,details.setting[open]>summary{color:var(--blue)}
+details.setting[open]{padding-bottom:12px}

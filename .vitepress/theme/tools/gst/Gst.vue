@@ -150,12 +150,19 @@ function save(kind){
       <button class="action" @click="stop();cluster.showPair(pivot-1,focus,v)">F{{pivot-1}} → F{{pivot}} · 環を含めて NEB 用に切り出す</button>
      </template>
      <h2>判定条件と環の検索</h2>
+<details class="tool-fold settings" data-fold-settings><summary>距離と持続時間のしきい値<small>結合 {{cut}} Å · Te CNA {{teCut}} Å · 持続 {{keep}} フレーム</small></summary>
      <div class="controls">
       <label>結合距離 (Å)<select v-model="cut"><option v-for="x in [3.3,3.4,3.5,3.6,3.7]" :key="x" :value="x">{{x}}</option></select></label>
       <label>Te CNA (Å)<select v-model="teCut"><option v-for="x in [4.8,5,5.2,5.4,5.6]" :key="x" :value="x">{{x}}</option></select></label>
       <label>中点の許容差 (Å)<select v-model="tol"><option v-for="x in [.3,.4,.5,.6]" :key="x" :value="x">{{x}}</option></select></label>
       <label>前後の最短持続数<select v-model="keep" @change="event&&select(4)"><option v-for="x in [1,2,3,4,5,6,8]" :key="x" :value="x">{{x}}</option></select></label>
      </div>
+</details>
+
+
+
+
+
      <template v-if="scan">
       <div class="strip">6 → 4+4　{{forward}}　 /　4+4 → 6　{{events.length-forward}}</div>
       <label>同じ6原子を追跡<select :value="events.indexOf(event)" @change="select(2,events[+$event.target.value])">
@@ -194,7 +201,7 @@ function save(kind){
    </div>
    <Temperature/>
    <Reference :cut="cut" :row="row"/>
-   <div class="vp-doc notes"><slot/></div>
+   <details class="tool-fold notes"><summary>原理・使い方と適用範囲</summary><div class="vp-doc"><slot/></div></details>
    <ToolFooter/>
   </main>
  </div>

@@ -282,12 +282,15 @@ onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
           <p v-if="sample.archive" class="hint">放射光単色X線。試料と圧力校正用の Au を同時に精密化します。H は半値全幅です。</p>
           <p v-else class="hint">{{imported&&!config.ratio?'単色X線':'Cu Kα₁'}} {{sample.wave.toFixed(5)}} Å<span v-if="config.ratio">、Kα₂ 1.54439 Å（強度比 0.5）</span></p>
           <p class="hint" v-if="data">{{en?'Range':'取得範囲'}} {{fmt(data.x[0])}}–{{fmt(data.x.at(-1))}}° ・ {{data.x.length.toLocaleString()}} {{en?'points':'点'}}</p>
+<details class="tool-fold settings" data-fold-settings><summary>精密化する変数と初期値<small>選択中 {{config.free.length}} 項目</small></summary>
           <div class="head"><span>変化させる量</span><span>初期値</span><span>計算結果</span></div>
           <div class="param" v-for="k in keys" :key="k">
             <label><input type="checkbox" :value="k" v-model="config.free">{{name(k)}}</label>
             <input type="number" :aria-label="name(k)+' の初期値'" step="any" v-model.number="config.params[k]">
             <output>{{result?fmt(result.p[k]):'—'}}</output>
           </div>
+</details>
+
         </fieldset>
         <p class="hint">チェックした量を精密化します。背景とスケール因子は毎回計算します。</p>
         <p class="hint">自動精密化では初期値を探索し、通常の精密化と比べて Rwp が小さい方を採用します。</p>
@@ -344,7 +347,7 @@ onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
           </details>
           <RietveldPlot ref="plot" :title="sample.name+' ・ '+(en?(data.file?'Local data':'Measured example'):(data.file?'手元の測定':'公開実測例'))" :result="result"/>
           <p v-if="!data.file">{{sample.tip}}</p>
-          <details open>
+          <details>
             <summary v-if="result.calibrant">反射を拡大（試料・Au）</summary>
             <summary v-else>主な反射を拡大</summary>
             <div class="peaks"><button v-for="t in strongest.slice(0,6)" :key="(t.phase||'')+t.hkl" :class="{gold:t.phase==='Au'}" @click="plot.range(t.angle)">{{t.phase}} ({{t.hkl}})　{{t.angle.toFixed(2)}}°</button></div>
@@ -359,15 +362,18 @@ onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
               </tr></tbody>
             </table></div>
           </details>
-          <h3>表示中の結果を保存</h3>
+            <button class="action" @click="sendCell">結晶構造Viewerで開く ↗</button>
+          <details class="condition-fold"><summary>結果を保存（PNG・CSV・CIF・JSON）</summary>
+
           <div class="controls">
             <button class="action" @click="plot.png()">回折図 PNG</button>
             <button class="action" @click="download('csv')">実測・計算・差 CSV</button>
             <button class="action" @click="download('hkl')">反射 CSV</button>
             <button class="action" @click="download('cif')">精密化後の CIF</button>
-            <button class="action" @click="sendCell">結晶構造Viewerで開く ↗</button>
+
             <button class="action" @click="download('json')">条件・結果 JSON</button>
           </div>
+          </details>
         </template>
         <details>
           <summary>構造モデルと占有率</summary>
@@ -381,7 +387,7 @@ onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
         </details>
       </section>
     </div>
-    <div class="vp-doc notes"><slot/></div>
+    <details class="tool-fold notes"><summary>原理・使い方と適用範囲</summary><div class="vp-doc"><slot/></div></details>
     <ToolFooter/>
   </main>
 </div>

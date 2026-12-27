@@ -1,4 +1,5 @@
 <script setup>
+import ResultViews from '../ResultViews.vue'
 import {computed,ref,shallowRef,onMounted,onBeforeUnmount,watch,nextTick} from 'vue'
 import ToolGuide from '../ToolGuide.vue'
 import ToolFooter from '../ToolFooter.vue'
@@ -22,8 +23,11 @@ const mode=computed(()=>p.value.mode),model=computed(()=>menu[mode.value][1][p.v
 const f=computed(()=>live.value||r.value?.frames[pos.value]||initial.value)
 const dims=computed(()=>plasma?1:sites(p.value)/(p.value.n*p.value.h))
 const quantities=computed(()=>Object.keys(r.value?.frames[0]?.stats||{}))
-const series=computed(()=>r.value?.frames.map(a=>[a.stats.ns??a.stats.time??a.step,a.stats[key.value]])||[])
-const seriesID=computed(()=>mode.value+'-'+key.value+'-'+horizontal(p.value))
+const byStep=ref(false),showOverlay=ref(true)
+const timeAxis=computed(()=>horizontal(p.value).startsWith('t ('))
+const axisLabel=computed(()=>timeAxis.value&&byStep.value?'ステップ':horizontal(p.value))
+const series=computed(()=>r.value?.frames.map(a=>[timeAxis.value&&byStep.value?a.step:(a.stats.ns??a.stats.time??a.step),a.stats[key.value]])||[])
+const seriesID=computed(()=>mode.value+'-'+key.value+'-'+axisLabel.value)
 const other=computed(()=>{
  if(!r.value)return []
  const v=r.value
@@ -157,7 +161,7 @@ const timePlot=ref(null),analysisPlot=ref(null)
 const files=computed(()=>{
  const items=resultFiles(p.value,r.value,f.value,canvas.value,plasma,canExtend.value,mode.value==='alloy'&&is3(p.value))
  if(hasFrames.value)items.push(plotFile('time.png','時間変化 PNG',()=>timePlot.value.svg,metricLabel(key.value)))
- if(reference.value?.id===seriesID.value)items.push(file('reference.csv','比較曲線 CSV',()=>[[horizontal(p.value),key.value],...reference.value.rows]))
+ if(reference.value?.id===seriesID.value)items.push(file('reference.csv','比較曲線 CSV',()=>[[axisLabel.value,key.value],...reference.value.rows]))
  for(const k of other.value){
   const data=analysisFor(k)
   if(data)items.push(file(p.value.model+'-'+k+'.csv',metricLabel(k)+' CSV',()=>[[data.axis,k],...data.rows]))
@@ -185,6 +189,7 @@ onBeforeUnmount(()=>{stop();clearTimeout(previewTimer)})
   </div></header>
   <main class="tool-wrap tool-body">
    <ToolGuide hide-sources @reset="change(mode,p.model)"/>
+   <h2 class="tool-heading">現象を選択</h2>
    <div class="modes" :class="{five:!plasma}">
     <button v-for="([s],k) in menu" :key="k" :aria-pressed="k===mode" @click="change(k)">{{s}}</button>
    </div>
@@ -200,8 +205,8 @@ onBeforeUnmount(()=>{stop();clearTimeout(previewTimer)})
       </select></label>
       <p v-if="mode==='grain'&&p.imported" class="hint">初期粒番号は読み込んだ配列を使用します。配列は共有リンクに含まれません。</p>
       <template v-for="(group,i) in groups" :key="i">
-       <component v-if="group.length" :is="i?'details':'div'" :open="i?true:undefined">
-        <summary v-if="i">計算条件の詳細</summary>
+       <component v-if="group.length" :is="i?'details':'div'" :class="{'condition-fold':i}" >
+       <summary v-if="i">計算条件の詳細<small>{{group.slice(0,3).map(item=>item.name).join(' · ')}}</small></summary>
         <div class="fields">
          <label v-for="v in group" :key="v.key" v-show="!p.imported||v.key!=='init'"><span>{{v.name}}</span>
           <select v-if="v.opts" :name="v.key" v-model="p[v.key]">
@@ -214,10 +219,15 @@ onBeforeUnmount(()=>{stop();clearTimeout(previewTimer)})
        </component>
       </template>
      </div>
+<details class="tool-fold import" ><summary>ファイルから設定・再開</summary>
      <div class="files">
       <label v-if="mode==='grain'">初期粒番号 NPY<input type="file" :disabled="loading||busy" accept=".npy" @change="load($event,true)"></label>
       <label>{{plasma?'条件 JSON を読込':'条件・再開 JSON を読込'}}<input type="file" :disabled="loading||busy" accept=".json" @change="load($event)"></label>
      </div>
+</details>
+
+
+
      <p v-if="loadIssue" role="alert" class="problem">{{loadIssue}}
       <button v-if="pendingMap" class="action" @click="applyMap(pendingMap,true)">最近傍法で縮小して読込</button>
       <button class="action" @click="pendingMap=null;loadIssue=''">前の条件に戻す</button>
@@ -266,29 +276,38 @@ onBeforeUnmount(()=>{stop();clearTimeout(previewTimer)})
     </section>
    </div>
    <template v-if="r">
-    <div class="plots">
-     <section v-if="hasFrames">
-      <label>時間変化<select v-model="key" name="metric"><option v-for="k in quantities" :key="k" :value="k">{{metricLabel(k)}}</option></select></label>
-      <Plot ref="timePlot" precise :points="series" :axis="horizontal(p)" :reference="reference?.id===seriesID?reference.rows:null" :index="pos"/>
-      <p><span>{{metricLabel(key)}}</span>　{{fmt(f.stats[key])}}</p>
-      <button @click="reference={id:seriesID,rows:series}">比較用に時系列を保持</button>
+    <ResultViews :key="mode" v-slot="{view:chart}" :options="[hasFrames&&['evolution',timeAxis?'時間変化':'ステップ変化'],second&&['analysis',plasma?'分布・解析':'最終配置の解析']]">
+    <div class="plots single-plot">
+     <section v-show="chart==='evolution'" v-if="hasFrames">
+      <div class="plot-controls">      <label>評価量<select v-model="key" name="metric"><option v-for="k in quantities" :key="k" :value="k">{{metricLabel(k)}}</option></select></label>
+       <label v-if="timeAxis">横軸<select v-model="byStep"><option :value="false">{{horizontal(p)}}</option><option :value="true">ステップ</option></select></label>
+      </div>
+      <label v-if="reference?.id===seriesID" class="plot-check"><input type="checkbox" v-model="showOverlay">保持した条件を重ねる（破線）</label>
+      <Plot ref="timePlot" precise :points="series" :axis="axisLabel" :reference="showOverlay&&reference?.id===seriesID?reference.rows:null" :index="pos" @pick="pause();pos=$event"/>
+      <p>{{axisLabel}}　{{fmt(series[pos][0])}} · {{metricLabel(key)}}　{{fmt(f.stats[key])}}　グラフ上で表示位置を選べます。</p>
+      <button @click="showOverlay=true;reference={id:seriesID,rows:series}">比較用に時系列を保持</button>
       <button v-if="reference" @click="reference=null">比較を解除</button>
      </section>
-     <section v-if="second">
+     <section v-show="chart==='analysis'" v-if="second">
       <label>追加解析<select v-model="secondary" name="analysis"><option v-for="k in other" :key="k" :value="k">{{metricLabel(k)}}</option></select></label>
       <Plot ref="analysisPlot" precise :axis="second.axis" :points="second.rows"/>
       <p v-if="!plasma" class="caption">最終配置で評価します。</p>
      </section>
     </div>
-    <section class="save">
-     <h2>計算結果を以下の形式で保存</h2>
+    </ResultViews>
+    <details class="tool-fold"><summary>結果を保存<small>{{plasma?'図・データ・計算条件':'図・格子データ・再開ファイル'}}</small></summary>
+
      <p>{{plasma?'PNG は表示図、CSV は計算系列や分布、JSON は条件と評価量です。':'PNG と NPY は表示時点、再開ファイルは最終時点です。多層の格子は断面順に縦に連結します。'}}</p>
      <SimulationFiles :name="(plasma?'plasma-':'mc-')+p.model" :items="files"/>
-    </section>
+    </details>
+<details class="tool-fold scan-options" ><summary>パラメータスイープ</summary>
     <Scan :p="p" :plasma="plasma" :inputs="groups.flat()" :result="r" :busy="busy" :scan="scan" @run="run"/>
+</details>
     <div v-if="busy&&task==='scan'" class="tools">{{Math.round(progress*100)}}% <button @click="stop">停止</button></div>
    </template>
-   <div class="notes vp-doc"><slot :mode="mode" :p="p"/></div>
+<details class="tool-fold notes"><summary>計算原理・適用範囲</summary>
+   <div class="vp-doc"><slot :mode="mode" :p="p"/></div>
+</details>
    <ToolFooter/>
   </main>
  </div>

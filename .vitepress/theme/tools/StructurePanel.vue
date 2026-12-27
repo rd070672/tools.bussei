@@ -100,6 +100,13 @@ function setTheme() {
 }
 function fit(event) {
   if (event.source !== panel.value?.contentWindow) return
+  const offset=event.data?.resultOffset
+  if(Number.isInteger(offset)&&offset>=0&&offset<=height.value){
+    const frame=panel.value
+    const top=parseFloat(getComputedStyle(frame).scrollMarginTop)||120
+    window.scrollBy({top:frame.getBoundingClientRect().top+offset-top})
+    return
+  }
   if(hasLibrary()&&Number.isInteger(event.data?.pick)){
     slot=event.data.pick
     species.value=event.data.current
@@ -154,7 +161,7 @@ onBeforeUnmount(() => {
       <ElementField v-if="hasLibrary()" ref="picker" :model-value="species" :exclude="blocked" external button-only @update:model-value="chooseSpecies"/>
       <iframe v-if="loaded" :key="generation" ref="panel" :srcdoc="source" :height="height" :title="frontmatter.title"
         sandbox="allow-scripts allow-downloads" @load="startFrame"></iframe>
-      <div class="vp-doc notes"><slot /></div>
+      <details class="tool-fold notes"><summary>原理・使い方と適用範囲</summary><div class="vp-doc"><slot /></div></details>
       <ToolFooter />
     </main>
   </div>

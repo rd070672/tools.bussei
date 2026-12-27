@@ -12,7 +12,7 @@ import {det} from '../../../../src/public/tools/crystal/cell.mjs'
 import {download} from '../path-export.mjs'
 import {example,names,check,paths,suggestedPath,route,analyze,csv} from './path.mjs'
 import initial from './fe.json'
-import Plot from '../dft/Plot.vue'
+import ScfHistory from '../dft/ScfHistory.vue'
 import Curve from './Curve.vue'
 
 const sources=['物質例','ファイル','手入力','お気に入り']
@@ -144,6 +144,10 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('storage',refresh)})
  </div></header>
  <main class="tool-wrap tool-body">
   <ToolGuide @reset="reset"/>
+  <h2 class="tool-heading">計算方法を選択</h2>
+  <div class="method-options" role="group" aria-label="計算方法">
+   <button v-for="(label,id) in methods" :key="id" :aria-pressed="mode===id" :disabled="busy||(id==='force'&&key==='YIG')" @click="mode=id">{{label}}</button>
+  </div>
   <div class="workbench">
    <div class="editor">
     <fieldset :disabled="busy">
@@ -168,7 +172,8 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('storage',refresh)})
      <p v-if="raw" class="hint">{{title}}　{{raw.atoms.length}} 原子 · {{Math.abs(det(raw.base)).toFixed(3)}} Å³</p>
      <p v-if="key==='YIG'" class="hint">フェリ磁性 · Fe (16a) ↓ / Fe (24d) ↑</p>
      <p v-if="key==='FeCo'" class="hint">Fe 50 at%・Co 50 at% の B2 規則合金です。立方体の頂点に Fe、体心に Co を配置します（a = 2.86 Å）。</p>
-     <label class="field">計算方法<select v-model="mode"><option v-for="(name,id) in methods" :key="id" :value="id" :disabled="id==='force'&&key==='YIG'">{{name}}</option></select></label>
+
+     <select hidden data-fold-settings aria-label="計算方法" v-model="mode"><option v-for="(name,id) in methods" :key="id" :value="id" :disabled="id==='force'&&key==='YIG'">{{name}}</option></select>
      <p class="hint">スピン偏極あり · ノンコリニア · {{soc===0?'SOC なし':'SOC'}}</p>
      <p class="hint" v-if="mode==='local'">局所結晶場と交換分裂の教材用模型です。SCF は行いません。{{key==='YIG'?'YIG は 160 原子のため局所模型のみです。':''}}</p>
      <p class="hint" v-else>内蔵の平面波エンジン（JavaScript・WebAssembly）で、CP2K 配布の擬ポテンシャル（{{options.xc==='PBE'?'GTH-PBE':'GTH-PADE'}}）を使ってスピン偏極 SCF を行います。その後、固定ポテンシャルで各方向のスピノルを解きます。</p>
@@ -185,6 +190,7 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('storage',refresh)})
      <div class="quick"><button v-for="n in [4,8,12,16]" :key="n" class="action" :aria-pressed="count===n" @click="count=n">{{n}} 点</button></div>
      <p v-if="raw&&!path.length" class="problem">点数は 4〜181 の整数で指定し、格子も確認してください。</p>
      <p class="hint">{{cubicAxes?'方向は慣用立方軸、エネルギーは原始胞基準です。':'方向は入力セルの実格子ベクトルを基準にします。'}}</p>
+<details class="tool-fold settings" data-fold-settings><summary>スピン軌道相互作用と電子状態<small>SOC × {{soc}}<template v-if="mode==='force'"> · {{options.xc}} · {{options.cut}} eV · {{options.mesh}}³ k 点</template></small></summary>
      <div class="fields">
       <label>SOC 強度倍率<input v-model.number="soc" type="number" min="0" max="3" step=".1"></label>
       <label v-if="mode==='force'">初期磁化 (μB/cell)<input v-model.number="options.moment" type="number" min=".01" step=".01"></label>
@@ -195,6 +201,8 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('storage',refresh)})
        <label>スメアリング (eV)<input v-model.number="options.smear" type="number" min=".005" max=".5" step=".005"></label>
       </template>
      </div>
+</details>
+
       <p v-if="!Number.isFinite(soc)||soc<0||soc>3" class="problem">SOC 強度倍率は 0〜3 です。</p>
       <button class="run" :disabled="!path.length||!Number.isFinite(soc)||soc<0||soc>3" @click="run">計算開始</button>
     </fieldset>
@@ -221,7 +229,7 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('storage',refresh)})
      </div>
      <template v-if="!result||showHistory">
       <p class="hint">上段は全エネルギー、下段は前回との差の絶対値です。</p>
-      <Plot kind="total" :history="live" title="SCF 全エネルギーと前回との差"/>
+      <ScfHistory :history="live"/>
       <div class="bar readout">
        <b>SCF {{latest.it}} / 100</b><span>E = {{latest.energy.toFixed(6)}} eV</span>
        <span v-if="energyChange!=null">|ΔE| = {{energyChange.toExponential(3)}} eV</span>
@@ -255,7 +263,9 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('storage',refresh)})
     <tbody><tr v-for="(p,i) in result.rows" :key="i"><td>{{i+1}}</td><td>{{p.label}}</td><td>{{p.angle.toFixed(3)}}</td><td>{{p.m.map(x=>x.toFixed(4)).join(', ')}}</td><td>{{p.energy.toFixed(10)}}</td><td>{{fmt(p.delta)}}</td><td>{{fmt(p.relative)}}</td></tr></tbody>
    </table></div></details>
   </section>
-  <div class="vp-doc notes"><slot/></div><ToolFooter/>
+<details class="tool-fold notes"><summary>計算原理・適用範囲</summary>
+  <div class="vp-doc"><slot/></div>
+</details><ToolFooter/>
  </main>
 </div>
 </template>

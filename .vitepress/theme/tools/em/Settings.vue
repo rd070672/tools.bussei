@@ -39,7 +39,7 @@ async function upload(e,key,size){
 </script>
 <template>
  <template v-for="(keys,i) in sets" :key="i">
-  <component v-if="keys.length" :is="i?'details':'div'">
+  <component :class="{'condition-fold':i}" v-if="keys.length" :is="i?'details':'div'">
    <summary v-if="i">波源・観測点と周波数範囲</summary>
    <div class="fields">
     <label v-for="k in keys" :key="k"><span>{{label(p,k)}}</span>

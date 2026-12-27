@@ -17,7 +17,7 @@ function fields(){
  const settings=document.querySelector('.physics-tool [data-conditions]')
  // Explicit groups include collapsed settings and exclude playback controls.
  if(settings)return [...settings.querySelectorAll(selector)].filter(el=>!el.disabled&&!el.multiple&&!el.closest('[data-playback]'))
- return [...document.querySelectorAll('.physics-tool '+selector.split(',').join(',.physics-tool '))].filter(el=>!el.disabled&&!el.multiple&&!el.closest('form.contact,.conditions')&&el.getClientRects().length)
+ return [...document.querySelectorAll('.physics-tool '+selector.split(',').join(',.physics-tool '))].filter(el=>!el.disabled&&!el.multiple&&!el.closest('form.contact,.conditions')&&(el.getClientRects().length||el.closest('[data-fold-settings]')))
 }
 function kind(el){return el.type==='select-one'?'s':el.type==='checkbox'?'c':el.type==='radio'?'r':'n'}
 function value(el){return kind(el)==='s'?el.selectedIndex:kind(el)==='n'?el.value:Number(el.checked)}

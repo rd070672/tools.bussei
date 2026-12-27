@@ -1,4 +1,5 @@
 <script setup>
+import ResultViews from '../ResultViews.vue'
 import {computed,ref,markRaw,shallowRef,watch,onMounted,onBeforeUnmount} from 'vue'
 import {viewerSources} from '../structure-transfer.mjs'
 import ToolGuide from '../ToolGuide.vue'
@@ -38,9 +39,16 @@ const metric=ref('temperature'),which=ref(0),scene=ref(),reference=shallowRef()
 const frame=computed(()=>frames.value[pos.value])
 const metrics=computed(()=>Object.keys(frame.value?.stats||{}))
 const main=computed(()=>['temperature',...(p.value.mode==='film'?['substrate']:[]),bulk.value?'pressure':'potential','msd',metric.value].filter((s,i,a)=>a.indexOf(s)===i))
-const data=computed(()=>frames.value.map(row=>[row.time,row.stats[metric.value]]))
-const compare=computed(()=>reference.value?.mode===p.value.mode&&reference.value.dim===p.value.dim&&reference.value.rows[0].stats[metric.value]!=null?reference.value.rows.map(row=>[row.time,row.stats[metric.value]]):null)
-const overlay=computed(()=>compare.value||(metric.value===(p.value.mode==='film'?'substrate':'temperature')&&frame.value.stats.target!=null?frames.value.map(row=>[row.time,row.stats.target]):null))
+const byStep=ref(false),showOverlay=ref(true)
+const abscissa=row=>byStep.value?row.step:row.time
+function seek(i){
+ if(busy.value)return
+ clearInterval(timer);playing.value=false;pos.value=i
+}
+const data=computed(()=>frames.value.map(row=>[abscissa(row),row.stats[metric.value]]))
+const compare=computed(()=>reference.value?.mode===p.value.mode&&reference.value.dim===p.value.dim&&reference.value.rows[0].stats[metric.value]!=null?reference.value.rows.map(row=>[abscissa(row),row.stats[metric.value]]):null)
+const overlay=computed(()=>showOverlay.value?available.value:null)
+const available=computed(()=>compare.value||(metric.value===(p.value.mode==='film'?'substrate':'temperature')&&frame.value.stats.target!=null?frames.value.map(row=>[abscissa(row),row.stats.target]):null))
 const rdf=computed(()=>radial(frame.value,meta.value,p.value))
 const speeds=computed(()=>speedDistribution(frame.value,p.value,meta.value))
 const curve=computed(()=>potentialCurve(p.value,which.value))
@@ -172,8 +180,9 @@ function replay(){
  timer=setInterval(()=>{if(++pos.value>=frames.value.length-1)stop()},90)
 }
 function retain(){
+ showOverlay.value=true
  reference.value={mode:p.value.mode,dim:p.value.dim,label:p.value.material+' / '+p.value.potential+' / '+p.value.ensemble+' / '+(p.value.ensemble==='NVE'?p.value.initial:p.value.target)+' K',
-  rows:frames.value.map(({time,stats})=>({time,stats}))}
+  rows:frames.value.map(({time,step,stats})=>({time,step,stats}))}
 }
 async function inspect(extract=false){
  const content=inspection(p.value,meta.value,frames.value,pos.value)
@@ -188,14 +197,14 @@ const files=computed(()=>{
  const result=[
   file('md-'+par.mode+'-'+now.step+'.png','原子配置 PNG',()=>canvasPng(scene.value.canvas)),
   file('md-'+par.mode+'.csv','時系列 CSV',()=>[['step','time_ps',...keys],...rows.map(f=>[f.step,f.time,...keys.map(k=>f.stats[k])])]),
-  graph('time','時間変化',timePlot,name(metric.value,par.dim),compare.value?reference.value.label:overlay.value?'目標温度':''),
+  graph('time','時間変化',timePlot,name(metric.value,par.dim),compare.value&&overlay.value?reference.value.label:overlay.value?'目標温度':''),
   file('atoms.csv','表示時点の原子 CSV',()=>[['step','id','element','x_A','y_A','z_A','vx_A_fs','vy_A_fs','vz_A_fs','speed_m_s','displacement_A','potential_eV'],
    ...Array.from(m.types,(t,i)=>[now.step,i+1,mat.value.species[t],...now.r.slice(i*3,i*3+3),...now.velocities.slice(i*3,i*3+3),now.speed[i],now.disp[i],now.atomEnergy[i]])]),
   file('trajectory.xyz','軌跡 XYZ',()=>xyz(par,m,rows)),
   jsonFile('settings.json','条件 JSON',()=>par),
   jsonFile('view.json','表示条件 JSON',()=>({step:now.step,lastStep:rows.at(-1).step,metric:metric.value,pair:which.value,reference:reference.value?.label}))
  ]
- if(overlay.value)result.push(file('reference.csv','比較曲線 CSV',()=>[['time_ps',metric.value],...overlay.value]))
+ if(overlay.value)result.push(file('reference.csv','比較曲線 CSV',()=>[[byStep.value?'step':'time_ps',metric.value],...overlay.value]))
  if(['strain','crack'].includes(par.mode)){
   result.push(file('stress-strain.csv','応力–ひずみ CSV',()=>[[name('strain',par.dim),name('stress',par.dim)],...rows.map(f=>[f.stats.strain,f.stats.stress])]),
    graph('stress-strain','応力–ひずみ',pairPlot,name('stress',par.dim)))
@@ -233,6 +242,7 @@ const files=computed(()=>{
     <select class="hidden" tabindex="-1" aria-hidden="true" aria-label="現象" :value="active" @change="change($event.target.value)">
      <option v-for="(item,k) in modes" :value="k" :key="k">{{item[0]}}</option>
     </select>
+    <h2 class="tool-heading">現象を選択</h2>
      <div class="modes">
       <button v-for="k in keys" :key="k" :aria-pressed="active===k" :disabled="loading||incoming==='loading'" @click="change(k)">{{modes[k][0]}}</button>
      </div>
@@ -240,7 +250,7 @@ const files=computed(()=>{
       <strong>{{incoming==='loading'?'構造を読込中':incoming||readError?'構造を確認':draft.material+' · '+(dirty?'条件変更済み・再計算待ち':state)}}</strong>
       <button class="action" v-if="busy" @click="stop">停止</button>
       <button class="action run" v-else :disabled="!frame||loading||!!readError||!!incoming" @click="run">計算開始</button>
-      <button class="action" v-if="saved&&!incoming" @click="saved.scrollIntoView({block:'start'})">保存へ</button>
+      <button class="action" v-if="saved&&!incoming" @click="saved.open=true;saved.scrollIntoView({block:'start'})">保存へ</button>
      </div>
      <div class="workbench">
       <fieldset class="editor" :disabled="incoming==='loading'">
@@ -313,49 +323,61 @@ const files=computed(()=>{
      </div>
    </div>
    <template v-if="frame&&!incoming">
-    <div class="graphs">
-     <section>
-      <label>時間変化<select v-model="metric" name="metric"><option v-for="k in metrics" :value="k" :key="k">{{name(k,p.dim)}}</option></select></label>
-      <Plot ref="timePlot" :points="data" :reference="overlay" :index="pos" axis="t (ps)"/>
+   <ResultViews :key="p.mode" v-slot="{view}" :options="[
+    ['time','時間・ステップ変化'],['pair',['strain','crack'].includes(p.mode)?'応力とひずみ':bulk?'動径分布':'原子対数'],
+    bulk&&['speed','速さの分布'],p.potential!=='sc'&&['potential','原子対ポテンシャル']]">
+    <div class="graphs single-plot">
+    <section v-show="view==='time'"><div class="plot-controls">
+      <label>評価量<select v-model="metric" name="metric"><option v-for="k in metrics" :value="k" :key="k">{{name(k,p.dim)}}</option></select></label>
+     <label>横軸<select v-model="byStep"><option :value="false">時間 (ps)</option><option :value="true">ステップ</option></select></label></div>
+     <label v-if="available" class="plot-check"><input type="checkbox" v-model="showOverlay">{{compare?'保持した条件':'目標温度'}}を重ねる</label>
+      <Plot ref="timePlot" :points="data" :reference="overlay" :index="pos" :axis="byStep?'Step':'t (ps)'" @pick="seek" />
+     <p class="hint">ステップ {{frame.step}} · {{fmt(frame.time)}} ps　{{name(metric,p.dim)}}　{{fmt(frame.stats[metric])}}<span v-if="!busy">　グラフを選ぶと原子配置も変わります。</span></p>
       <div class="bar">
        <button :disabled="busy||frames.length<2" @click="retain">比較用に時系列を保持</button>
        <button v-if="reference" @click="reference=null">比較を解除</button>
       </div>
-      <small v-if="compare">破線は保存した条件 · {{reference.label}}</small>
+      <small v-if="compare&&overlay">破線は保存した条件 · {{reference.label}}</small>
       <small v-else-if="overlay">破線は目標温度です。</small>
      </section>
-     <section v-if="p.mode==='strain'||p.mode==='crack'">
+     <section v-show="view==='pair'" v-if="p.mode==='strain'||p.mode==='crack'">
       <h3>{{name('stress',p.dim)}}</h3>
-      <Plot ref="pairPlot" :points="frames.map(f=>[f.stats.strain,f.stats.stress])" :index="pos" :axis="name('strain',p.dim)"/>
+      <Plot @pick="seek" ref="pairPlot" :points="frames.map(f=>[f.stats.strain,f.stats.stress])" :index="pos" :axis="name('strain',p.dim)"/>
      </section>
-     <section v-else>
+    <section v-else v-show="view==='pair'">
       <h3>{{bulk?'動径分布関数 g(r)':'距離別の原子対数'}}</h3>
       <Plot ref="pairPlot" :points="rdf" axis="r (Å)"/>
      </section>
-     <section v-if="bulk">
+     <section v-show="view==='speed'" v-if="bulk">
       <h3>速さの分布 (%)</h3>
       <Plot ref="speedPlot" :points="speeds.rows" :reference="speeds.theory" axis="v (m/s)"/>
       <small>破線は同じ温度の Maxwell–Boltzmann 分布です。</small>
      </section>
-     <section v-if="p.potential!=='sc'">
+     <section v-show="view==='potential'" v-if="p.potential!=='sc'">
       <div class="bar"><h3>原子対ポテンシャル (eV)</h3>
        <select aria-label="原子対" v-if="mat.frac" v-model="which"><option v-for="(ab,i) in ['AA','AB','BB']" :key="ab" :value="i">{{ab}}</option></select>
       </div>
       <Plot ref="potentialPlot" :points="curve" axis="r (Å)"/>
      </section>
     </div>
+   </ResultViews>
     <FilmRelax ref="relaxation" v-if="p.mode==='film'&&frame&&!busy&&!playing" :p="p" :meta="meta" :frame="frame"/>
-    <section class="save" ref="saved">
-     <h2>{{state}} · {{p.material}} · {{frames.at(-1).step}} ステップまで保存</h2>
+   <section class="save"><div class="handoff"><h2>表示中の構造を解析</h2>
+
+     <button class="inspect" :disabled="busy" @click="inspect()">計算結果を軌跡解析へ →</button>
+     <button v-if="p.dim===3" class="inspect" :disabled="busy" @click="inspect(true)">局所構造を切り出す · DFT / NEB →</button>
+   </div></section>
+   <details class="tool-fold" ref="saved">
+    <summary>結果を保存<small>{{state}} · {{p.material}} · {{frames.at(-1).step}} ステップまで</small></summary>
      <p v-if="dirty" class="problem">変更前の条件とその結果を保存します。</p>
      <p>PNG は表示中の配置、CSV は熱力学量と変位、XYZ は全保存時刻の連続座標、JSON は入力条件です。</p>
      <SimulationFiles :name="'md-'+p.mode+'-'+frame.step" :items="files"/>
      <p v-if="canExportInput(p,meta)" class="hint">LAMMPS では入力と初期構造の両方を保存し、EXTRA-PAIR を有効にしてください。熱浴の実装や乱数列は異なります。</p>
-     <button class="inspect" :disabled="busy" @click="inspect()">計算結果を軌跡解析へ →</button>
-     <button v-if="p.dim===3" class="inspect" :disabled="busy" @click="inspect(true)">局所構造を切り出す · DFT / NEB →</button>
-    </section>
+   </details>
    </template>
-   <div class="notes vp-doc"><slot :mode="active" :p="draft"/></div>
+<details class="tool-fold notes"><summary>計算原理・適用範囲</summary>
+   <div class="vp-doc"><slot :mode="active" :p="draft"/></div>
+</details>
    <ToolFooter/>
   </main>
  </div>

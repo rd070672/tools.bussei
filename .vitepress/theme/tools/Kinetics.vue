@@ -37,7 +37,9 @@ async function load(e){
    <label v-else>ピーク温度 Tₚ<select v-model="v.celsius"><option :value="true">°C</option><option :value="false">K</option></select></label>
   </div>
   <label>{{v.iso?'時間, 結晶化率':'昇温速度（K/min）, ピーク温度'}}<textarea rows="8" v-model="data"/></label>
+<details class="tool-fold settings" data-fold-settings><summary>回帰に使う範囲<small>{{v.lo===''?'指定なし':v.lo}} 〜 {{v.hi===''?'指定なし':v.hi}}</small></summary>
   <div class="fields"><label>{{v.iso?'時間':'昇温速度'}} 下限<input type="number" step="any" v-model.number="v.lo" placeholder="全範囲"></label><label>上限<input type="number" step="any" v-model.number="v.hi" placeholder="全範囲"></label></div>
+</details>
   <label>2列のCSVを開く<input type="file" accept=".csv,.txt,.tsv" @change="load"></label>
   <p>初期値は計算例です。単位は入力値に合わせて選択してください。数値は自動換算されません。</p>
   <p v-if="msg" role="alert">{{msg}}</p>

@@ -202,7 +202,7 @@ async function copy() {
         </section>
       </div>
       <p class="local">値を変更すると、このブラウザ内で自動計算します。</p>
-      <div class="vp-doc notes"><slot /></div>
+      <details class="tool-fold notes"><summary>原理・使い方と適用範囲</summary><div class="vp-doc"><slot /></div></details>
       <ToolFooter />
     </main>
   </div>

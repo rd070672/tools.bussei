@@ -43,7 +43,7 @@ defineEmits(['reset'])
         </section>
       </div>
       <p class="local">入力値はブラウザ内で計算します。</p>
-      <slot name="notes"><div class="vp-doc notes"><slot /></div></slot>
+      <slot name="notes"><details class="tool-fold notes"><summary>原理・使い方と適用範囲</summary><div class="vp-doc"><slot /></div></details></slot>
       <ToolFooter />
     </main>
   </div>

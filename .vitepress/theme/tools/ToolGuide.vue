@@ -50,10 +50,32 @@ const tips = {
   tem: '結晶構造を指定し、電子線の入射方向を変えてみてください。実空間の原子配列と回折斑点の対応を確認できます。',
   interface: '基板と薄膜の材料、接合する結晶面を順に選び、面内の格子不整合を比較します。'
 }
+const destinations={
+ crystal:['構造を開く','iframe'],xrd:['回折図を開く','iframe'],tem:['像・回折図を開く','iframe'],interface:['界面モデルを開く','iframe'],
+ xray:['吸収端・蛍光線','.report'],xps:['検索結果','.panel:nth-of-type(2)'],elements:['物性を比較','.panel'],
+ 'clebsch-gordan':['係数と遷移','.cg:last-of-type'],ellingham:['反応を選ぶ','.panel:not(.chart)'],
+ trajectory:['原子配置','.answers'],md:['原子配置','.answers'],nano:['組織像','.answers'],
+ 'crystal-ai':['候補と構造','.answers'],gst225:['原子配置','.answers'],sqs:['原子配置','.answers'],
+ rietveld:['回折図','.answers'],brillouin:['逆格子','.answers'],'pole-figure':['極点図','.answers']
+}
+const target=computed(()=>destinations[id.value]||['結果を見る','.answers'])
+function go(event,selector){
+ const root=event.currentTarget.closest('main')
+ const el=[...root.querySelectorAll(selector)].find(node=>node.getClientRects().length)||
+   root.querySelector('[role="alert"],.problem,.workbench,iframe,.panel')
+ if(!el)return
+ if(el.tagName==='IFRAME'){
+  el.contentWindow?.postMessage({showResult:true},'*')
+  return
+ }
+ if(el.tagName==='DETAILS')el.open=true
+ el.scrollIntoView({block:'start'})
+ if(!el.hasAttribute('tabindex'))el.setAttribute('tabindex','-1')
+ el.focus({preventScroll:true})
+}
 function jump(event){
- const notes=event.currentTarget.closest('main')?.querySelector('.notes')
- if(notes?.tagName==='DETAILS')notes.open=true
- if(notes)notes.scrollIntoView({block:'start'})
+ go(event,'.notes')
+
 }
 </script>
 
@@ -61,14 +83,19 @@ function jump(event){
   <div class="tool-guide">
     <div>
       <span>{{ tips[id] }}</span>
+      <div class="guide-jumps" data-playback>
+        <button type="button" @click="go($event,target[1])">{{target[0]}}</button>
+        <button type="button" @click="jump">原理・適用範囲</button>
+        <button type="button" @click="go($event,'.related,.tool-footer')">関連ツール</button>
+      </div>
       <details class="guide-more">
-        <summary>操作の補足・原理と出典</summary>
+        <summary>操作の補足・出典</summary>
         <p v-if="id==='sqs'">Fe–Si では5配置の α を比較できます。Co₂MnAl では規則度の異なる3配置について、第2近接までの α をペア別に比較できます。</p>
         <p v-if="id==='micromagnetics'">「磁気弾性」を有効にして自由膜と基板拘束を比較できます。色の成分を選ぶと対応する垂直ひずみの時系列も切り替わります。</p>
         <p v-if="id==='dft'">カットオフは使用する GTH 擬ポテンシャルに対する試算値です。構造と k 点を固定してカットオフを増やし、比較したい量が安定するか確認します。</p>
         <p v-if="id==='rietveld'">手元の構造では軸比を固定し格子全体を一様に伸縮します。公開実測例のモデルでは試料別の変数を選べます。</p>
         <p>「入力条件を戻す」で初期設定に戻ります。保存したファイルは変更されません。</p>
-        <button type="button" class="jump" @click="jump">原理・適用範囲へ ↓</button>
+
       <p v-if="refs.length&&!hideSources" class="sources">
         <a v-if="refs.length > 2" href="#tool-sources">参考文献・データ出典（{{refs.length}}件）</a>
         <template v-else>出典　<template v-for="(ref,i) in refs" :key="ref.href"><span v-if="i"> ・ </span><a :href="ref.href">{{ref.label}}</a></template></template>
@@ -79,6 +106,7 @@ function jump(event){
   </div>
 </template>
 
+<style src="./workspace.css"></style>
 <style scoped>
 .guide-more{font-size:14px;margin-top:6px}.guide-more summary,.jump{cursor:pointer;color:var(--vp-c-brand-1)}.jump{text-decoration:underline}.guide-more p{margin:6px 0}
 .sources {margin-top:4px;overflow-wrap:anywhere}

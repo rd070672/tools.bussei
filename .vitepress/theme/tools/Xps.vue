@@ -1,4 +1,6 @@
 <script setup>
+import ElementLinks from './ElementLinks.vue'
+import {onElementLink} from './element-link.mjs'
 import { computed, ref } from 'vue'
 import DatabasePage from './DatabasePage.vue'
 import PeriodicTable from './PeriodicTable.vue'
@@ -14,6 +16,7 @@ const atoms=computed(()=>data.map(([s],i)=>{
   return {...periodicElement(s,i),lines,chemical:references(s),missing:!lines.length}
 }))
 const atom=computed(()=>atoms.value[z.value-1])
+onElementLink(atoms.value,item=>{z.value=item.z})
 const results=computed(()=>search(atoms.value,peak.value,tolerance.value,photon.value))
 const current=computed(()=>{
   const {lines,chemical}=atom.value
@@ -66,6 +69,7 @@ const gas=computed(()=>gasReference(atom.value.symbol))
       <div class="bar" aria-live="polite">
         <h2>{{ atom.symbol }}　{{ atom.name }}</h2>
         <strong v-if="current">{{ current.name }}　{{ current.orbital }}　{{ value(current) }} eV</strong>
+      <ElementLinks :symbol="atom.symbol" :targets="['xray','elements']"/>
       </div>
       <p v-if="!current">この元素の結合エネルギーは未収録です。</p>
       <template v-else>

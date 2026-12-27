@@ -102,9 +102,13 @@ const scene=computed(()=>{
       <label>格子定数 a (Å)<input type="number" v-model.number="p.a" step=".01"></label>
       <label v-if="p.kind==='hcp'">軸比 c/a<input type="number" v-model.number="p.ratio" step="any"></label>
      </div>
+<details class="tool-fold settings" data-fold-settings><summary>スーパーセルの繰り返し<small>{{p.nx}} × {{p.ny}} × {{p.nz}}</small></summary>
      <div class="fields triple">
       <label v-for="(k,i) in ['nx','ny','nz']" :key="k">{{'abc'[i]}} 軸の反復数<input type="number" v-model.number="p[k]" min="1" :max="heusler?8:16"></label>
      </div>
+</details>
+
+
      <p v-if="!g" class="problem" role="alert">{{model.failure}}</p>
      <p v-else-if="heusler" class="actual">{{g.n}} 原子　Co {{g.counts[0]}} 個 ＋ Mn {{g.counts[1]}} 個 ＋ Al {{g.counts[2]}} 個<br>組成比 2 : 1 : 1　慣用単位胞あたり16原子</p>
      <p v-else class="actual">{{g.n}} 原子　{{p.A}} {{g.counts[0]}} 個 ＋ {{p.B}} {{g.counts[1]}} 個<br>
@@ -177,7 +181,7 @@ const scene=computed(()=>{
      <p v-else role="status" class="wait">{{!g?'組成と結晶構造を確認してください。':busy?'原子の配置を探索しています…':'目標 α を入力し、生成ボタンを押してください。α = 0 を指定すると、第1近接のペア頻度が理想ランダム合金に近い SQS 候補を探します。'}}</p>
     </section>
    </div>
-   <div class="vp-doc notes"><slot/></div><ToolFooter/>
+   <details class="tool-fold notes"><summary>原理・使い方と適用範囲</summary><div class="vp-doc"><slot/></div></details><ToolFooter/>
   </main>
  </div>
 </template>

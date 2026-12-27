@@ -1,4 +1,5 @@
 <script setup>
+import ResultViews from './ResultViews.vue'
 import {computed, onBeforeUnmount, onMounted, ref, shallowRef, watch, watchEffect} from 'vue'
 import ToolGuide from './ToolGuide.vue'
 import ToolFooter from './ToolFooter.vue'
@@ -31,6 +32,13 @@ const limit=computed(()=>{
   return stop.value==='fraction'?targetTime(m,goal.value):Math.min(seconds.value,m.end)
 })
 const time=computed(()=>progress.value===0||limit.value<0?-1:progress.value*limit.value)
+function pickTime(e){
+ const m=timePlot.value.getScreenCTM()
+ if(!m||limit.value<=0)return
+ const x=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse()).x
+ pause()
+ progress.value=Math.max(0,Math.min(1,(x-41)/309*model.value.end/limit.value))
+}
 const stats=computed(()=>model.value&&valid.value?measure(model.value,time.value):null)
 const probe=computed(()=>stats.value?.grains.find(s=>s.id===selected.value))
 const scale=computed(()=>{
@@ -82,7 +90,7 @@ function schedule(){
   },180)
 }
 function reset(){
-  placement.value.open=true
+  placement.value.open=false
   p.value={...defaults};goal.value=initialGoal;stop.value='fraction';seconds.value=8
   view.value='id';markers.value='off';edges.value=true;series.value='d';duration.value=6
 }
@@ -187,7 +195,7 @@ const files=computed(()=>{
           <label>粒界幅 (nm)<input type="number" min="0" step="0.1" v-model.number="p.band"></label>
         </div>
         <template v-if="nano">
-          <h2>結晶成長</h2>
+        <h2>結晶成長</h2>
           <div class="grid">
             <label>平均速度 (nm/s)<input type="number" min="0.0001" step="0.0001" v-model.number="p.rate"></label>
             <label>速度分布<select v-model="p.distribution"><option value="fixed">一定</option><option value="log">対数正規分布</option><option value="normal">正規分布（正値）</option><option value="uniform">一様分布</option><option value="two">二峰性分布</option></select></label>
@@ -205,7 +213,7 @@ const files=computed(()=>{
           <input v-if="stop==='fraction'" type="range" min="0" max="100" step=".1" v-model.number="goal" aria-label="目標結晶化率を調整">
         </template>
         <p v-else class="hint">全母点から同時に等速で成長させ、最も近い母点で領域を分けます。再生時の速度は 1 nm/s とします。</p>
-        <details ref="placement" open><summary>配置の調整・結晶方位</summary>
+        <details ref="placement" class="condition-fold"><summary>配置の調整・結晶方位<small>最小距離 {{p.spacing}} nm · Lloyd 緩和 {{p.relax}} 回</small></summary>
           <div class="grid">
             <label>初期最小距離 (nm)<input type="number" min="0" step=".1" v-model.number="p.spacing"></label>
             <label>Lloyd 緩和 (回)<input type="number" min="0" max="50" v-model.number="p.relax"></label>
@@ -251,8 +259,11 @@ const files=computed(()=>{
             <div><span>平均粒径</span><b>{{stats.count?fmt(stats.mean):'—'}} nm</b></div>
             <div><span>結晶粒数</span><b>{{stats.count}}</b></div>
           </div>
+<details class="tool-fold frame-files" ><summary>表示中の結果を保存</summary>
           <h3 class="save-heading" id="frame-save">表示中の結果を保存</h3>
           <SimulationFiles :name="name" :items="files.slice(0,3)" single-only/>
+</details>
+
           <p class="hint save-tip">結果画像にはスケールバー、計算条件、集計値とグラフが入ります。</p>
           <div class="options">
             <select v-model="markers" aria-label="核の表示"><option value="off">印なし</option><option value="dot">核の位置</option><option value="id">粒番号</option></select>
@@ -270,8 +281,9 @@ const files=computed(()=>{
         <div class="bar"><h2>組織の定量評価</h2>
           <span>{{nano?'残留アモルファス':'未充填'}} {{pct(model.area-stats.filled)}}　粒内 {{pct(stats.filled-stats.edges)}}　粒界 {{pct(stats.edges)}}</span>
         </div>
-        <div class="plots">
-          <div>
+       <ResultViews v-slot="{view:chart}" :options="[['time',nano?'結晶化率の変化':'充填率の変化'],['dist','粒度分布']]">
+        <div class="plots single-plot">
+         <div v-show="chart==='dist'">
             <div class="bar">
               <h3>分布（粒数）</h3>
               <select v-model="series" aria-label="分布の横軸"><option value="d">円相当径</option><option v-if="nano" value="v">成長速度</option><option v-if="nano" value="birth">核生成時刻</option></select>
@@ -286,24 +298,28 @@ const files=computed(()=>{
             </svg>
             <p><span>粒径</span> {{fmt(stats.min)}} – {{fmt(stats.max)}} nm　<span>標準偏差</span> {{fmt(stats.sd)}} nm　CV {{stats.mean?(100*stats.sd/stats.mean).toFixed(1):'—'}}%</p>
           </div>
-          <div>
+         <div v-show="chart==='time'">
             <div class="bar"><h3>{{nano?'結晶化率の時間変化':'充填率の時間変化'}}</h3></div>
-            <svg ref="timePlot" viewBox="0 0 360 145" role="img" aria-label="面積率の時間変化">
+            <svg @click="pickTime" style="cursor:crosshair" ref="timePlot" viewBox="0 0 360 145" role="img" aria-label="面積率の時間変化">
               <path d="M41 12V118H350" stroke="currentColor" fill="none" opacity=".45"/>
               <text x="0" y="17">100%</text><text x="12" y="119">0%</text>
               <text x="38" y="139">0</text><text x="350" y="139" text-anchor="end">{{fmt(model.end)}} s</text>
               <polyline fill="none" stroke="var(--accent)" stroke-width="2.5" :points="curve.map((a,i)=>[41+i*3.09,118-a[1]*106].join(',')).join(' ')"/>
               <circle :cx="41+309*Math.max(0,time)/(model.end||1)" :cy="118-stats.filled/model.area*106" r="5" fill="var(--vp-c-text-1)" stroke="var(--vp-c-bg)"/>
             </svg>
-            <p>全領域が埋まるまでの曲線です。点は現在の表示時刻を示します。</p>
+           <p>{{fmt(Math.max(0,time))}} s · {{fmt(100*stats.filled/model.area)}} %　曲線は全領域の充填まで、選べる時刻は停止条件の範囲内です。</p>
           </div>
         </div>
-        <h3 class="save-heading" id="data-save">計算結果を以下の形式で保存</h3>
+       </ResultViews>
+       <details class="tool-fold"><summary id="data-save">計算結果を保存<small>画像・粒度分布・時系列・粒番号・計算条件</small></summary>
         <p class="hint save-tip" id="format-guide">PNG は画像、CSV は表データ、NPY は粒番号の配列、JSON は計算条件です。</p>
         <SimulationFiles :name="name" :items="files" aria-labelledby="data-save" aria-describedby="format-guide"/>
+       </details>
       </section>
     </template>
-    <div class="vp-doc notes"><slot/></div><ToolFooter/>
+<details class="tool-fold notes"><summary>計算原理・適用範囲</summary>
+    <div class="vp-doc"><slot/></div>
+</details><ToolFooter/>
   </main>
 </div>
 </template>

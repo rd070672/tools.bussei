@@ -18,7 +18,7 @@ const { frontmatter }=useData()
     <main class="tool-wrap tool-body">
       <ToolGuide @reset="$emit('reset')" />
       <slot />
-      <div class="vp-doc notes"><slot name="notes" /></div>
+      <details class="tool-fold notes"><summary>原理・使い方と適用範囲</summary><div class="vp-doc"><slot name="notes" /></div></details>
       <ToolFooter />
     </main>
   </div>

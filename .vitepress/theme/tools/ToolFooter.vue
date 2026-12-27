@@ -35,7 +35,7 @@ const others = computed(() => {
 <template>
   <section v-if="related.length" class="related">
     <h2>関連ツール</h2>
-    <nav><a v-for="item in related" :key="item.link" :href="withBase(item.link)">{{item.text}} →</a></nav>
+    <nav><a v-for="item in related" :key="item.link" :href="withBase(item.link)"><strong>{{item.text}} →</strong><small>{{item.summary}}</small></a></nav>
   </section>
   <section v-if="refs.length > 2" class="sources" aria-labelledby="tool-sources">
     <h2 id="tool-sources">参考文献・データ出典</h2>
@@ -62,7 +62,13 @@ const others = computed(() => {
 
 <style scoped src="./tools.css"></style>
 <style scoped>
-.related{margin:28px 0}summary{cursor:pointer;color:var(--vp-c-brand-1)}
+.related{margin:28px 0}
+.related nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(275px,100%),1fr));gap:10px}
+.related nav a{display:block;padding:14px;border-radius:10px;border:1px solid var(--line);background:var(--vp-c-bg)}
+.related nav a:hover{border-color:var(--accent)}
+.related strong{color:var(--accent);font-weight:600}
+.related small{display:block;margin-top:5px;font-size:13px;color:var(--muted);line-height:1.6}
+summary{cursor:pointer;color:var(--vp-c-brand-1)}
 .sources {margin-block:24px;color:var(--vp-c-text-2);font-size:14px;line-height:1.8}
 .sources li {display:flex;gap:12px;overflow-wrap:anywhere;padding:5px 0}
 .sources li:target {background:var(--vp-c-brand-soft)}

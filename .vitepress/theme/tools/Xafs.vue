@@ -1,5 +1,9 @@
 <script setup>
+import ElementLinks from './ElementLinks.vue'
+import {onElementLink} from './element-link.mjs'
 import { computed, ref, watch } from 'vue'
+import elements from './elements.json'
+import {readElements} from './element-properties.mjs'
 import ElementField from './ElementField.vue'
 import LabPanel from './LabPanel.vue'
 import { evaluate } from './analysis.mjs'
@@ -21,6 +25,12 @@ const r=computed(()=>evaluate(()=>thickness(v.value)))
 function example(formula,density,target,edge){
   v.value={...sample(),mode:v.value.mode,formula,density,target,edge,bn:formula==='Fe2O3'?100:0}
 }
+const incoming=ref('')
+onElementLink(readElements(elements),({symbol,density,phase},edge)=>{
+ if(!edgeOptions(symbol).includes(edge))return
+ example(symbol,phase==='固体'&&density>0?density:'',symbol,edge)
+ incoming.value=symbol
+})
 </script>
 <template>
   <LabPanel label="試料と測定条件" :result="r" @reset="v=sample()">
@@ -29,6 +39,9 @@ function example(formula,density,target,edge){
         <button :aria-pressed="!fluorescence" @click="v.mode='transmission'">透過法</button>
         <button :aria-pressed="fluorescence" @click="v.mode='fluorescence'">蛍光法</button>
       </div>
+      <p class="hint" v-if="incoming&&v.formula===incoming">{{incoming}} 単体を仮定しています。化合物の場合は化学式を変更し、試料密度を確認してください。</p>
+<details class="tool-fold examples" ><summary>試料例から選ぶ</summary>
+
       <div class="bar">
         <button class="action" @click="example('Fe2O3',5.24,'Fe','K')">Fe₂O₃</button>
         <button class="action" @click="example('ZrO2',5.809,'Zr','K')">ZrO₂</button>
@@ -37,6 +50,8 @@ function example(formula,density,target,edge){
         <button class="action" @click="example('Cu',8.96,'Cu','K')">Cu 箔</button>
         <button class="action" @click="example('Pt',21.45,'Pt','L3')">Pt 箔</button>
       </div>
+</details>
+
       <div class="fields">
         <label class="wide">試料の化学式<input v-model="v.formula" maxlength="180" spellcheck="false"></label>
         <div v-if="targets.length>3">対象元素<ElementField label="対象元素" :allowed="targets" v-model="v.target"/></div>
@@ -56,12 +71,17 @@ function example(formula,density,target,edge){
           <label>飽和強度の何 % か<input type="number" step="any" v-model="v.signal"></label>
           <label>BN の質量分率（%）<input type="number" step="any" v-model="v.percent"></label>
         </template>
+      </div>
+      <details class="condition-fold" data-fold-settings><summary>充填率・希釈材の密度<small>充填率 {{v.packing}} %</small></summary>
+      <div class="fields">
         <label>充填率（%）<input type="number" step="any" v-model="v.packing"></label>
         <label v-if="fluorescence?v.percent>0:v.bn>0">BN 密度（g/cm³）<input type="number" step="any" v-model="v.bnDensity"></label>
       </div>
+      </details>
       <p class="hint">化学式を変えたら試料単体の密度も変更します。充填率は体積のうち固体が占める割合です。箔は BN 0、充填率 100 % とします。</p>
     </template>
     <template #output>
+      <ElementLinks :symbol="v.target" :edge="v.edge" :targets="['xray','elements']"/>
       <p v-if="fluorescence" class="hint">同じ組成で十分厚い試料の {{ v.signal }} % の蛍光強度となる厚さです。「薄膜近似に対する蛍光強度」は、減衰を無視した同じ厚さの試料を 100 % とした値です。</p>
       <p v-else-if="r.limited" class="hint problem" role="status">目標 Δμt を保つと総吸収の目安を超えます。{{ r.bnMax>=0?'BN を約 '+Number(r.bnMax.toPrecision(4))+' mg 以下に減らしてください。':'BN がなくても超えるため、目標値の調整か蛍光法を検討してください。' }}</p>
       <p v-else class="hint">同じ直径で BN を増やすと、目標 Δμt と試料の質量を保ったまま混合後の厚さが増し、透過率が下がります。</p>
