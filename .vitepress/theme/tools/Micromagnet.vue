@@ -7,6 +7,7 @@ import MagnetSweep from './MagnetSweep.vue'
 import {standard,disk,preset,extraMaterial,materials,mesh,flipStep,timing,isCycle,waveform,frequencies} from './magnetics.mjs'
 import {seriesFor,sweepRows} from './magnet-sweep.mjs'
 import {evaluate} from './analysis.mjs'
+import workerUrl from './magnet.worker.mjs?worker&url'
 import MagnetSave from './MagnetSave.vue'
 import {exportData,download,csvBlob,canvasPng,chartPng,archive} from './magnet-export.mjs'
 const defaults=preset('single')
@@ -37,12 +38,20 @@ const media=computed(()=>[p.value,...(p.value.others||[])])
 const labels=computed(()=>media.value.map((q,i)=>mode.value==='layers'?'L'+(i+1):mode.value==='nano'?(i?'ナノ結晶':'母相'):'全体'))
 const regionSeries=computed(()=>labels.value.map((label,i)=>({label,key:'r'+i,color:['#2475cf','#c55321','#008778','#9561bf'][i]})))
 const regionRows=computed(()=>frames.value.map(r=>({time:r.time,group:Object.fromEntries(r.groups.map((v,i)=>['r'+i,v[component.value]]))})))
+// Keep temporarily excluded layers out of the calculation and shared URL.
+const inactiveLayers=new Map()
 const layerCount=computed({get:()=>media.value.length,set:n=>{
- const others=toRaw(p.value).others.slice(0,n-1)
- while(others.length<n-1)others.push({...extraMaterial(),t:3,gap:1,J:.5,invert:false})
+ const active=toRaw(p.value).others
+ for(let i=n-1;i<active.length;i++)inactiveLayers.set(i,active[i])
+ const others=active.slice(0,n-1)
+ while(others.length<n-1)others.push(inactiveLayers.get(others.length)??{...extraMaterial(),t:3,gap:1,J:.5,invert:false})
  layer.value=0;p.value.others=others;fitDt()
 }})
 const configs=new Map()
+async function offlineAssets(){
+ await import('./dft/archive.mjs')
+ return [workerUrl]
+}
 function changeMaterial(q,key){
  Object.assign(q,{material:key},materials[key])
  fitDt()
@@ -83,12 +92,13 @@ const canSweep=computed(()=>swept.value&&!busy.value&&frames.value.length>1)
 function seek(i){
  if(busy.value||!current.value)return
  pause()
+ map.value='m'
  idx.value=i
 }
 function selectMode(key){
  if(key===mode.value)return
  configs.set(mode.value,toRaw(p.value))
- example(configs.get(key)||preset(key))
+ example(configs.get(key)||preset(key),true)
 }
 const drive=computed({
  get:()=>waveform(p.value),
@@ -119,7 +129,8 @@ const complete=computed(()=>frames.value.at(-1)?.step===grid.value.steps)
 const range=computed(()=>Math.max(1,...frames.value.map(r=>Math.abs(r.mechanical?.strain[component.value]||0)*1e6)))
 const flip=computed(()=>flipStep(p.value))
 const fitDt=()=>{if(!grid.value.error&&p.value.dt>grid.value.limit)p.value.dt=Math.floor(grid.value.limit*1e5)/1e5}
-function example(preset){
+function example(preset,switching=false){
+ if(!switching&&preset.mode==='layers')inactiveLayers.clear()
  p.value={...preset}
  layer.value=0;map.value='m';borders.value=true;chatOpen.value=false
  component.value=0;arrows.value=true
@@ -128,6 +139,7 @@ let worker,timer
 function pause(){clearInterval(timer);playing.value=false}
 function play(){
  if(playing.value){pause();return}
+ map.value='m'
  if(idx.value>=frames.value.length-1)idx.value=0
  playing.value=true
  timer=setInterval(()=>{
@@ -157,7 +169,7 @@ onBeforeUnmount(()=>{clear();exportController?.abort()})
 function run(){
  clear()
  if(grid.value.error||grid.value.dt>grid.value.limit)return
- const w=new Worker(new URL('./magnet.worker.mjs',import.meta.url),{type:'module'})
+ const w=new Worker(workerUrl,{type:'module'})
  worker=w;busy.value=true
  w.onmessage=({data})=>{
   if(w!==worker)return
@@ -184,14 +196,25 @@ function paint(c,display){
   ctx.fillRect(u-k*g.dx/2,v-k*g.dy/2,k*g.dx+.3,k*g.dy+.3)
  })
  if(g.stats&&borders.value){
-  ctx.beginPath();ctx.strokeStyle='#20283ea8';ctx.lineWidth=1.7
+  ctx.save()
+  ctx.beginPath()
+  ctx.lineCap='square'
   for(const {x,y,i,j,grain} of cells){
    const u=c.width/2+(x+g.dx/2)*k,v=c.height/2-(y+g.dy/2)*k
    const right=i<g.nx-1&&cells[g.index.get(i+1+j*g.nx)],top=cells[g.index.get(i+(j+1)*g.nx)]
    if(right&&right.grain!==grain){ctx.moveTo(u,v);ctx.lineTo(u,v+k*g.dy)}
    if(top&&top.grain!==grain){ctx.moveTo(u,v);ctx.lineTo(u-k*g.dx,v)}
   }
+  // A light casing separates the boundary from both ends of the m scale.
+  if(display==='m'){
+   ctx.strokeStyle='rgba(255,255,255,.94)'
+   ctx.lineWidth=5.6
+   ctx.stroke()
+  }
+  ctx.strokeStyle='#000'
+  ctx.lineWidth=3.2
   ctx.stroke()
+  ctx.restore()
  }
  if(!arrows.value||display==='structure')return
  cells.forEach(({x,y},a)=>{
@@ -252,7 +275,7 @@ async function save(id,format){
 import {wallCenter} from './magnetics.mjs'
 </script>
 <template>
- <LabPanel label="薄膜の計算条件" :result="grid" data-share="llg-2" @tool-settings="$event.detail.request=share" @reset="configs.clear();example(defaults)">
+ <LabPanel label="薄膜の計算条件" :result="grid" data-share="llg-2" @tool-settings="$event.detail.request=share" @tool-offline="$event.detail.prepare=offlineAssets" @reset="configs.clear();inactiveLayers.clear();example(defaults)">
   <template #modes>
    <section class="modes">
     <h2>構造モード</h2>
@@ -326,6 +349,7 @@ import {wallCenter} from './magnetics.mjs'
      <label v-if="i">直下の非磁性層 (nm)<input type="number" v-model.number="q.gap" step="any"></label>
      <label v-if="i" class="wide arrow"><input type="checkbox" v-model="q.invert">L1 と逆向きに初期化</label>
     </div>
+    <p class="hint">層数を減らすと上層を計算から外します。層数を戻すと、同じ画面で入力した各層の設定が復元されます。</p>
     <p class="hint">各磁性層内では厚さ方向に一様です。非磁性層の厚さは層間反磁場に反映されます。</p>
    </fieldset>
    <details class="fold"><summary>相互作用と境界条件
@@ -439,7 +463,13 @@ import {wallCenter} from './magnetics.mjs'
    <div v-if="grid.stats" class="structure-info">
     <b>実粒数 {{grid.stats.count}}　平均円相当径 {{fmt(grid.stats.diameter)}} nm</b>
     <p v-if="mode==='nano'">実結晶化率 {{fmt(grid.stats.fraction)}} %　目標 {{p.fraction}} %</p>
-    <p class="warn" v-if="mode==='nano'&&Math.abs(grid.stats.fraction-p.fraction)>3">目標との差が 3 ポイントを超えています。粒径・組織シード・分割数を確認してください。</p>
+    <template v-if="mode==='nano'">
+     <p class="warn" v-if="grid.stats.firstFraction>p.fraction">
+      <span>最初の 1 粒の体積率</span> {{fmt(grid.stats.firstFraction)}} %<br>1 粒で目標を超えます。粒径を小さくするか、試料の面積を広げてください。
+     </p>
+     <p class="warn" v-else-if="Math.abs(grid.stats.fraction-p.fraction)>3">同じ粒径の結晶を重ならないように配置するため、目標との差が 3 ポイントを超えています。粒径や組織シードを変えてください。</p>
+     <p class="hint">計算には格子上の実結晶化率を使います。</p>
+    </template>
     <p class="warn" v-if="grid.stats.singletons||mode==='grains'&&grid.stats.count!==p.grainCount">格子上で消失した粒または 1 セルの粒があります。分割数を増やしてください。</p>
    </div>
    <p v-if="grid.ell&&grid.props.some(q=>Math.max(grid.dx,grid.dy,q.t)>q.ell)" class="warn">セル寸法が交換長を超えています。分割数を増やすか、寸法を見直してください。</p>
@@ -450,7 +480,7 @@ import {wallCenter} from './magnetics.mjs'
    <div class="legend" data-playback v-if="grid.stats">
     <div class="switch">
      <button :aria-pressed="map==='m'" @click="map='m'">磁化分布</button>
-     <button :aria-pressed="map==='structure'" @click="map='structure'">組織図</button>
+     <button :aria-pressed="map==='structure'" @click="pause();map='structure'">組織図</button>
     </div>
     <label class="arrow"><input type="checkbox" v-model="borders">粒界を重ねる</label>
    </div>
@@ -458,21 +488,23 @@ import {wallCenter} from './magnetics.mjs'
     <b>表示層</b>
     <div class="switch"><button v-for="(q,i) in media" :key="i" :aria-pressed="layer===i" @click="layer=i">L{{i+1}} · {{q.material}}</button></div>
    </div>
-   <div class="legend" data-playback v-if="map==='m'||view==='regions'">
+   <div class="legend" data-playback>
     <b>色で示す成分</b>
-    <div class="switch"><button v-for="(name,i) in names" :key="i" :aria-pressed="component===i" @click="component=i">{{name}}</button></div>
-    <label v-if="map==='m'" class="arrow"><input type="checkbox" v-model="arrows">面内の矢印</label>
+    <div class="switch"><button v-for="(name,i) in names" :key="i" :aria-pressed="component===i" @click="component=i;map='m'">{{name}}</button></div>
+    <label class="arrow"><input type="checkbox" v-model="arrows" @change="map='m'">面内の矢印</label>
    </div>
-   <canvas ref="canvas" :aria-label="map==='m'?'磁化分布':'組織図'" :aria-description="names[component]"/>
-   <div v-if="map==='structure'" class="legend">
+   <canvas ref="canvas" :aria-label="map==='m'?'磁化分布':'組織図'" :aria-description="map==='m'?names[component]:null"/>
+   <div class="map-key">
+   <div v-if="grid.stats" :class="{concealed:map!=='structure'}" class="legend">
     <template v-if="mode==='nano'"><span class="swatch matrix">母相</span><span class="swatch particle">ナノ結晶</span></template>
     <span v-else>色は結晶粒の識別用です。</span>
    </div>
-   <div v-else class="legend"><span>−1</span><i/><span>+1</span><b>{{names[component]}}</b>　右 +x ／ 上 +y</div>
+   <div class="legend" :class="{concealed:map!=='m'}"><span>−1</span><i/><span>+1</span><b>{{names[component]}}</b>　右 +x ／ 上 +y</div>
+   </div>
    <template v-if="current">
     <div class="run" data-playback>
-     <button :disabled="busy||frames.length<2" @click="play">{{playing?'一時停止':'再生'}}</button>
-     <input v-model.number="idx" type="range" min="0" :max="frames.length-1" aria-label="表示時刻" :disabled="busy" @input="pause">
+     <button :disabled="busy||frames.length<2" @click="play">{{playing?'一時停止':map==='structure'?'磁化分布を再生':'再生'}}</button>
+     <input v-model.number="idx" type="range" min="0" :max="frames.length-1" aria-label="表示時刻" :disabled="busy" @input="pause();map='m'">
     </div>
     <p class="reading">{{current.step}} / {{grid.steps}} ステップ　{{fmt(current.time)}} ps</p>
     <p><span>平均磁化 / 平均 Mₛ</span>　{{current.avg.map(fmt).join(' , ')}}</p>
@@ -603,6 +635,9 @@ import {wallCenter} from './magnetics.mjs'
 .swatch:before{content:'';display:inline-block;width:13px;height:13px;border-radius:3px;margin-right:5px}
 .matrix:before{background:#adcce3}.particle:before{background:#dd8134}
 .legend .switch{flex-wrap:wrap}
+.map-key{display:grid}
+.map-key>.legend{grid-area:1/1}
+.map-key>.concealed{visibility:hidden}
 @media(max-width:700px){.mode-row{grid-template-columns:1fr 1fr}}
 
 .reading{text-align:center;font-size:14px;font-variant-numeric:tabular-nums}

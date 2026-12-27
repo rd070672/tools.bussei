@@ -134,15 +134,11 @@ const last=computed(()=>history.value.at(-1))
 const complete=computed(()=>rows.value.length>0&&rows.value.every(r=>r?.converged))
 const values=computed(()=>rows.value.map(r=>r?.converged?r.step[metric.value]:null))
 const initial=shallowRef(null)
-const showLive=ref(true),showInitial=ref(true),overlay=ref(false),graphType=ref('path')
-const otherMetric=computed(()=>metric.value==='free'?'energy':'free')
-const energyLines=computed(()=>[
- {key:metric.value,color:'#12858e',dots:true},
- ...(overlay.value?[{key:otherMetric.value,color:'#9273cf',dash:[6,4],dots:true}]:[])
-])
+const showLive=ref(true),showInitial=ref(true),graphType=ref('path')
+const energyLine=computed(()=>({key:metric.value,color:'#12858e',dots:true,label:metric.value==='free'?'ΔF':'ΔE'}))
 const legend=computed(()=>[
  ...(initial.value&&showInitial.value?[{color:'#cf8835',label:metric.value==='free'?'緩和前の ΔF':'緩和前の ΔE'}]:[]),
- ...energyLines.value.map(line=>({...line,label:line.key==='free'?'ΔF':'ΔE'}))
+ energyLine.value
 ])
 function deltaAt(r,key){
   return r?.converged&&rows.value[0]?.converged?r.step[key]-rows.value[0].step[key]:null
@@ -161,14 +157,12 @@ const profile=computed(()=>{
     const key=metric.value
     series.push({...legend.value[0],data:initial.value.map((r,i)=>[byLength.value?initialArc.value[i]:i+1,r[key]-values.value[0]])})
   }
-  for(const line of energyLines.value){
-    // Never connect across an unconverged or missing image.
-    rows.value.forEach((r,i)=>{
-      if(!r?.converged)return
-      if(!i||!rows.value[i-1]?.converged)series.push({...line,data:[]})
-      series.at(-1).data.push([position(i),deltaAt(r,line.key)])
-    })
-  }
+  // Never connect across an unconverged or missing image.
+  rows.value.forEach((r,i)=>{
+    if(!r?.converged)return
+    if(!i||!rows.value[i-1]?.converged)series.push({...energyLine.value,data:[]})
+    series.at(-1).data.push([position(i),deltaAt(r,metric.value)])
+  })
   return series
 })
 // Keep one converged profile per method for the same input pair.
@@ -430,7 +424,7 @@ const files=computed(()=>{
     ['image','iteration','E_eV','F_eV','delta_eV','residual'],
     ...histories.value.flatMap((h,i)=>(h||[]).map(s=>[i+1,s.it,s.energy,s.free,s.delta,s.residual]))]))
   if(profile.value.length)items.push(plotFile('path.png','経路 PNG',()=>pathPlot.value.$el,
-    overlay.value?'始点からの ΔE と ΔF':metric.value==='energy'?'全エネルギー差':'自由エネルギー差',legend.value))
+    metric.value==='energy'?'全エネルギー差':'自由エネルギー差',legend.value))
   if(!kinetic.value&&profiles.value.length>1)items.push(
     plotFile('comparison.png','経路比較 PNG',()=>comparisonPlot.value.$el,'経路比較',comparison.value),
     file('comparison.csv','経路比較 CSV',()=>[['method','cell','fraction','E_eV','F_eV','deltaE_eV','deltaF_eV'],
@@ -621,14 +615,13 @@ const files=computed(()=>{
      <div v-if="profile.length" v-show="running?!showLive||!last:activeChart==='path'">
       <div class="row checks">
        <label><input type="checkbox" v-model="byLength">累積変位を横軸にする</label>
-       <label><input type="checkbox" v-model="overlay">{{metric==='free'?'ΔE':'ΔF'}} を重ねる</label>
        <label v-if="initial"><input type="checkbox" v-model="showInitial">緩和前を重ねる</label>
       </div>
-      <PathPlot ref="pathPlot" v-if="profile.length" :series="profile" :cursor="position(index)" selectable :xlabel="byLength?'s (Å)':'Image'" :ylabel="overlay?'ΔE, ΔF (eV/cell)':metric==='energy'?'ΔE (eV/cell)':'ΔF (eV/cell)'" continuous @pick="pickPoint"/>
+      <PathPlot ref="pathPlot" v-if="profile.length" :series="profile" :cursor="position(index)" selectable :xlabel="byLength?'s (Å)':'Image'" :ylabel="metric==='energy'?'ΔE (eV/cell)':'ΔF (eV/cell)'" continuous @pick="pickPoint"/>
       <div class="row key">
        <b>点 {{index+1}}</b>
        <span v-for="line in legend" :key="line.label">
-        <i :class="{dashed:line.dash}" :style="{color:line.color,background:line.dash?'transparent':line.color}"/>{{line.label}}
+        <i :style="{background:line.color}"/>{{line.label}}
         <template v-if="line.key"> {{format(deltaAt(rows[index],line.key))}} eV</template>
        </span>
       </div>
@@ -735,7 +728,6 @@ label input,label select{margin-top:4px}
 .rail .bad{border-bottom-color:#df6543}
 .live,.scroll{margin:12px 0}
 .key{justify-content:center;font-size:13px;font-variant-numeric:tabular-nums}
-.key i.dashed{border-top:3px dashed currentColor}
 .key i{display:inline-block;width:20px;height:3px;margin:0 6px 4px}
 .scroll{overflow-x:auto}
 table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:13px}

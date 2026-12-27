@@ -33,6 +33,11 @@ export function exportData(p,frames,index,cells){
  if(heterogeneous){
   conditions.push('mode',...['structureSeed','texture','grainCount','diameter','fraction','coupling','interlayer'].filter(k=>k in p))
   params.push(...conditions.slice(params.length).map(k=>p[k]))
+  if(p.mode==='nano'){
+   settings.actual_fraction_pct=100*cells.filter(c=>c.group===1).length/cells.length
+   conditions.push('actual_fraction_pct')
+   params.push(settings.actual_fraction_pct)
+  }
   for(const [i,q] of p.others?.entries()??[])for(const [k,v] of Object.entries(q)){
    conditions.push('region'+(i+2)+'_'+k);params.push(v)
   }

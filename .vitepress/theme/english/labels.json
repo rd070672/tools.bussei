@@ -1,4 +1,13 @@
 {
+  "層数を減らすと上層を計算から外します。": "Reducing the layer count excludes the upper layers from the calculation.",
+  "層数を戻すと、同じ画面で入力した各層の設定が復元されます。": "Increasing it again restores their settings on this page.",
+  "磁化分布を再生": "Play magnetization",
+  "最初の 1 粒の体積率": "Volume fraction of the first grain",
+  "1 粒で目標を超えます。": "One grain already exceeds the target.",
+  "粒径を小さくするか、試料の面積を広げてください。": "Reduce the diameter or increase the sample area.",
+  "同じ粒径の結晶を重ならないように配置するため、目標との差が 3 ポイントを超えています。": "Non-overlapping grains of the specified diameter give a fraction more than 3 percentage points from the target.",
+  "粒径や組織シードを変えてください。": "Try another diameter or structure seed.",
+  "計算には格子上の実結晶化率を使います。": "The simulation uses the actual fraction on the grid.",
   "単層膜、多結晶、二相組織、積層膜の磁化と磁歪を LLG 方程式で計算します。": "Calculate magnetization and magnetostriction in homogeneous, polycrystalline, two-phase and multilayer films with the LLG equation.",
   "組織と磁気相互作用を変え、磁区やエネルギー、相・層ごとの磁化を比較できます。": "Compare domains, energies and phase or layer magnetizations as the structure and interactions change.",
   "一様（角度指定）": "Uniform (set angles)",

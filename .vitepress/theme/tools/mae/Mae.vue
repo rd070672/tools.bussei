@@ -228,7 +228,6 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('storage',refresh)})
       <button v-if="result" class="action" :aria-expanded="showHistory" @click="showHistory=!showHistory">{{showHistory?'閉じる':'グラフを表示'}}</button>
      </div>
      <template v-if="!result||showHistory">
-      <p class="hint">上段は全エネルギー、下段は前回との差の絶対値です。</p>
       <ScfHistory :history="live"/>
       <div class="bar readout">
        <b>SCF {{latest.it}} / 100</b><span>E = {{latest.energy.toFixed(6)}} eV</span>

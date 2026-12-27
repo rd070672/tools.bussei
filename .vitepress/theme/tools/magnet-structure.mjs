@@ -66,7 +66,7 @@ function partition(p,cells,dx,dy){
  const sizes=Array.from(counts.slice(1)).filter(Boolean).map(n=>2*Math.sqrt(n*dx*dy/Math.PI))
  if(!sizes.length||nano&&filled===cells.length)throw Error('組織を分解できません。格子や粒径を見直してください。')
  const diameter=sizes.reduce((a,b)=>a+b,0)/sizes.length
- return {sites,count:sizes.length,diameter,fraction:100*(1-counts[0]/cells.length),
+ return {sites,count:sizes.length,diameter,firstFraction:100*counts[1]/cells.length,fraction:100*(1-counts[0]/cells.length),
   smallest:Math.min(...sizes),largest:Math.max(...sizes),singletons:counts.slice(1).filter(n=>n===1).length}
 }
 

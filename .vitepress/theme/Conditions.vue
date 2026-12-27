@@ -131,7 +131,11 @@ async function save(){
   if(!('serviceWorker' in navigator))throw Error()
   await navigator.serviceWorker.register('/offline.js')
   const registration=await navigator.serviceWorker.ready
-  const files=new Set([location.pathname,...[...document.querySelectorAll('script[src],link[rel=stylesheet],link[rel=modulepreload]')].map(el=>new URL(el.src||el.href)).filter(u=>u.origin===location.origin).map(u=>u.pathname),...performance.getEntriesByType('resource').filter(item=>new URL(item.name).origin===location.origin).map(item=>new URL(item.name).pathname)])
+  // Some tools need a worker or a lazy export module before their first run.
+  const detail={}
+  document.querySelector('.physics-tool')?.dispatchEvent(new CustomEvent('tool-offline',{detail}))
+  const assets=await detail.prepare?.()??[]
+  const files=new Set([location.pathname,...assets.map(src=>new URL(src,location.href).pathname),...[...document.querySelectorAll('script[src],link[rel=stylesheet],link[rel=modulepreload]')].map(el=>new URL(el.src||el.href)).filter(u=>u.origin===location.origin).map(u=>u.pathname),...performance.getEntriesByType('resource').filter(item=>new URL(item.name).origin===location.origin).map(item=>new URL(item.name).pathname)])
   const port=new MessageChannel()
   port.port1.onmessage=e=>{note.value=e.data?t('この計算画面をオフライン用に保存しました。','This calculator is available offline.'):t('保存できないファイルがあります。','Some resources could not be saved.')}
   registration.active.postMessage({files:[...files],path:location.pathname},[port.port2])

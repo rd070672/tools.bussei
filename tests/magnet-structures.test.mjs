@@ -156,3 +156,21 @@ test('branch-specific parameters are validated and four layers export every regi
  assert.throws(()=>mesh({...small('nano'),diameter:1}))
  assert.throws(()=>mesh({...small('grains'),grainCount:0}))
 })
+
+test('one nanocrystal can exceed the target and exports retain both percentages',()=>{
+ const p={...preset('nano'),diameter:20,fraction:1}
+ const {stats,cells}=mesh(p),r=run(p,0)
+ const fraction=100*cells.filter(c=>c.grain===1).length/cells.length
+ assert.equal(stats.count,1)
+ assert.ok(fraction>p.fraction)
+ near(stats.firstFraction,fraction)
+ near(stats.fraction,fraction)
+ const data=exportData(p,[r],0,cells)
+ near(data.settings.actual_fraction_pct,fraction)
+ for(const id of ['magnetization','trajectory']){
+  const [header,row]=data.table(id)
+  assert.equal(header.length,row.length)
+  near(row[header.indexOf('actual_fraction_pct')],fraction)
+  assert.equal(row[header.indexOf('fraction')],p.fraction)
+ }
+})
