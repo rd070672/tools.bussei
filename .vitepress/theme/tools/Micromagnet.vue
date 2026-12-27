@@ -38,7 +38,7 @@ const labels=computed(()=>media.value.map((q,i)=>mode.value==='layers'?'L'+(i+1)
 const regionSeries=computed(()=>labels.value.map((label,i)=>({label,key:'r'+i,color:['#2475cf','#c55321','#008778','#9561bf'][i]})))
 const regionRows=computed(()=>frames.value.map(r=>({time:r.time,group:Object.fromEntries(r.groups.map((v,i)=>['r'+i,v[component.value]]))})))
 const layerCount=computed({get:()=>media.value.length,set:n=>{
- const others=p.value.others.slice(0,n-1)
+ const others=toRaw(p.value).others.slice(0,n-1)
  while(others.length<n-1)others.push({...extraMaterial(),t:3,gap:1,J:.5,invert:false})
  layer.value=0;p.value.others=others;fitDt()
 }})
@@ -59,7 +59,9 @@ function share(data){
   const result={...model}
   for(const [key,v] of Object.entries(q)){
    if(key==='others')continue
+   if(v===''&&typeof model[key]==='number'){result[key]=v;continue}
    if(Object.hasOwn(enums,key)){
+    if(!Object.hasOwn(model,key)&&key!=='waveform'&&key!=='mode')throw Error()
     if(!enums[key].includes(v))throw Error()
    }else if(typeof model[key]==='boolean'?typeof v!=='boolean':!Number.isFinite(v)||!(Object.hasOwn(model,key)||['theta','phi'].includes(key)))throw Error()
    result[key]=v
@@ -85,12 +87,12 @@ function seek(i){
 }
 function selectMode(key){
  if(key===mode.value)return
- configs.set(mode.value,p.value)
+ configs.set(mode.value,toRaw(p.value))
  example(configs.get(key)||preset(key))
 }
 const drive=computed({
  get:()=>waveform(p.value),
- set:value=>{p.value={...p.value,waveform:value,sine:value==='sine',reverse:value==='reverse'}}
+ set:value=>{p.value={...toRaw(p.value),waveform:value,sine:value==='sine',reverse:value==='reverse'}}
 })
 const swept=computed(()=>isCycle(p.value))
 const series=computed(()=>seriesFor(p.value))
@@ -164,10 +166,12 @@ function run(){
   if(data.step===grid.value.steps)stop()
  }
  w.onerror=()=>{if(worker===w){error.value='計算を開始できません。再読み込みしてください。';stop()}}
- w.postMessage(toRaw(p.value))
+ try{w.postMessage(toRaw(p.value))}
+ catch(e){stop();error.value=e.message}
 }
-function draw(){
- const c=canvas.value,g=grid.value
+function draw(){paint(canvas.value,map.value)}
+function paint(c,display){
+ const g=grid.value
  if(!c||g.error)return
  const m=current.value?.m||g.initial,ctx=c.getContext('2d')
  const cells=g.cells.slice(layer.value*g.planeSize,(layer.value+1)*g.planeSize)
@@ -176,7 +180,7 @@ function draw(){
  c.width=Math.round(k*p.value.lx);c.height=Math.round(k*p.value.ly)
  cells.forEach(({x,y,grain,group},a)=>{
   const u=c.width/2+x*k,v=c.height/2-y*k,w=m[offset+3*a+component.value]
-  ctx.fillStyle=map.value==='structure'?(mode.value==='nano'?(group?'#dd8134':'#adcce3'):'hsl('+(grain*137.508%360)+' 52% 69%)'):'hsl('+(w>0?12:215)+' 80% '+(95-55*Math.abs(w))+'%)'
+  ctx.fillStyle=display==='structure'?(mode.value==='nano'?(group?'#dd8134':'#adcce3'):'hsl('+(grain*137.508%360)+' 52% 69%)'):'hsl('+(w>0?12:215)+' 80% '+(95-55*Math.abs(w))+'%)'
   ctx.fillRect(u-k*g.dx/2,v-k*g.dy/2,k*g.dx+.3,k*g.dy+.3)
  })
  if(g.stats&&borders.value){
@@ -189,8 +193,8 @@ function draw(){
   }
   ctx.stroke()
  }
- if(!arrows.value||map.value==='structure')return
- cells.forEach(({x,y,grain,group},a)=>{
+ if(!arrows.value||display==='structure')return
+ cells.forEach(({x,y},a)=>{
   const u=c.width/2+x*k,v=c.height/2-y*k,dx=m[offset+3*a]*len,dy=-m[offset+3*a+1]*len
   ctx.strokeStyle=Math.abs(m[offset+3*a+component.value])>.65?'white':'#132740';ctx.lineWidth=Math.max(1.8,.13*len)
   ctx.beginPath();ctx.moveTo(u-dx,v-dy);ctx.lineTo(u+dx,v+dy)
@@ -200,7 +204,7 @@ function draw(){
 }
 watch([grid,current,canvas,component,arrows,layer,map,borders],draw,{flush:'post'})
 onMounted(draw)
-const timePlot=ref(),energyPlot=ref(),mxPlot=ref(),fieldPlot=ref(),slopePlot=ref(),strainPlot=ref()
+const regionPlot=ref(),timePlot=ref(),energyPlot=ref(),mxPlot=ref(),fieldPlot=ref(),slopePlot=ref(),strainPlot=ref()
 const saving=ref(''),saveError=ref('')
 let exportController
 function cancelExport(){exportController?.abort()}
@@ -211,13 +215,13 @@ async function save(id,format){
  saving.value=format.toUpperCase()
  exportController=new AbortController()
  const plots={
-  'magnetization-time':timePlot.value,'energy-time':energyPlot.value,
+  'regions':regionPlot.value,'magnetization-time':timePlot.value,'energy-time':energyPlot.value,
   'mx-field':mxPlot.value,'energy-field':fieldPlot.value,'energy-derivative':slopePlot.value,
   mechanics:{svg:strainPlot.value,title:'実ひずみの時間変化 (ppm)',legend:[{label:strains[component.value][1],color:colors[component.value]}]}
  }
  const filename=map.value==='structure'&&id==='magnetization'&&format==='png'?'structure':id==='magnetization'&&format==='png'?id+'-m'+axes[component.value]+'-'+current.value.step:id
  try{
-  const data=exportData({...p.value},frames.value,idx.value,grid.value.cells)
+  const data=exportData(structuredClone(toRaw(p.value)),frames.value,idx.value,grid.value.cells)
   data.settings.display_component=axes[component.value]
   data.settings.in_plane_arrows=arrows.value
   data.settings.display_layer=layer.value+1
@@ -230,7 +234,12 @@ async function save(id,format){
    download(filename+'.png',await image)
   }else{
    // Capture all graphs before awaiting ZIP compression or another worker update.
-   const entries=[[map.value==='structure'?'structure':'magnetization',canvasPng(canvas.value)]]
+   const entries=[]
+   for(const display of grid.value.stats?['m','structure']:['m']){
+    const image=document.createElement('canvas')
+    paint(image,display)
+    entries.push([display==='m'?'magnetization':'structure',canvasPng(image)])
+   }
    for(const key of data.charts)if(plots[key]?.svg)entries.push([key,chartPng(plots[key],data.stamp)])
    const images=Object.fromEntries(await Promise.all(entries.map(async([key,blob])=>[key,await blob])))
    const zip=await archive(data,images,exportController.signal,name=>{saving.value=name})
@@ -449,10 +458,10 @@ import {wallCenter} from './magnetics.mjs'
     <b>表示層</b>
     <div class="switch"><button v-for="(q,i) in media" :key="i" :aria-pressed="layer===i" @click="layer=i">L{{i+1}} · {{q.material}}</button></div>
    </div>
-   <div class="legend" data-playback v-if="map==='m'">
+   <div class="legend" data-playback v-if="map==='m'||view==='regions'">
     <b>色で示す成分</b>
     <div class="switch"><button v-for="(name,i) in names" :key="i" :aria-pressed="component===i" @click="component=i">{{name}}</button></div>
-    <label class="arrow"><input type="checkbox" v-model="arrows">面内の矢印</label>
+    <label v-if="map==='m'" class="arrow"><input type="checkbox" v-model="arrows">面内の矢印</label>
    </div>
    <canvas ref="canvas" :aria-label="map==='m'?'磁化分布':'組織図'" :aria-description="names[component]"/>
    <div v-if="map==='structure'" class="legend">
@@ -509,8 +518,9 @@ import {wallCenter} from './magnetics.mjs'
      <MagnetTimeline ref="timePlot" :p="p" :grid="grid" :frames="frames" :index="idx" :component="component" :names="names" :colors="colors" :axis="axis" @seek="seek"/>
     <MagnetSave v-if="current" plot="magnetization-time" label="平均磁化の時間変化" :png="!!timePlot?.svg" :disabled="!!saving" @save="save"/>
     </div>
-    <div v-if="view==='regions'&&frames.length>1">
-     <MagnetSweep :rows="regionRows" :series="regionSeries" :index="idx" kind="group" :title="'相・層別の平均 '+names[component]" :axis="axis" :duration="grid.steps*grid.dt" :steps="grid.steps" @seek="seek"/>
+    <div v-if="media.length>1&&frames.length>1" v-show="view==='regions'">
+     <MagnetSweep ref="regionPlot" :rows="regionRows" :series="regionSeries" :index="idx" kind="group" :title="'相・層別の平均 '+names[component]" :axis="axis" :duration="grid.steps*grid.dt" :steps="grid.steps" @seek="seek"/>
+     <MagnetSave plot="regions" label="相・層別の平均磁化" :png="!!regionPlot?.svg" :disabled="!!saving" @save="save"/>
     </div>
     <div v-if="frames.length>1" v-show="view==='energy'">
     <MagnetSweep ref="energyPlot" :rows="sweep" :series="series" :index="idx" kind="energy"

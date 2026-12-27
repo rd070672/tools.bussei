@@ -40,6 +40,7 @@ export function exportData(p,frames,index,cells){
  if(p.start==='angles'){conditions.push('theta','phi');params.push(p.theta,p.phi)}
  const spatial=(r,i)=>[r.time,cells[i].x,cells[i].y,...r.m.subarray(3*i,3*i+3),r.hx]
  const specs={
+  regions:[['time_ps',...groupCols,...fields],r=>[r.time,...r.groups.flat(),...field(r)]],
   'magnetization-time':[['time_ps',...averages,...fields],r=>[r.time,...r.avg,...field(r)]],
   'energy-time':[['time_ps',...energyCols,...fields],r=>[r.time,...energy(r),...field(r)]],
   'mx-field':[[fields[0],'mx','time_ps','my','mz'],r=>[r.hx,r.avg[0],r.time,r.avg[1],r.avg[2]]],
@@ -72,6 +73,7 @@ export function exportData(p,frames,index,cells){
   }
  }
  const charts=['magnetization-time','energy-time']
+ if(current.groups.length>1)charts.push('regions')
  if(swept)charts.push('mx-field','energy-field','energy-derivative')
  if(current.mechanical)charts.push('mechanics')
  return {table,charts,settings,stamp:current.time}
@@ -82,6 +84,7 @@ export async function archive(data,images,signal,progress){
  return buildZip(async({add,skipped})=>{
   await add('settings.json',JSON.stringify({...data.settings,display_time_ps:data.stamp},null,2))
   if(data.settings.mode&&data.settings.mode!=='single')await add('structure.csv',csvLines(data.table('structure')))
+  if(images.structure)await add('structure.png',new Uint8Array(await images.structure.arrayBuffer()))
   for(const id of ['trajectory','magnetization',...data.charts]){
    await add(id+'.csv',csvLines(data.table(id)))
    if(images[id])await add(id+'.png',new Uint8Array(await images[id].arrayBuffer()))
