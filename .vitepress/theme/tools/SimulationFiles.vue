@@ -13,7 +13,7 @@ async function save(entry){
 <template>
  <div class="sim-files" v-if="items.length">
   <Archive v-if="!singleOnly" :name="name" :disabled="disabled" :prepare="()=>prepareFiles(props.items)" hint="表示中の図と、計算済みの数値・条件をまとめて保存します。"/>
-  <button v-for="entry in items.filter(e=>e.label)" :key="entry.name" type="button" :disabled="disabled" @click="save(entry)">{{entry.label}}</button>
+  <button data-bs-export v-for="entry in items.filter(e=>e.label)" :key="entry.name" type="button" :disabled="disabled" @click="save(entry)">{{entry.label}}</button>
   <small v-if="error" role="alert">{{error}}</small>
  </div>
 </template>

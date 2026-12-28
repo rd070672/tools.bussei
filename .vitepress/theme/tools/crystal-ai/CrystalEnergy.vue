@@ -96,7 +96,7 @@ async function run(){
       <label v-if="spin==='on'">初期磁気モーメント（μB / 計算セル）<input type="number" step="any" v-model.number="moment" :disabled="running"></label>
     </div>
     <button v-if="running" class="minor" @click="stop">計算を中止</button>
-    <button v-else class="action" :disabled="disabled" @click="run">{{result?'再計算':'計算開始'}}</button>
+    <button data-bs-run v-else class="action" :disabled="disabled" @click="run">{{result?'再計算':'計算開始'}}</button>
     <p v-if="settings&&running" class="hint">実行中　k = {{settings.mesh}}³ · {{settings.spin?'スピン分極':'非分極'}}</p>
     <h4 v-if="result">直近の収束結果</h4>
     <div v-if="result" class="energy-row"><span>セル全体（{{model.atoms.length}} 原子）</span><strong>{{result.total.toFixed(4)}} eV</strong></div>

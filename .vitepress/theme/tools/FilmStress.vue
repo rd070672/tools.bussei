@@ -60,7 +60,7 @@ function save(){
       </div>
       <p class="hint">膜面を上にして、両端を結ぶ線より中央が低い反りを正とします。{{ plate?'長辺':'直径' }}全体で測り、成膜前と成膜後は同じ測定温度にそろえます。成膜後の値は熱処理前のものです。</p>
     </template>
-    <template #actions><button class="action" @click="save">CSV 保存</button></template>
+    <template #actions><button data-bs-export class="action" @click="save">CSV 保存</button></template>
     <template #output>
       <BowModel :key="rev" :sample="v" :stages="r.stages"/>
       <h3>温度履歴と反りの変化</h3>

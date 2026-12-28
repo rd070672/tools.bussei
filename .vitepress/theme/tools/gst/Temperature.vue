@@ -67,7 +67,7 @@ function download(){
     <div class="strip" v-if="fit">n = {{fit.exponent.toFixed(3)}} · R² = {{fit.r2.toFixed(3)}} · {{fit.n}} frames</div>
     <p v-else>回帰に必要な点が不足するか、正の傾きが得られません。</p>
     <p>基準の割合を f₀ とし、X = (f − f₀)/(1 − f₀) とします。指定範囲で ln[−ln(1 − X)] を経過フレーム数の対数に回帰します。n は見かけの傾きで、成長次元の断定には使えません。</p>
-    <div class="row"><button class="action" @click="download">CSV ↓</button><a href="https://archive.materialscloud.org/records/razpa-n7327">Materials Cloud · 2024.37</a></div>
+    <div class="row"><button data-bs-export class="action" @click="download">CSV ↓</button><a href="https://archive.materialscloud.org/records/razpa-n7327">Materials Cloud · 2024.37</a></div>
    </template>
   </section>
   <section v-if="current" class="answers">

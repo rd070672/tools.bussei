@@ -577,7 +577,7 @@ const files=computed(()=>{
             </div>
           </details>
           </fieldset>
-          <button v-if="!busy" class="go" :disabled="!!verifying" @click="run">{{wildcard?'条件を満たす構造を探索':'結晶構造を生成'}}</button>
+          <button data-bs-run v-if="!busy" class="go" :disabled="!!verifying" @click="run">{{wildcard?'条件を満たす構造を探索':'結晶構造を生成'}}</button>
           <button v-else class="go" @click="terminate();message='生成を中止しました'">生成を中止</button>
           <progress v-if="busy" :value="progress" max="1" aria-label="進捗"></progress>
           <p role="status" class="status">{{message}}</p>
@@ -608,7 +608,7 @@ const files=computed(()=>{
         </template>
         <template v-if="rows.length">
         <div class="bar result"><h2>{{mode==='live'&&live===initial?'生成例':'候補一覧'}}</h2>
-          <button class="action" :disabled="analyzing||estimating||!!verifying||checkingDB||(!predictor&&!propertiesFailed)" @click="save('csv')">CSV 保存</button>
+          <button data-bs-export class="action" :disabled="analyzing||estimating||!!verifying||checkingDB||(!predictor&&!propertiesFailed)" @click="save('csv')">CSV 保存</button>
         </div>
         <div class="picks">
           <button v-if="busy" :aria-pressed="watching" @click="stopPlay();frame=last;follow=true">生成中の構造</button>
@@ -786,8 +786,8 @@ const files=computed(()=>{
           <small v-if="!gallery"><span>このブラウザのお気に入り</span>　{{saved.length}}</small>
         </div>
         <div class="buttons files"><strong><template v-if="selected.origin!=='viewer'"><span>未緩和</span>・</template>{{selected.model.atoms.length}} <span>{{partial?'サイト':'原子'}}</span></strong>
-          <button class="minor" :disabled="pending||unnamed" @click="save('cif')">CIF 保存</button>
-          <button class="minor" :disabled="pending||partial" @click="save('vasp')">POSCAR 保存</button>
+          <button data-bs-export class="minor" :disabled="pending||unnamed" @click="save('cif')">CIF 保存</button>
+          <button data-bs-export class="minor" :disabled="pending||partial" @click="save('vasp')">POSCAR 保存</button>
         </div>
         </template>
       </section>

@@ -164,7 +164,7 @@ onMounted(run)
        <p class="minor">5 ≤ N ≤ 31 · 0.1 ≤ H ≤ 2 · |Δ| ≤ H · |b| ≤ 1<br>0.2 ≤ k ≤ 6 · 10⁻⁵ ≤ F ≤ 0.1 · 1–6000</p>
        </details>
       </template>
-      <button class="action run" @click="run">{{tab?'遷移を計算':'3手法を計算'}}</button>
+      <button data-bs-run class="action run" @click="run">{{tab?'遷移を計算':'3手法を計算'}}</button>
       <p v-if="error" class="problem">{{error==='range'?'入力範囲を確認してください。鎖では 0.8 H 以上の山を使い、H と Δ に余裕が必要です。':'探索数または反復上限を増やすか、条件を見直してください。'}}</p>
       <p class="minor">教育用ポテンシャルを用いたモデル計算です。GST225 の物性値は含みません。</p>
       <template v-if="chosen">

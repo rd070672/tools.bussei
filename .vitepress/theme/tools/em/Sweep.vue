@@ -69,7 +69,7 @@ function coordinates(row){return row.filter((_,i)=>i!==1||props.scan.y.key).map(
    </div>
   </div>
  </div>
- <button class="action" :disabled="busy" @click="run">範囲を計算</button>
+ <button data-bs-run class="action" :disabled="busy" @click="run">範囲を計算</button>
  <p v-if="issue" role="alert">{{issue}}</p>
  <div v-if="scan">
   <h3>{{metricName(scan.metric,p)}}</h3>

@@ -93,7 +93,7 @@ function download() {
     <section class="panel chart">
       <div class="bar">
         <h2>標準生成ギブズエネルギー</h2>
-        <button class="action" @click="download">CSV 保存</button>
+        <button data-bs-export class="action" @click="download">CSV 保存</button>
       </div>
       <input type="hidden" data-share-text aria-label="生成物" v-model="selection">
       <div class="group preset" aria-label="表示例">

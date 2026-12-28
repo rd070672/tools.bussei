@@ -192,7 +192,7 @@ const models={dirac:'反交差の寄与（記事 §5）',soc:'実物質 · SOC +
   <p v-for="(v,i) in fe" :key="i">#{{i+1}} · (σyz, σzx, σxy) = ({{v.join(', ')}}) S/cm</p>
   <div v-if="mode!=='fe'" class="actions">
     <button v-if="literature" type="button" class="action run" @click="run">論文の曲線を表示</button>
-    <button type="button" class="action run" v-else-if="!busy" @click="run" :disabled="!valid">計算開始</button>
+    <button data-bs-run type="button" class="action run" v-else-if="!busy" @click="run" :disabled="!valid">計算開始</button>
     <button type="button" class="action run" v-else @click="stop">停止</button>
     <span v-if="busy&&mode==='tb'">{{progress}} / {{mesh}}</span>
   </div>
@@ -208,7 +208,7 @@ const models={dirac:'反交差の寄与（記事 §5）',soc:'実物質 · SOC +
      <template #save><div>
        <Archive :collect="bundle" :name="'AHC-'+mode"/>
        <button class="action" @click="plot.save()">表示図 PNG</button>
-       <button class="action" @click="save">AHC CSV</button>
+       <button data-bs-export class="action" @click="save">AHC CSV</button>
      </div></template>
      <Plot ref="plot" kind="hall" :graph="graph" :title="title" :r="{p:{material:mode==='soc'?material:'AHC',xc:mode}}"/>
      <label v-if="literature">Δμ = {{selected[0].toFixed(3)}} eV<input type="range" min="-1000" max="1000" step="5" v-model.number="offset"></label>

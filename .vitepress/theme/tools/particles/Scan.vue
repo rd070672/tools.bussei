@@ -80,7 +80,7 @@ function select(e){
   </div>
  </div>
  <button v-if="!plasma&&get('n')" class="action" :disabled="busy" @click="x=make('n');y=make('');reps=4">有限サイズ比較を設定（4 シード）</button>
- <button class="action" :disabled="busy" @click="run">範囲を計算</button>
+ <button data-bs-run class="action" :disabled="busy" @click="run">範囲を計算</button>
  <p v-if="issue" role="alert">{{issue}}</p>
  <div v-if="scan">
   <h3>{{name(p,scan.key)}}</h3>

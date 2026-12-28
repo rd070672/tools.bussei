@@ -27,7 +27,7 @@ async function save(){
 }
 </script>
 <template>
- <button class="archive" :disabled="!busy&&disabled" @click="save">{{busy?'保存を中止':'解析結果を一括保存（ZIP）'}}</button>
+ <button :data-bs-export="busy ? null : ''" class="archive" :disabled="!busy&&disabled" @click="save">{{busy?'保存を中止':'解析結果を一括保存（ZIP）'}}</button>
  <small class="detail" role="status">{{progress||(error?'ZIPを作成できませんでした。':hint||'選択中の条件で得られた図（PNG）・数値（CSV）・条件（JSON）を保存します。')}}</small>
 </template>
 <style scoped>

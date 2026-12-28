@@ -153,7 +153,7 @@ const scene=computed(()=>{
        <label>目標 α（第1近接）<input type="number" v-model.number="target" min="-1" max="1" step="any"></label>
        <div class="chips"><button class="action" v-for="[v,name] of [[-.1131,'規則化'],[0,'ランダム'],[.1152,'集合']]" :key="v" @click="target=v">{{name}} {{v}}</button></div>
        <p class="hint" v-if="g">組成から決まる下限 {{alpha(model.lower)}}。セルの大きさや格子によって指定値に届かない場合があります。</p>
-       <button class="run" :disabled="!g||busy" @click="run">{{busy?'探索中…':'目標に近い構造を1つ生成'}}</button>
+       <button data-bs-run class="run" :disabled="!g||busy" @click="run">{{busy?'探索中…':'目標に近い構造を1つ生成'}}</button>
       </template>
      </template>
      <p v-if="error" role="alert" class="problem">{{error}}</p>

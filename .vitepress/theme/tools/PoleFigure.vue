@@ -94,7 +94,7 @@ function exportPoles() {
       <section class="answers">
         <div class="bar">
           <h2>極点図</h2>
-          <button class="action" :disabled="!!result.error" @click="exportPoles">CSV 保存</button>
+          <button data-bs-export class="action" :disabled="!!result.error" @click="exportPoles">CSV 保存</button>
         </div>
         <div class="switch" role="group" aria-label="投影法" data-share-switch>
           <button v-for="(label,i) in ['ステレオ投影','等積投影']" :key="label"

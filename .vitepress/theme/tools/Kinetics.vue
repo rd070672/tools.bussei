@@ -44,7 +44,7 @@ async function load(e){
   <p>初期値は計算例です。単位は入力値に合わせて選択してください。数値は自動換算されません。</p>
   <p v-if="msg" role="alert">{{msg}}</p>
  </template>
- <template #actions><button class="save-fit" @click="save">結果と残差をCSVに保存</button></template>
+ <template #actions><button data-bs-export class="save-fit" @click="save">結果と残差をCSVに保存</button></template>
  <template #output>
   <p><span>{{v.iso?'Avrami指数 n の95%信頼区間':'活性化エネルギーの95%信頼区間'}}</span>　<span>{{result.interval.map(tick).join(' – ')}} {{v.iso?'':'kJ/mol'}}</span><br><span>独立・等分散の線形回帰による推定です。</span> <span>使用した点の数：</span><span>{{result.points.length}} / {{result.available}}</span></p>
   <p v-if="result.skipped">時刻0の点と、結晶化率が0%または100%の点は、対数を取れないため回帰から除きました。 <span>除いた点の数：</span><span>{{result.skipped}}</span></p>

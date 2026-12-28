@@ -77,7 +77,7 @@ async function save(){
    <option value="Cartesian">POSCAR（Cartesian・直交座標）</option>
    <option value="cif">CIF（P1・全原子座標）</option>
   </select></label>
-  <button :disabled="!valid||busy" class="action" @click="save">{{format==='cif'?'CIF':'POSCAR'}}を保存</button>
+  <button data-bs-export :disabled="!valid||busy" class="action" @click="save">{{format==='cif'?'CIF':'POSCAR'}}を保存</button>
   <p v-if="error" class="problem" role="alert">{{error}}</p>
  </section>
 </template>

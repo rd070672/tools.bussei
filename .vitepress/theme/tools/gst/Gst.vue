@@ -174,7 +174,7 @@ function save(kind){
        <option disabled value="-1">変化を選択 ({{events.length}})</option>
        <option v-for="(e,i) in events" :key="i" :value="i">F{{e.t}} · {{e.direction===1?'6 → 4+4':'4+4 → 6'}} · {{name(e.v[0])}} – {{name(e.v[3])}}</option>
       </select></label>
-      <div class="row"><button class="action" v-for="k in ['frames','sites','events']" :key="k" @click="save(k)">{{k}} CSV</button></div>
+      <div class="row"><button data-bs-export class="action" v-for="k in ['frames','sites','events']" :key="k" @click="save(k)">{{k}} CSV</button></div>
      </template>
      <p v-else-if="!failed" role="status">全フレームを解析中　{{progress}} / 241</p>
     </section>

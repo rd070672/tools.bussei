@@ -205,14 +205,14 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('storage',refresh)})
 </details>
 
       <p v-if="!Number.isFinite(soc)||soc<0||soc>3" class="problem">SOC 強度倍率は 0〜3 です。</p>
-      <button class="run" :disabled="!path.length||!Number.isFinite(soc)||soc<0||soc>3" @click="run">計算開始</button>
+      <button data-bs-run class="run" :disabled="!path.length||!Number.isFinite(soc)||soc<0||soc>3" @click="run">計算開始</button>
     </fieldset>
     <button v-if="worker&&busy" class="action" @click="stop();status='計算を中止しました。'">計算を中止</button>
     <p role="status" class="hint">{{status}}</p><p v-if="error" role="alert" class="problem">{{error}}</p>
     <a href="/tools/dft">第一原理計算（DFT）へ →</a>
    </div>
    <section class="answers">
-    <div class="bar"><h2>磁化方向とエネルギー</h2><button v-if="result" class="action" @click="download('mae-'+mode+'.csv',csv(result))">CSV 保存</button></div>
+    <div class="bar"><h2>磁化方向とエネルギー</h2><button data-bs-export v-if="result" class="action" @click="download('mae-'+mode+'.csv',csv(result))">CSV 保存</button></div>
     <template v-if="result">
      <p class="method">{{methods[mode]}} · {{title}}{{energies===initial.energies?' · 計算済みの例':''}}</p>
      <div class="summary">

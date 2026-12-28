@@ -36,7 +36,7 @@ function save(){
     <label>境界条件<select v-model="periodic"><option :value="true">周期境界</option><option :value="false">非周期</option></select></label>
     <label>環の種類<select v-model="index"><option :value="0">4員環</option><option :value="1">6員環</option></select></label>
    </div>
-   <button class="action run" :disabled="busy" @click="calculate">10系列を比較 · {{cut}} Å</button>
+   <button data-bs-run class="action run" :disabled="busy" @click="calculate">10系列を比較 · {{cut}} Å</button>
    <p v-if="error" class="problem">比較データを読み込めませんでした。</p>
    <p>各系列を軌跡解析で開くと、周期境界で配位数や原子対数を調べられます。</p>
    <label>比較する系列<select v-model="run"><option v-for="id in runs" :key="id">{{id}}</option></select></label>
@@ -52,7 +52,7 @@ function save(){
     <div class="row"><span v-for="(s,i) in summary" :key="i"><b :style="{color:s.color}">━</b> {{i?'液体':'ガラス'}} {{s.stats.map(v=>v.toFixed(1)).join(' ± ')}}</span></div>
     <PathPlot :series="summary" xlabel="Source frame" ylabel="Count / 315 atoms"/>
     <p v-if="!periodic&&row">結晶化軌跡の同じ判定 · F{{row.t}}　{{row.table[index+2]}}</p>
-    <button class="action" @click="save">CSV ↓</button>
+    <button data-bs-export class="action" @click="save">CSV ↓</button>
    </template>
    <p v-else-if="busy" role="status">比較データを解析中</p>
    <p>周期境界では一辺 21.651 Å のセルを使います。結晶化軌跡との比較には非周期を選び、境界で環が欠ける影響を確認してください。</p>

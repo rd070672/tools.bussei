@@ -57,7 +57,7 @@ const status=(flag,yes,no)=>flag===null?'判定不可':flag?yes:no
     <p><b>ΔE<sub>hull</sub> {{comparison.hull.above.toPrecision(5)}} meV/atom</b>
      · {{comparison.results.length}} <span>計算相</span></p>
     <p class="hint">PBE · {{comparison.settings.cut.toFixed(2)}} Ry · k {{comparison.settings.mesh}}³ · Fmax {{comparison.results[0].force.toExponential(2)}} eV/Å · σmax {{Math.max(...comparison.results[0].stress.map(Math.abs)).toFixed(3)}} GPa</p>
-    <button @click="download">計算条件と全相の結果を保存</button>
+    <button data-bs-export @click="download">計算条件と全相の結果を保存</button>
    </template>
    <p class="hint">最大 4 元系。計算負荷が高く、完了まで長時間かかる場合があります。 <a href="#sun-check">判定基準と収録範囲</a></p>
    <div class="checks">

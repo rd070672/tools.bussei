@@ -249,7 +249,7 @@ const files=computed(()=>{
      <div class="run-panel" data-playback>
       <strong>{{incoming==='loading'?'構造を読込中':incoming||readError?'構造を確認':draft.material+' · '+(dirty?'条件変更済み・再計算待ち':state)}}</strong>
       <button class="action" v-if="busy" @click="stop">停止</button>
-      <button class="action run" v-else :disabled="!frame||loading||!!readError||!!incoming" @click="run">計算開始</button>
+      <button data-bs-run class="action run" v-else :disabled="!frame||loading||!!readError||!!incoming" @click="run">計算開始</button>
       <button class="action" v-if="saved&&!incoming" @click="saved.open=true;saved.scrollIntoView({block:'start'})">保存へ</button>
      </div>
      <div class="workbench">

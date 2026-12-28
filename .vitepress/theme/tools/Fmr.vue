@@ -48,7 +48,7 @@ function save(){
       <p v-if="fitMode" class="hint">初期値は模擬データです。磁場掃引の周波数と線幅を1行に1組、カンマ・タブ・空白で区切って貼り付けます。単位や定義の変更は入力値を読み替えます。|γ|/2π には GHz/T 単位の値を入力します。電子の g 因子（約 2）とは異なります。</p>
       <p v-else class="hint">飽和した薄膜を仮定し、面内の磁気異方性は無視します。垂直異方性を含む有効磁化は負の値も取ります。</p>
     </template>
-    <template #actions><button v-if="fitMode" class="action" @click="save">CSV 保存</button></template>
+    <template #actions><button data-bs-export v-if="fitMode" class="action" @click="save">CSV 保存</button></template>
     <template #output>
       <template v-if="fitMode">
         <svg viewBox="0 0 310 194" role="img" aria-label="周波数に対する半値全幅。丸は入力点、実線は最小二乗直線">

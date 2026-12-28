@@ -169,7 +169,7 @@ const grain=computed(()=>{
    <p class="hint">格子間隔は 1 です。時間・長さ・エネルギーは無次元量です。</p>
   </section>
   <section class="answers">
-   <div class="bar"><h2>計算結果</h2><button class="action run" v-if="busy" @click="stop">停止</button><button class="action run" v-else :disabled="!frame" @click="run">計算開始</button></div>
+   <div class="bar"><h2>計算結果</h2><button class="action run" v-if="busy" @click="stop">停止</button><button data-bs-run class="action run" v-else :disabled="!frame" @click="run">計算開始</button></div>
    <p role="alert" class="problem" v-if="error">{{error}}</p>
    <section v-if="frame" class="results">
     <div class="timing" data-playback>
@@ -180,7 +180,7 @@ const grain=computed(()=>{
     </div>
     <div class="views" :class="{three:names.length%3===0}">
      <div v-for="([key,title],i) in names" :key="key">
-      <div class="bar"><h3>{{title}}</h3><button @click="save(i)">PNG</button></div>
+      <div class="bar"><h3>{{title}}</h3><button data-bs-export @click="save(i)">PNG</button></div>
       <div class="plot">
        <canvas :ref="c=>canvases[i]=c" :aria-label="title" @click="read" @pointermove="read"/>
        <i v-if="probe!=null" :style="{left:100*(probe%p.n+.5)/p.n+'%',top:100*(Math.floor(probe/p.n)+.5)/p.n+'%'}"/>

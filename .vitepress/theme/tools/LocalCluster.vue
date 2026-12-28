@@ -200,7 +200,7 @@ onMounted(()=>{
      <h2>{{symbol}} #{{atoms[center].key}} · {{result.members.length}} / {{result.count}} 原子</h2>
      <div class="row">
       <button v-for="({i},j) in selection.rows" :key="i" class="action" :aria-pressed="view===j" @click="view=j">{{j?'終状態':'初状態'}} F{{i}}</button>
-      <button class="action" @click="download('local-F'+selection.rows[view].i+'.vasp',result.texts[view])">POSCAR ↓</button>
+      <button data-bs-export class="action" @click="download('local-F'+selection.rows[view].i+'.vasp',result.texts[view])">POSCAR ↓</button>
      </div>
      <p class="minor">セル {{result.lengths.map(x=>x.toFixed(2)).join(' × ')}} Å · {{frames[0].L||box?'周期境界を考慮':'非周期データ'}}</p>
      <p v-if="pair" class="minor">可動 {{result.mobile.filter(Boolean).length}} · 固定 {{result.metadata.fixed.length}} {{result.metadata.fixed.map(x=>'#'+x).join(' ')}} {{pin&&!result.metadata.fixed.length?'（固定原子なし、中心で整列）':''}}</p>

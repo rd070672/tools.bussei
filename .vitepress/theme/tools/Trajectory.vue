@@ -614,7 +614,7 @@ async function record(){
          <label><input type="checkbox" v-model="f.only"> 選択原子を含む環を強調</label>
          <label>表示する環（{{ring.selected.length}} 個）<input type="number" min="0" :max="ring.selected.length" v-model.number="f.focus" @change="f.focus=ring.selected[f.focus-1]?f.focus:0"></label>
          <p class="minor">0 で該当する全環を表示。最短経路で閉じた環を重複なく集計します。{{f.focus&&ring.paths.length===1?ring.paths[0].map(i=>'#'+frame.atoms[i].key).join(' → '):''}}</p>
-         <button class="link" @click="saveRings">全リングの原子IDをCSVで保存</button>
+         <button data-bs-export class="link" @click="saveRings">全リングの原子IDをCSVで保存</button>
         </template>
        </div>
        <div v-if="f.panel==='欠陥・CSP'" class="analysis-card">
@@ -632,12 +632,12 @@ async function record(){
         <p class="minor">{{hasTe?'Te の簡易 PTM（5.2 Å）':'全元素の固定距離 CNA'}} で同じ構造の隣接原子を結びます。前後で共有原子が多い順に ID を引き継ぎます。安定核の判定や結晶方位の区別は行いません。</p>
         <label v-if="hasTe">Te の RMSD 上限<select v-model="f.teLimit"><option v-for="r in [.10,.12,.15,.18,.20]" :key="r" :value="r">{{r.toFixed(2)}}</option></select></label>
         <label>最小原子数<input type="number" v-model.number="f.clusterMin" min="1"></label>
-        <button class="action" :disabled="!!pending||!!f.avg||!Number.isInteger(f.clusterMin)||f.clusterMin<1" @click="calculate('clusters')">クラスターを追跡</button>
+        <button data-bs-run class="action" :disabled="!!pending||!!f.avg||!Number.isInteger(f.clusterMin)||f.clusterMin<1" @click="calculate('clusters')">クラスターを追跡</button>
         <template v-if="track&&!f.avg">
          <p>{{track.count}} 群　最大 {{track.largest}} 原子</p>
          <div class="checks"><button v-for="event in ['生成','合体','消滅']" :key="event" class="link" :disabled="nextEvent(event)<0" @click="jump(nextEvent(event))">次の{{event}}</button></div>
          <div class="events"><p v-for="e in track.events" :key="e.id">#{{e.id}} {{e.label}} · {{e.size}} 原子 · {{e.event}}</p></div>
-         <button class="link" @click="saveTracks">全フレームの追跡結果をCSVで保存</button>
+         <button data-bs-export class="link" @click="saveTracks">全フレームの追跡結果をCSVで保存</button>
         </template>
        </div>
        <div v-if="f.panel==='PTM・結晶粒'" class="analysis-card">
@@ -647,7 +647,7 @@ async function record(){
        <label>方位差 (°)<input type="number" min="0" max="90" v-model.number="f.angle"></label>
       </div>
       <label>最小原子数<input type="number" min="1" v-model.number="f.min"></label>
-      <button class="action" :disabled="!!pending||recording||!(f.limit>0&&f.limit<=.3&&Number.isFinite(f.angle)&&f.angle>=0&&f.angle<=90&&Number.isInteger(f.min)&&f.min>0)" @click="calculate('ptm')">このフレームを解析</button>
+      <button data-bs-run class="action" :disabled="!!pending||recording||!(f.limit>0&&f.limit<=.3&&Number.isFinite(f.angle)&&f.angle>=0&&f.angle<=90&&Number.isInteger(f.min)&&f.min>0)" @click="calculate('ptm')">このフレームを解析</button>
       <template v-if="pt">
        <p>結晶粒 {{pt.sizes.length}} 個　粒番号 0 は未分類</p>
        <template v-if="pt.sizes.length">
@@ -794,7 +794,7 @@ async function record(){
         <p>{{atom.el}} #{{atom.key}}</p>
         <div v-if="solid" class="pair"><svg viewBox="-85 -85 170 170"><polygon v-for="(face,j) in shape" :key="j" :points="face.xy" fill="#8373df" stroke="#958aff" :fill-opacity="face.depth>0?.68:.12"/></svg><p>{{fmt(solid.volume)}} Å³<br>{{fmt(solid.area)}} Å²<br><span v-for="(n,k) in solid.counts" :key="k">{{k}}角形 × {{n}}　</span></p></div>
         <p v-else>閉じた領域を取得できません。</p>
-        <button class="action" :disabled="!!pending" @click="calculate('cells')">全原子の体積・面数を解析</button>
+        <button data-bs-run class="action" :disabled="!!pending" @click="calculate('cells')">全原子の体積・面数を解析</button>
         <template v-if="cells">
          <p>閉じたセル {{cells.filter(Boolean).length}} 個　灰色は未定義</p>
          <button class="link" @click="csv('voronoi',[['id','volume_A3','area_A2','faces','n3','n4','n5','n6','n7','n8','n9plus'],...cells.map((c,i)=>[frame.atoms[i].key,...(c?[c.volume,c.area,c.faces,...c.counts,c.more]:Array(10).fill(null))])])">ボロノイ指数・体積をCSVで保存</button>

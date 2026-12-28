@@ -76,7 +76,7 @@ const fields=[['ta','A の融点（K）'],['tb','B の融点（K）'],['ha','A �
       </template>
       <p class="hint">状態図を押して組成と温度を指定できます。二相域では水平線の両端が各相の組成、丸印が合金全体の組成です。</p>
     </template>
-    <template #actions><button class="action" @click="download">状態図 CSV</button></template>
+    <template #actions><button data-bs-export class="action" @click="download">状態図 CSV</button></template>
     <template #output>
       <figure class="diagram">
         <svg viewBox="0 -15 372 312" @click="pick" role="img" :aria-label="v.name+'の温度・組成状態図。'+v.t+' K、'+v.b+' '+v.x+' at.%で'+r.label">

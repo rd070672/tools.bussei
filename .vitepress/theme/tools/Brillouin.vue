@@ -57,7 +57,7 @@ function download(){
     <details><summary>実格子・逆格子の基本ベクトル</summary><p v-for="(a,i) in r.cell" :key="i">a{{i+1}} = ({{num(a)}}) Å<br>b{{i+1}} = ({{num(r.basis[i])}}) Å⁻¹</p></details>
    </template>
   </template>
-  <template #actions><button class="action" @click="download">k 点をCSVで保存</button></template>
+  <template #actions><button data-bs-export class="action" @click="download">k 点をCSVで保存</button></template>
   <template #output>
    <svg class="zone" viewBox="0 0 510 455" aria-label="第一ブリルアンゾーンとk経路" @pointerdown="grab" @pointermove="move" @lostpointercapture="drag=null">
     <g v-if="p.cloud"><circle v-for="v in r.neighbors" :key="String(v)" :cx="view.point(v)[0]" :cy="view.point(v)[1]" r="4" fill="#7396aa"/></g>

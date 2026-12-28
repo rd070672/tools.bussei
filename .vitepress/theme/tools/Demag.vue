@@ -36,7 +36,7 @@ function download(){
   <p class="sub">形状の例を適用</p>
   <div class="switch"><button @click="p={...p,shape:'ellipsoid',d:[50,50,50]}">球</button><button @click="p=defaults()">薄膜</button><button @click="p={...p,shape:'box',d:[500,20,20]}">細線</button></div>
  </template>
- <template #actions><button @click="download">CSV保存</button></template>
+ <template #actions><button data-bs-export @click="download">CSV保存</button></template>
  <template #output>
   <ShapeModel :key="rev" :sample="p" :result="result"/>
   <div v-for="(v,i) in result.N" :key="i" class="barN"><b>{{axes[i]}}</b><span><i :style="{width:100*v+'%'}"/></span>{{v.toFixed(5)}}</div>

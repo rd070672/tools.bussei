@@ -242,7 +242,7 @@ onBeforeUnmount(()=>{stop();clearTimeout(previewTimer)})
     <section class="answers">
      <div class="bar"><h2>{{model}}</h2>
       <div class="tools" v-if="busy"><button v-if="!plasma&&task==='run'" @click="togglePause">{{paused?'再開':'一時停止'}}</button><button class="action" @click="stop">停止 {{Math.round(progress*100)}}%</button></div>
-      <button v-else class="action run" :disabled="!ready||loading||!!loadIssue" @click="run()">{{restart?'再開':'計算開始'}}</button>
+      <button data-bs-run v-else class="action run" :disabled="!ready||loading||!!loadIssue" @click="run()">{{restart?'再開':'計算開始'}}</button>
      </div>
      <progress v-if="busy" max="1" :value="progress"/>
      <p v-if="error" role="alert" class="problem">{{error}}</p>
@@ -271,7 +271,7 @@ onBeforeUnmount(()=>{stop();clearTimeout(previewTimer)})
        <div v-for="(v,k) in r?.metrics||live.stats" :key="k"><span>{{metricLabel(k)}}</span><strong>{{fmt(v)}}</strong></div>
       </div>
       <p v-for="w in r?.warnings" :key="w" class="warning">{{w}}</p>
-      <button v-if="r&&canExtend" class="link" :disabled="busy" @click="run(null,true)">最終配置から同じステップ数を追加</button>
+      <button data-bs-run v-if="r&&canExtend" class="link" :disabled="busy" @click="run(null,true)">最終配置から同じステップ数を追加</button>
      </template>
     </section>
    </div>

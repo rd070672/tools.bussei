@@ -471,7 +471,7 @@ import {wallCenter} from './magnetics.mjs'
   </template>
   <template #actions>
     <button class="action run" v-if="busy" @click="stop">停止</button>
-    <button class="action run" v-else @click="run" :disabled="grid.dt>grid.limit">計算開始</button>
+    <button data-bs-run class="action run" v-else @click="run" :disabled="grid.dt>grid.limit">計算開始</button>
   </template>
   <template #summary>
    <details class="fold mesh">
@@ -619,11 +619,11 @@ import {wallCenter} from './magnetics.mjs'
    <details class="fold" v-if="current">
     <summary>磁化分布・時系列・一括保存</summary>
     <div class="run exports">
-     <button :disabled="!!saving" @click="save('magnetization','csv')">磁化分布CSV</button>
-     <button :disabled="!!saving" @click="save('magnetization','png')">{{map==='m'?'磁化分布PNG':'組織図PNG'}}</button>
-     <button v-if="mode!=='single'" :disabled="!!saving" @click="save('structure','csv')">構造CSV</button>
-     <button :disabled="!!saving" @click="save('trajectory','csv')">時系列CSV</button>
-     <button :disabled="!!saving" @click="save('all','zip')">一括ダウンロード（ZIP）</button>
+     <button data-bs-export :disabled="!!saving" @click="save('magnetization','csv')">磁化分布CSV</button>
+     <button data-bs-export :disabled="!!saving" @click="save('magnetization','png')">{{map==='m'?'磁化分布PNG':'組織図PNG'}}</button>
+     <button data-bs-export v-if="mode!=='single'" :disabled="!!saving" @click="save('structure','csv')">構造CSV</button>
+     <button data-bs-export :disabled="!!saving" @click="save('trajectory','csv')">時系列CSV</button>
+     <button data-bs-export :disabled="!!saving" @click="save('all','zip')">一括ダウンロード（ZIP）</button>
     </div>
     <p v-if="!complete" class="warn">{{busy?'計算中':'計算未完了'}}　{{fmt(frames.at(-1).time)}} ps までのデータを保存します。</p>
     <p class="hint">CSV は計算した全項、PNG は表示中の曲線を保存します。ZIP には計算条件と全保存時刻の磁化分布も含まれます。</p>

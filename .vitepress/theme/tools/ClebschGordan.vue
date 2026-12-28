@@ -128,7 +128,7 @@ function save() {
     <section v-if="!data.error" class="panel cg">
       <div class="bar">
         <h2>{{ general?'同じ直積状態からの合成':edge(beam.j)+' 端の遷移別内訳' }}</h2>
-        <button class="action" @click="save">CSV 保存</button>
+        <button data-bs-export class="action" @click="save">CSV 保存</button>
       </div>
       <template v-if="general">
         <p>M = m₁ + m₂ を満たす各 J の係数を示します。|C|² の合計は {{ fmt(data.rows.reduce((s,r)=>s+r.square,0)) }} です。</p>

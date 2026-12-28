@@ -367,11 +367,11 @@ onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
 
           <div class="controls">
             <button class="action" @click="plot.png()">回折図 PNG</button>
-            <button class="action" @click="download('csv')">実測・計算・差 CSV</button>
-            <button class="action" @click="download('hkl')">反射 CSV</button>
-            <button class="action" @click="download('cif')">精密化後の CIF</button>
+            <button data-bs-export class="action" @click="download('csv')">実測・計算・差 CSV</button>
+            <button data-bs-export class="action" @click="download('hkl')">反射 CSV</button>
+            <button data-bs-export class="action" @click="download('cif')">精密化後の CIF</button>
 
-            <button class="action" @click="download('json')">条件・結果 JSON</button>
+            <button data-bs-export class="action" @click="download('json')">条件・結果 JSON</button>
           </div>
           </details>
         </template>

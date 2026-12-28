@@ -38,7 +38,7 @@ function saveTrace(){
   <p>表示中の構造を複製し、基板の固定層を保ったまま同じ原子間ポテンシャルでエネルギーを最小化します。入射・反射原子も含む系全体の値です。</p>
   <p><span>共役勾配法（上限 2000 回）</span> · <span>最大残留力</span> ≤ {{filmTolerance(p)}} eV/Å</p>
   <button v-if="busy" @click="stop">停止</button>
-  <button v-else-if="!result" @click="run">表示中の構造を緩和</button>
+  <button data-bs-run v-else-if="!result" @click="run">表示中の構造を緩和</button>
   <p v-if="error" role="alert">{{error}}</p>
   <div v-if="result" class="pair">
    <div><Atoms relaxed :p="p" :meta="meta" :frame="result.after" :history="[result.after]"/></div>
@@ -48,8 +48,8 @@ function saveTrace(){
     <p>ΔU = {{(last[1]-first[1]).toFixed(6)}} eV<br>U/N = {{(last[1]/meta.types.length).toFixed(6)}} eV/atom</p>
     <p>最大残留力<br>{{first[2].toPrecision(4)}} → {{last[2].toPrecision(4)}} eV/Å</p>
     <p>変位は緩和前からの移動量です。力の収束は局所的なつり合いを示し、最安定構造を保証しません。表面エネルギーや DFT の全エネルギーとは異なります。</p>
-    <button @click="download('film-relax-'+frame.step+'.xyz',xyz(p,meta,[result.after]))">緩和後の構造 XYZ</button>
-    <button @click="saveTrace">緩和履歴 CSV</button>
+    <button data-bs-export @click="download('film-relax-'+frame.step+'.xyz',xyz(p,meta,[result.after]))">緩和後の構造 XYZ</button>
+    <button data-bs-export @click="saveTrace">緩和履歴 CSV</button>
    </div>
   </div>
  </section>

@@ -420,7 +420,7 @@ function openTheory(){
     <div v-else>
     <div class="run-panel">
           <strong>{{fileError?'構造を確認':reading?'読込中':p.material+' · '+p.xc}} {{running?'· 計算中':''}}</strong>
-          <button v-if="!running" class="action run" @click="start" :disabled="running||reading||!!invalid||!!fileError">計算開始</button>
+          <button data-bs-run v-if="!running" class="action run" @click="start" :disabled="running||reading||!!invalid||!!fileError">計算開始</button>
           <button v-else class="action run" @click="stop">停止</button>
           <button v-if="result&&!running" class="action" @click="output?.scrollIntoView({block:'start'})">計算結果へ</button>
         </div>
@@ -713,16 +713,16 @@ function openTheory(){
           <button class="action" @click="plot.download(true)">全サイトの軌道重み CSV</button>
         </template>
         </template>
-        <button v-if="report" class="action" @click="save('relax')">緩和履歴 CSV</button>
-        <button class="action" @click="save('structure')">結晶構造 CSV</button>
-        <button v-if="result.scf" class="action" @click="save('scf-levels')">SCF 固有値 CSV</button>
-        <button class="action" @click="save('scf')">SCF CSV</button>
-        <button class="action" @click="save('levels')">固有値 CSV</button>
-        <button class="action" @click="save('dos')">DOS CSV</button>
-        <button v-if="result.dispersion.length" class="action" @click="save('band')">バンド CSV</button>
-        <button class="action" @click="save('density')">密度 CSV</button>
-        <button v-if="rows.length>1" class="action" @click="save('series')">比較表 CSV</button>
-        <button class="action" @click="save('json')">条件 JSON</button>
+        <button data-bs-export v-if="report" class="action" @click="save('relax')">緩和履歴 CSV</button>
+        <button data-bs-export class="action" @click="save('structure')">結晶構造 CSV</button>
+        <button data-bs-export v-if="result.scf" class="action" @click="save('scf-levels')">SCF 固有値 CSV</button>
+        <button data-bs-export class="action" @click="save('scf')">SCF CSV</button>
+        <button data-bs-export class="action" @click="save('levels')">固有値 CSV</button>
+        <button data-bs-export class="action" @click="save('dos')">DOS CSV</button>
+        <button data-bs-export v-if="result.dispersion.length" class="action" @click="save('band')">バンド CSV</button>
+        <button data-bs-export class="action" @click="save('density')">密度 CSV</button>
+        <button data-bs-export v-if="rows.length>1" class="action" @click="save('series')">比較表 CSV</button>
+        <button data-bs-export class="action" @click="save('json')">条件 JSON</button>
       </div></template>
       </Results>
     </section>

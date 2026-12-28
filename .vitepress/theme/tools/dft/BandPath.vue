@@ -45,7 +45,7 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
       <span role="status">バンド経路を計算中 {{progress}}</span>
       <button class="action" @click="stop">停止</button>
     </template>
-    <button v-else class="action" @click="run">固定密度でバンドを計算</button>
+    <button data-bs-run v-else class="action" @click="run">固定密度でバンドを計算</button>
     <span v-if="r.dispersion.length">{{r.dispersion.filter(x=>x.label).map(x=>x.label).join('–')}} · {{r.p.segments}} × {{r.dispersion.filter(x=>x.label).length-1}}</span>
   </div>
   <p v-if="error" role="alert">バンド経路を計算できませんでした。平面波数とメモリ使用量を確認してください。</p>

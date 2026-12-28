@@ -81,7 +81,7 @@ function save(){
       <p class="hint" v-if="notice" role="status">{{notice}}</p>
       <details><summary>探索範囲を指定するには</summary><p class="hint">上下限は組成の探索にだけ使います。各元素を必ず残すには下限を正にし、組成を固定するには上下限を同じ値にします。</p></details>
     </template>
-    <template #actions><button class="action" @click="save">CSV 保存</button></template>
+    <template #actions><button data-bs-export class="action" @click="save">CSV 保存</button></template>
     <template #output>
       <p v-if="r.outside" class="hint">入力組成は探索範囲外です。最小値と最大値は指定した上下限を満たす組成だけで求めています。</p>
       <h3>組成の比較（at.%）</h3>

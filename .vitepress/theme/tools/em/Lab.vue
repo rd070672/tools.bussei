@@ -228,7 +228,7 @@ function* gridRows(g,d,key,unit){
      <p v-if="!high&&grid" class="hint">{{axis?'軸対称（左端が回転軸）':['skin','laminate'].includes(p.model)?'無限平板の拡散解':'2次元平面・三角形一次要素'}}</p>
     </section>
     <section class="answers">
-     <div class="bar"><h2>{{modelName}}</h2><button v-if="busy" class="action" @click="stop">停止 {{Math.round(progress*100)}}%</button><button v-else class="action run" :disabled="!grid" @click="calculate()">計算開始</button></div>
+     <div class="bar"><h2>{{modelName}}</h2><button v-if="busy" class="action" @click="stop">停止 {{Math.round(progress*100)}}%</button><button data-bs-run v-else class="action run" :disabled="!grid" @click="calculate()">計算開始</button></div>
      <p v-if="issue" class="problem" role="alert">{{issue}}</p>
      <template v-if="grid">
       <div class="bar">

@@ -171,7 +171,7 @@ const files=computed(()=>{
      <p class="hint">合金を選ぶと物性と計算条件が切り替わります。</p>
     </section>
     <section class="answers">
-     <div class="bar"><h2>計算結果</h2><button class="action run" v-if="busy" @click="stop">停止</button><button class="action run" v-else :disabled="!!config.error" @click="run">計算開始</button></div>
+     <div class="bar"><h2>計算結果</h2><button class="action run" v-if="busy" @click="stop">停止</button><button data-bs-run class="action run" v-else :disabled="!!config.error" @click="run">計算開始</button></div>
      <p class="problem" role="alert" v-if="err||config.error">{{err||config.error}}</p>
      <section v-if="frame" class="results">
       <div class="timing" data-playback>

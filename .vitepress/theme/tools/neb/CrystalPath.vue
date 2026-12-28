@@ -447,7 +447,7 @@ const files=computed(()=>{
   <p v-if="!running&&rows.length" class="minor">条件を変更すると現在の結果は消えます。必要なデータは先に保存してください。</p>
   <div class="run-panel">
     <strong>{{methods.find(m=>m[0]===options.method)[1]}} · {{count}} 点{{running?' · 計算中':''}}</strong>
-    <button v-if="!running" class="action run" :disabled="!!(path.error||budget.error)" @click="start()">計算開始</button>
+    <button data-bs-run v-if="!running" class="action run" :disabled="!!(path.error||budget.error)" @click="start()">計算開始</button>
     <button v-else class="action" @click="stop()">計算中止</button>
   </div>
   <div class="workbench">
@@ -533,7 +533,7 @@ const files=computed(()=>{
       <label>最大更新回数<input type="number" v-model.number="options.steps" :min="options.method==='neb'?1:2" max="200"></label>
      </div>
      <p v-if="moving" class="minor">経路ごとに両端を固定し、内部点を緩和します。判定には電子の自由エネルギー F を使います。両端の格子が異なる場合は上で指定した格子に固定します。</p>
-    <button v-if="moving&&!kinetic&&options.preRelax&&!running" class="action" :disabled="!!(path.error||budget.error)" @click="start(true)">両端だけ緩和</button>
+    <button data-bs-run v-if="moving&&!kinetic&&options.preRelax&&!running" class="action" :disabled="!!(path.error||budget.error)" @click="start(true)">両端だけ緩和</button>
      </details>
      <details v-if="kinetic" class="fold">
       <summary>KMC の条件<small>{{options.temperature}} K · {{options.jumps}} 回 · シード {{options.seed}}</small></summary>
@@ -591,7 +591,7 @@ const files=computed(()=>{
       <b>{{index===0?'初状態':index===count-1?'終状態':'中間構造'}}　{{index+1}} / {{count}}</b>
       <input type="range" v-model.number="index" min="0" :max="count-1" aria-label="構造を選択">
       <button class="action" :disabled="running||!!budget.error" @click="sendDFT">選択した点を DFT へ</button>
-      <button class="action" @click="download(label(index)+'.vasp',poscar(image,label(index)))">POSCAR ↓</button>
+      <button data-bs-export class="action" @click="download(label(index)+'.vasp',poscar(image,label(index)))">POSCAR ↓</button>
      </div>
      <div v-if="running&&last&&(!kinetic||phase==='CI-NEB')" class="live">
       <b>点 {{active+1}} · SCF {{last.it}}</b>
@@ -661,7 +661,7 @@ const files=computed(()=>{
       <label>部分状態密度を調べる原子<select v-model="site" :disabled="running" @change="electronic=[]">
        <option v-for="(a,j) in image.atoms" :key="j" :value="j">{{a.s}} #{{metadata?.ids[j]??j+1}}</option>
       </select></label>
-      <button class="action" :disabled="running" @click="start(false,true)">始点・最高点・選択点・終点を比較（追加 SCF）</button>
+      <button data-bs-run class="action" :disabled="running" @click="start(false,true)">始点・最高点・選択点・終点を比較（追加 SCF）</button>
       <template v-if="electronic.length">
        <div class="row key"><button v-for="(r,j) in electronic" :key="j" class="action" :aria-pressed="index===r.i" @click="index=r.i"><i :style="{background:compareColors[j]}"/>点 {{r.i+1}} · μ {{r.mu.toFixed(3)}} eV</button></div>
        <label>表示量<select v-model="spectrum"><option value="total">全 DOS</option><option value="local">原子 PDOS</option><option value="delta">始点からの密度差</option></select></label>

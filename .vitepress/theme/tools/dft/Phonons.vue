@@ -199,7 +199,7 @@ defineExpose({reset})
       <p v-if="!valid" class="problem">分割数は 2〜100 の整数、質量は 1〜300 u で指定してください。</p>
       <p v-if="!gst&&!meshValid" class="problem">温度は 0〜3000 K の昇順、刻みは正の整数、区間数は600以下にしてください。</p>
       <p v-if="error" class="problem" role="alert">{{error}}</p>
-      <button v-if="!busy" class="action run" :disabled="!valid||(!gst&&!meshValid)" @click="calculate">計算開始</button>
+      <button data-bs-run v-if="!busy" class="action run" :disabled="!valid||(!gst&&!meshValid)" @click="calculate">計算開始</button>
       <template v-else><span role="status">波数格子を計算中</span><button class="action run" @click="stop">停止</button></template>
     </section>
     <section class="answers">
@@ -305,10 +305,10 @@ defineExpose({reset})
     <div class="choices">
       <Archive :name="'Phonons-'+material" :collect="bundle"/>
       <button class="action" @click="figure.save()">表示図 PNG</button>
-      <button v-if="!large" class="action" @click="saveDielectric()">分極・誘電率 CSV</button>
+      <button data-bs-export v-if="!large" class="action" @click="saveDielectric()">分極・誘電率 CSV</button>
       <button class="action" @click="csv()">フォノン CSV</button>
-      <button class="action" @click="saveThermal(true)">フォノンDOS CSV</button>
-      <button v-if="result.rows" class="action" @click="saveThermal(false)">熱物性 CSV</button>
+      <button data-bs-export class="action" @click="saveThermal(true)">フォノンDOS CSV</button>
+      <button data-bs-export v-if="result.rows" class="action" @click="saveThermal(false)">熱物性 CSV</button>
     </div></template>
     </Results>
   </section>
