@@ -28,7 +28,10 @@ export default defineConfig(withEnglish({
   vite:{define:{__PHASE_EQUATIONS__:JSON.stringify(phaseEquations()),__TOOLS_EQUATIONS__:JSON.stringify(equations),__TOOLS_VERSION__:JSON.stringify(process.env.GITHUB_SHA?.slice(0,10)||execFileSync('git',['rev-parse','--short','HEAD'],{encoding:'utf8'}).trim())}},
   lang: 'ja-JP',
   lastUpdated: true,
-  sitemap: { hostname: siteOrigin },
+  sitemap: {
+    hostname: siteOrigin,
+    transformItems: items => items.filter(item => !/^\/?(?:tools\/layered|tool-layered)(?:\.html|\/)?$/.test(item.url))
+  },
   srcDir: 'src',
   // VitePress clears the build directory. Keep local checks separate from Pages.
   outDir: ['check:build', 'check:preview'].includes(process.env.npm_lifecycle_event ?? '')
