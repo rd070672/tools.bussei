@@ -479,11 +479,11 @@ const files=computed(()=>{
   <main class="tool-wrap tool-body">
     <ToolGuide @reset="reset"/>
     <h2 class="tool-heading">探索方法を選択</h2>
-    <div class="switch tabs" aria-label="探索方法">
+    <div class="switch tabs" aria-label="探索方法" data-share-switch>
       <button v-for="(label,key) in modes" :key="key" :data-mode="key" :aria-pressed="mode===key" :disabled="busy||!!verifying" @click="switchMode(key)">{{label}}</button>
     </div>
     <div class="workbench">
-      <section class="editor">
+      <section class="editor" data-conditions>
         <template v-if="mode!=='examples'">
           <div class="bar"><h2>{{mode==='live'?'Chemeleon2':hasGoals?'目標物性':'Chemeleon-DNG'}}</h2>
             <span class="unit">{{mode==='live'?'LDM + VAE':'Alex-MP-20 · CSP'}}</span>
@@ -497,7 +497,7 @@ const files=computed(()=>{
               <div v-for="t in targets" :key="t.key" class="goal">
                 <label class="check"><input v-model="t.enabled" type="checkbox">{{searchProperties[t.key].label}}<span v-if="searchProperties[t.key].unit">（{{searchProperties[t.key].unit}}）</span></label>
                 <template v-if="t.enabled">
-                  <div v-if="t.key<4" class="switch goal-mode" role="group" :aria-label="searchProperties[t.key].label">
+                  <div v-if="t.key<4" class="switch goal-mode" data-share-switch role="group" :aria-label="searchProperties[t.key].label">
                     <button type="button" :aria-pressed="t.mode==='center'" @click="t.mode='center'">目標値 ± 許容幅</button>
                     <button type="button" :aria-pressed="t.mode==='bounds'" @click="t.mode='bounds'">下限・上限</button>
                   </div>
@@ -523,7 +523,7 @@ const files=computed(()=>{
             </template>
             <template v-if="fixedFormula">
               <label for="chemical">化学式</label>
-              <input id="chemical" v-model.trim="chemical" placeholder="例　TiO2" autocapitalize="off" spellcheck="false" maxlength="100" @keydown.enter.prevent="run">
+              <input id="chemical" data-share-text v-model.trim="chemical" placeholder="例　TiO2" autocapitalize="off" spellcheck="false" maxlength="100" @keydown.enter.prevent="run">
               <p class="hint">整数の組成式を入力してください。括弧も使えます。セル全体で 20 原子までです。</p>
               <p v-if="hasGoals" class="hint">Fe3XTe2 のように入力すると、X を式に含まれない学習済みの元素で順に置換します。同じ式の X は同一元素です。</p>
               <div class="buttons presets">

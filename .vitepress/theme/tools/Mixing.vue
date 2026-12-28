@@ -38,6 +38,11 @@ function resize(n) {
   equal()
 }
 function equal(){ list.value.forEach(a=>a.amount=1) }
+// Element symbols for shared links; the amounts are ordinary inputs.
+const symbols=computed({get:()=>list.value.map(a=>a.s).join(' '),set:s=>{
+  const next=s.split(' ')
+  if(next.length>1&&next.length<9&&new Set(next).size===next.length&&next.every(x=>elements.includes(x)))list.value=next.map(row)
+}})
 const count=computed({get:()=>list.value.length,set:resize})
 const r=computed(()=>evaluate(()=>mixing(list.value)))
 const percent=x=>Number((x*100).toFixed(4))
@@ -63,6 +68,7 @@ function save(){
         <button type="button" class="action" :aria-expanded="boundsVisible" @click="boundsVisible=!boundsVisible">{{boundsVisible?'上下限を閉じる':'探索範囲を設定'}}</button>
         <span class="hint" v-if="!boundsVisible">{{list.every(row=>Number(row.low)===5&&Number(row.high)===100)?'各元素 5〜100 at.%':'元素別の上下限を使用中'}}</span>
       </div>
+      <input type="hidden" data-share-text aria-label="元素" v-model="symbols">
       <div class="grid" data-fold-settings :class="{compact:!boundsVisible}">
         <b v-show="i<2||boundsVisible" v-for="(t,i) in ['元素','原子比','下限 %','上限 %']" :key="t">{{ t }}</b>
         <template v-for="(row,i) in list" :key="i">

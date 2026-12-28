@@ -58,6 +58,11 @@ function change(ids) {
   if(!ids.includes(reference.value))reference.value=ids[0]
   setT(temperature.value)
 }
+// Selected compounds for shared links
+const selection=computed({get:()=>chosen.value.join(' '),set:s=>{
+  const ids=[...new Set(s.split(' '))],known=Object.values(families).flatMap(([,...ids])=>ids)
+  if(ids.length<7&&ids.every(id=>known.includes(id)))change(ids)
+}})
 function toggle(id) {
   change(chosen.value.includes(id)?chosen.value.filter(k=>k!==id):[...chosen.value,id])
 }
@@ -90,6 +95,7 @@ function download() {
         <h2>標準生成ギブズエネルギー</h2>
         <button class="action" @click="download">CSV 保存</button>
       </div>
+      <input type="hidden" data-share-text aria-label="生成物" v-model="selection">
       <div class="group preset" aria-label="表示例">
         <button v-for="(items,label) in presets" :key="label" class="chip"
           :aria-pressed="items.join()===chosen.join()" @click="change(items)">{{ label }}</button>

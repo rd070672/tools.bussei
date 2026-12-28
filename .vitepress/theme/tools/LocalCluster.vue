@@ -130,7 +130,7 @@ onMounted(()=>{
   <div class="workbench">
    <section class="editor">
     <h2>局所構造の切り出し</h2>
-    <div class="choices">
+    <div class="choices" role="group" aria-label="切り出す点数" data-share-switch>
      <button :aria-pressed="!pair" @click="changePair(false)">1点 · DFT</button>
      <button :aria-pressed="pair" :disabled="!last" @click="changePair(true)">2点 · NEB</button>
     </div>
@@ -180,8 +180,8 @@ onMounted(()=>{
     <label>近い順に絞る（中心を含む）<input type="number" min="1" max="24" v-model.number="limit" placeholder="空欄で半径内の全原子"></label>
     <div class="row"><button class="action" v-for="n in [4,6,8,12,16,24,'']" :key="n" :aria-pressed="limit===n" @click="limit=n">{{n||'全て'}}</button></div>
     <div class="controls">
-     <label>必ず含める ID<input v-model="include" placeholder="例　167, 241"></label>
-     <label>除外する ID<input v-model="exclude" placeholder="カンマ区切り"></label>
+     <label>必ず含める ID<input v-model="include" data-share-text aria-label="必ず含める ID" placeholder="例　167, 241"></label>
+     <label>除外する ID<input v-model="exclude" data-share-text aria-label="除外する ID" placeholder="カンマ区切り"></label>
     </div>
     <button class="action" v-if="ring?.length" @click="addRing(ring)">表示中の環を追加</button>
     <p class="minor">上限を指定すると中心・追加 ID を優先し、範囲内の近い原子から採用します。和集合では両端の短い方の距離を使います。</p>
@@ -194,7 +194,7 @@ onMounted(()=>{
      <p class="minor">{{pin?'両端とも可動半径の外にある原子の平均移動を除き、その原子を始点座標に固定します。':'中心を重ねて同じ原子 ID を共通セルに配置します。'}}</p>
     </template>
    </section>
-   <section class="answers">
+   <section class="answers" data-playback>
     <p v-if="result.error" class="problem" role="alert">{{result.error}}</p>
     <template v-else>
      <h2>{{symbol}} #{{atoms[center].key}} · {{result.members.length}} / {{result.count}} 原子</h2>

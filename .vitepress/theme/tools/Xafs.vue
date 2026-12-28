@@ -17,6 +17,7 @@ const targets=computed(()=>{
   catch{return []}
 })
 const choices=computed(()=>targets.value.includes(v.value.target)?edgeOptions(v.value.target):[])
+const picked=computed({get:()=>v.value.target,set:s=>{if(targets.value.includes(s))v.value.target=s}})
 const line=computed(()=>fluorescenceLine(v.value.target,v.value.edge))
 watch(targets,ts=>{if(ts.length&&!ts.includes(v.value.target))v.value.target=ts[0]})
 watch(choices,cs=>{if(cs.length&&!cs.includes(v.value.edge))v.value.edge=cs[0]})
@@ -35,7 +36,7 @@ onElementLink(readElements(elements),({symbol,density,phase},edge)=>{
 <template>
   <LabPanel label="試料と測定条件" :result="r" @reset="v=sample()">
     <template #input>
-      <div class="switch">
+      <div class="switch" role="group" aria-label="計算の種類" data-share-switch>
         <button :aria-pressed="!fluorescence" @click="v.mode='transmission'">透過法</button>
         <button :aria-pressed="fluorescence" @click="v.mode='fluorescence'">蛍光法</button>
       </div>
@@ -53,8 +54,8 @@ onElementLink(readElements(elements),({symbol,density,phase},edge)=>{
 </details>
 
       <div class="fields">
-        <label class="wide">試料の化学式<input v-model="v.formula" maxlength="180" spellcheck="false"></label>
-        <div v-if="targets.length>3">対象元素<ElementField label="対象元素" :allowed="targets" v-model="v.target"/></div>
+        <label class="wide">試料の化学式<input v-model="v.formula" data-share-text maxlength="180" spellcheck="false"></label>
+        <div v-if="targets.length>3"><input type="hidden" data-share-text aria-label="対象元素" v-model="picked">対象元素<ElementField label="対象元素" :allowed="targets" v-model="v.target"/></div>
         <label v-else>対象元素<select :disabled="!targets.length" v-model="v.target"><option v-for="s in targets" :key="s">{{ s }}</option></select></label>
         <label>吸収端<select :disabled="!choices.length" v-model="v.edge"><option v-for="e in choices" :key="e">{{ e }}</option></select></label>
         <label>試料密度（g/cm³）<input type="number" step="any" v-model="v.density"></label>

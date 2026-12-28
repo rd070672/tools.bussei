@@ -62,7 +62,7 @@ function selectRay(item) {
     <main class="tool-wrap tool-body">
       <ToolGuide @reset="number=26; unit='eV'; edgeId='K'; rayId='Ka1'" />
       <PeriodicTable v-model="selectedNumber" :elements="elements">
-          <div class="switch" role="group" aria-label="エネルギー単位">
+          <div class="switch" role="group" aria-label="エネルギー単位" data-share-switch>
             <button v-for="u in ['eV','keV']" :key="u" :aria-pressed="unit===u" @click="unit=u">{{ u }}</button>
           </div>
       </PeriodicTable>

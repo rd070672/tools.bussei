@@ -45,8 +45,8 @@ function reverse(inverse) {
     <template #controls>
       <h3>磁化と測定の方向</h3>
       <div class="pair">
-        <label>磁化方向<input v-model="v.magnet"></label>
-        <label>測定方向<input v-model="v.axis"></label>
+        <label>磁化方向<input v-model="v.magnet" data-share-text></label>
+        <label>測定方向<input v-model="v.axis" data-share-text></label>
       </div>
       <div class="bar">
         <button class="action" v-for="dir in ['1 0 0','0 0 1','1 1 0','1 1 1']" :key="dir"

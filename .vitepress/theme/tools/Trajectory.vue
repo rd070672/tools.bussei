@@ -519,7 +519,7 @@ async function record(){
 }
 </script>
 <template>
- <div class="physics-tool trajectory" @dragover.prevent="dragging=true" @dragleave.self="dragging=false" @drop.prevent="dragging=false;read($event.dataTransfer.files[0])">
+ <div class="physics-tool trajectory" data-share-wait=".workbench" @dragover.prevent="dragging=true" @dragleave.self="dragging=false" @drop.prevent="dragging=false;read($event.dataTransfer.files[0])">
   <header class="tool-hero"><div class="tool-wrap">
    <p class="tool-label">Tools</p><h1>原子構造・軌跡データ解析</h1>
    <p class="tool-desc">記録済みの原子配置を再生し、局所構造や結晶粒、原子の移動を解析します。</p>
@@ -540,6 +540,7 @@ async function record(){
     <textarea v-model="pasted" rows="4" aria-label="XYZ / LAMMPS dump"></textarea>
     <button class="action" @click="load(()=>({frames:parse(pasted),source:'貼り付け'}))">読み込む</button>
    </details>
+   <i v-if="frame&&!sample" hidden data-private-input></i>
    <p v-if="loading" role="status">読み込み中…</p>
    <p v-if="issue" role="alert">{{issue}} <span v-if="frame">現在のデータを保持しています。</span></p>
    <template v-if="frame">
@@ -556,7 +557,7 @@ async function record(){
     <div class="workbench">
      <section class="editor" :inert="recording">
       <div class="bar"><h2>原子の表示と解析</h2></div>
-      <div class="checks panels" aria-label="原子配置に重ねる解析">
+      <div class="checks panels" aria-label="原子配置に重ねる解析" data-share-switch>
        <button v-for="name in panels" :key="name" class="action" :aria-pressed="f.panel===name" @click="panel(name)">{{name}}</button>
       </div>
       <div class="pair">

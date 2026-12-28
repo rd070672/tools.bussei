@@ -14,9 +14,9 @@ const equations={
 }
 const selector='input[type=number],input[type=range],input[id^="val-"][type=text],input[type=checkbox],input[type=radio],select'
 function fields(){
- const settings=document.querySelector('.physics-tool [data-conditions]')
+ const settings=[...document.querySelectorAll('.physics-tool [data-conditions]')]
  // Explicit groups include collapsed settings and exclude playback controls.
- if(settings)return [...settings.querySelectorAll(selector)].filter(el=>!el.disabled&&!el.multiple&&!el.closest('[data-playback]'))
+ if(settings.length)return settings.flatMap(group=>[...group.querySelectorAll(selector)]).filter(el=>!el.disabled&&!el.multiple&&!el.closest('[data-playback]'))
  return [...document.querySelectorAll('.physics-tool '+selector.split(',').join(',.physics-tool '))].filter(el=>!el.disabled&&!el.multiple&&!el.closest('form.contact,.conditions,[data-playback]')&&(el.getClientRects().length||el.closest('[data-fold-settings]')))
 }
 function kind(el){return el.type==='select-one'?'s':el.type==='checkbox'?'c':el.type==='radio'?'r':'n'}
@@ -25,6 +25,13 @@ function value(el){return kind(el)==='s'?el.selectedIndex:kind(el)==='n'?el.valu
 const switches=()=>[...document.querySelectorAll('.physics-tool [data-share-switch]')]
 const choices=el=>[...el.querySelectorAll('button')]
 const pressed=()=>switches().map(el=>choices(el).findIndex(b=>b.getAttribute('aria-pressed')==='true'))
+// Short text that decides the result: elements, a formula or indices. Some are hidden mirrors of a custom control.
+const notes=()=>[...document.querySelectorAll('.physics-tool input[data-share-text]')]
+const texts=()=>notes().map(el=>el.value)
+const linkable=ref(true)
+function look(){
+ linkable.value=!!document.querySelector('.physics-tool[data-share],[data-private-input]')||!!(fields().length||switches().length||notes().length)
+}
 // Reject incompatible positional links before applying any values.
 const settingsVersion=()=>Number(document.querySelector('.physics-tool [data-conditions]')?.dataset.settingsVersion||1)
 function adapter(){
@@ -39,10 +46,10 @@ async function state(){
  if(document.querySelector('[data-private-input]'))throw Error('private')
  const tool=adapter()
  const cells=tool?await tool.request():fields().map(el=>[kind(el),value(el)])
- if(!tool&&(!cells.length||cells.length>120||cells.some(([type,v])=>type==='n'&&!numeric(v))))throw Error()
+ if(!tool&&(!cells.length&&!switches().length&&!notes().length||texts().some(s=>s.length>200)||cells.length>120||cells.some(([type,v])=>type==='n'&&!numeric(v))))throw Error()
  const url=new URL(location.href)
  url.searchParams.delete('from')
- url.hash='settings='+encodeURIComponent(JSON.stringify([tool?.schema||settingsVersion(),cells,...(!tool&&switches().length?[pressed()]:[])]))
+ url.hash='settings='+encodeURIComponent(JSON.stringify([tool?.schema||settingsVersion(),cells,...(!tool&&(switches().length||notes().length)?[pressed()]:[]),...(!tool&&notes().length?[texts()]:[])]))
  if(url.href.length>7800)throw Error()
  return {url:url.href,details:tool?JSON.stringify(cells,null,2):''}
 }
@@ -51,7 +58,7 @@ async function restore(){
  if(!location.hash.startsWith('#settings='))return
  try{
   if(location.hash.length>7900)throw Error()
-  const [schema,cells,modes]=JSON.parse(decodeURIComponent(location.hash.slice(10)))
+  const [schema,cells,modes,words]=JSON.parse(decodeURIComponent(location.hash.slice(10)))
   const tool=adapter()
   if(tool){
    if(schema!==tool.schema||!cells||typeof cells!=='object')throw Error()
@@ -59,7 +66,16 @@ async function restore(){
    note.value=t('共有された計算条件を復元しました。','Calculation settings restored.')
    return
   }
-  if(!Array.isArray(cells)||!cells.length||cells.length>120)throw Error()
+  if(!Array.isArray(cells)||!cells.length&&!modes||cells.length>120)throw Error()
+  const list=(x,ok)=>x===undefined||Array.isArray(x)&&x.length<=40&&x.every(ok)
+  if(!list(modes,m=>Number.isInteger(m)&&m>=-1)||!list(words,s=>typeof s==='string'&&s.length<=200))throw Error()
+  // Tools that load a data set first show their inputs later.
+  const ready=document.querySelector('.physics-tool[data-share-wait]')?.dataset.shareWait
+  const page=route.path
+  for(let i=0;ready&&i<80&&!document.querySelector(ready);i++){
+   await new Promise(f=>setTimeout(f,250))
+   if(route.path!==page)return
+  }
   const phase=settingsVersion()===3&&route.path.split('/').at(-1)==='phase-field'
   if(schema===1&&phase){
    const detail={}
@@ -70,19 +86,42 @@ async function restore(){
   }
   const v2=phase&&schema===2
   if(!v2&&schema!==settingsVersion())throw Error()
-  // Links made before modes were stored omit the third entry.
-  if(modes!==undefined){
-   const buttons=switches().map(choices)
-   if(!Array.isArray(modes)||modes.length!==buttons.length||modes.some((m,i)=>!Number.isInteger(m)||!buttons[i][m]))throw Error()
-   modes.forEach((m,i)=>buttons[i][m].click())
-   await nextTick()
+  // Links made before modes and text were stored omit these entries.
+  // One input can reveal another mode or text, so repeat until everything agrees.
+  const agrees=()=>JSON.stringify(fields().map(el=>[kind(el),value(el)]))===JSON.stringify(cells)
+   &&(!modes||JSON.stringify(pressed())===JSON.stringify(modes))&&(!words||JSON.stringify(texts())===JSON.stringify(words))
+  const passes=modes||words?3:1
+  for(let pass=1;pass<=passes&&(pass===1||!agrees());pass++){
+   try{
+    for(const [i,m] of (modes||[]).entries()){
+     const button=switches()[i]&&choices(switches()[i])[m]
+     if(!button||button.getAttribute('aria-pressed')==='true')continue
+     button.click()
+     await nextTick()
+    }
+    for(const [i,s] of (words||[]).entries()){
+     const el=notes()[i]
+     if(!el||el.value===s)continue
+     el.value=s
+     el.dispatchEvent(new Event('input',{bubbles:true}))
+     await nextTick()
+    }
+    await fill(cells,v2)
+   }catch(e){if(pass===passes)throw e}
   }
+  if(!agrees())throw Error()
+  note.value=t('共有された入力欄を復元しました。','Input values restored.')
+ }catch{note.value=t('復元できない項目があります。計算前に各入力を確認してください。','Some inputs could not be restored. Check the values before calculating.')}
+}
+async function fill(cells,v2){
   for(let i=0;i<cells.length;i++){
    const el=fields()[i]
    // New options follow the term switches and precede all coefficients.
    if(v2&&el?.name==='advanced')cells.splice(i,0,['c',0])
    const [type,v]=cells[i]
    if(!el||kind(el)!==type)throw Error()
+   // A change event on an unchanged input can reset other settings.
+   if(value(el)===v)continue
    if(type==='n'){
     if(!numeric(v)||v&&((el.min&&Number(v)<Number(el.min))||(el.max&&Number(v)>Number(el.max))))throw Error()
     el.value=v
@@ -97,9 +136,6 @@ async function restore(){
    el.dispatchEvent(new Event(type==='n'?'input':'change',{bubbles:true}))
    await nextTick()
   }
-  if(JSON.stringify(fields().map(el=>[kind(el),value(el)]))!==JSON.stringify(cells))throw Error()
-  note.value=t('共有された入力欄を復元しました。','Input values restored.')
- }catch{note.value=t('復元できない項目があります。計算前に各入力を確認してください。','Some inputs could not be restored. Check the values before calculating.')}
 }
 async function copy(link){
  try{
@@ -129,7 +165,8 @@ async function copy(link){
    const label=el.getAttribute('aria-label')||el.labels?.[0]?.childNodes?.[0]?.textContent.trim()||el.id||'#'+(i+1)
    return label.slice(0,55)+' = '+(el.selectedOptions?.[0]?.textContent||value(el))
   })
-  if(!details)lines.unshift(...switches().map((el,i)=>el.getAttribute('aria-label')+' = '+choices(el)[pressed()[i]]?.textContent.trim()))
+  const name=el=>(el.getAttribute('aria-label')||el.labels?.[0]?.textContent.trim()||'').slice(0,55)
+  if(!details)lines.unshift(...switches().map((el,i)=>name(el)+' = '+(choices(el)[pressed()[i]]?.textContent.trim()||'—')),...notes().map(el=>name(el)+' = '+el.value))
   const mu=['domain-wall','magnetic-units','skin-depth'].includes(id)?'μ₀ ≈ 4π × 10⁻⁷ H/m · ':''
   const date=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'})
   const text=[document.querySelector('.physics-tool h1')?.textContent,'Bussei Tools · '+version+' · '+date+' JST',...lines,formula,
@@ -170,10 +207,10 @@ watch(()=>route.path,init,{flush:'post'})
 </script>
 <template>
 <Teleport v-if="target" :to="target">
- <details class="conditions" translate="no">
+ <details class="conditions" translate="no" @toggle="look">
   <summary>{{t('条件の共有・オフライン保存','Share or save offline')}}</summary>
-  <p>{{t('表示中の数値・選択欄が対象です。ファイル、図の操作、自由記入欄は含みません。URLは入力値を確認してから共有してください。','Includes visible numeric inputs and selectors. Files, plot interactions and free text are excluded. Check inputs before sharing.')}}</p>
-  <button @click="copy(true)">{{t('入力値をURLに保存','Copy link with inputs')}}</button>
+  <p>{{t('表示中の数値・選択欄と、元素・化学式・指数が対象です。ファイル、図の操作、複数行のデータは含みません。URLは入力値を確認してから共有してください。','Includes visible numeric inputs, selectors, elements, formulas and indices. Files, plot interactions and multiline data are excluded. Check inputs before sharing.')}}</p>
+  <button v-if="linkable" @click="copy(true)">{{t('入力値をURLに保存','Copy link with inputs')}}</button>
   <button @click="copy(false)">{{t('計算条件をコピー','Copy calculation details')}}</button>
   <button @click="save">{{t('この画面をオフライン保存','Save this page offline')}}</button>
   <div role="status">{{note}}</div>

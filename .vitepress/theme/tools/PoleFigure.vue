@@ -67,8 +67,8 @@ function exportPoles() {
         </div>
         <p class="hint">{{ sys===6?'a = b = c、α = β = γ = 90°':sys>=4?'六方軸　a = b、α = β = 90°、γ = 120°':sys===3?'a = b、α = β = γ = 90°':sys===2?'α = β = γ = 90°':sys===1?'b 軸を独立軸とし、α = γ = 90°':'格子長と格子角をすべて指定します。' }}</p>
         <div class="fields">
-          <label>試料面 (h k l)<input v-model="form.normal" spellcheck="false"></label>
-          <label>基準方向 [u v w]<input v-model="form.axis" spellcheck="false"></label>
+          <label>試料面 (h k l)<input v-model="form.normal" data-share-text spellcheck="false"></label>
+          <label>基準方向 [u v w]<input v-model="form.axis" data-share-text spellcheck="false"></label>
         </div>
         <p class="hint">各指数を空白で区切ります。{{ sys===4||sys===5?'4指数も入力できます。':'' }}回転前の図では基準方向の面内成分が右を向きます。</p>
 <details class="tool-fold settings" data-fold-settings><summary>試料の面内回転<small>{{form.rotation}}°</small></summary>
@@ -86,7 +86,7 @@ function exportPoles() {
           <select v-model="t.kind" :aria-label="(i?'B':'A')+' の種類'">
             <option value="plane">面 (h k l)</option><option value="direction">方向 [u v w]</option>
           </select>
-          <input v-model="t.text" :aria-label="(i?'B':'A')+' の指数'" spellcheck="false">
+          <input v-model="t.text" data-share-text :aria-label="(i?'B':'A')+' の指数'" spellcheck="false">
         </div>
         <label class="check"><input v-model="form.family" type="checkbox">対称操作で等価な極も表示する</label>
       </section>
@@ -96,7 +96,7 @@ function exportPoles() {
           <h2>極点図</h2>
           <button class="action" :disabled="!!result.error" @click="exportPoles">CSV 保存</button>
         </div>
-        <div class="switch">
+        <div class="switch" role="group" aria-label="投影法" data-share-switch>
           <button v-for="(label,i) in ['ステレオ投影','等積投影']" :key="label"
             :aria-pressed="form.equalArea===!!i" @click="form.equalArea=!!i">{{ label }}</button>
         </div>

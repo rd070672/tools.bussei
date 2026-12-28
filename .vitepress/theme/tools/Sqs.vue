@@ -4,6 +4,7 @@ function setAxis(indices){
  const [a,e]=angles(axisVector(indices,g.value.cell),true)
  az.value=a;el.value=e
 }
+import {lookup} from './element-input.mjs'
 import ElementField from './ElementField.vue'
 import {computed,ref,shallowRef,watch,onMounted,onBeforeUnmount} from 'vue'
 import SqsExport from './SqsExport.vue'
@@ -39,6 +40,14 @@ onMounted(()=>{p.value.seed=1+Math.floor(Math.random()*100)})
 function reset(i=0){
  p.value=example(i,nextSeed(p.value.seed||42));mode.value='random';target.value=0;az.value=28;el.value=23
 }
+// The alloy for shared links
+const alloy=computed({get:()=>heusler.value?'Co Mn Al':p.value.A+' '+p.value.B,set:s=>{
+ const pair=s.split(' ')
+ if(s==='Co Mn Al'){if(!heusler.value)selectHeusler();return}
+ if(pair.length!==2||pair[0]===pair[1]||pair.some(x=>lookup(x)?.symbol!==x))return
+ if(heusler.value)reset()
+ p.value.A=pair[0];p.value.B=pair[1]
+}})
 function selectHeusler(){
  p.value={kind:'heusler',a:5.76,nx:2,ny:2,nz:2,seed:nextSeed(p.value.seed||42)}
  mode.value='random';order.value='L21';az.value=28;el.value=23
@@ -96,6 +105,7 @@ const scene=computed(()=>{
       <button class="action" v-for="([a,b],i) in binaryPresets" :key="a+b" @click="reset(i)">{{a}}–{{b}}</button>
       <button class="action" :aria-pressed="heusler" @click="selectHeusler">Co–Mn–Al（Co₂MnAl）</button>
      </div>
+     <input type="hidden" data-share-text aria-label="元素" v-model="alloy">
      <div v-if="!heusler" class="fields triple">
       <div>元素 A<ElementField label="元素 A" v-model="p.A" :exclude="[p.B]"/></div>
       <div>元素 B<ElementField label="元素 B" v-model="p.B" :exclude="[p.A]"/></div>
@@ -126,13 +136,13 @@ const scene=computed(()=>{
       <button v-if="order!=='L21'" class="action" @click="p.seed=nextSeed(p.seed)">別の配置を生成</button>
      </template>
      <template v-else>
-      <div class="switch" role="group" aria-label="生成方法">
+      <div class="switch" role="group" aria-label="生成方法" data-share-switch>
        <button :aria-pressed="mode==='random'" @click="mode='random'">ランダムに5配置</button>
        <button :aria-pressed="mode==='target'" @click="mode='target'">α を指定して生成</button>
       </div>
       <template v-if="mode==='random'">
        <div class="bar"><h3>第1近接の α</h3><button class="action" :disabled="!g" @click="p.seed=nextSeed(p.seed)">別の5配置を生成</button></div>
-       <div class="samples">
+       <div class="samples" role="group" aria-label="配置" data-share-switch>
         <button v-for="(s,i) in samples" :key="s.seed" :aria-pressed="index===i" @click="index=i">
          <span>配置 {{i+1}}</span><strong>{{alpha(s.alpha)}}</strong>
         </button>

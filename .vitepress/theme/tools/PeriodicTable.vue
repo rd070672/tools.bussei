@@ -5,7 +5,7 @@ const props=defineProps({elements:{type:Array,required:true}})
 const number=defineModel({type:Number,required:true})
 const atom=computed(()=>props.elements[number.value-1])
 const periodic=ref()
-const symbol=computed({get:()=>atom.value.symbol,set:s=>{number.value=props.elements.find(a=>a.symbol===s).z}})
+const symbol=computed({get:()=>atom.value.symbol,set:s=>{const a=props.elements.find(a=>a.symbol===s);if(a)number.value=a.z}})
 function revealElement() {
   const area=periodic.value
   const el=area.querySelector('[data-z="'+number.value+'"]')
@@ -25,6 +25,7 @@ watch(number,revealElement,{flush:'post'})
 <template>
   <section class="periodic" aria-label="元素の選択">
     <div class="bar">
+      <input type="hidden" data-share-text aria-label="元素" v-model="symbol">
       <div class="direct"><ElementField v-model="symbol" inline label="元素記号・元素名・原子番号"/><small>記号・元素名・原子番号で指定</small></div>
       <slot />
     </div>

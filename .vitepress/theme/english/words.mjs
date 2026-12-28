@@ -4,6 +4,45 @@ function normalize(s){return s.trim().replace(/\s+/g,' ').replace(/&amp;/g,'&').
 function pieces(s){
  return normalize(s).split(/(?<=[。！？])\s*/u).flatMap(x=>x.length>360?x.split(/(?<=、)/):[x])
 }
+// Sentences with live values, one sentence each. $1, $2 ... are kept; a function translates its parts.
+const live=[
+ // Fixed sentences that share a paragraph with a live value.
+ [/^M = m₁ \+ m₂ を満たす各 J の係数を示します。$/,"Coefficients are listed for each J that satisfies M = m₁ + m₂."],
+ [/^セルの大きさや格子によって指定値に届かない場合があります。$/,"Some targets cannot be reached for a given cell size and lattice."],
+ [/^0 で該当する全環を表示。$/,"Enter 0 to show all matching rings."],
+ [/^最短経路で閉じた環を重複なく集計します。$/,"Rings closed by shortest paths are counted once each."],
+ [/^選択原子の近傍を頂点とする凸包を重ねます。$/,"The convex hull of the neighbors of the selected atom is overlaid."],
+ [/^「薄膜近似に対する蛍光強度」は、減衰を無視した同じ厚さの試料を 100 % とした値です。$/,"“Fluorescence relative to the thin-film approximation” takes a sample of the same thickness without attenuation as 100%."],
+ [/^化合物の場合は化学式を変更し、試料密度を確認してください。$/,"For a compound, change the formula and check the sample density."],
+ [/^目標 Δμt を保つと総吸収の目安を超えます。$/,"Keeping the target Δμt exceeds the guideline for total absorption."],
+ [/^(\S+) 端 j = (\S+)$/,'$1 edge, j = $2'],
+ [/^(\S+) 端のスピン別寄与 q = (\S+)$/,'Contributions by spin at the $1 edge, q = $2'],
+ [/^合成可能な J は (\S+) から (\S+) まで 1 刻みです。$/,'J runs from $1 to $2 in steps of 1.'],
+ [/^係数が 0 以外になるには M = m₁ \+ m₂ = (\S+) が必要です。$/,'A nonzero coefficient requires M = m₁ + m₂ = $1.'],
+ [/^\|C\|² の合計は (\S+) です。$/,'The values of |C|² add up to $1.'],
+ [/^膜面 ↑ (\S+) (\S+) MPa$/,(t,a,x)=>'Film side ↑ '+t(a)+' '+x+' MPa'],
+ [/^成膜前（破線）(\S+) µm → (.+) (\S+) µm$/,(t,a,s,x)=>'Before deposition (dashed) '+a+' µm → '+t(s)+' '+x+' µm'],
+ [/^温度が 1 K 上がると膜応力は (\S+) MPa 変化します。$/,'The film stress changes by $1 MPa for each 1 K rise in temperature.'],
+ [/^(\S+) 単体を仮定しています。$/,'Pure $1 is assumed.'],
+ [/^同じ組成で十分厚い試料の (\S+) % の蛍光強度となる厚さです。$/,'At this thickness, the fluorescence reaches $1% of that from a very thick sample of the same composition.'],
+ [/^BN を約 (\S+) mg 以下に減らしてください。$/,'Reduce BN to about $1 mg or less.'],
+ [/^端直前 (\S+) 端直後 (\S+)$/,'Just below the edge $1, just above $2'],
+ [/^組成から決まる下限 (\S+?)。$/,'Lower limit set by the composition: $1.'],
+ [/^目標 (\S+) 絶対誤差 (\S+)$/,'Target $1, absolute error $2'],
+ [/^表示する環（(\d+) 個）$/,'Ring to display ($1 found)'],
+ [/^(\d+) 面 「近傍を強調」で周囲を薄くできます。$/,'$1 faces. Use “Highlight neighbors” to fade the other atoms.'],
+ [/^隣接する空孔候補 (\d+)$/,'Neighboring vacancy candidates $1'],
+ [/^関連する八面体の中心と最近接距離 \((\d+)\)$/,'Centers and nearest distances of related octahedra ($1)'],
+ [/^直角に近い4員環 (\d+)$/,'Nearly square 4-membered rings $1'],
+ [/^F(\d+) → F(\d+) · 環を含めて NEB 用に切り出す$/,'F$1 → F$2 · Extract with the ring for NEB'],
+ [/^結合 (\S+) Å · Te CNA (\S+) Å · 持続 (\d+) フレーム$/,'Bonds $1 Å · Te CNA $2 Å · Lasting $3 frames'],
+ [/^全フレームを解析中 (\d+) \/ (\d+)$/,'Analyzing all frames $1 / $2'],
+ [/^表示中の原子 #(\S+) と (.*)F(\d+) を使う$/,'Use the displayed atom #$1 and $2F$3'],
+ [/^第(\d+)近接まで · (\S+) Å$/,'Up to shell $1 · $2 Å'],
+ [/^PBE · 200 eV · Γ 点で推定 (\S+) MB \/ 点$/,'PBE · 200 eV · Γ point: about $1 MB per image'],
+ [/^表示範囲は 300～(\d+) K（1 K 刻み）です。$/,'The range is 300–$1 K in steps of 1 K.'],
+ [/^(\d+) K を表示しています。$/,'Showing $1 K.']
+]
 function makeEnglish(dict,missing=()=>{},found=()=>{}){
  function phrase(key){
    if(key.match(/^arXiv 投稿日：/))return key.replace('arXiv 投稿日：','Submitted to arXiv · ')
@@ -18,6 +57,7 @@ function makeEnglish(dict,missing=()=>{},found=()=>{}){
    if(m=key.match(/^(.+?) · 配位数 (\d+)$/))return m[1]+' · Coordination number '+m[2]
    if(m=key.match(/^分野別記事 ([\d,]+)件 ・ 新しい順$/))return m[1]+' articles · Newest first'
    if(Object.hasOwn(dict,key)){found(key,dict[key]);return dict[key]}
+   for(const [pattern,out] of live)if(m=key.match(pattern))return typeof out==='string'?out.replace(/\$(\d)/g,(_,i)=>m[i]):out(translate,...m.slice(1))
    // Simulation summaries contain live counts, tolerances and material names.
    if(m=key.match(/^表示原子のCSVを保存[（(]([\d,]+)[）)]$/))return 'Save visible atoms as CSV ('+m[1]+')'
    if(m=key.match(/^最大 ([\d,]+) 回 · しきい値 (\S+)(?: · 混合率 (\S+))?$/))return 'Max iterations '+m[1]+' · Tolerance '+m[2]+(m[3]?' · Mixing ratio '+m[3]:'')

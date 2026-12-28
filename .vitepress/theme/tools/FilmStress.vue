@@ -9,6 +9,8 @@ const v=ref(initialStress())
 const r=computed(()=>evaluate(()=>stress(v.value)))
 const bow=computed(()=>v.value.mode==='bow')
 const plate=computed(()=>v.value.shape==='plate')
+// Editing a constant switches to manual input, unless the value is still that of the material.
+const edited=(key,preset)=>{const s=v.value;if(s[key]&&Object.entries(preset(s[key])).some(([k,x])=>s[k]!==x))s[key]=''}
 const fmt=x=>Number(x.toFixed(3))
 function save(){
   csv('film-stress',[['段階','温度 (°C)','膜応力 (MPa)','曲率変化 (1/m)','反り変化 (µm)',...(plate.value?['短辺の反り変化 (µm)']:[])],
@@ -19,7 +21,7 @@ function save(){
 <template>
   <LabPanel label="基板と薄膜" :result="r" @reset="v=initialStress();rev++">
     <template #input>
-      <div class="switch">
+      <div class="switch" role="group" aria-label="計算の種類" data-share-switch>
         <button :aria-pressed="bow" @click="v.mode='bow'">反りから応力</button>
         <button :aria-pressed="!bow" @click="v.mode='stress'">応力から反り</button>
       </div>
@@ -38,11 +40,11 @@ function save(){
       </div>
       <details class="condition-fold" data-fold-settings><summary>弾性定数と線膨張係数</summary>
       <div class="fields">
-        <label>基板 M（GPa）<input type="number" step="any" v-model="v.ms" @input="v.base=''"></label>
-        <label>膜 E（GPa）<input type="number" step="any" v-model="v.ef" @input="v.coat=''"></label>
-        <label>基板 α（10⁻⁶/K）<input type="number" step="any" v-model="v.as" @input="v.base=''"></label>
-        <label>膜 α（10⁻⁶/K）<input type="number" step="any" v-model="v.af" @input="v.coat=''"></label>
-        <label class="wide">膜のポアソン比 ν<input type="number" step="any" v-model="v.nu" @input="v.coat=''"></label>
+        <label>基板 M（GPa）<input type="number" step="any" v-model="v.ms" @input="edited('base',substrate)"></label>
+        <label>膜 E（GPa）<input type="number" step="any" v-model="v.ef" @input="edited('coat',film)"></label>
+        <label>基板 α（10⁻⁶/K）<input type="number" step="any" v-model="v.as" @input="edited('base',substrate)"></label>
+        <label>膜 α（10⁻⁶/K）<input type="number" step="any" v-model="v.af" @input="edited('coat',film)"></label>
+        <label class="wide">膜のポアソン比 ν<input type="number" step="any" v-model="v.nu" @input="edited('coat',film)"></label>
       </div>
       <p class="hint">M は二軸弾性率、E はヤング率、α は線膨張係数です。初期値は室温付近のバルクの目安です。</p>
       </details>

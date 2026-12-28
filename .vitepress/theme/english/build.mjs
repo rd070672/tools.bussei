@@ -40,9 +40,15 @@ function controls(root) {
       const k=normalize(s)
       if(japanese.test(k)&&k.length<=360&&!/[{}<>]/.test(k))keys.add(k)
     }
+    // Fixed text inside nested templates. Text with live values is matched in words.mjs.
+    const all=code.slice(code.search(/<template(?:\s[^>]*)?>/),code.lastIndexOf('</template>'))
+    for(const s of all.split(/<(?:"[^"]*"|'[^']*'|[^>"'])*>/)){
+      const k=normalize(s)
+      if(japanese.test(k)&&k.length<=360&&!/[{}<>]/.test(k))keys.add(k)
+    }
    }
-   for(const m of code.matchAll(/(['"])([^'"\n<>]{1,180})\1|>([^><{}=\n]{1,160})</g)){
-     const key=normalize(m[2]||m[3])
+   for(const m of code.matchAll(/(['"])([^'"\n<>]{0,180})\1|>([^><{}=\n]{1,160})</g)){
+     const key=normalize(m[2]||m[3]||'')
      if(japanese.test(key)&&!/[;{}]|^\/\//.test(key))keys.add(key)
    }
  }

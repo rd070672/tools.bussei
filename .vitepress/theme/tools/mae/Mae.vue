@@ -153,6 +153,7 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('storage',refresh)})
     <fieldset :disabled="busy">
      <div class="bar"><h2>結晶と計算条件</h2></div>
      <div class="switch sources"><button v-for="(s,i) in sources" :key="s" :aria-pressed="source===i" @click="switchSource(i)">{{s}}</button></div>
+     <i v-if="source" hidden data-private-input></i>
      <select v-if="source===0" aria-label="物質例" :value="key" @change="choose($event.target.value)">
       <option v-for="(name,id) in names" :key="id" :value="id">{{name}}</option>
      </select>
@@ -238,7 +239,7 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('storage',refresh)})
     </section>
     <template v-if="selected">
      <div class="bar readout"><b>{{index+1}} / {{count}}　{{selected.label}}　{{selected.angle.toFixed(2)}}°</b><span>m = ({{selected.m.map(x=>x.toFixed(3)).join(', ')}})</span></div>
-     <input class="slider" aria-label="磁化方向" type="range" min="0" :max="path.length-1" v-model.number="index">
+     <input class="slider" data-playback aria-label="磁化方向" type="range" min="0" :max="path.length-1" v-model.number="index">
      <div v-if="point" class="bar readout"><span>E = {{point.energy.toFixed(10)}} eV/cell</span><span>ΔE = {{fmt(point.delta)}} µeV/cell</span></div>
     </template>
     <Structure v-if="preview" :p="preview" compact :direction="selected?.m" :view-directions="waypoints.slice(0,-1)"/>
@@ -246,7 +247,7 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('storage',refresh)})
    </section>
   </div>
   <section v-if="result" class="details">
-   <div class="bar"><h2>異方性定数の推定</h2><select aria-label="異方性の近似" v-model="model">
+   <div class="bar"><h2>異方性定数の推定</h2><select data-playback aria-label="異方性の近似" v-model="model">
     <option value="cubic">立方晶 · K₁</option><option value="axial">一軸 · Kᵤ（c 軸）</option><option value="none">エネルギー差のみ</option>
    </select></div>
    <p v-if="step">SCF {{step.it}} 回で収束 · {{step.moment.toFixed(5)}} μB/cell · SOC 補正前 {{step.energy.toFixed(9)}} eV/cell</p>

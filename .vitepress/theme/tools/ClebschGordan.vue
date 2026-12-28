@@ -43,7 +43,7 @@ function save() {
 <template>
   <DatabasePage @reset="general=false; state={...examples[0]}; beam=initial()">
     <section class="panel cg">
-      <div class="switch">
+      <div class="switch" role="group" aria-label="計算の種類" data-share-switch>
         <button :aria-pressed="!general" @click="general=false">XMCD と偏光</button>
         <button :aria-pressed="general" @click="general=true">角運動量の合成</button>
       </div>
@@ -72,11 +72,11 @@ function save() {
           </template>
           <template v-else>
             <h3>吸収端</h3>
-            <div class="group">
+            <div class="group" role="group" aria-label="吸収端" data-share-switch>
               <button v-for="j in [1.5,0.5]" :key="j" class="chip" :aria-pressed="beam.j===j" @click="beam.j=j">{{ edge(j) }} 端　j = {{ quantum(j) }}</button>
             </div>
             <h3>偏光成分</h3>
-            <div class="group">
+            <div class="group" role="group" aria-label="偏光成分" data-share-switch>
               <button v-for="q in [1,-1,0]" :key="q" class="chip" :aria-pressed="beam.q===q" @click="beam.q=q">q = {{ sign(q) }}</button>
             </div>
             <p class="hint">±1 は量子化軸に沿って入射する円偏光、0 は電場が量子化軸に平行な直線偏光です。</p>

@@ -32,6 +32,15 @@ const values = ref({})
 const selected = ref({})
 const rows = ref([])
 const elements = Object.keys(weights).sort()
+// Elements and amounts as one string for shared links, e.g. Fe:75 Ni:25
+const recipe = computed({
+  get: () => rows.value.map(r => r.symbol + ':' + r.amount.replace(/\s/g, '')).join(' '),
+  set: s => {
+    const next = s.split(' ').map(x => x.split(':'))
+    if (next.every(([symbol, amount]) => amount !== undefined && (!symbol || Object.hasOwn(weights, symbol))))
+      rows.value = next.map(([symbol, amount]) => ({ symbol, amount }))
+  }
+})
 const rev=ref(0)
 const notice=ref('')
 onMounted(()=>{
@@ -137,7 +146,7 @@ async function copy() {
           <div class="bar">
             <h2>入力条件</h2>
           </div>
-          <div v-if="modes" class="switch" role="group" aria-label="計算の種類">
+          <div v-if="modes" class="switch" role="group" aria-label="計算の種類" data-share-switch>
             <button v-for="(name, key) in modes" :key="key" type="button"
               :aria-pressed="mode === key" @click="switchMode(key)">{{ name }}</button>
           </div>
@@ -156,6 +165,7 @@ async function copy() {
             </div>
           </div>
           <template v-if="id === 'composition'">
+            <input type="hidden" data-share-text aria-label="組成" v-model="recipe">
             <p class="hint">元素記号を入力するか、各欄の右側から周期表を開きます。</p>
             <div class="element-grid heads"><span title="記号を入力するか、右のボタンで周期表を開きます">元素</span><span>原子量</span><span>{{ mode }}</span></div>
             <div v-for="(row, index) in rows" :key="index" class="element-grid">

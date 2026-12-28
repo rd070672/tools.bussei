@@ -108,7 +108,7 @@ function save(kind){
 }
 </script>
 <template>
- <div class="physics-tool lab">
+ <div class="physics-tool lab" data-share-wait="#local">
   <header class="tool-hero"><div class="tool-wrap">
    <p class="tool-label">Tools</p><h1>{{frontmatter.title}}</h1>
    <p class="tool-desc">{{frontmatter.description}}</p>
@@ -122,10 +122,10 @@ function save(kind){
     <a href="#reference">ガラスと液体の比較</a>
    </div>
    <p v-if="failed" class="problem">軌跡の照合または全フレームの解析に失敗しました。再読み込みしてください。</p>
-   <div v-if="row" class="workbench" id="local">
+   <div v-if="row" class="workbench" id="local" data-conditions>
     <section class="editor">
      <h2>どこで局所秩序が生まれるか</h2>
-     <div class="choices"><button v-for="(m,i) in modes" :key="m" :aria-pressed="!event&&mode===i" @click="select(i)">{{m}}</button></div>
+     <div class="choices" role="group" aria-label="解析の種類" data-share-switch><button v-for="(m,i) in modes" :key="m" :aria-pressed="!event&&mode===i" @click="select(i)">{{m}}</button></div>
      <template v-if="mode===0">
       <label>中心原子<select v-model="q"><option v-for="(a,i) in atoms" :key="i" :value="i">{{name(i)}}</option></select></label>
       <div class="strip">{{name(q)}} · {{row.fcc.includes(q)?'Te FCC':row.sites.some(s=>s.k===q)?'Te₆':'—'}}<br>
@@ -197,7 +197,7 @@ function save(kind){
     </section>
    </div>
    <p v-else-if="!failed">軌跡を読み込み中</p>
-   <LocalCluster v-if="row" ref="cluster" :frames="frames" :frame="t" :atom="focus" :pair="pair" :ring="v" :rings="events" :order="scan?.data" @show="showLocal"/>
+   <LocalCluster v-if="row" ref="cluster" data-conditions :frames="frames" :frame="t" :atom="focus" :pair="pair" :ring="v" :rings="events" :order="scan?.data" @show="showLocal"/>
    <div class="row links">
     <a :href="'/tools/trajectory?gstFrame='+t+'&atom='+(focus+1)">軌跡解析で開く · F{{t}} #{{focus+1}}</a>
     <a href="/tools/dft?mode=gst">結晶のフォノン（MACE）</a>
