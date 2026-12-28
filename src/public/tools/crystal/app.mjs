@@ -587,7 +587,7 @@ for(const target of ['tem','xrd','dft','md','rietveld']){
     if(cellPending||!current)return
     try{
       if(target==='dft'&&current.atoms.length>24)throw Error('DFT の計算セルは24原子までです。原始胞や小さいセルを選んでください。')
-      if(target==='md'&&current.atoms.length>2000)throw Error('MD の構造解析は2000原子までです。')
+      if(target==='md'&&current.atoms.length>10000)throw Error('MD の構造解析は10,000原子までです。')
       const structure=['tem','xrd','rietveld'].includes(target)?exportCIF(current):exportPOSCAR(current)
       if(structure.length>1000000)throw Error('構造ファイルは 1 MB までです。')
       showError('saveError')

@@ -22,7 +22,7 @@ export function report(canvas,source,m,t,s,{histogram,curve,view,series,views,un
   const data=summary(m,t,s),nano=m.p.mode==='nano',tr=translate
   const ink='#182b46',muted='#50627a',accent='#5c41bc',green='#007b7d',rule='#d4dce7'
   const pct=v=>v.toFixed(2)+'%'
-  const fraction=tr(nano?'結晶化率':'充填率'),other=tr(nano?'残留アモルファス':'未充填')
+  const fraction=tr(nano?'結晶化率':'充填面積率'),other=tr(nano?'残留アモルファス':'未充填')
   canvas.width=2400
   canvas.height=1640
   const c=canvas.getContext('2d')
@@ -89,7 +89,7 @@ export function report(canvas,source,m,t,s,{histogram,curve,view,series,views,un
   })
   text(tr('粒径')+'   '+tr('標準偏差')+'  '+(s.count?fmt(s.sd)+' nm      CV  '+pct(data.cv_percent):'—'),624,513,16,500,muted,'left',532)
   rect(624,538,532,1,rule)
-  text(tr(nano?'結晶化率の時間変化':'充填率の時間変化'),624,577,19,600)
+  text(tr(nano?'結晶化率の時間変化':'充填面積率の時間変化'),624,577,19,600)
   text('t = '+fmt(data.time_s)+' s',1156,577,18,600,green,'right')
   axes(724,'100%',fmt(m.end)+' s')
   c.beginPath()

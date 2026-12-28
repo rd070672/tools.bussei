@@ -189,7 +189,7 @@ onBeforeUnmount(()=>{stop();clearTimeout(previewTimer)})
   </div></header>
   <main class="tool-wrap tool-body">
    <ToolGuide hide-sources @reset="change(mode,p.model)"/>
-   <h2 class="tool-heading">現象を選択</h2>
+   <h2 class="tool-heading">モデルを選択</h2>
    <div class="modes" :class="{five:!plasma}">
     <button v-for="([s],k) in menu" :key="k" :aria-pressed="k===mode" @click="change(k)">{{s}}</button>
    </div>

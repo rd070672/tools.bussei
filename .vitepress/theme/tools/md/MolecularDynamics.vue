@@ -9,7 +9,7 @@ import XYZCell from '../XYZCell.vue'
 import Atoms from './Atoms.vue'
 import FilmRelax from './FilmRelax.vue'
 import Plot from './Plot.vue'
-import {modes,materials,potentials,defaults,choices,ensembles,limits,options,controls,cycle,isBulk} from './presets.mjs'
+import {modes,materials,potentials,defaults,choices,ensembles,limits,options,controls,cycle,isBulk,layerSpacing,contactGap,minimumGap,snapshotStride} from './presets.mjs'
 import {minimumCount} from './structure.mjs'
 import {simulation} from './engine.mjs'
 import {name,potentialCurve,radial,speedDistribution} from './observables.mjs'
@@ -23,6 +23,10 @@ const incoming=ref('')
 const pendingXYZ=shallowRef(null),readError=ref(''),loading=ref(false)
 function cancelFile(){pendingXYZ.value=null;readError.value=''}
 const fields=computed(()=>controls(draft.value).filter(k=>!draft.value.viewerCell||!['dim','structure','count','spacing'].includes(k))),mat=computed(()=>materials[p.value.material])
+const interfaceGap=computed({
+ get:()=>draft.value.gap??Number(layerSpacing(draft.value.dim).toFixed(8)),
+ set:value=>{draft.value.gap=value}
+})
 const countMin=computed(()=>minimumCount(draft.value))
 const targetNames={NVE:'NVE',NVT:'NVT · Langevin',NPT:'NPT · Langevin + MC'}
 const hints={
@@ -72,7 +76,8 @@ function stop(){
 }
 const dirty=computed(()=>Object.keys({...draft.value,...p.value}).some(k=>draft.value[k]!==p.value[k]))
 const state=computed(()=>busy.value?'計算中':frames.value.length<2?'初期構造':frames.value.at(-1).step===p.value.steps?'計算完了':'途中結果')
-const saved=ref()
+const saved=ref(),saveOpen=ref(false),progress=ref(0)
+const stride=computed(()=>meta.value?snapshotStride(meta.value.types.length,p.value.steps):1)
 function preview(commit=false){
  stop();error.value=''
  try{
@@ -126,7 +131,7 @@ async function readStructure(file,parameters){
   await importCell(await file.text(),parameters,file.name)
  }catch(e){
   if(e.code==='xyz-cell')pendingXYZ.value=file
-  readError.value=e.message==='structure'?'全占有の構造を2,000原子以内で指定してください。':e.message
+  readError.value=e.message==='structure'?'全占有の構造を10,000原子以内で指定してください。':e.message
  }finally{loading.value=false}
 }
 function chooseFile(e){
@@ -163,10 +168,12 @@ function reset(){
 function run(){
  if(incoming.value||readError.value||loading.value||!preview(true))return
  const w=new Worker(new URL('./md.worker.mjs',import.meta.url),{type:'module'})
- worker=w;busy.value=true
+ worker=w;progress.value=0;busy.value=true
  w.onmessage=({data})=>{
   if(worker!==w)return
   if(data.error){error.value=data.error;stop();return}
+  progress.value=data.progress??data.step
+  if(data.progress!=null)return
   frames.value=[...frames.value,data];pos.value=frames.value.length-1
   if(data.step===p.value.steps)stop()
  }
@@ -201,7 +208,7 @@ const files=computed(()=>{
   file('atoms.csv','表示時点の原子 CSV',()=>[['step','id','element','x_A','y_A','z_A','vx_A_fs','vy_A_fs','vz_A_fs','speed_m_s','displacement_A','potential_eV'],
    ...Array.from(m.types,(t,i)=>[now.step,i+1,mat.value.species[t],...now.r.slice(i*3,i*3+3),...now.velocities.slice(i*3,i*3+3),now.speed[i],now.disp[i],now.atomEnergy[i]])]),
   file('trajectory.xyz','軌跡 XYZ',()=>xyz(par,m,rows)),
-  jsonFile('settings.json','条件 JSON',()=>par),
+  jsonFile('settings.json','条件 JSON',()=>par.mode==='friction'?{...par,gap:contactGap(par)}:par),
   jsonFile('view.json','表示条件 JSON',()=>({step:now.step,lastStep:rows.at(-1).step,metric:metric.value,pair:which.value,reference:reference.value?.label}))
  ]
  if(overlay.value)result.push(file('reference.csv','比較曲線 CSV',()=>[[byStep.value?'step':'time_ps',metric.value],...overlay.value]))
@@ -239,15 +246,15 @@ const files=computed(()=>{
    <p class="transfer">記録済みの XYZ・LAMMPS dump は <a href="/tools/trajectory">原子構造・軌跡データ解析 →</a> で開けます。</p>
    <p v-if="incoming==='error'" role="alert">構造を読み込めませんでした。送信元からもう一度送るか、ファイルを選択してください。<button class="link" @click="reset">初期材料に戻す</button></p>
    <div data-conditions data-settings-version="2" :data-private-input="draft.viewerCell||incoming||readError?'true':null">
-    <select class="hidden" tabindex="-1" aria-hidden="true" aria-label="現象" :value="active" @change="change($event.target.value)">
+    <select class="hidden" tabindex="-1" aria-hidden="true" aria-label="モデル" :value="active" @change="change($event.target.value)">
      <option v-for="(item,k) in modes" :value="k" :key="k">{{item[0]}}</option>
     </select>
-    <h2 class="tool-heading">現象を選択</h2>
+    <h2 class="tool-heading">モデルを選択</h2>
      <div class="modes">
       <button v-for="k in keys" :key="k" :aria-pressed="active===k" :disabled="loading||incoming==='loading'" @click="change(k)">{{modes[k][0]}}</button>
      </div>
      <div class="run-panel" data-playback>
-      <strong>{{incoming==='loading'?'構造を読込中':incoming||readError?'構造を確認':draft.material+' · '+(dirty?'条件変更済み・再計算待ち':state)}}</strong>
+      <strong>{{incoming==='loading'?'構造を読込中':incoming||readError?'構造を確認':draft.material+' · '+(dirty?'条件変更済み・再計算待ち':state)}}<span v-if="busy">　{{progress}} / {{p.steps}}</span></strong>
       <button class="action" v-if="busy" @click="stop">停止</button>
       <button data-bs-run class="action run" v-else :disabled="!frame||loading||!!readError||!!incoming" @click="run">計算開始</button>
       <button class="action" v-if="saved&&!incoming" @click="saved.open=true;saved.scrollIntoView({block:'start'})">保存へ</button>
@@ -277,16 +284,24 @@ const files=computed(()=>{
         <component :is="i?'details':'div'">
          <summary v-if="i">原子配置・ポテンシャルの詳細</summary>
          <div class="fields">
-          <label v-for="k in group" :key="k"><span><span>{{k==='pressure'?pressureLabel:k==='count'&&draft.mode==='film'?'基板原子数':limits[k][0]}}</span>
+          <label v-for="k in group" :key="k"><span><span>{{k==='pressure'?pressureLabel:k==='count'&&draft.mode==='film'?'基板原子数':k==='gap'&&draft.mode==='friction'?'界面の層間隔 / 最近接距離':limits[k][0]}}</span>
            <small v-if="k==='count'||k==='incident'||k==='steps'">{{k==='count'?countMin:limits[k][1]}} – {{limits[k][2]}}</small></span>
            <select v-if="options[k]" :name="k" v-model="draft[k]" @change="lattice">
             <option v-for="(s,v) in options[k]" :key="v" :value="k==='dim'?Number(v):v" :disabled="v==='bcc'&&draft.dim===2">{{s}}</option>
            </select>
+           <input v-else-if="k==='gap'&&draft.mode==='friction'" name="gap" type="number" v-model.number="interfaceGap" :min="minimumGap(draft.dim)" :max="limits.gap[2]" step="any">
            <input v-else :name="k" type="number" :min="k==='count'?countMin:limits[k][1]" :max="limits[k][2]" :step="limits[k][3]" v-model.number="draft[k]">
           </label>
          </div>
         </component>
        </template>
+       <p v-if="draft.mode==='friction'" class="hint">
+        <span>初期値では結晶内部と界面の層間隔が同じです。間隔を広げると、上下の試料が離れます。</span>
+        <button class="link" @click="draft.gap=null">結晶の層間隔に戻す</button>
+       </p>
+       <p v-if="!dirty&&meta&&stride>Math.ceil(p.steps/100)" class="hint">
+        <span>保存間隔（ステップ）</span> {{stride}}　<span>初期状態と最終状態も保存します。</span>
+       </p>
        <p class="hint" v-if="!dirty&&meta?.flightSteps>draft.steps"><span>最後の原子が等速で基板に届くまでの目安（ステップ）</span>　{{meta.flightSteps}}</p>
        <p class="hint" v-if="!dirty&&meta?.vacancies"><span>周期セルの空孔数</span>　{{meta.vacancies}} / {{meta.types.length+meta.vacancies}} <span>格子点</span></p>
        <p class="hint" v-if="draft.mode==='crack'&&draft.potential!=='sc'">1 で均質な結晶、1 未満で中央の界面を弱くします。</p>
@@ -346,7 +361,7 @@ const files=computed(()=>{
      </section>
     <section v-else v-show="view==='pair'">
       <h3>{{bulk?'動径分布関数 g(r)':'距離別の原子対数'}}</h3>
-      <Plot ref="pairPlot" :points="rdf" axis="r (Å)"/>
+      <Plot v-if="meta.types.length<=2000||view==='pair'||saveOpen" ref="pairPlot" :points="rdf" axis="r (Å)"/>
      </section>
      <section v-show="view==='speed'" v-if="bulk">
       <h3>速さの分布 (%)</h3>
@@ -367,7 +382,7 @@ const files=computed(()=>{
      <button class="inspect" :disabled="busy" @click="inspect()">計算結果を軌跡解析へ →</button>
      <button v-if="p.dim===3" class="inspect" :disabled="busy" @click="inspect(true)">局所構造を切り出す · DFT / NEB →</button>
    </div></section>
-   <details class="tool-fold" ref="saved">
+   <details class="tool-fold" ref="saved" @toggle="saveOpen=$event.target.open">
     <summary>結果を保存<small>{{state}} · {{p.material}} · {{frames.at(-1).step}} ステップまで</small></summary>
      <p v-if="dirty" class="problem">変更前の条件とその結果を保存します。</p>
      <p>PNG は表示中の配置、CSV は熱力学量と変位、XYZ は全保存時刻の連続座標、JSON は入力条件です。</p>

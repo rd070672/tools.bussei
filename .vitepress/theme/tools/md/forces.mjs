@@ -1,3 +1,4 @@
+import {visitPairs} from './neighbors.mjs'
 import {materials} from './presets.mjs'
 
 // U and dU/dr. Morse uses the same reference minimum r0 as unshifted LJ.
@@ -35,45 +36,35 @@ export function forces(p,types,periodic,side=null){
  const cutoff=Math.max(...pairs.map(a=>a.cut)),skin=.4*pairs[0].sigma
  const n=types.length,ref=new Float64Array(3*n)
  const radialPair=[0,0],previous=new Float64Array(3)
- let list=[],bonds,images=false,shift=new Float64Array(0)
+ let list=new Uint32Array(n*32),length=0,bonds,images=false,shift=new Float64Array(0)
  function nearby(r,L){
   let rebuild=false
   for(let k=0;k<p.dim;k++)if(previous[k]!==L[k])rebuild=true
   for(let i=0;!rebuild&&i<r.length;i+=3)
    rebuild=(r[i]-ref[i])**2+(r[i+1]-ref[i+1])**2+(r[i+2]-ref[i+2])**2>=skin*skin/4
   if(!rebuild)return
-  list=[];ref.set(r)
+  length=0;ref.set(r)
   for(let k=0;k<p.dim;k++)previous[k]=L[k]
   // Every pair entering the cutoff before the next rebuild must have
   // been within cutoff+skin in this image. Require a unique such image
   // with extra clearance; small cells retain per-step minimum imaging.
-  images=periodic&&p.dim===3&&L.every(len=>len>2*(cutoff+skin)*1.000001)
-  if(images){
-   const radius2=(cutoff+skin)**2,l0=L[0],l1=L[1],l2=L[2]
-   let pos=0
-   for(let i=0;i<n;i++)for(let j=0;j<i;j++){
-    const x=r[3*i]-r[3*j],sx=l0*Math.round(x/l0),a=(x-sx)**2
-    if(a>=radius2)continue
-    const y=r[3*i+1]-r[3*j+1],sy=l1*Math.round(y/l1),b=a+(y-sy)**2
-    if(b>=radius2)continue
-    const z=r[3*i+2]-r[3*j+2],sz=l2*Math.round(z/l2)
-    if(b+(z-sz)**2>=radius2)continue
-    list.push(i,j)
-    if(pos+3>shift.length){
-     const buf=new Float64Array(Math.max(3*n*32,shift.length*2));buf.set(shift);shift=buf
+  images=periodic&&L.slice(0,p.dim).every(len=>len>2*(cutoff+skin)*1.000001)
+  visitPairs(r,L,p.dim,periodic,cutoff+skin,(i,j,d,sx,sy,sz)=>{
+   if(length===list.length){
+    const next=new Uint32Array(length*2)
+    next.set(list);list=next
+   }
+   if(images){
+    const pos=length*1.5
+    if(pos>=shift.length){
+     const next=new Float64Array(list.length*1.5)
+     next.set(shift);shift=next
     }
-    shift[pos++]=sx;shift[pos++]=sy;shift[pos++]=sz
+    shift[pos]=sx;shift[pos+1]=sy;shift[pos+2]=sz
    }
-  }else for(let i=0;i<n;i++)for(let j=0;j<i;j++){
-   let d=0
-   for(let k=0;k<p.dim;k++){
-    let t=r[3*i+k]-r[3*j+k]
-    if(periodic)t-=L[k]*Math.round(t/L[k])
-    d+=t*t
-   }
-   if(d<(cutoff+skin)**2)list.push(i,j)
-  }
-  if(sc&&(!bonds||bonds.length<list.length*3.5))bonds=new Float64Array(list.length*4)
+   list[length++]=i;list[length++]=j
+  })
+  if(sc&&(!bonds||bonds.length<length*3.5))bonds=new Float64Array(length*4)
  }
  function compute(r,L){
   if(periodic&&L.slice(0,p.dim).some(x=>x<=2*cutoff))throw Error('セルが小さすぎます。原子数か原子間隔を増やしてください。')
@@ -88,7 +79,7 @@ export function forces(p,types,periodic,side=null){
    force[i*3+2]+=fz;force[j*3+2]-=fz
    virial+=x*fx+y*fy+z*fz;xx+=x*fx;xy+=x*fy
   }
-  for(let t=0;t<list.length;t+=2){
+  for(let t=0;t<length;t+=2){
    const i=list[t],j=list[t+1],pair=pairs[types[i]+types[j]]
    let x=r[i*3]-r[j*3],y=r[i*3+1]-r[j*3+1],z=r[i*3+2]-r[j*3+2]
    if(images){

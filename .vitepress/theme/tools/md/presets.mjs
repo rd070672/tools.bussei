@@ -37,7 +37,7 @@ export function defaults(mode='motion',material=modes[mode][1][0]){
   frac:m.frac??0,ab:m.ab??1,bb:m.bb??1,sab:m.sab??1,sbb:m.sbb??1,massRatio:1,
   sigma:m.sigma??m.a/Math.SQRT2/2**(1/6),epsilon:m.epsilon??(material==='Ni'?.43:.34),
   alpha:crack?9:6,angle:25,strain:crack?.10:.12,loading:'tension',notch:30,cohesion:.45,impact:m.a?.5:.025,
-  slide:200,hold:25,cooling:50,shape:'pair',gap:1.15}
+  surface:'flat',peakLayers:2,ridges:2,slide:200,hold:25,cooling:50,shape:'pair',gap:mode==='friction'?null:1.15}
 }
 export function thermals(p,progress){
  if(p.ensemble==='NVE')return []
@@ -62,7 +62,7 @@ export const limits={
  pressure:['目標圧力 (GPa)',0,20,.0001],
  tau:['温度緩和時間 (fs)',1,10000,1],
  steps:['ステップ数',1,50000,1],dt:['時間刻み (fs)',.05,10,.05],
- seed:['乱数シード',0,4294967295,1],count:['原子数',64,1600,1],
+ seed:['乱数シード',0,4294967295,1],count:['原子数',64,10000,1],
  incident:['入射原子数',1,400,1],notch:['初期切欠き長さ（幅の%）',10,60,1],
  cohesion:['界面の結合強さ（倍率）',.2,1,.05],
  schedule:['温度履歴'],
@@ -73,10 +73,18 @@ export const limits={
  angle:['方位差 (°)',0,90,1],loading:['変形方法'],strain:['最終ひずみ（絶対値）',0,.35,.01],
  impact:['入射エネルギー (eV)',.001,2,.001],
  slide:['滑り速度 (m/s)',0,1000,1],
+ peakLayers:['凹凸の高低差（原子層）',1,8,1],ridges:['滑り方向の周期数',1,12,1],
  shape:['粒子の配置'],gap:['表面間隔 / 最近接距離',.95,1.8,.05]
 }
+// Gap is measured along the surface normal in units of the in-plane
+// nearest-neighbor distance. A null setting follows the current lattice.
+export const layerSpacing=dim=>dim===2?Math.sqrt(.75):Math.SQRT1_2
+export const contactGap=p=>p.gap===null?layerSpacing(p.dim):p.gap
+export const minimumGap=dim=>.9*layerSpacing(dim)
+// Reserve room for the initial state within the trajectory coordinate budget.
+export const snapshotStride=(n,steps)=>Math.ceil(steps/Math.min(100,Math.floor(300000/n)-1))
 export function controls(p){
- const special={motion:['structure'],strain:['loading','strain'],crack:['notch','strain',...(p.potential==='sc'?[]:['cohesion'])],boundary:['angle'],nano:['shape',...(p.shape==='pair'?['gap']:[])],film:['incident','impact'],friction:['slide','gap']}
+ const special={motion:['structure'],strain:['loading','strain'],crack:['notch','strain',...(p.potential==='sc'?[]:['cohesion'])],boundary:['angle'],nano:['shape',...(p.shape==='pair'?['gap']:[])],film:['incident','impact'],friction:['slide','gap',...(p.surface==='rough'?['peakLayers','ridges']:[])]}
  return ['dim','count','initial',...(p.ensemble==='NVE'?[]:['target',...(isBulk(p.mode)?['schedule']:[]),...(cycle(p)?['hot','hold','cooling']:[])]),
   ...(p.ensemble==='NPT'?['pressure']:[]),...(special[p.mode]||[]),
   ...(materials[p.material].frac?['frac']:[]),'steps','dt','seed','spacing',
@@ -86,10 +94,13 @@ export function controls(p){
 export function validate(p){
  if(!modes[p.mode]?.[1].includes(p.material)||!choices(p.material).includes(p.potential)||!ensembles(p.mode).includes(p.ensemble))throw Error('材料と計算条件の組み合わせを確認してください。')
  for(const k of controls(p)){
-  const [label,min,max,step]=limits[k],v=p[k]
+  const contact=k==='gap'&&p.mode==='friction'
+  const [label,lo,max,step]=limits[k],v=contact?contactGap(p):p[k]
+  const min=contact?minimumGap(p.dim):lo
   if(options[k]?(!Object.hasOwn(options[k],v)||k==='dim'&&!Number.isInteger(v)):
     !Number.isFinite(v)||v<min||v>max||step===1&&!Number.isInteger(v))throw Error(label+(options[k]?'':' ('+min+' – '+max+')'))
  }
+ if(p.mode==='friction'&&!['flat','rough'].includes(p.surface))throw Error('接触面の形状を選択してください。')
  if(p.dim===2&&p.structure==='bcc')throw Error('BCC は3次元で選択してください。')
  if(cycle(p)&&p.cooling+p.hold>100)throw Error('保持と冷却の合計は100%以下にしてください。')
 }

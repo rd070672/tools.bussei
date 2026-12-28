@@ -6,7 +6,8 @@ import {forces,pairParameters,pairValue} from '../.vitepress/theme/tools/md/forc
 import {xyz,dump,inspection,lammps,canExportInput} from '../.vitepress/theme/tools/md/outputs.mjs'
 import {parse,analyze,displacement} from '../.vitepress/theme/tools/trajectory.mjs'
 import {radial,speedDistribution} from '../.vitepress/theme/tools/md/observables.mjs'
-import {conversion} from '../.vitepress/theme/tools/md/presets.mjs'
+import {visitPairs} from '../.vitepress/theme/tools/md/neighbors.mjs'
+import {conversion,snapshotStride} from '../.vitepress/theme/tools/md/presets.mjs'
 
 const close=(a,b,tol=1e-8)=>assert.ok(Math.abs(a-b)<tol,a+' vs '+b)
 test('7 MD presets, compatible materials and ensembles',()=>{
@@ -99,7 +100,7 @@ test('atom counts include both particles or grips, and film doses are independen
   assert.ok(g.includes(1)&&g.includes(2))
  }
  assert.ok(simulation({...defaults('film'),incident:400,count:64}).meta.flightSteps>5000)
- for(const count of [63,1601,99.5])assert.throws(()=>simulation({...defaults(),count}))
+ for(const count of [63,10001,99.5])assert.throws(()=>simulation({...defaults(),count}))
  for(const incident of [0,401,2.5])assert.throws(()=>simulation({...defaults('film'),incident}))
  const p={...defaults(),count:301},s=simulation(p)
  assert.ok(s.meta.vacancies>0)
@@ -183,5 +184,64 @@ test('Verlet image reuse agrees with fresh lists at cutoffs, wraps and independe
   check()
   r[3]+=.6
   check()
+ }
+})
+
+test('friction: continuous triangular or FCC stacking at the original interface',()=>{
+ for(const dim of [2,3])for(const count of [64,75,147,192,317,512,701]){
+  const p={...defaults('friction'),dim,count},model=simulation(p)
+  const {r}=model.frame(),{spacing,groups}=model.meta,mid=Math.ceil(count/2)
+  const distance=(i,j)=>Math.hypot(...[0,1,2].map(k=>r[3*i+k]-r[3*j+k]))/spacing
+  const h=dim===2?Math.sqrt(.75):Math.SQRT1_2
+  close((r[mid*3+1]-r[(mid-1)*3+1])/spacing,h)
+  let nearest=Infinity,contacts=0
+  for(let i=0;i<mid;i++)for(let j=mid;j<count;j++){
+   const d=distance(i,j)
+   nearest=Math.min(nearest,d)
+   if(d<1.001)contacts++
+  }
+  close(nearest,1)
+  assert.ok(contacts>=2)
+  model.advance(5)
+  const next=model.frame()
+  assert.ok(Number.isFinite(next.stats.force))
+  groups.forEach((g,i)=>{
+   if(g===1||g===2)close(next.r[3*i]-r[3*i],g===2?5*p.dt*p.slide*1e-5:0)
+  })
+  const apart=simulation({...p,gap:1.15}).frame().r
+  close((apart[mid*3+1]-apart[(mid-1)*3+1])/spacing,1.15)
+ }
+})
+test('cell bins enumerate each pair once across small periodic cells and outside free boundaries',()=>{
+ for(const dim of [2,3])for(const periodic of [true,false]){
+  const L=[3.2,6.4,12.8],cut=2.9
+  const r=Float64Array.from({length:3*529},(_,i)=>i%3<dim?11*Math.sin(1.42*i)+i%11:0)
+  const pairs=new Set()
+  visitPairs(r,L,dim,periodic,cut,(i,j,d,sx,sy,sz)=>{
+   assert.ok(i>j&&!pairs.has(i*529+j))
+   pairs.add(i*529+j)
+   close(d,[sx,sy,sz].reduce((s,v,k)=>s+(r[3*i+k]-r[3*j+k]-v)**2,0))
+  })
+  for(let i=0;i<529;i++)for(let j=0;j<i;j++){
+   let d=0
+   for(let k=0;k<dim;k++){
+    let x=r[3*i+k]-r[3*j+k]
+    if(periodic)x-=Math.round(x/L[k])*L[k]
+    d+=x*x
+   }
+   assert.equal(pairs.has(i*529+j),d<cut**2)
+  }
+ }
+})
+test('all seven models support 10,000 atoms in 2D and 3D, with a separate film dose',()=>{
+ for(const mode of Object.keys(modes))for(const dim of [2,3]){
+  const p={...defaults(mode),dim,count:10000,incident:400},model=simulation(p)
+  const n=model.meta.types.length
+  assert.equal(n,mode==='film'?10400:10000)
+  model.advance(1)
+  const frame=model.frame()
+  assert.ok(Object.values(frame.stats).every(Number.isFinite))
+  assert.ok((Math.ceil(p.steps/snapshotStride(n,p.steps))+1)*n<=300000)
+  if(mode==='film')assert.equal(parse(xyz(p,model.meta,[frame]))[0].atoms.length,n)
  }
 })

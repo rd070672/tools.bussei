@@ -31,7 +31,7 @@ export function parse(text){
    step=Number(line());check(Number.isFinite(step)&&line()==='ITEM: NUMBER OF ATOMS')
   }
   const n=Number(line())
-  check(Number.isInteger(n)&&n>=1&&n<=2000&&(total+=n)<=300000&&frames.length<5000,'1フレーム1～2,000原子、合計30万座標、最大5,000フレームです。')
+  check(Number.isInteger(n)&&n>=1&&n<=10400&&(total+=n)<=300000&&frames.length<5000,'1フレーム1～10,400原子、合計30万座標、最大5,000フレームです。')
   if(dump){
    check(/^ITEM: BOX BOUNDS\s+pp\s+pp\s+pp$/.test(line()),'dump は3方向周期境界の直方体セルに対応します。')
    L=axes.map(i=>{

@@ -4,7 +4,7 @@ Tools | Bussei.jp（tools.bussei.jp）では、入力した値や読み込んだ
 
 ## 結晶構造Viewer
 
-[結晶構造Viewer](/tools/crystal/)は、選択したファイルの名前・内容や手入力した結晶構造をサイト運営者や外部サービスに送信しません。PNG・CIF・POSCAR の保存も端末内で完結します。
+[結晶構造Viewer](/tools/crystal)は、選択したファイルの名前・内容や手入力した結晶構造をサイト運営者や外部サービスに送信しません。PNG・CIF・POSCAR の保存も端末内で完結します。
 
 ## アクセス解析
 

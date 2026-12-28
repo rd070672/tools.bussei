@@ -21,7 +21,7 @@ test('Tools の順序と分野',()=>{
   assert.deepEqual(groups.map(g=>g.items.map(t=>t.link.slice(7))),[
     ['magnetic-units','fmr','magnetostriction','demag','domain-wall','skin-depth'],
     ['xray','xafs','xps','clebsch-gordan'],
-    ['crystal/','brillouin','pole-figure','xrd','tem'],
+    ['crystal','brillouin','pole-figure','xrd','tem'],
     ['gst225','sqs','rietveld','trajectory'],
     ['interface','film-stress','mean-free-path'],
     ['elements','composition','mixing','kinetics','ellingham'],

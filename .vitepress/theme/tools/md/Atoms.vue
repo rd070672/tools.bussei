@@ -38,7 +38,7 @@ function draw(){
  }
  const scale=zoom.value*Math.min(470/halfX,345/halfY)
  const xy=([x,y,z])=>[500+scale*x,380+scale*y,scale*z]
- const radius=Math.max(4,Math.min(52,scale*meta.spacing*(flat?.4:.32)))
+ const radius=Math.max(1.2,Math.min(52,scale*meta.spacing*(flat?.4:.32)))
  const point=(f,i)=>{
   const r=Array.from(f.r.slice(3*i,3*i+3))
   if(meta.periodic)for(let k=0;k<p.dim;k++)r[k]-=f.L[k]*Math.floor(r[k]/f.L[k])

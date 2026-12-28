@@ -37,7 +37,7 @@ export default defineConfig(withEnglish({
   outDir: ['check:build', 'check:preview'].includes(process.env.npm_lifecycle_event ?? '')
     ? '.cache/preview' : undefined,
   // 小分類を移動しても記事 ID と公開 URL は「分野/ファイル名」のままにする。
-  rewrites: path => path === 'tool-crystal.md' ? 'tools/crystal/index.md' : path.replace(/^tool-/, 'tools/'),
+  rewrites: path => path.replace(/^tool-/, 'tools/'),
   buildConcurrency: 8,
   title: siteName,
   description: '物性計算、単位換算、データ検索と結晶構造の可視化をブラウザで行えます。',

@@ -1,13 +1,13 @@
 import {parse} from '../../../../src/public/tools/crystal/parse.mjs'
 import {cart,norm} from '../../../../src/public/tools/crystal/cell.mjs'
-import {defaults} from './presets.mjs'
+import {defaults,limits} from './presets.mjs'
 import {pairParameters} from './forces.mjs'
 
 // The MD integrator implements orthogonal periodic boundaries. Never replace
 // species with a generic interaction or silently remove shear from a lattice.
 export function viewerInput(text,parameters){
   const {base,atoms}=parse(text,parameters)
-  if(!atoms.length||atoms.length>2000||atoms.some(a=>(a.occ??1)!==1))throw Error('structure')
+  if(!atoms.length||atoms.length>limits.count[2]||atoms.some(a=>(a.occ??1)!==1))throw Error('structure')
   const lengths=base.map(v=>norm(v))
   const orthogonal=base.every((v,i)=>base.slice(0,i).every((u,j)=>
     Math.abs(u.reduce((s,x,k)=>s+x*v[k],0))<1e-7*lengths[i]*lengths[j]))
@@ -21,12 +21,12 @@ export function viewerInput(text,parameters){
     const sides=lengths.map((x,i)=>x*repeats[i])
     repeats[sides.indexOf(Math.min(...sides))]++
   }
-  const run=p&&size()<=1600
+  const run=p&&size()<=limits.count[2]
   if(!run){
     // Include periodic neighbours even for cells shorter than twice the
     // analysis cutoff. If replication exceeds the cap, shorten the cutoff.
     repeats.splice(0,3,...lengths.map(x=>orthogonal?Math.floor(6.2/x)+1:1))
-    if(size()>2000)repeats.fill(1)
+    if(size()>limits.count[2])repeats.fill(1)
   }
   const L=orthogonal?lengths.map((x,i)=>x*repeats[i]):null
   const sites=[]

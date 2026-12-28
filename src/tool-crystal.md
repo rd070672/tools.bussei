@@ -4,7 +4,7 @@ sidebar: false
 aside: false
 title: 結晶構造Viewer
 description: CIF・POSCAR の読み込みや手入力で結晶を表示し、元素ごとに欠損率を指定できます。ファイル名・内容・入力値はブラウザ内で処理し、外部には送信しません。
-toolPath: /tools/crystal/
+toolPath: /tools/crystal
 ---
 
 <script setup>

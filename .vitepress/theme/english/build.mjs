@@ -105,7 +105,7 @@ export function localizeMathLabels(html,translate) {
  })
 }
 function englishHTML(html,translate,originals,url,canonical,glossary) {
- const patches=[]
+ const patches=[],sources=Object.create(null),app=html.indexOf('id="app"')
  const add=(start,end,s)=>patches.push([start,end,s])
  walk(html,(text,start,end,sample)=>{
    // Translate only reviewed literal examples. Never run code through a translator.
@@ -113,7 +113,7 @@ function englishHTML(html,translate,originals,url,canonical,glossary) {
    const v=translate(text)
    if(v!==text){
      add(start,end,esc(v))
-     if(text.trim()&&html[start-1]==='>')originals[v]=text.replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>')
+     if(text.trim()&&html[start-1]==='>'&&start>app)(sources[v]??=[]).push(text.replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>'))
    }
  },(tag,a,start,end)=>{
    let s=html.slice(start,end+1)
@@ -134,6 +134,8 @@ function englishHTML(html,translate,originals,url,canonical,glossary) {
    }
    if(html.slice(start,end+1)!==s)add(start,end,s)
  })
+ // Different Japanese texts can share one translation. Keep those in page order.
+ for(const [v,list] of Object.entries(sources))originals[v]=new Set(list).size>1?list:list[0]
  let cursor=0,parts=[]
  for(const [i,j,v] of patches){parts.push(html.slice(cursor,i),v);cursor=j+1}
  return parts.join('')+html.slice(cursor)

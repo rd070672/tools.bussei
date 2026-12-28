@@ -1,3 +1,4 @@
+import {visitPairs} from './neighbors.mjs'
 import {kb,conversion} from './presets.mjs'
 import {pairParameters,pairValue} from './forces.mjs'
 export const names={
@@ -39,16 +40,24 @@ export function radial(frame,meta,p){
  const n=meta.types.length,{L,r}=frame,d=p.dim,bins=54
  const limit=meta.periodic?Math.min(...L.slice(0,d))/2:meta.spacing*3
  const dr=limit/bins,count=Array(bins).fill(0)
- for(let i=0;i<n;i++)for(let j=0;j<i;j++){
-  let v=0
-  for(let k=0;k<d;k++){
-   let x=r[i*3+k]-r[j*3+k]
-   if(meta.periodic)x-=L[k]*Math.round(x/L[k])
-   v+=x*x
-  }
-  const b=Math.floor(Math.sqrt(v)/dr)
+ function record(d2){
+  const b=Math.floor(Math.sqrt(d2)/dr)
   if(b<bins)count[b]++
  }
+ if(meta.periodic){
+  // The RDF extends to half the box. Wrap once instead of dividing
+  // coordinates by the box length for each of the N(N-1)/2 pairs.
+  const pos=r.map((x,i)=>i%3<d?x-L[i%3]*Math.floor(x/L[i%3]):0)
+  for(let i=0;i<pos.length;i+=3)for(let j=0;j<i;j+=3){
+   const x=Math.abs(pos[i]-pos[j]),y=Math.abs(pos[i+1]-pos[j+1])
+   let sq=Math.min(x,L[0]-x)**2+Math.min(y,L[1]-y)**2
+   if(d===3){
+    const z=Math.abs(pos[i+2]-pos[j+2])
+    sq+=Math.min(z,L[2]-z)**2
+   }
+   if(sq<limit*limit)record(sq)
+  }
+ }else visitPairs(r,L,d,false,limit,(i,j,sq)=>record(sq))
  const vol=L.slice(0,d).reduce((s,x)=>s*x,1),c=d===2?Math.PI:4*Math.PI/3
  return count.map((v,i)=>[(i+.5)*dr,meta.periodic?v*vol/(n*(n-1)/2*c*dr**d*((i+1)**d-i**d)):v])
 }

@@ -10,7 +10,7 @@
     "vitepress": "^1.6.3"
   },
   "scripts": {
-    "postdocs:build": "node .vitepress/theme/english/preserve.mjs",
+    "postdocs:build": "node .vitepress/theme/english/preserve.mjs && node .vitepress/old-addresses.mjs",
     "docs:dev": "vitepress dev",
     "check:build": "node --max-old-space-size=12288 ./node_modules/vitepress/bin/vitepress.js build",
     "check:preview": "vitepress preview",

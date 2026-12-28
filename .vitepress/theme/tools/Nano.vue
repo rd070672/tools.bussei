@@ -255,7 +255,7 @@ const files=computed(()=>{
             <output>{{fmt(Math.max(0,time))}} s</output>
           </div>
           <div class="metrics">
-            <div><span>{{nano?'結晶化率':'充填率'}}</span><b>{{pct(stats.filled)}}</b></div>
+            <div><span>{{nano?'結晶化率':'充填面積率'}}</span><b>{{pct(stats.filled)}}</b></div>
             <div><span>平均粒径</span><b>{{stats.count?fmt(stats.mean):'—'}} nm</b></div>
             <div><span>結晶粒数</span><b>{{stats.count}}</b></div>
           </div>
@@ -281,7 +281,7 @@ const files=computed(()=>{
         <div class="bar"><h2>組織の定量評価</h2>
           <span>{{nano?'残留アモルファス':'未充填'}} {{pct(model.area-stats.filled)}}　粒内 {{pct(stats.filled-stats.edges)}}　粒界 {{pct(stats.edges)}}</span>
         </div>
-       <ResultViews v-slot="{view:chart}" :options="[['time',nano?'結晶化率の変化':'充填率の変化'],['dist','粒度分布']]">
+       <ResultViews v-slot="{view:chart}" :options="[['time',nano?'結晶化率の変化':'充填面積率の変化'],['dist','粒度分布']]">
         <div class="plots single-plot">
          <div v-show="chart==='dist'">
             <div class="bar">
@@ -299,7 +299,7 @@ const files=computed(()=>{
             <p><span>粒径</span> {{fmt(stats.min)}} – {{fmt(stats.max)}} nm　<span>標準偏差</span> {{fmt(stats.sd)}} nm　CV {{stats.mean?(100*stats.sd/stats.mean).toFixed(1):'—'}}%</p>
           </div>
          <div v-show="chart==='time'">
-            <div class="bar"><h3>{{nano?'結晶化率の時間変化':'充填率の時間変化'}}</h3></div>
+            <div class="bar"><h3>{{nano?'結晶化率の時間変化':'充填面積率の時間変化'}}</h3></div>
             <svg @click="pickTime" style="cursor:crosshair" ref="timePlot" viewBox="0 0 360 145" role="img" aria-label="面積率の時間変化">
               <path d="M41 12V118H350" stroke="currentColor" fill="none" opacity=".45"/>
               <text x="0" y="17">100%</text><text x="12" y="119">0%</text>

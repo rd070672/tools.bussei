@@ -1,4 +1,4 @@
-import {materials,isBulk,conversion,limits} from './presets.mjs'
+import {materials,isBulk,conversion,limits,layerSpacing,contactGap} from './presets.mjs'
 
 import {pairParameters} from './forces.mjs'
 
@@ -46,7 +46,7 @@ function periodicGrid(p,d){
 // Centered, even number of close-packed layers. The y=0 plane lies
 // between layers in both triangular and FCC specimens.
 function crystal(dim,n,aspect=1,depth=1){
- const planar=dim===2,h=planar?Math.sqrt(.75):Math.SQRT1_2
+ const planar=dim===2,h=layerSpacing(dim)
  const side=(n*h/(aspect*depth))**(1/dim)
  const half=[side*aspect/2,side/2,planar?0:side*depth/2]
  const [nx,ny,nz]=half.map((v,i)=>Math.ceil(1.7*v/(i===1?h:1))+2)
@@ -88,7 +88,7 @@ function sphere(dim,n){
 // and the contact surface are populated even at odd atom counts.
 function slab(dim,n,aspect){
  const {sites,half}=crystal(dim,n,aspect,1.6)
- const h=dim===2?Math.sqrt(.75):Math.SQRT1_2
+ const h=layerSpacing(dim)
  const layers=Math.max(2,Math.round(2*half[1]/h))
  const rows=Array.from({length:layers},()=>[])
  for(const r of sites){
@@ -98,9 +98,58 @@ function slab(dim,n,aspect){
  return rows.flatMap((row,i)=>crop(row,[half[0],Infinity,half[2]],Math.floor(n/layers)+Number(i<n%layers)))
 }
 
+// Terminate lattice columns at a stepped cosine profile. Adding or
+// removing whole sites keeps the bond lengths in the crystal unchanged.
+function roughSlab(p,n,upper){
+ const {dim,peakLayers:H,ridges}=p,h=layerSpacing(dim)
+ const flat=Math.max(2,Math.round((n*h/3.2)**(1/dim)/h))
+ if(H>=flat)throw Error('凹凸が試料の厚さを超えます。高低差を減らすか原子数を増やしてください。')
+ // Fit complete backing planes plus a partial surface of exactly n sites.
+ let best
+ for(let depth=2;depth<=flat+2;depth++){
+  const min=Math.ceil((n+H)/(depth+H)),max=Math.floor((n-H)/depth)
+  if(max<min)continue
+  const width=Math.min(max,Math.max(min,Math.round(n/(depth+H/2))))
+  const score=Math.abs(width-n/flat)+Math.abs(n/width-depth-H/2)
+  if(!best||score<best.score)best={width,depth,score}
+ }
+ const {width,depth}=best
+ const nx=dim===2?width:Math.ceil(Math.sqrt(width*2/1.6)),nz=Math.ceil(width/nx)
+ if(nx<3*ridges)throw Error('凹凸を表す原子列が不足しています。周期数を減らすか原子数を増やしてください。')
+ const columns=[]
+ for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
+  const x=i-(nx-1)/2,z=j-(nz-1)/2
+  const profile=Math.cos(2*Math.PI*ridges*(x+.25)/nx)*(dim===2?1:Math.cos(2*Math.PI*z/nz))
+  columns.push({x,z,profile,dist:x*x+z*z})
+ }
+ columns.sort((a,b)=>a.dist-b.dist)
+ columns.length=width
+ columns.sort((a,b)=>b.profile-a.profile)
+ // Reserve a crest and a trough; rank the other levels by distance to
+ // the continuous surface. Every column fills from the backing out.
+ const candidates=[]
+ for(const c of columns){
+  c.height=c===columns[0]?depth+H:depth
+  if(c===columns[0]||c===columns.at(-1))continue
+  for(let k=0;k<H;k++)candidates.push({c,rank:k-H*c.profile/2})
+ }
+ candidates.sort((a,b)=>a.rank-b.rank)
+ for(let i=0;i<n-depth*width-H;i++)candidates[i].c.height++
+ const sites=[]
+ for(let j=0;j<depth+H;j++){
+  const offset=((depth+H-j)%2?1:-1)*(upper?-.25:.25)
+  for(const c of columns)if(j<c.height)
+   sites.push([c.x+offset,(upper?-j:j)*h,dim===2?0:c.z+offset])
+ }
+ return upper?sites.reverse():sites
+}
+
 export function structure(p,random){
  const {mode,dim,count,material}=p,m=materials[material],periodic=isBulk(mode)
- const spacing=p.spacing*(p.potential==='sc'?m.a/Math.SQRT2:p.sigma*2**(1/6))
+ // Zero-virial spacing of the 2D triangular Sutton–Chen lattice in
+ // units of the FCC reference distance (verified against forces()).
+ const planarScale=mode==='friction'&&dim===2&&p.potential==='sc'?.949580080314:1
+ const spacing=p.spacing*(p.potential==='sc'?planarScale*m.a/Math.SQRT2:p.sigma*2**(1/6))
  const atoms=[],groups=[]
  let L,vacancies=0,midplane,flightSteps=0
  const add=(r,g=0)=>{atoms.push(r);groups.push(g)}
@@ -129,12 +178,35 @@ export function structure(p,random){
   }
  }else if(mode==='film'||mode==='friction'){
   const film=mode==='film',n=film?count:Math.ceil(count/2)
-  const base=slab(dim,n,film?2.8:2)
+  const rough=!film&&p.surface==='rough'
+  const base=rough?roughSlab(p,count-n,false):slab(dim,n,film?2.8:2)
+  // Keep the two corrugations registered for odd atom counts as well.
+  if(rough&&n>count-n){
+   const edge=base.filter(r=>r[1]===0).reduce((a,b)=>a[0]>b[0]?a:b)
+   base.unshift([edge[0]+1,0,edge[2]])
+  }
   const [bottom,top]=bounds(base,1)
-  for(const r of base)add(r,r[1]===bottom?1:0)
+  // Finite deformable surface layers on two translating rigid supports.
+  // Leave at least one free and one supported plane in each small slab.
+  const h=layerSpacing(dim)
+  const mobileDepth=span=>{
+   const layers=1+Math.round(span/h)
+   const core=layers-(rough?p.peakLayers:0)
+   const backing=Math.max(1,Math.round(core/4))
+   return (layers-backing-.5)*h
+  }
+  const fixed=top-mobileDepth(top-bottom)
+  for(const r of base)add(r,(film?r[1]===bottom:r[1]<fixed)?1:0)
   if(!film){
-   const upper=slab(dim,count-n,2),[lo,hi]=bounds(upper,1)
-   for(const [x,y,z] of upper)add([x,top+p.gap+y-lo,z],y===hi?2:0)
+   const upper=rough?roughSlab(p,count-n,true):slab(dim,count-n,2),[lo,hi]=bounds(upper,1)
+   // Continue the AB stacking across the interface even when either
+   // slab has an odd number of planes. Reflect about the slab center
+   // to exchange A/B offsets without shifting the footprint.
+   const offset=([x])=>x-Math.floor(x)
+   const flip=!rough&&offset(base.at(-1))===offset(upper[0])?-1:1
+   const gap=contactGap(p)
+   const driven=lo+mobileDepth(hi-lo)
+   for(const [x,y,z] of upper)add([flip*x,top+gap+(y-lo),flip*z],y>driven?2:0)
   }else{
    const [x0,x1]=bounds(base,0),[z0,z1]=bounds(base,2)
    const nx=Math.max(1,Math.floor((x1-x0)/1.5)),nz=Math.max(1,Math.floor((z1-z0)/1.5))

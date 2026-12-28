@@ -75,7 +75,7 @@ test('Transfer the chosen POSCAR only to the new tab, including /crystal/ traili
       global.document={documentElement:{lang:'ja'}}
       openStructure(target,text,'crystal-ai')
       assert.equal(child.opener,null)
-      assert.equal(url,'/tools/'+target+(target==='crystal'?'/':'')+'?from=crystal-ai')
+      assert.equal(url,'/tools/'+target+'?from=crystal-ai')
       assert.equal(child.sessionStorage.get('bussei:'+target+':input'),text)
     }
     assert.throws(()=>openStructure('unknown',text,'crystal-ai'))

@@ -96,8 +96,11 @@ function activate(){
    const nodes=document.createTreeWalker(app,NodeFilter.SHOW_TEXT)
    while(nodes.nextNode()){
      const text=nodes.currentNode
-     if(text.parentElement.closest('code,pre')&&!Object.hasOwn(source,text.data))continue
-     if(Object.hasOwn(source,text.data)&&!text.parentElement.closest(exclude))text.data=source[text.data]
+     // The build inserts a space between a word and a link after recording the text.
+     const key=[text.data,text.data.replace(/ $/,''),text.data.replace(/^ /,'')].find(s=>Object.hasOwn(source,s))
+     if(key===undefined||text.parentElement.closest(exclude))continue
+     const value=source[key]
+     text.data=Array.isArray(value)?value.length>1?value.shift():value[0]:value
    }
    delete window.__BUSSEI_EN__.originals
  }

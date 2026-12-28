@@ -28,7 +28,7 @@ function restore() {
 const height = ref(820)
 const loaded = ref(false)
 // The isolated srcdoc cannot access localStorage. Keep storage and confirmation here.
-const hasLibrary=()=>['/tools/crystal/','/tools/tem','/tools/xrd'].includes(frontmatter.value.toolPath)
+const hasLibrary=()=>['/tools/crystal','/tools/tem','/tools/xrd'].includes(frontmatter.value.toolPath)
 function syncLibrary(event){
   if(!hasLibrary()||(event&&event.key!==null&&event.key!==storageKey))return
   let favorites=[],libraryError=''
@@ -152,7 +152,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="physics-tool" :data-share="['/tools/crystal/','/tools/xrd'].includes(frontmatter.toolPath)?frontmatter.toolPath+'-1':null" @tool-settings="$event.detail.request=share" @assistant-fields="applyAssistantFields">
+  <div class="physics-tool" :data-share="['/tools/crystal','/tools/xrd'].includes(frontmatter.toolPath)?frontmatter.toolPath+'-1':null" @tool-settings="$event.detail.request=share" @assistant-fields="applyAssistantFields">
     <header class="tool-hero">
       <div class="tool-wrap">
         <p class="tool-label">Tools</p>

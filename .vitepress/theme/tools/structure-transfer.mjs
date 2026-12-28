@@ -23,6 +23,6 @@ function openInput(target,structure,source,settings){
     if(target==='dft'&&source==='neb')next.sessionStorage.setItem('bussei:dft:settings',JSON.stringify(settings))
     if(target==='rietveld'&&settings)next.sessionStorage.setItem('bussei:rietveld:settings',JSON.stringify(settings))
     const prefix=document.documentElement.lang==='en'?'/en':''
-    next.location.replace(prefix+'/tools/'+target+(target==='crystal'?'/':'')+'?from='+source)
+    next.location.replace(prefix+'/tools/'+target+'?from='+source)
   } catch(e) { next.close(); throw e }
 }

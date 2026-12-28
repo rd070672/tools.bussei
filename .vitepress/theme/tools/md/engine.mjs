@@ -34,6 +34,8 @@ export function simulation(p){
  const {n,types,masses,groups,r,L,periodic,spacing}=sys,{dim,mode,ensemble,dt}=p
  const side=mode==='crack'?Uint8Array.from(types,(_,i)=>Number(r[i*3+1]>sys.midplane)):null
  const potential=forces(p,types,periodic,side),v=new Float64Array(r.length)
+ const friction=mode==='friction',split=Math.ceil(n/2)
+ const driftX=i=>friction&&i>=split?p.slide*1e-5:0
  const moving=Array.from(types,(_,i)=>i).filter(i=>groups[i]!==1&&groups[i]!==2)
  const volume=()=>L[0]*L[1]*(dim===3?L[2]:1)
  const mass=moving.reduce((s,i)=>s+masses[i],0)
@@ -48,6 +50,8 @@ export function simulation(p){
  }
  const gauge=crack||mode==='strain'?gripCenter(2)-gripCenter(1):0
  const initial=r.slice(),box=L.slice(),units=pressureUnits(dim)
+ // Track the original opposing faces, including atoms transferred during sliding.
+ const face=friction?[split-1,split].map((tip,k)=>moving.filter(i=>(i>=split)===!!k&&r[3*i+1]===r[3*tip+1])):null
  let state=potential.compute(r,L),step=0,accepted=0,trials=0
  function removeDrift(){
   for(let k=0;k<dim;k++){
@@ -67,10 +71,10 @@ export function simulation(p){
   for(let j=0;j<v.length;j++)v[j]*=ratio
  }
  for(let i=0;i<n;i++){
+  if(friction)v[3*i]+=driftX(i)
   if(groups[i]===3)v[i*3+1]=-Math.sqrt(2*p.impact*conversion/masses[i])
-  if(groups[i]===2){
-   if(mode==='friction')v[3*i]=p.slide*1e-5
-   else v[3*i+driveAxis]=(p.loading==='compression'?-1:1)*p.strain*gauge/(p.steps*p.dt)
+  if(groups[i]===2&&!friction){
+   v[3*i+driveAxis]=(p.loading==='compression'?-1:1)*p.strain*gauge/(p.steps*p.dt)
   }
  }
  function kick(){
@@ -90,7 +94,9 @@ export function simulation(p){
    if(groups[i]===3)continue
    const temp=targets[0]
    const sd=Math.sqrt((1-damping*damping)*conversion*kb*temp/masses[i])
+   // Apply the thermostat to fluctuations in the support frame.
    for(let j=3*i;j<3*i+dim;j++)v[j]=v[j]*damping+sd*normal()
+   if(friction)v[3*i]+=(1-damping)*driftX(i)
   }
  }
  // Symmetric proposals in volume, not log volume. Momenta are unchanged.
@@ -122,10 +128,14 @@ export function simulation(p){
   const meanV=[0,0,0],shift=[0,0,0]
   for(const i of moving)for(let k=0;k<dim;k++){
    const j=3*i+k
-   meanV[k]+=masses[i]*v[j]/mass
+   meanV[k]+=masses[i]*(v[j]-(k===0?driftX(i):0))/mass
    shift[k]+=masses[i]*(r[j]-initial[j]*L[k]/box[k])/mass
   }
-  const internal=Math.max(0,energy-.5*mass*meanV.reduce((s,x)=>s+x*x,0)/conversion)
+  const thermalEnergy=friction?moving.reduce((s,i)=>{
+   const u=driftX(i)
+   return s+masses[i]*u*(u/2-v[3*i])/conversion
+  },energy):energy
+  const internal=Math.max(0,thermalEnergy-.5*mass*meanV.reduce((s,x)=>s+x*x,0)/conversion)
   const temperature=2*internal/((moving.length-1)*dim*kb)
   const speed=new Float64Array(n),disp=new Float64Array(n)
   let msd=0,force=0
@@ -134,7 +144,7 @@ export function simulation(p){
    for(let k=0;k<dim;k++){
     const j=3*i+k
     sq+=(r[j]-initial[j]*L[k]/box[k]-shift[k])**2
-    s+=(v[j]-meanV[k])**2
+    s+=(v[j]-(k===0?driftX(i):0)-meanV[k])**2
    }
    disp[i]=Math.sqrt(sq);speed[i]=Math.sqrt(s)*1e5
    if(groups[i]===2)force-=state.force[3*i+driveAxis]
@@ -159,7 +169,13 @@ export function simulation(p){
    stats.strain=(p.loading==='compression'?-1:1)*p.strain*step/p.steps
    stats.stress=force*units/(box[1-gripAxis]*(dim===3?box[2]:1))
   }
-  if(mode==='friction')stats.force=force*1.602176634
+  if(friction){
+   stats.force=force*1.602176634
+   stats.travel=p.slide*1e-5*step*dt
+   const dx=ids=>ids.reduce((sum,i)=>sum+r[3*i]-initial[3*i],0)/ids.length
+   stats.upper=dx(face[1]);stats.lower=dx(face[0])
+   stats.slip=stats.upper-stats.lower
+  }
   if(p.frac>0)stats.like=100*state.like
   const [target]=thermals(p,step/p.steps)
   if(target!=null)stats.target=target
