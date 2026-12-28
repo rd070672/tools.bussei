@@ -241,14 +241,21 @@ export function structure(p,random){
  }else{
   const crack=mode==='crack',axis=crack?1:0
   const {sites,half}=crystal(dim,count,crack?1.55:1.25,crack?.55:1)
-  let pool=sites
+  let slab=crop(sites,half,count)
   if(crack){
-   // Remove two triangular or four FCC layers, leaving a traction-free slit.
+   // The candidate crystal is oversized. Locate the tip using the actual
+   // cropped width, including the sites added to replace removed atoms.
    const width=dim===2?1:1.1
-   const tip=half[0]*(2*p.notch/100-1)
-   pool=sites.filter(([x,y])=>x>=tip||Math.abs(y)>width)
+   let lastTip
+   for(let pass=0;pass<4;pass++){
+    const [xmin,xmax]=bounds(slab,0)
+    const tip=xmin-.5+(xmax-xmin+1)*p.notch/100
+    if(tip===lastTip)break
+    lastTip=tip
+    slab=crop(sites.filter(([x,y])=>x>=tip||Math.abs(y)>width),half,count)
+   }
   }
-  const slab=crop(pool,half,count),[lo,hi]=bounds(slab,axis)
+  const [lo,hi]=bounds(slab,axis)
   for(const r of slab)add(r,r[axis]<lo+.99?1:r[axis]>hi-.99?2:0)
  }
  if(!periodic){

@@ -327,3 +327,58 @@ test('friction: shift the whole upper body left by lattice columns before measur
  }
  assert.throws(()=>simulation({...defaults('friction'),startX:'manual',leftShift:100}),/初期のずれ/)
 })
+
+test('crack: grip multiplier scales energy and force only across a grip boundary',()=>{
+ for(const potential of ['lj','morse']){
+  const p={...defaults('crack',potential==='lj'?'Ar':'Cu'),potential}
+  const r=[0,0,0,1.25*p.sigma,0,0],L=[30,30,30]
+  for(const groups of [[0,1],[2,0],[0,0],[2,2]]){
+   const evaluate=(gripStrength,r0=r)=>forces({...p,gripStrength},[0,0],false,[0,0],groups).compute(r0,L)
+   const base=evaluate(1),stiff=evaluate(1.75),scale=groups[0]===groups[1]?1:1.75
+   close(stiff.potential,scale*base.potential)
+   close(stiff.force[0],scale*base.force[0])
+   close(stiff.force[0]+stiff.force[3],0)
+   const h=1e-5
+   close(stiff.force[0],(evaluate(1.75,[-h,...r.slice(1)]).potential-evaluate(1.75,[h,...r.slice(1)]).potential)/(2*h),1e-6)
+  }
+ }
+})
+test('crack: the thermostat preserves axial layer motion and excludes streaming from temperature',()=>{
+ for(const dim of [2,3]){
+  const p={...defaults('crack'),dim,count:1000}
+  const s=simulation(p),f=s.frame(),g=s.meta.groups
+  close(f.stats.temperature,10)
+  close(f.stats.gripTop,100);close(f.stats.gripBottom,100)
+  close(s.meta.gripSpeed,1e5*f.velocities[g.indexOf(2)*3+1])
+  const layer=new Map()
+  g.forEach((group,i)=>{
+   if(group)return
+   const y=f.r[i*3+1],row=layer.get(y)||[]
+   row.push(f.velocities[i*3+1])
+   layer.set(y,row)
+  })
+  const means=[...layer].sort(([a],[b])=>a-b).map(([,v])=>v.reduce((a,b)=>a+b)/v.length)
+  assert.ok(means.every((v,i)=>v>0&&(!i||v>means[i-1])))
+  s.advance(100)
+  const t=s.frame().stats
+  close(t.gripTop,100);close(t.gripBottom,100)
+ }
+})
+test('crack: 1,000 atom Cu ruptures across the midplane with both grips intact',()=>{
+ const s=simulation({...defaults('crack'),count:1000})
+ s.advance(5000)
+ const t=s.frame().stats
+ assert.ok(t.advance>50)
+ assert.ok(t.gripTop>95&&t.gripBottom>95)
+})
+
+test('crack: notch percentages use the final cropped width in 2D and 3D',()=>{
+ for(const dim of [2,3])for(const notch of [10,30,60]){
+  const s=simulation({...defaults('crack'),count:10000,dim,notch})
+  const {r,L}=s.frame(),d=s.meta.spacing
+  let tip=Infinity
+  for(let j=0;j<r.length;j+=3)
+   if(Math.abs(r[j+1]-L[1]/2)<.6*d)tip=Math.min(tip,r[j])
+  assert.ok(Math.abs(tip-L[0]*notch/100)<=d)
+ }
+})

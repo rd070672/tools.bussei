@@ -8,6 +8,7 @@ export const names={
  total:'全エネルギー (eV/原子)',msd:'平均二乗変位 (Å²)',
  acceptance:'体積変更の採択率 (%)',stress:'公称応力 (GPa)',strain:'ひずみ',
  travel:'駆動変位 (Å)',upper:'上側表面の平均変位 (Å)',lower:'下側表面の平均変位 (Å)',slip:'表面間の相対変位 (Å)',
+ gripTop:'上端の最近接対残存率 (%)',gripBottom:'下端の最近接対残存率 (%)',
  advance:'き裂進展量の推定値 (Å)',force:'滑り方向の駆動力 (nN)',like:'同種近接対の割合 (%)'
 }
 const plane={pressure:'面内圧力 (N/m)',volume:'面積 (Å²)',stress:'公称応力 (N/m)'}

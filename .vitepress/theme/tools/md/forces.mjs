@@ -97,7 +97,7 @@ export function forces(p,types,periodic,side=null,groups=null){
     radial(dist,pair,radialPair)
     const u=radialPair[0]-pair.energy-(dist-pair.cut)*pair.grad,g=radialPair[1]-pair.grad
     const central=side&&side[i]!==side[j]?p.cohesion:1
-    const grip=side&&groups&&Boolean(groups[i])!==Boolean(groups[j])?p.gripStrength:1
+    const grip=side&&groups&&Boolean(groups[i])!==Boolean(groups[j])?(p.gripStrength??1):1
     const factor=central*grip
     const half=factor*u/2;atomEnergy[i]+=half;atomEnergy[j]+=half
     add(i,j,x,y,z,-factor*g/dist)

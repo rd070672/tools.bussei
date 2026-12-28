@@ -187,8 +187,8 @@ export function simulation(p){
    shift[k]+=masses[i]*(r[j]-initial[j]*L[k]/box[k])/mass
   }
   const thermalEnergy=friction||crack?moving.reduce((s,i)=>{
-   const u=crack?axial[i]:driftX(i)
-   return s+masses[i]*u*(u/2-v[3*i+Number(crack)])/conversion
+   const u=flow(i,driveAxis)
+   return s+masses[i]*u*(u/2-v[3*i+driveAxis])/conversion
   },energy):energy
   const internal=Math.max(0,thermalEnergy-.5*mass*meanV.reduce((s,x)=>s+x*x,0)/conversion)
   const temperature=2*internal/(dof*kb)
@@ -242,5 +242,5 @@ export function simulation(p){
   return {step,time:step*dt/1000,stats,r:r.slice(),L:L.slice(),speed,disp,atomEnergy:state.atomEnergy.slice(),velocities:v.slice()}
  }
  return {frame,advance(count){for(let i=0;i<count;i++)tick()},
-  meta:{material:p.material,leftShift:sys.leftShift,registered:sys.registered,flightSteps:sys.flightSteps,vacancies:sys.vacancies,types,groups,masses,spacing,periodic,cutoff:potential.cutoff}}
+  meta:{material:p.material,gripSpeed:crack?1e5*p.strain*gauge/(p.steps*dt):0,leftShift:sys.leftShift,registered:sys.registered,flightSteps:sys.flightSteps,vacancies:sys.vacancies,types,groups,masses,spacing,periodic,cutoff:potential.cutoff}}
 }

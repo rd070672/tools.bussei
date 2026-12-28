@@ -314,7 +314,10 @@ const files=computed(()=>{
        </p>
        <p class="hint" v-if="!dirty&&meta?.flightSteps>draft.steps"><span>最後の原子が等速で基板に届くまでの目安（ステップ）</span>　{{meta.flightSteps}}</p>
        <p class="hint" v-if="!dirty&&meta?.vacancies"><span>周期セルの空孔数</span>　{{meta.vacancies}} / {{meta.types.length+meta.vacancies}} <span>格子点</span></p>
-       <p class="hint" v-if="draft.mode==='crack'&&draft.potential!=='sc'">1 で均質な結晶、1 未満で中央の界面を弱くします。</p>
+       <template v-if="draft.mode==='crack'">
+        <p class="hint" v-if="draft.potential!=='sc'">中央面は 1 未満で弱くなります。つかみ部は上下両端と自由原子の間だけを強くします（標準 1 倍）。</p>
+        <p class="hint" v-if="!dirty&&meta"><span>上端の速度</span> {{fmt(meta.gripSpeed)}} m/s　<span>同じひずみでも試料が長いほど高速になります。ステップ数を増やすと低速になります。</span></p>
+       </template>
        <p class="hint" v-if="draft.ensemble==='NVE'">{{isBulk(draft.mode)?'熱浴を使わず、初期速度を初期温度から設定します。':'熱浴なし。外部から仕事が加わる場合はエネルギーが変化します。'}}</p>
        <p class="hint" v-else-if="draft.ensemble==='NPT'">10ステップごとにセルの等方的な伸縮を試みます。瞬間圧力は変動するため、平衡化後の時間平均で比較してください。</p>
        <p class="hint" v-if="dynamic">加熱・保持・冷却の順に温度を制御します。加熱には残りの時間を使います。</p>
@@ -346,6 +349,13 @@ const files=computed(()=>{
         <div class="metrics">
          <div v-for="k in main" :key="k"><span>{{name(k,p.dim)}}</span><strong>{{fmt(frame.stats[k])}}</strong></div>
         </div>
+        <template v-if="p.mode==='crack'">
+         <div class="metrics">
+          <div v-for="k in ['advance','gripTop','gripBottom']" :key="k"><span>{{name(k,p.dim)}}</span><strong>{{fmt(frame.stats[k])}}</strong></div>
+         </div>
+         <p class="hint">残存率は、つかみ部と試料をつなぐ初期最近接対のうち、距離が初期間隔の 1.5 倍以内にある割合です。</p>
+         <p class="problem" role="status" v-if="Math.min(frame.stats.gripTop,frame.stats.gripBottom)<50">つかみ部で大きなすべりや剥離が生じた可能性があります。原子配置を確認し、負荷速度を下げて比較してください。</p>
+        </template>
         <template v-if="p.mode==='friction'">
          <div class="metrics">
           <div v-for="k in ['travel','upper','lower','slip']" :key="k"><span>{{name(k,p.dim)}}</span><strong>{{fmt(frame.stats[k])}}</strong></div>
