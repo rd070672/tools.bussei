@@ -36,7 +36,7 @@ export function defaults(mode='motion',material=modes[mode][1][0]){
   structure:'close',spacing:material==='KA'?.97:1,
   frac:m.frac??0,ab:m.ab??1,bb:m.bb??1,sab:m.sab??1,sbb:m.sbb??1,massRatio:1,
   sigma:m.sigma??m.a/Math.SQRT2/2**(1/6),epsilon:m.epsilon??(material==='Ni'?.43:.34),
-  alpha:crack?9:6,angle:25,strain:crack?.10:.12,loading:'tension',notch:30,cohesion:.45,impact:m.a?.5:.025,
+  alpha:crack?9:6,angle:25,strain:crack?.10:.12,loading:'tension',notch:30,cohesion:.45,gripStrength:1,impact:m.a?.5:.025,
   surface:'flat',startX:'auto',leftShift:3,peakLayers:2,ridges:2,slide:200,hold:25,cooling:50,shape:'pair',gap:mode==='friction'?null:1.15}
 }
 export function thermals(p,progress){
@@ -65,7 +65,8 @@ export const limits={
  steps:['ステップ数',1,50000,1],dt:['時間刻み (fs)',.05,10,.05],
  seed:['乱数シード',0,4294967295,1],count:['原子数',64,10000,1],
  incident:['入射原子数',1,400,1],notch:['初期切欠き長さ（幅の%）',10,60,1],
- cohesion:['界面の結合強さ（倍率）',.2,1,.05],
+ gripStrength:['つかみ部の結合強さ（倍率）',1,3,.05],
+ cohesion:['中央面の結合強さ（倍率）',.2,1,.05],
  schedule:['温度履歴'],
  dim:['次元'],structure:['初期格子'],spacing:['原子間隔の倍率',.93,2,.01],
  frac:['B 原子の割合 (%)',1,99,1],massRatio:['質量比 B/A',.25,4,.05],
@@ -86,7 +87,7 @@ export const minimumGap=dim=>.9*layerSpacing(dim)
 // Reserve room for the initial state within the trajectory coordinate budget.
 export const snapshotStride=(n,steps)=>Math.ceil(steps/Math.min(100,Math.floor(300000/n)-1))
 export function controls(p){
- const special={motion:['structure'],strain:['loading','strain'],crack:['notch','strain',...(p.potential==='sc'?[]:['cohesion'])],boundary:['angle'],nano:['shape',...(p.shape==='pair'?['gap']:[])],film:['incident','impact'],friction:['slide','gap','startX',...(p.startX==='manual'?['leftShift']:[]),...(p.surface==='rough'?['peakLayers','ridges']:[])]}
+ const special={motion:['structure'],strain:['loading','strain'],crack:['notch','strain',...(p.potential==='sc'?[]:['cohesion','gripStrength'])],boundary:['angle'],nano:['shape',...(p.shape==='pair'?['gap']:[])],film:['incident','impact'],friction:['slide','gap','startX',...(p.startX==='manual'?['leftShift']:[]),...(p.surface==='rough'?['peakLayers','ridges']:[])]}
  return ['dim','count','initial',...(p.ensemble==='NVE'?[]:['target',...(isBulk(p.mode)?['schedule']:[]),...(cycle(p)?['hot','hold','cooling']:[])]),
   ...(p.ensemble==='NPT'?['pressure']:[]),...(special[p.mode]||[]),
   ...(materials[p.material].frac?['frac']:[]),'steps','dt','seed','spacing',

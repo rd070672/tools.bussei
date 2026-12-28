@@ -1,6 +1,7 @@
 import {kb,conversion,pressureUnits,thermals,validate} from './presets.mjs'
 import {structure} from './structure.mjs'
 import {forces} from './forces.mjs'
+import {visitPairs} from './neighbors.mjs'
 
 function stream(seed){
  return ()=>{
@@ -27,13 +28,56 @@ function front(r,plane,d){
  }
 }
 
+// Preserve the axial momentum of every original lattice plane during
+// each Langevin step. Only interatomic forces transmit the tensile load.
+function crackLayers(r,v,moving,masses,groups,L,dim,d){
+ const planes=new Map(),bonds=[[],[],[]]
+ for(const i of moving){
+  const y=r[3*i+1]
+  if(!planes.has(y))planes.set(y,{indices:[],mass:0})
+  const layer=planes.get(y)
+  layer.indices.push(i)
+  layer.mass+=masses[i]
+ }
+ visitPairs(r,L,dim,false,1.01*d,(i,j)=>{
+  if(groups[i]!==groups[j]&&(!groups[i]||!groups[j]))
+   bonds[groups[i]+groups[j]].push([3*i,3*j])
+ })
+ const axial=new Float64Array(masses.length)
+ function means(){
+  for(const {indices,mass} of planes.values()){
+   let sum=0
+   for(const i of indices)sum+=masses[i]*v[3*i+1]
+   const u=sum/mass
+   for(const i of indices)axial[i]=u
+  }
+  return axial
+ }
+ function center(restore=false){
+  for(const {indices,mass} of planes.values()){
+   let sum=0
+   for(const i of indices)sum+=masses[i]*v[3*i+1]
+   const delta=(restore?axial[indices[0]]:0)-sum/mass
+   for(const i of indices)v[3*i+1]+=delta
+  }
+ }
+ function retained(id){
+  const pairs=bonds[id]
+  let intact=0
+  for(const [i,j] of pairs)
+   if((r[i]-r[j])**2+(r[i+1]-r[j+1])**2+(r[i+2]-r[j+2])**2<=(1.5*d)**2)intact++
+  return pairs.length?100*intact/pairs.length:0
+ }
+ return {means,center,retained,extraDof:planes.size-1}
+}
+
 export function simulation(p){
  validate(p)
  const random=stream(p.seed),normal=()=>Math.sqrt(-2*Math.log(1-random()))*Math.cos(2*Math.PI*random())
  const sys=structure(p,random)
  const {n,types,masses,groups,r,L,periodic,spacing}=sys,{dim,mode,ensemble,dt}=p
  const side=mode==='crack'?Uint8Array.from(types,(_,i)=>Number(r[i*3+1]>sys.midplane)):null
- const potential=forces(p,types,periodic,side),v=new Float64Array(r.length)
+ const potential=forces(p,types,periodic,side,groups),v=new Float64Array(r.length)
  const friction=mode==='friction',split=Math.ceil(n/2)
  const driftX=i=>friction&&i>=split?p.slide*1e-5:0
  const moving=Array.from(types,(_,i)=>i).filter(i=>groups[i]!==1&&groups[i]!==2)
@@ -42,6 +86,8 @@ export function simulation(p){
  const thermal=moving.filter(i=>groups[i]!==3)
  const thermalMass=thermal.reduce((s,i)=>s+masses[i],0)
  const crack=mode==='crack',gripAxis=crack?1:0,driveAxis=crack||mode==='strain'&&p.loading==='shear'?1:0
+ const layers=crack?crackLayers(r,v,moving,masses,groups,L,dim,spacing):null
+ const dof=(moving.length-1)*dim-(layers?.extraDof??0)
  const advanceFront=crack?front(r,sys.midplane,spacing):null
  const gripCenter=id=>{
   let x=0,count=0
@@ -66,9 +112,15 @@ export function simulation(p){
  }
  for(const i of thermal)for(let k=0;k<dim;k++)v[3*i+k]=normal()*Math.sqrt(conversion*kb*p.initial/masses[i])
  removeDrift()
+ layers?.center()
  if(p.initial>0){
-  const ratio=Math.sqrt((thermal.length-1)*dim*kb*p.initial/(2*thermal.reduce((s,i)=>s+kinetic(i),0)))
+  const ratio=Math.sqrt(((thermal.length-1)*dim-(layers?.extraDof??0))*kb*p.initial/(2*thermal.reduce((s,i)=>s+kinetic(i),0)))
   for(let j=0;j<v.length;j++)v[j]*=ratio
+ }
+ // A compatible initial velocity field avoids an impulsive jump at the grip.
+ if(crack){
+  const y0=gripCenter(1),rate=p.strain/(p.steps*p.dt)
+  for(const i of moving)v[3*i+1]+=(r[3*i+1]-y0)*rate
  }
  for(let i=0;i<n;i++){
   if(friction)v[3*i]+=driftX(i)
@@ -90,6 +142,7 @@ export function simulation(p){
  function bath(){
   const targets=thermals(p,step/p.steps)
   if(!targets.length)return
+  layers?.means()
   for(const i of moving){
    if(groups[i]===3)continue
    const temp=targets[0]
@@ -98,6 +151,7 @@ export function simulation(p){
    for(let j=3*i;j<3*i+dim;j++)v[j]=v[j]*damping+sd*normal()
    if(friction)v[3*i]+=(1-damping)*driftX(i)
   }
+  layers?.center(true)
  }
  // Symmetric proposals in volume, not log volume. Momenta are unchanged.
  const increment=volume()*.02
@@ -125,18 +179,19 @@ export function simulation(p){
  function frame(){
   const kineticByAtom=Float64Array.from(types,(_,i)=>kinetic(i))
   const energy=moving.reduce((s,i)=>s+kineticByAtom[i],0)
-  const meanV=[0,0,0],shift=[0,0,0]
+  const meanV=[0,0,0],shift=[0,0,0],axial=layers?.means()
+  const flow=(i,k)=>k===0?driftX(i):k===1&&axial?axial[i]:0
   for(const i of moving)for(let k=0;k<dim;k++){
    const j=3*i+k
-   meanV[k]+=masses[i]*(v[j]-(k===0?driftX(i):0))/mass
+   meanV[k]+=masses[i]*(v[j]-flow(i,k))/mass
    shift[k]+=masses[i]*(r[j]-initial[j]*L[k]/box[k])/mass
   }
-  const thermalEnergy=friction?moving.reduce((s,i)=>{
-   const u=driftX(i)
-   return s+masses[i]*u*(u/2-v[3*i])/conversion
+  const thermalEnergy=friction||crack?moving.reduce((s,i)=>{
+   const u=crack?axial[i]:driftX(i)
+   return s+masses[i]*u*(u/2-v[3*i+Number(crack)])/conversion
   },energy):energy
   const internal=Math.max(0,thermalEnergy-.5*mass*meanV.reduce((s,x)=>s+x*x,0)/conversion)
-  const temperature=2*internal/((moving.length-1)*dim*kb)
+  const temperature=2*internal/(dof*kb)
   const speed=new Float64Array(n),disp=new Float64Array(n)
   let msd=0,force=0
   for(let i=0;i<n;i++){
@@ -144,7 +199,7 @@ export function simulation(p){
    for(let k=0;k<dim;k++){
     const j=3*i+k
     sq+=(r[j]-initial[j]*L[k]/box[k]-shift[k])**2
-    s+=(v[j]-(k===0?driftX(i):0)-meanV[k])**2
+    s+=(v[j]-flow(i,k)-meanV[k])**2
    }
    disp[i]=Math.sqrt(sq);speed[i]=Math.sqrt(s)*1e5
    if(groups[i]===2)force-=state.force[3*i+driveAxis]
@@ -165,7 +220,11 @@ export function simulation(p){
   }
   if(ensemble==='NPT')stats.acceptance=trials?100*accepted/trials:0
   if(mode==='strain'||crack){
-   if(crack)stats.advance=advanceFront()
+   if(crack){
+    stats.advance=advanceFront()
+    stats.gripTop=layers.retained(2)
+    stats.gripBottom=layers.retained(1)
+   }
    stats.strain=(p.loading==='compression'?-1:1)*p.strain*step/p.steps
    stats.stress=force*units/(box[1-gripAxis]*(dim===3?box[2]:1))
   }

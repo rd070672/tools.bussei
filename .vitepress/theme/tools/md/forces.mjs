@@ -31,7 +31,7 @@ export function pairValue(r,pair){
 
 // Verlet neighbor list. Rebuild before any atom moves by half the skin,
 // and on every change of cell. Positions are kept unwrapped throughout.
-export function forces(p,types,periodic,side=null){
+export function forces(p,types,periodic,side=null,groups=null){
  const pairs=pairParameters(p),m=materials[p.material],sc=p.potential==='sc'
  const cutoff=Math.max(...pairs.map(a=>a.cut)),skin=.4*pairs[0].sigma
  const n=types.length,ref=new Float64Array(3*n)
@@ -96,7 +96,9 @@ export function forces(p,types,periodic,side=null){
    if(!sc){
     radial(dist,pair,radialPair)
     const u=radialPair[0]-pair.energy-(dist-pair.cut)*pair.grad,g=radialPair[1]-pair.grad
-    const factor=side&&side[i]!==side[j]?p.cohesion:1
+    const central=side&&side[i]!==side[j]?p.cohesion:1
+    const grip=side&&groups&&Boolean(groups[i])!==Boolean(groups[j])?p.gripStrength:1
+    const factor=central*grip
     const half=factor*u/2;atomEnergy[i]+=half;atomEnergy[j]+=half
     add(i,j,x,y,z,-factor*g/dist)
    }else{

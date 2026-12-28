@@ -649,7 +649,7 @@
   "XPS結合エネルギーの検索": "XPS Binding Energies",
   "Clebsch–Gordan係数の計算": "Clebsch–Gordan Coefficients",
   "結晶構造・回折": "Crystal Structure & Diffraction",
-  "結晶構造Viewer": "Crystal Structure Viewer",
+  "結晶構造Viewer": "Crystal structure viewer",
   "合金の原子配置と短範囲規則度": "Short-Range Order in Alloys",
   "逆格子とブリルアンゾーン": "Reciprocal Lattices & Brillouin Zones",
   "結晶方位と極点図": "Crystal Orientation & Pole Figures",
@@ -1337,7 +1337,7 @@
   "閲覧時に送信される情報": "Information sent when you visit",
   "Amazonアソシエイトについて": "Amazon Associates",
   "いいねとお気に入り": "Likes and favorites",
-  "材料工学の中で、物性物理を掘り下げる": "Explore condensed matter physics through materials engineering",
+  "材料工学の中で、物性物理を掘り下げる": "Exploring condensed matter physics through materials engineering",
   "材料科学と物性物理の基礎から、理論・計算・実験・データ解析の手法と応用までを解説します。": "Learn the fundamentals of materials science and condensed matter physics through theory, simulations, experiments and data analysis.",
   "材料科学と物性物理を学ぶ学生向けに、基礎理論、実験、計算手法を解説する。": "An introduction to theory, experiments and computational methods for students of materials science and condensed matter physics.",
   "物性物理と材料科学の論文・解説・計算ツール | Bussei.jp": "Condensed Matter Physics and Materials Science | Bussei.jp",
@@ -3079,5 +3079,14 @@
   "試料面と面内の基準方向を指定し、単結晶の極点図を描きます。二つの面や方向を重ねて、角度と面間隔を調べられます。": "Specify the sample surface and an in-plane reference direction to draw a single-crystal pole figure. Overlay two planes or directions to examine angles and interplanar spacings.",
   "Fe–Si などの二元合金で目標の短範囲規則度に近い構造を生成し、Co₂MnAl の L2₁・B2・A2 配置で第1・第2近接の α を比較します。CIF・POSCAR で保存できます。": "Generate structures close to a target short-range order for binary alloys such as Fe–Si, and compare the first- and second-neighbor α in L2₁, B2 and A2 arrangements of Co₂MnAl. Structures can be saved as CIF or POSCAR.",
   "結晶を異なる方位から観察し、欠損前後の像と電子回折図形を比較します。焦点ずれによる明暗の変化や、原子対分布関数（ePDF）から読み取れる原子間距離を調べます。": "View a crystal along different directions and compare images and electron diffraction patterns with and without vacancies. Explore contrast changes with defocus and the interatomic distances found from the electron pair distribution function (ePDF).",
-  "周期表で元素を選び、X線光電子分光（XPS）の結合エネルギーを調べます。測定したピーク位置から軌道や化学状態の候補を逆引きできます。": "Choose an element in the periodic table to look up binding energies for X-ray photoelectron spectroscopy (XPS). You can also search for possible orbitals and chemical states from a measured peak position."
+  "周期表で元素を選び、X線光電子分光（XPS）の結合エネルギーを調べます。測定したピーク位置から軌道や化学状態の候補を逆引きできます。": "Choose an element in the periodic table to look up binding energies for X-ray photoelectron spectroscopy (XPS). You can also search for possible orbitals and chemical states from a measured peak position.",
+  "クラスター動的平均場理論": "Cluster dynamical mean-field theory",
+  "スペクトル関数": "Spectral function",
+  "フント交換": "Hund’s exchange",
+  "幾何学的魔法角": "Geometric magic angle",
+  "軌道選択的モット転移": "Orbital-selective Mott transition",
+  "結晶参照点": "Crystalline reference point",
+  "自己エネルギー": "Self-energy",
+  "動的平均場理論": "Dynamical mean-field theory",
+  "反結合性軌道": "Antibonding orbital"
 }
