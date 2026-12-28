@@ -32,27 +32,28 @@ test('Rank by composition without discarding potential hits or using missing ene
   assert.deepEqual(ranked,rankSubstitutions(screen,{plans,seed:43,targets:[...targets,{key:4}]}))
   assert.ok(ranked.some(p=>p.formula==='Fe3GaTe2'))
 })
-test('Search replaces rejected trials, stops on the hit limit or exhaustion and saves the pattern',async()=>{
-  const attempts=[],hits=[]
+test('Search spends one trial per ranked plan up to the requested count and saves the pattern',async()=>{
+  const hits=[]
   let summary
   const run=createSearch(read,data=>{
     if(data.error)throw Error(data.error)
     if(data.done)summary=data
-    if(!data.frames)return
-    attempts.push(data.formula)
-    const accept=attempts.length>1
-    if(accept)hits.push(data)
-    queueMicrotask(()=>run({accepted:accept}))
+    if(data.frames)hits.push(data)
   })
   const job={seed:43,plans:plans.slice(0,4),targets,count:2,steps:64}
   await run(job)
-  assert.equal(summary.attempts,3)
-  assert.equal(hits.length,2)
-  assert.equal(new Set(attempts).size,3)
+  assert.equal(summary.attempts,job.count)
+  const expected=rankSubstitutions(screen,job).slice(0,job.count)
+  assert.deepEqual(hits.map(h=>h.formula),expected.map(p=>p.formula))
+  assert.deepEqual(hits.map(h=>h.seed),[43,44])
+  assert.equal(new Set(hits.map(h=>h.formula)).size,2)
   const row={...candidate(hits[0].frames,hits[0].seed),origin:'target',pattern:'Fe3XTe2',units:2,input:hits[0].formula,targets}
   assert.equal(restore(snapshotOf(row)).pattern,'Fe3XTe2')
+  hits.length=0
+  summary=undefined
   await run({...job,count:8,plans:plans.slice(0,1)})
   assert.equal(summary.attempts,1)
+  assert.deepEqual(hits.map(h=>h.formula),[plans[0].formula])
 })
 
 test('Energy criteria act only after generation and support negative formation energy',()=>{
