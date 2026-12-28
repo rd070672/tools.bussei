@@ -115,11 +115,14 @@ function roughSlab(p,n,upper){
  }
  const {width,depth}=best
  const nx=dim===2?width:Math.ceil(Math.sqrt(width*2/1.6)),nz=Math.ceil(width/nx)
- if(nx<3*ridges)throw Error('凹凸を表す原子列が不足しています。周期数を減らすか原子数を増やしてください。')
+ if(nx<2*ridges)throw Error('凹凸を表す原子列が不足しています。周期数を減らすか原子数を増やしてください。')
  const columns=[]
  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
   const x=i-(nx-1)/2,z=j-(nz-1)/2
-  const profile=Math.cos(2*Math.PI*ridges*(x+.25)/nx)*(dim===2?1:Math.cos(2*Math.PI*z/nz))
+  // Start in a valley so an even ridge count does not split a crest
+  // into two fragile half-crests at the free edges. A quarter-site
+  // offset resolves ties at two lattice columns per period.
+  const profile=-Math.cos(2*Math.PI*ridges*(i+.75)/nx)*(dim===2?1:Math.cos(2*Math.PI*z/nz))
   columns.push({x,z,profile,dist:x*x+z*z})
  }
  columns.sort((a,b)=>a.dist-b.dist)
@@ -148,10 +151,10 @@ export function structure(p,random){
  const {mode,dim,count,material}=p,m=materials[material],periodic=isBulk(mode)
  // Zero-virial spacing of the 2D triangular Sutton–Chen lattice in
  // units of the FCC reference distance (verified against forces()).
- const planarScale=mode==='friction'&&dim===2&&p.potential==='sc'?.949580080314:1
+ const planarScale=mode==='friction'&&dim===2&&p.potential==='sc' ? .949580080314 : 1
  const spacing=p.spacing*(p.potential==='sc'?planarScale*m.a/Math.SQRT2:p.sigma*2**(1/6))
  const atoms=[],groups=[]
- let L,vacancies=0,midplane,flightSteps=0
+ let L,leftShift=0,registered=true,vacancies=0,midplane,flightSteps=0
  const add=(r,g=0)=>{atoms.push(r);groups.push(g)}
  // 1 = fixed, 2 = driven, 3 = incident. Free specimens use spacing units
  // until the final bounding box is known.
@@ -205,8 +208,20 @@ export function structure(p,random){
    const offset=([x])=>x-Math.floor(x)
    const flip=!rough&&offset(base.at(-1))===offset(upper[0])?-1:1
    const gap=contactGap(p)
+   // Whole lattice translations preserve AB stacking. In auto mode keep
+   // at least one pair of opposing crest sites in nearest-neighbour registry.
+   const [left,right]=bounds(upper,0),width=right-left+1
+   const lowerTips=base.filter(r=>r[1]===top),upperTips=upper.filter(r=>r[1]===lo)
+   const facesMeet=dx=>upperTips.some(([x,,z])=>lowerTips.some(([u,,w])=>
+    Math.abs(flip*x-dx-u)===.5&&(dim===2||Math.abs(flip*z-w)===.5)))
+   if(p.startX==='auto'){
+    leftShift=Math.min(3,Math.floor(width/4))
+    while(leftShift>0&&!facesMeet(leftShift))leftShift--
+   }else if(p.startX==='manual')leftShift=p.leftShift
+   if(leftShift>=width-1)throw Error('初期のずれが大きすぎます。上下の試料が重なるように原子列数を減らしてください。')
+   registered=facesMeet(leftShift)
    const driven=lo+mobileDepth(hi-lo)
-   for(const [x,y,z] of upper)add([flip*x,top+gap+(y-lo),flip*z],y>driven?2:0)
+   for(const [x,y,z] of upper)add([flip*x-leftShift,top+gap+(y-lo),flip*z],y>driven?2:0)
   }else{
    const [x0,x1]=bounds(base,0),[z0,z1]=bounds(base,2)
    const nx=Math.max(1,Math.floor((x1-x0)/1.5)),nz=Math.max(1,Math.floor((z1-z0)/1.5))
@@ -254,5 +269,5 @@ export function structure(p,random){
   types[indices[i]]=1
  }
  const masses=Float64Array.from(types,t=>m.mass*(t?p.massRatio:1))
- return {n,flightSteps,vacancies,midplane,types,masses,groups:Uint8Array.from(groups),r:Float64Array.from(atoms.flat()),L,spacing,periodic}
+ return {n,leftShift,registered,flightSteps,vacancies,midplane,types,masses,groups:Uint8Array.from(groups),r:Float64Array.from(atoms.flat()),L,spacing,periodic}
 }

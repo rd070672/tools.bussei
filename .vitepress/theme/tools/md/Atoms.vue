@@ -57,7 +57,7 @@ function draw(){
  hits=Array.from(meta.types,(t,i)=>{
   const [x,y,z]=point(frame,i)
   const h=values.value?218-210*(values.value[i]-lo)/(hi-lo||1):0
-  const fill=values.value?'hsl('+h+' 82% 63%)':meta.groups[i]===1?'#7d8fae':meta.groups[i]===2?'#ff9a5d':meta.groups[i]===3?'#ffe579':tint[t]
+  const fill=values.value?'hsl('+h+' 82% 63%)':meta.groups[i]===1?'#7d8fae':meta.groups[i]===2?'#ff9a5d':meta.groups[i]===3?'#ffe579':p.mode==='friction'&&i>=Math.ceil(meta.types.length/2)?'#f8c37d':tint[t]
   return {x,y,z,i,fill,radius}
  }).sort((a,b)=>a.z-b.z)
  for(const {x,y,fill,radius:r} of hits){
@@ -124,7 +124,11 @@ defineExpose({save,canvas})
  </div>
  <div v-if="values" class="row">{{fmt(limits[0])}}<span class="scale"/>{{fmt(limits[1])}}</div>
  <div v-else class="row">
-  <span v-for="(s,i) in spec" :key="s"><i :style="{background:tint[i]}"/>{{s}}</span>
+  <template v-if="p.mode==='friction'">
+   <span><i style="background:#f8c37d"/>{{spec[0]}} <span>上側（初期所属）</span></span>
+   <span><i style="background:#57d7e9"/>{{spec[0]}} <span>下側（初期所属）</span></span>
+  </template>
+  <span v-else v-for="(s,i) in spec" :key="s"><i :style="{background:tint[i]}"/>{{s}}</span>
   <span v-if="meta.groups.includes(1)"><i style="background:#7d8fae"/>固定</span>
   <span v-if="meta.groups.includes(2)"><i style="background:#ff9a5d"/>駆動</span>
   <span v-if="meta.groups.includes(3)"><i style="background:#ffe579"/>入射</span>

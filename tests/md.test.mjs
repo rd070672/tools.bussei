@@ -245,3 +245,85 @@ test('all seven models support 10,000 atoms in 2D and 3D, with a separate film d
   if(mode==='film')assert.equal(parse(xyz(p,model.meta,[frame]))[0].atoms.length,n)
  }
 })
+
+test('friction: registered corrugations preserve atom counts, nearest neighbours and crest contacts',()=>{
+ for(const dim of [2,3])for(const count of [64,75,192,317,1600,10000]){
+  const p={...defaults('friction'),dim,count,surface:'rough'},model=simulation(p)
+  const {r,L,stats}=model.frame(),{spacing}=model.meta,mid=Math.ceil(count/2)
+  assert.equal(r.length,3*count)
+  close(stats.temperature,p.initial)
+  close((r[3*mid+1]-r[3*mid-2])/spacing,dim===2?Math.sqrt(.75):Math.SQRT1_2)
+  const degree=new Uint8Array(count)
+  let contacts=0
+  visitPairs(r,L,dim,false,1.001*spacing,(i,j,d)=>{
+   close(d,spacing**2)
+   degree[i]++;degree[j]++
+   if(i>=mid&&j<mid)contacts++
+  })
+  assert.ok(contacts>0&&degree.every(x=>x>0))
+ }
+ const p={...defaults('friction'),surface:'rough',count:64}
+ assert.throws(()=>simulation({...p,peakLayers:8}),/高低差/)
+ assert.throws(()=>simulation({...p,ridges:12}),/周期数/)
+})
+test('friction: drive reaches the upper free surface after 6 ps without pulling the lower slab along',()=>{
+ const p={...defaults('friction'),initial:10,target:10,count:1600,gap:1.5}
+ const model=simulation(p)
+ close(model.frame().stats.temperature,10)
+ model.advance(3000)
+ const {travel,upper,lower,slip}=model.frame().stats
+ close(travel,12)
+ close(slip,upper-lower)
+ assert.ok(upper>10&&upper<14&&Math.abs(lower)<2&&slip>9)
+})
+
+test('friction: the 2D Sutton–Chen reference lattice has zero bulk pressure',()=>{
+ const slab=simulation(defaults('friction'))
+ const bulk={...defaults('motion','Cu'),dim:2,count:112,initial:0}
+ const scale=slab.meta.spacing/simulation(bulk).meta.spacing
+ const lattice=simulation({...bulk,spacing:scale})
+ assert.equal(lattice.meta.vacancies,0)
+ close(lattice.frame().stats.pressure,0)
+})
+test('friction: two ridges terminate inside both free edges, and the height changes the profile',()=>{
+ for(const peakLayers of [1,2,3]){
+  const m=simulation({...defaults('friction'),count:192,surface:'rough',startX:'aligned',peakLayers,ridges:2})
+  const {r,L}=m.frame(),h=m.meta.spacing*Math.sqrt(.75)
+  for(const start of [0,96]){
+   const rows=new Set(),peaks=[]
+   const tip=r[3*(start?96:95)+1]
+   for(let i=start;i<start+96;i++){
+    const y=r[3*i+1]
+    rows.add(Math.round(Math.abs(y-tip)/h))
+    if(y===tip)peaks.push(r[3*i]/L[0])
+   }
+   assert.ok(rows.size>=peakLayers+2)
+   assert.ok(peaks.every(x=>x>.05&&x<.95))
+   assert.ok(peaks.some(x=>x<.4)&&peaks.some(x=>x>.6))
+  }
+ }
+})
+
+test('friction: shift the whole upper body left by lattice columns before measuring rightward motion',()=>{
+ for(const dim of [2,3])for(const surface of ['flat','rough']){
+  const p={...defaults('friction'),count:317,dim,surface}
+  const aligned=simulation({...p,startX:'aligned'}).frame()
+  for(const startX of ['auto','manual']){
+   const s=simulation({...p,startX,leftShift:2})
+   const {spacing,leftShift,registered,groups}=s.meta,{r,stats}=s.frame()
+   if(startX==='auto')assert.ok(registered&&leftShift>0&&leftShift<=3)
+   else assert.equal(leftShift,2)
+   for(let j=0;j<r.length;j++){
+    const upper=j>=3*Math.ceil(p.count/2)
+    close(r[j]-aligned.r[j],j%3||upper?0:leftShift*spacing)
+   }
+   for(const k of ['upper','lower','travel','slip'])close(stats[k],0)
+   s.advance(10)
+   const next=s.frame()
+   groups.forEach((g,i)=>{
+    if(g===2||g===1)close(next.r[3*i]-r[3*i],g===2?.04:0)
+   })
+  }
+ }
+ assert.throws(()=>simulation({...defaults('friction'),startX:'manual',leftShift:100}),/初期のずれ/)
+})

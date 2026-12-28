@@ -37,7 +37,7 @@ export function defaults(mode='motion',material=modes[mode][1][0]){
   frac:m.frac??0,ab:m.ab??1,bb:m.bb??1,sab:m.sab??1,sbb:m.sbb??1,massRatio:1,
   sigma:m.sigma??m.a/Math.SQRT2/2**(1/6),epsilon:m.epsilon??(material==='Ni'?.43:.34),
   alpha:crack?9:6,angle:25,strain:crack?.10:.12,loading:'tension',notch:30,cohesion:.45,impact:m.a?.5:.025,
-  surface:'flat',peakLayers:2,ridges:2,slide:200,hold:25,cooling:50,shape:'pair',gap:mode==='friction'?null:1.15}
+  surface:'flat',startX:'auto',leftShift:3,peakLayers:2,ridges:2,slide:200,hold:25,cooling:50,shape:'pair',gap:mode==='friction'?null:1.15}
 }
 export function thermals(p,progress){
  if(p.ensemble==='NVE')return []
@@ -50,6 +50,7 @@ export function thermals(p,progress){
 export const options={
  schedule:{constant:'一定温度',ramp:'加熱・保持・冷却'},
  structure:{close:'最密配置（2D 三角・3D FCC）',simple:'正方格子・単純立方',bcc:'体心立方（BCC）'},
+ startX:{auto:'左から（自動）',aligned:'ずらさない',manual:'左へのずれを指定'},
  loading:{tension:'引張',compression:'圧縮',shear:'せん断'},
  shape:{pair:'2粒子の焼結',single:'単一粒子'},
  dim:{2:'2D',3:'3D'}
@@ -72,6 +73,7 @@ export const limits={
  sigma:['σAA (Å)',1,6,.01],epsilon:['εAA (eV)',.001,1,.001],alpha:['α r₀',3,9,.1],
  angle:['方位差 (°)',0,90,1],loading:['変形方法'],strain:['最終ひずみ（絶対値）',0,.35,.01],
  impact:['入射エネルギー (eV)',.001,2,.001],
+ startX:['上側試料の初期位置'],leftShift:['左へのずれ（原子列数）',0,200,1],
  slide:['滑り速度 (m/s)',0,1000,1],
  peakLayers:['凹凸の高低差（原子層）',1,8,1],ridges:['滑り方向の周期数',1,12,1],
  shape:['粒子の配置'],gap:['表面間隔 / 最近接距離',.95,1.8,.05]
@@ -84,7 +86,7 @@ export const minimumGap=dim=>.9*layerSpacing(dim)
 // Reserve room for the initial state within the trajectory coordinate budget.
 export const snapshotStride=(n,steps)=>Math.ceil(steps/Math.min(100,Math.floor(300000/n)-1))
 export function controls(p){
- const special={motion:['structure'],strain:['loading','strain'],crack:['notch','strain',...(p.potential==='sc'?[]:['cohesion'])],boundary:['angle'],nano:['shape',...(p.shape==='pair'?['gap']:[])],film:['incident','impact'],friction:['slide','gap',...(p.surface==='rough'?['peakLayers','ridges']:[])]}
+ const special={motion:['structure'],strain:['loading','strain'],crack:['notch','strain',...(p.potential==='sc'?[]:['cohesion'])],boundary:['angle'],nano:['shape',...(p.shape==='pair'?['gap']:[])],film:['incident','impact'],friction:['slide','gap','startX',...(p.startX==='manual'?['leftShift']:[]),...(p.surface==='rough'?['peakLayers','ridges']:[])]}
  return ['dim','count','initial',...(p.ensemble==='NVE'?[]:['target',...(isBulk(p.mode)?['schedule']:[]),...(cycle(p)?['hot','hold','cooling']:[])]),
   ...(p.ensemble==='NPT'?['pressure']:[]),...(special[p.mode]||[]),
   ...(materials[p.material].frac?['frac']:[]),'steps','dt','seed','spacing',

@@ -36,7 +36,7 @@ const hints={
  boundary:'二つの結晶を逆方向に回転させて接合します。方位差による粒界構造の変化を観察します。',
  nano:'自由表面を持つ粒子を加熱します。2粒子の接触部がどのようにつながるか観察します。',
  film:'基板に向けて原子を一度に入射させ、付着と跳ね返りを比較します。',
- friction:'下端を固定して上端を横に動かします。接触部のすべりと駆動力を観察します。'
+ friction:'下側の支持層を固定し、上側の支持層を横に動かします。界面付近の原子は自由に変形します。'
 }
 const frames=shallowRef([]),meta=shallowRef(null),pos=ref(0),busy=ref(false),playing=ref(false),error=ref('')
 const metric=ref('temperature'),which=ref(0),scene=ref(),reference=shallowRef()
@@ -208,7 +208,7 @@ const files=computed(()=>{
   file('atoms.csv','表示時点の原子 CSV',()=>[['step','id','element','x_A','y_A','z_A','vx_A_fs','vy_A_fs','vz_A_fs','speed_m_s','displacement_A','potential_eV'],
    ...Array.from(m.types,(t,i)=>[now.step,i+1,mat.value.species[t],...now.r.slice(i*3,i*3+3),...now.velocities.slice(i*3,i*3+3),now.speed[i],now.disp[i],now.atomEnergy[i]])]),
   file('trajectory.xyz','軌跡 XYZ',()=>xyz(par,m,rows)),
-  jsonFile('settings.json','条件 JSON',()=>par.mode==='friction'?{...par,gap:contactGap(par)}:par),
+  jsonFile('settings.json','条件 JSON',()=>par.mode==='friction'?{...par,gap:contactGap(par),leftShift:m.leftShift}:par),
   jsonFile('view.json','表示条件 JSON',()=>({step:now.step,lastStep:rows.at(-1).step,metric:metric.value,pair:which.value,reference:reference.value?.label}))
  ]
  if(overlay.value)result.push(file('reference.csv','比較曲線 CSV',()=>[[byStep.value?'step':'time_ps',metric.value],...overlay.value]))
@@ -280,6 +280,13 @@ const files=computed(()=>{
         <label>原子間ポテンシャル<select name="potential" v-model="draft.potential"><option v-for="k in choices(draft.material)" :value="k" :key="k">{{potentials[k]}}</option></select></label>
         <label>アンサンブル・熱浴<select name="ensemble" v-model="draft.ensemble"><option v-for="k in ensembles(draft.mode)" :key="k" :value="k">{{!isBulk(draft.mode)&&k==='NVE'?'熱浴なし':!isBulk(draft.mode)&&k==='NVT'?'Langevin 熱浴':targetNames[k]}}</option></select></label>
        </div>
+       <div v-if="draft.mode==='friction'" class="contact">
+        <b>接触面の形状</b>
+        <div data-share-switch role="group" aria-label="接触面の形状">
+         <button :aria-pressed="draft.surface==='flat'" @click="draft.surface='flat'">平坦面</button>
+         <button :aria-pressed="draft.surface==='rough'" @click="draft.surface='rough'">両面に凹凸</button>
+        </div>
+       </div>
        <template v-for="(group,i) in [fields.slice(0,fields.indexOf('seed')),fields.slice(fields.indexOf('seed'))]" :key="i">
         <component :is="i?'details':'div'">
          <summary v-if="i">原子配置・ポテンシャルの詳細</summary>
@@ -296,7 +303,10 @@ const files=computed(()=>{
         </component>
        </template>
        <p v-if="draft.mode==='friction'" class="hint">
-        <span>初期値では結晶内部と界面の層間隔が同じです。間隔を広げると、上下の試料が離れます。</span>
+        <span>上側を左にずらしてから、右向き（+x）に駆動します。自動では山頂の接触位置を保つ範囲で最大3列ずらします。</span>
+        <span v-if="draft.surface==='rough'">両面を原子層単位の波形にします。間隔は向かい合う山頂の原子層間で指定します。</span>
+        <span v-else>初期値では結晶内部と界面の層間隔が同じです。</span>
+        <span>間隔を広げると、上下の試料が離れます。</span>
         <button class="link" @click="draft.gap=null">結晶の層間隔に戻す</button>
        </p>
        <p v-if="!dirty&&meta&&stride>Math.ceil(p.steps/100)" class="hint">
@@ -322,6 +332,11 @@ const files=computed(()=>{
        <p v-if="dirty&&frame" class="problem" role="status">条件を変更しました。再計算まで、図と保存データは前回の条件（{{p.material}} · {{p.steps}} ステップ）です。</p>
        <template v-if="frame&&!incoming">
         <div class="bar meta"><span>{{meta.types.length}} <span>原子</span> · <span>{{bulk?'周期境界':'自由表面'}}</span></span><span>{{frame.L.slice(0,p.dim).map(x=>x.toFixed(2)).join(' × ')}} Å</span></div>
+        <div v-if="p.mode==='friction'" class="hint">
+         <span>上側の初期位置（基準からのずれ）</span> {{fmt(-meta.leftShift*meta.spacing)}} Å
+         <span v-if="p.slide">　駆動方向 +x →</span>
+         <p v-if="!meta.registered">山頂が向かい合わないため、初期状態では隙間があります。</p>
+        </div>
         <Atoms ref="scene" :meta="meta" :p="p" :frame="frame" :history="frames"/>
         <div class="timing">
          <button :disabled="busy||frames.length<2" @click="replay">{{playing?'一時停止':'再生'}}</button>
@@ -331,6 +346,12 @@ const files=computed(()=>{
         <div class="metrics">
          <div v-for="k in main" :key="k"><span>{{name(k,p.dim)}}</span><strong>{{fmt(frame.stats[k])}}</strong></div>
         </div>
+        <template v-if="p.mode==='friction'">
+         <div class="metrics">
+          <div v-for="k in ['travel','upper','lower','slip']" :key="k"><span>{{name(k,p.dim)}}</span><strong>{{fmt(frame.stats[k])}}</strong></div>
+         </div>
+         <p class="hint">表面の変位は初期の最外接触層を追跡した平均値です。相対変位は上側と下側の差です。</p>
+        </template>
         <p class="hint" v-if="averages&&bulk"><span>保存フレーム後半の平均</span>　{{averages.T}} K · {{averages.P}} {{p.dim===2?'N/m':'GPa'}}</p>
         <p class="hint">原子をタップして選択します。3D ではドラッグで回転できます。</p>
        </template>
@@ -399,6 +420,10 @@ const files=computed(()=>{
 </template>
 <style scoped src="../tools.css"></style>
 <style scoped>
+.contact{margin:14px 0;font-size:14px}
+.contact>div{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.contact button{padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--vp-c-bg-soft)}
+.contact button[aria-pressed=true]{background:var(--accent);color:var(--vp-c-bg)}
 .transfer{font-size:14px;margin-bottom:16px}.transfer a{color:var(--accent);font-weight:600}
 .structure-reader{margin:12px 0;overflow-wrap:anywhere}
 .structure-reader summary{color:var(--accent);cursor:pointer;font-weight:600}
