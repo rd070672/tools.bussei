@@ -21,7 +21,7 @@ function walk(html,visit,open=()=>{}){
     if(!skip||a.hreflang||tag==='textarea') open(tag,a,parser.startIndex,parser.endIndex)
   },
   ontext(t){
-    if(!skip&&(japanese.test(t)||['Favorite','DOI：'].includes(t.trim())))visit(t,parser.startIndex,parser.endIndex,sample)
+    if(!skip&&(japanese.test(t)||/[、。]/.test(t)||['Favorite','DOI：'].includes(t.trim())))visit(t,parser.startIndex,parser.endIndex,sample)
   },
   onclosetag(){[skip,sample]=stack.pop()||[0,false]}
  },{decodeEntities:false})

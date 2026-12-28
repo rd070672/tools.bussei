@@ -43,7 +43,7 @@ const cells=computed(()=>cellCards(props.model,props.result))
         <b>{{siteLabel(w)}}</b><span>サイト対称性</span> {{w.symmetry}}
       </div>
     </details>
-    <p>最終セルには生成または読み込み時の格子と座標を使います。標準慣用胞は推定した空間群に合わせて軸と原点を選んだセルです。<template v-if="cells.length===1">原子数・体積・格子定数が表示精度で一致するため、表をまとめています。</template>保存・転送には最終セルを使います。</p>
+    <p>最終セルには生成または読み込み時の格子と座標を使います。標準慣用胞は推定した空間群に合わせて軸と原点を選んだセルです。 <template v-if="cells.length===1">原子数・体積・格子定数が表示精度で一致するため、表をまとめています。</template>保存・転送には最終セルを使います。</p>
   </template>
 </section>
 </template>

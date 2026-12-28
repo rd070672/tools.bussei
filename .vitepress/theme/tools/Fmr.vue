@@ -45,7 +45,7 @@ function save(){
           <label class="wide" v-else>磁場 μ₀H（mT）<input type="number" v-model="v.field" step="any"></label>
         </template>
       </div>
-      <p v-if="fitMode" class="hint">初期値は模擬データです。磁場掃引の周波数と線幅を1行に1組、カンマ・タブ・空白で区切って貼り付けます。単位や定義の変更は入力値を読み替えます。|γ|/2π には GHz/T 単位の値を入力します。電子の g 因子（約 2）とは異なります。</p>
+      <p v-if="fitMode" class="hint">初期値は模擬データです。磁場掃引の周波数と線幅を1行に1組、カンマ・タブ・空白で区切って貼り付けます。単位や定義を変更すると、入力値の解釈が変わります。|γ|/2π には GHz/T 単位の値を入力します。電子の g 因子（約 2）とは異なります。</p>
       <p v-else class="hint">飽和した薄膜を仮定し、面内の磁気異方性は無視します。垂直異方性を含む有効磁化は負の値も取ります。</p>
     </template>
     <template #actions><button data-bs-export v-if="fitMode" class="action" @click="save">CSV 保存</button></template>

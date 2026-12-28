@@ -545,7 +545,7 @@ async function record(){
    <p v-if="issue" role="alert">{{issue}} <span v-if="frame">現在のデータを保持しています。</span></p>
    <template v-if="frame">
     <div class="bar data"><h2>{{source}}</h2><span>{{frame.atoms.length}} 原子 · {{frames.length}} フレーム · {{dim}}D</span></div>
-    <p class="info" v-if="sample">結晶化の記録から250フレームごとに抽出。セル長と時間間隔が不確かなため非周期で表示し、変位・ひずみ・拡散の評価を除外しています。<a :href="sampleURL" download>XYZ を保存</a> · <a href="#gst225">出典と条件</a></p>
+    <p class="info" v-if="sample">結晶化の記録から250フレームごとに抽出。セル長と時間間隔が不確かなため非周期で表示し、変位・ひずみ・拡散の評価を除外しています。 <a :href="sampleURL" download>XYZ を保存</a> · <a href="#gst225">出典と条件</a></p>
     <p class="info" v-else-if="variable">可変セルのため、拡散係数の回帰は行いません。MSDではセルの一様伸縮を除くか選択できます。</p>
     <template v-if="extracting">
      <button class="link" @click="extracting=false">切り出し画面を閉じる</button>

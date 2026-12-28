@@ -467,7 +467,7 @@ const library = [
   "title": "LLG方程式にもとづくマイクロ磁化シミュレーション",
   "heading": "8.3 別の層から注入されるスピン",
   "url": "https://notes.bussei.jp/calc/llg",
-  "text": "Slonczewski が扱った磁性多層膜00062-5)のように、固定層で偏極した電流を自由層に注入する場合を考える。偏極方向の単位ベクトルを p とし、減衰型と磁界型の成分を次のように表す。"
+  "text": "Slonczewski が扱った磁性多層膜のように、固定層で偏極した電流を自由層に注入する場合を考える。偏極方向の単位ベクトルを p とし、減衰型と磁界型の成分を次のように表す。"
  },
  {
   "site": "Notes",
@@ -726,7 +726,7 @@ const library = [
   "title": "反磁界（長距離相互作用）の数値解法",
   "heading": "5. 2手法の比較指標",
   "url": "https://notes.bussei.jp/calc/demag-calc",
-  "text": "あなたの demag_compare では、同一の m(x) を固定し、FFT と Poisson で H_d と E_d を計算し、以下で比較している。"
+  "text": "demag_compare では、同一の m(x) を固定し、FFT と Poisson で H_d と E_d を計算し、以下で比較している。"
  },
  {
   "site": "Notes",
@@ -768,7 +768,7 @@ const library = [
   "title": "反磁界（長距離相互作用）の数値解法",
   "heading": "7. FMM・階層法によるO(N)近似",
   "url": "https://notes.bussei.jp/calc/demag-calc",
-  "text": "高速多重極（FFT）法が直交格子に強いのに対し、FMMは点群・不規則配置・適応メッシュとも相性がよい。ただし実装の複雑さと定数項が大きい点が課題となりやすい。"
+  "text": "高速フーリエ変換（FFT）法が直交格子に強いのに対し、FMMは点群・不規則配置・適応メッシュとも相性がよい。ただし実装の複雑さと定数項が大きい点が課題となりやすい。"
  },
  {
   "site": "Notes",
@@ -1139,7 +1139,7 @@ const library = [
   "title": "磁壁移動の粘弾性モデル",
   "heading": "6. 慣性と有効質量",
   "url": "https://notes.bussei.jp/calc/domain-wall-movement",
-  "text": "この文脈では、有効質量が負になる署名が議論されており、バークハウゼン信号のパルス形状の左右非対称性（左に偏った立ち上がり）を負の有効質量の効果として結びつける理論が提示されている。"
+  "text": "この文脈では、有効質量が負になる兆候が議論されており、バークハウゼン信号のパルス形状の左右非対称性（左に偏った立ち上がり）を負の有効質量の効果として結びつける理論が提示されている。"
  },
  {
   "site": "Notes",

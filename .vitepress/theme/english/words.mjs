@@ -89,10 +89,12 @@ function makeEnglish(dict,missing=()=>{},found=()=>{}){
    return key
  }
  function translate(s){
-   if(!japanese.test(s)&&!['Favorite','DOI：'].includes(s.trim()))return s
+   if(!japanese.test(s)&&!['Favorite','DOI：'].includes(s.trim()))return s.replace(/。\s*/g,'. ').replace(/、\s*/g,', ')
    let key=normalize(s)
    let value=Object.hasOwn(dict,key)||key.startsWith('/ ')?phrase(key):pieces(key).map(phrase).join(' ')
    value=value.replace(/\s+([.,;])/g,'$1')
+   // Formulas and symbols pass through unchanged, so their Japanese punctuation is replaced here.
+   if(!japanese.test(value))value=value.replace(/。\s*/g,'. ').replace(/、\s*/g,', ').trim()
    return s.match(/^\s*/)[0]+value+s.match(/\s*$/)[0]
  }
  return translate

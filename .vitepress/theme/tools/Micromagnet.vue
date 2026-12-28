@@ -464,7 +464,7 @@ import {wallCenter} from './magnetics.mjs'
     <label v-if="automatic">時間刻み (ps)<input type="number" :value="grid.error?'':fmt(grid.dt)" readonly></label>
     <label v-else>{{swept?'時間刻みの上限':'時間刻み'}} (ps)<input type="number" v-model.number="p.manualDt" step="any"></label>
     <label v-if="!swept">ステップ数 (最大20000)<input type="number" v-model.number="p.steps" min="1" max="20000"></label>
-    <p v-if="automatic" class="wide hint">格子・材料・相互作用に応じて、計算例の刻み以下に調整します。<span v-if="swept">波形の終点に合うようにステップ数を調整します。</span></p>
+    <p v-if="automatic" class="wide hint">格子・材料・相互作用に応じて、計算例の刻み以下に調整します。 <span v-if="swept">波形の終点に合うようにステップ数を調整します。</span></p>
     <p v-if="!grid.error" class="wide hint"><span v-if="swept">{{drive==='sinc'?'単発パルス':'1 周期'}}　</span>{{fmt(grid.dt)}} ps × {{grid.steps}} = {{fmt(grid.dt*grid.steps)}} ps</p>
    </div>
    </details>
@@ -580,7 +580,7 @@ import {wallCenter} from './magnetics.mjs'
     <MagnetSave plot="energy-time" label="エネルギー密度の時間変化" :png="!!energyPlot?.svg" :disabled="!!saving" @save="save"/>
     </div>
     <template v-if="canSweep">
-     <p v-if="fieldViews.includes(view)" class="hint">実線は増磁、破線は減磁、● は表示中の時刻です。<span v-if="complete">{{drive==='sinc'?'単発パルスへの応答です。':'初期状態からの第 1 周期を示します。'}}</span></p>
+     <p v-if="fieldViews.includes(view)" class="hint">実線は増磁、破線は減磁、● は表示中の時刻です。 <span v-if="complete">{{drive==='sinc'?'単発パルスへの応答です。':'初期状態からの第 1 周期を示します。'}}</span></p>
      <div v-show="view==='loop'">
      <MagnetSweep ref="mxPlot" :rows="sweep" :series="series" :amplitude="p.hx" :index="idx" kind="mx" title="平均 mₓ の動的ヒステリシス"/>
      <MagnetSave plot="mx-field" label="動的ヒステリシス" :png="!!mxPlot?.svg" :disabled="!!saving" @save="save"/>

@@ -47,7 +47,7 @@ const minima=computed(()=>{
   return labels.slice(0,2).join(' · ')+(labels.length>2?' ほか':'')
 })
 const issues={memory:'メモリ上限を超えます。カットオフか k 点分割を下げてください。',basis:'平面波不足です。カットオフを上げてください。',
- size:'平面波 DFT は 24 原子までです。局所模型 を選択してください。',numeric:'数値計算が不安定です。条件を見直してください。',
+ size:'平面波 DFT は 24 原子までです。局所模型を選択してください。',numeric:'数値計算が不安定です。条件を見直してください。',
  shape:'格子形状または原子間距離を確認してください。',occupancy:'部分占有は扱えません。',format:'構造ファイルの形式を確認してください。'}
 function message(code){
   return code.startsWith('element:')?'GTH 未対応元素　'+code.slice(8):issues[code]||code

@@ -159,7 +159,7 @@ const scene=computed(()=>{
      <p v-if="error" role="alert" class="problem">{{error}}</p>
      <details v-if="!heusler || order!=='L21'"><summary>シード値を指定（現在 {{p.seed}}）</summary>
       <label>最初のシード値（1〜100）<input type="number" v-model.number="p.seed" min="1" max="100"></label>
-      <p class="hint">同じ条件とシード値で再現できます。<span v-if="!heusler">ランダム生成では連続する5つのシード値を使い、100の次は1に戻ります。</span></p>
+      <p class="hint">同じ条件とシード値で再現できます。 <span v-if="!heusler">ランダム生成では連続する5つのシード値を使い、100の次は1に戻ります。</span></p>
      </details>
     </section>
     <section class="answers">
