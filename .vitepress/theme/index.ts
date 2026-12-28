@@ -2,7 +2,6 @@ import { h, onBeforeMount, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vitepress'
 import DefaultTheme from 'vitepress/theme'
 import './style.css'
-import Conditions from './Conditions.vue'
 import { manageChat } from './components/manage-chat.mjs'
 import PageScroll from './components/PageScroll.vue'
 import Bussei from './Bussei.vue'
@@ -36,7 +35,7 @@ export default {
     onMounted(() => locale.finish())
   },
   Layout: () => h(DefaultTheme.Layout, null, {
-      'layout-bottom': () => [h(Bussei, {area:'footer'}), h(PageScroll, {widget:true}), h(Conditions)],
+      'layout-bottom': () => [h(Bussei, {area:'footer'}), h(PageScroll, {widget:true})],
       'layout-top': () => h(Bussei, {area:'top'}),
       'not-found': () => h(Bussei, {area:'404'}),
       'doc-before': () => h(Bussei, {area:'trail'}),

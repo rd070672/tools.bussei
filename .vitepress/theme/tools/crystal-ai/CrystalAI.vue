@@ -62,13 +62,13 @@ const formulaGroup=ref(false),spaceFormula=ref(false),guide=ref(true),choices=re
 const fixedFormula=computed(()=>mode.value==='formula'||(mode.value==='target'&&lock.value)||(usesGroup.value&&spaceFormula.value))
 const joint=computed(()=>fixedFormula.value&&(usesGroup.value||formulaGroup.value))
 const wildcard=computed(()=>hasGoals.value&&lock.value&&hasSubstitution(chemical.value))
-const maxHits=ref(8),attemptLimit=ref(0)
+const substitutionCount=ref(8),attemptLimit=ref(0)
 function magneticExample(){
   lock.value=true;chemical.value='Fe3XTe2';z.value=2;system.value=-1;sg.value=194;formulaGroup.value=true
   targets.value=newTargets()
   targets.value[0].enabled=false
   Object.assign(targets.value[1],{enabled:true,mode:'bounds',lower:.02})
-  maxHits.value=8
+  substitutionCount.value=8
 }
 const guideExample=computed(()=>{
   if(!joint.value)return null
@@ -255,26 +255,25 @@ function reset(){
   count.value=2;n.value=6;seed.value=43;repeat.value=true;tolerance.value=.1
   chemical.value='TiO2';z.value=1;steps.value=64;limit.value=6
   formulaGroup.value=false;spaceFormula.value=false;guide.value=true;choices.value=[]
-  targets.value=newTargets();marks.value={};lock.value=false;maxHits.value=8
+  targets.value=newTargets();marks.value={};lock.value=false;substitutionCount.value=8
   material.value='TiO2';mode.value='live';message.value=''
   choose(1)
 }
 onBeforeUnmount(()=>{terminate();stopPlay();window.removeEventListener('storage',syncSaved)})
 function request(){
-  if(!Number.isInteger(seed.value)||seed.value<0||seed.value>4294967295-count.value+1)
-    throw Error('乱数シードは生成数を含めて 0～4294967295 の整数で指定してください。')
   const job={count:count.value,seed:seed.value,steps:steps.value}
+  if(wildcard.value){
+    job.pattern=chemical.value
+    job.plans=substitutions(job.pattern,z.value,supported)
+    job.count=Math.min(substitutionCount.value,job.plans.length)
+  }
+  if(!Number.isInteger(seed.value)||seed.value<0||seed.value>4294967295-job.count+1)
+    throw Error('乱数シードは生成数を含めて 0～4294967295 の整数で指定してください。')
   if(mode.value==='live'){
     if(!Number.isInteger(n.value)||n.value<1||n.value>20)throw Error('原子数は 1～20 の整数で指定してください。')
     return {...job,n:n.value,steps:50}
   }
-  if(wildcard.value){
-    job.pattern=chemical.value
-    job.plans=substitutions(job.pattern,z.value,supported)
-    job.count=maxHits.value
-    if(seed.value+job.plans.length-1>4294967295)
-      throw Error('乱数シードは生成数を含めて 0～4294967295 の整数で指定してください。')
-  }else if(fixedFormula.value)Object.assign(job,parseFormula(chemical.value,z.value))
+  if(fixedFormula.value&&!job.plans)Object.assign(job,parseFormula(chemical.value,z.value))
   if(joint.value){
     job.group=sg.value
     job.prototype=!!guideExample.value&&guide.value
@@ -311,7 +310,7 @@ function run(){
     error.value='エネルギー予測モデルを読み込めません。読み込み後に再試行してください。'
     return
   }
-  attemptLimit.value=job.plans?.length??job.count
+  attemptLimit.value=job.count
   choices.value=[]
   const kind=mode.value,script=kind==='live'?'generate':joint.value?'joint':'search'
   if(backend!==script)terminate()
@@ -361,10 +360,7 @@ function run(){
         if(job.plans)message.value+='　許容範囲内 '+results.length+' / '+job.count
       }else if(data.frames){
         let row
-        try{row=candidate(data.frames,data.seed)}catch{
-          if(job.plans)worker.postMessage({accepted:false})
-          return
-        }
+        try{row=candidate(data.frames,data.seed)}catch{return}
         row.input=data.formula??job.formula
         if(job.plans){
           row.pattern=job.pattern
@@ -381,11 +377,7 @@ function run(){
             Object.assign(row,evaluateTargets([...row.values,energy?.formation,energy?.above,...(moduli??[])],job.targets))
           }
         }
-        if(job.plans){
-          const accepted=row.match===true&&row.stats.distance>=1
-          worker.postMessage({accepted})
-          if(!accepted)return
-        }
+        if(job.plans&&!(row.match===true&&row.stats.distance>=1))return
         results.push(row)
         saveRows()
         if(results.length===1)choose(0)
@@ -573,10 +565,10 @@ const files=computed(()=>{
               <label v-if="mode==='live'">原子数（1～20）<input v-model.number="n" type="number" min="1" max="20" step="1"></label>
               <label v-else-if="!fixedFormula && !usesGroup">原子数の上限<input v-model.number="limit" type="number" min="1" max="20" step="1"></label>
               <label v-else>拡散ステップ<select v-model="steps"><option v-for="k in cspSteps" :key="k" :value="k">{{k}}</option></select></label>
-              <label v-if="wildcard">候補数の上限<select id="max-hits" v-model="maxHits"><option v-for="k in [1,2,4,8,16,32]" :key="k" :value="k">{{k}}</option></select></label>
+              <label v-if="wildcard">生成数<select id="max-hits" v-model="substitutionCount"><option v-for="k in [1,2,4,8,16,32]" :key="k" :value="k">{{k}}</option></select></label>
               <label v-else>生成数<select v-model="count"><option v-for="k in [1,2,4,8]" :key="k" :value="k">{{k}}</option></select></label>
             </div>
-            <p v-if="wildcard" class="hint">生成後に全条件を満たす候補だけを表示します。上限に達するか、すべての置換元素を試すと終了します。</p>
+            <p v-if="wildcard" class="hint">指定した数だけ生成し、条件を満たす候補だけを表示します。条件に合わない場合も追加生成はしません。</p>
 <details class="tool-fold settings" data-fold-settings><summary>生成条件の詳細<small>シード {{seed}}</small></summary>
             <label v-if="hasGoals&&!fixedFormula">拡散ステップ<select v-model="steps"><option v-for="k in cspSteps" :key="k" :value="k">{{k}}</option></select></label>
             <label for="aiSeed">乱数シード</label>
@@ -645,7 +637,7 @@ const files=computed(()=>{
       <section v-else-if="!watching && !selected && wildcard" class="answers intro">
         <h2>{{subscript(chemical)}} · Z = {{z}} <template v-if="joint">· {{groupTitle(sg)}}</template></h2>
         <p>組成からの予測で試す順序を決め、置換元素ごとに一つの構造を生成します。形成エネルギーと凸包からの距離は構造生成後に判定します。</p>
-        <p>生成後に全条件を満たす候補だけを表示します。上限に達するか、すべての置換元素を試すと終了します。</p>
+        <p>指定した数だけ生成し、条件を満たす候補だけを表示します。条件に合わない場合も追加生成はしません。</p>
       </section>
       <section v-else-if="!watching && !selected && joint" class="answers intro">
         <h2>化学式と空間群から生成</h2>

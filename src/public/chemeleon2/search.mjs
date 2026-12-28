@@ -3,9 +3,8 @@ import {loadCSP} from './csp.mjs'
 import {loadScreen,descriptor,proposals,rankSubstitutions} from './screen.mjs'
 
 export function createSearch(read,postMessage,prepareFormula){
-  let model,screen,resume
+  let model,screen
   return async data=>{
-    if('accepted' in data){resume?.(data.accepted);return}
     const {seed,count,steps,atom}=data
     const constrained=data.group&&(atom||data.plans)
     try{
@@ -15,9 +14,11 @@ export function createSearch(read,postMessage,prepareFormula){
       const plans=data.plans?rankSubstitutions(screen,data):(atom?[{atom}]:data.group?groupPlans(screen,data):proposals(screen,data))
       if(!plans.length){postMessage({error:'pool'});return}
       model??=await loadCSP(read,fraction=>postMessage({fraction}))
-      const limit=data.plans?plans.length:count
-      let attempts=0,hits=0
-      for(let i=0;i<limit&&hits<count;i++){
+      // Rank the full substitution pool, then spend one generation per plan.
+      // A failed projection or a rejected structure still uses its slot.
+      const limit=data.plans?Math.min(count,plans.length):count
+      let attempts=0
+      for(let i=0;i<limit;i++){
         attempts++
         const plan=plans[i%plans.length],atoms=plan.atom
         let nextPreview=0
@@ -34,14 +35,7 @@ export function createSearch(read,postMessage,prepareFormula){
         const {base,coords,atom:finalAtoms}=frames.at(-1)
         const prediction=finalAtoms.every(z=>screen.meta.elements[z-1])?
           screen.structure(descriptor(finalAtoms,base,coords)):null
-        const result={frames,seed:seed+i,i,prediction,formula:plan.formula}
-        if(data.plans){
-          // The UI evaluates the final cell, including density and optional
-          // stability predictions. Do not start another CSP after the last hit.
-          const accepted=await new Promise(resolve=>{resume=resolve;postMessage(result)})
-          resume=null
-          if(accepted)hits++
-        }else postMessage(result)
+        postMessage({frames,seed:seed+i,i,prediction,formula:plan.formula})
       }
       postMessage({done:true,attempts})
     }catch(error){postMessage({error:model?'sampling':'loading'})}

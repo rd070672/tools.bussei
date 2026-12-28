@@ -4,7 +4,7 @@ import path from 'node:path'
 import {createHash} from 'node:crypto'
 import {spawnSync} from 'node:child_process'
 import {Parser} from 'htmlparser2'
-import {configureArticles,hasEnglish,makeEnglish,localizeLink,japanese,normalize} from './words.mjs'
+import {configureArticles,configureSentences,hasEnglish,makeEnglish,localizeLink,japanese,normalize} from './words.mjs'
 const read=file=>fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'')
 const write=(file,text)=>{fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,text)}
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -182,6 +182,8 @@ export function withEnglish(config){
  const origin=config.sitemap.hostname
  const lists=JSON.parse(read(path.join(dir,'articles.mjs')).slice('export default '.length))
  configureArticles(lists,origin)
+ const forms=JSON.parse(read(path.join(dir,'sentences.json')))
+ configureSentences(forms)
  const enabled=url=>hasEnglish(new URL(url,origin))
  const figures=new Set()
  // Until every English page has passed editorial review, serve /en/ to
@@ -329,7 +331,7 @@ export function withEnglish(config){
    for(const [name,svg] of diagrams)write(path.join(dest,'en/assets',name),localizeDiagram(svg,translateSVG))
    const globalEntries={...glossary}
    for(const k of ui)if(dict[k])globalEntries[k]=dict[k]
-   const runtime=read(path.join(dir,'words.mjs')).split('// exports')[0]+'\nconfigureArticles('+json(lists)+','+json(origin)+');\n'+read(path.join(dir,'browser.js'))
+   const runtime=read(path.join(dir,'words.mjs')).split('// exports')[0]+'\nconfigureArticles('+json(lists)+','+json(origin)+');\nconfigureSentences('+json(forms)+');\n'+read(path.join(dir,'browser.js'))
    write(path.join(dest,'en/english.js'),'(()=>{Object.assign(window.__VP_HASH_MAP__,'+json(handoff)+');Object.assign(window.__BUSSEI_EN__.entries,'+json(globalEntries)+');\n'+runtime+'\nactivate()})()')
    const titles=new Map(index.map(([url,title])=>[url.slice(3),title]))
    if(!requested.size&&origin!=='https://bussei.jp'){
