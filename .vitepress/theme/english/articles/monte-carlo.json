@@ -1,0 +1,3 @@
+{
+  "最近接の Warren–Cowley 規則度は、A の隣に B がある条件付き確率を、全体の B の原子分率と比較します。隣に B が多ければ負、少なければ正です。例えば B の原子分率が 0.25 で、A の隣が B である確率が 0.40 なら、規則度は 1 − 0.40/0.25 = −0.60 です。これに対し、副格子規則度は二つの副格子にある B 原子数の差の絶対値を全サイト数の半分で割った値です。": "The nearest-neighbor Warren–Cowley order parameter compares the conditional probability that a neighbor of A is B with the overall atomic fraction of B. It is negative when A has more B neighbors than average and positive when it has fewer. For example, if the atomic fraction of B is 0.25 and the probability that a neighbor of A is B is 0.40, the parameter is 1 − 0.40/0.25 = −0.60. The sublattice order parameter is the absolute difference between the numbers of B atoms on the two sublattices divided by half the number of sites."
+}

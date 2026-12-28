@@ -474,7 +474,7 @@
  "デラフォサイト {}": "Delafossite $1",
  "MAX相 {}": "MAX phase $1",
  "RP相 {}": "RP phase $1",
- "{} · 格子定数は説明用の近似値です。": "$1 · Lattice constants are approximate, for illustration.",
+ "{}・格子定数は説明用の近似値です。": "$1 · Lattice constants are approximate, for illustration.",
  "Fe1（4e）と Fe2（2c）が全占有の理想組成。": "Ideal composition with Fe1 (4e) and Fe2 (2c) fully occupied.",
  "空孔はサイト別に設定できます。": "Vacancies can be set for each site.",
  "S の内部座標 x = 1/4 の理想化モデル。": "Idealized model with the internal coordinate x = 1/4 for S.",

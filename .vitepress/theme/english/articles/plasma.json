@@ -1,0 +1,3 @@
+{
+  "電荷の符号が変わると旋回方向が逆になります。電場をゼロにし、同じ粒子で磁場に垂直な速度を一定に保って磁場の強さを2倍にすると、旋回半径と周期はどちらも半分になります。磁場に垂直な電場がある場合は、次のドリフト速度を引いてから旋回半径を求めます。このドリフトの向きは電荷の符号に依存しません。": "Reversing the sign of the charge reverses the direction of gyration. With zero electric field, doubling the magnetic field for the same particle and the same velocity perpendicular to the field halves both the gyroradius and the period. If there is an electric field perpendicular to the magnetic field, subtract the drift velocity below before finding the gyroradius. The direction of this drift does not depend on the sign of the charge."
+}
