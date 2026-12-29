@@ -11,21 +11,26 @@ const presets={
 }
 export const choices={heat:{transient:'非定常伝熱',steady:'定常伝熱'},em:{electric:'静電場',magnetic:'静磁場'}}
 export function defaults(mode='elastic',kind=choices[mode]?Object.keys(choices[mode])[0]:mode){
- return {mode,kind,n:16,...presets[kind]}
+ const p={mode,kind,n:16,...presets[kind]}
+ if(mode==='elastic'||mode==='plastic')p.shape='neck'
+ return p
 }
+export const shaped=p=>p.shape==='circle'||p.shape==='custom'
 export const inputs={
- length:['長さ (mm)',1,500],height:['高さ (mm)',1,500],thickness:['板厚 (mm)',.01,100],
+ cx:['円孔中心 x (mm)',0,1e6],cy:['円孔中心 y (mm)',0,1e6],radius:['円孔半径 (mm)',.001,5e5],
+ length:['長さ (mm)',1,1e6],height:['高さ (mm)',1,1e6],thickness:['板厚 (mm)',.01,1e6],
  young:['ヤング率 (GPa)',.1,1000],nu:['ポアソン比',-.9,.49],neck:['中央の幅減少率 (%)',0,60],
  strain:['最大公称ひずみ (%)',.001,2],steps:['増分数',2,100],
  yieldStress:['初期降伏応力 (MPa)',1,5000],hardening:['等方硬化係数 (MPa)',0,100000],
- initial:['初期き裂長さ (mm)',.01,500],opening:['最大開口変位 (mm)',.001,10],gc:['臨界エネルギー解放率 (N/mm)',.001,100],
+ initial:['初期き裂長さ (mm)',.01,1e6],opening:['最大開口変位 (mm)',.001,1e5],gc:['臨界エネルギー解放率 (N/mm)',.001,100],
  k:['熱伝導率 (W/m·K)',.01,5000],left:['左端温度 (°C)',-273.15,5000],right:['右端・初期温度 (°C)',-273.15,5000],
- source:['中央の発熱密度 (MW/m³)',0,10000],density:['密度 (kg/m³)',1,30000],capacity:['比熱 (J/kg·K)',1,10000],duration:['終了時刻 (s)',.001,100000],
+ source:['中央の発熱密度 (MW/m³)',0,10000],density:['密度 (kg/m³)',1,30000],capacity:['比熱 (J/kg·K)',1,10000],duration:['終了時刻 (s)',.001,1e13],
  voltage:['左端電位 (V)',-10000,10000],epsilon:['中央の比誘電率',1,10000],current:['左導体の電流密度 (A/mm²)',-1000,1000],mu:['中央の比透磁率',1,10000]
 }
 export const divisions=[8,16,24,32]
-export const keys=p=>Object.keys(presets[p.kind])
+export const keys=p=>Object.keys(presets[p.kind]).filter(k=>k!=='neck'||!shaped(p)).concat(p.shape==='circle'?['cx','cy','radius']:[])
 export function validate(p){
+ if(p.shape!=null&&(!['elastic','plastic'].includes(p.mode)||!['neck','circle','custom'].includes(p.shape)))throw Error('試験片形状を確認してください。')
  if(!Object.hasOwn(modes,p.mode)||!(choices[p.mode]?Object.hasOwn(choices[p.mode],p.kind):p.kind===p.mode)||!divisions.includes(p.n))throw Error('モデルと分割数を確認してください。')
  for(const key of keys(p)){
   const [,min,max]=inputs[key],v=p[key]

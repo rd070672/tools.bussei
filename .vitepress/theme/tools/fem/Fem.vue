@@ -6,13 +6,29 @@ import Plot from '../md/Plot.vue'
 import ResultViews from '../ResultViews.vue'
 import SimulationFiles from '../SimulationFiles.vue'
 import {file,jsonFile,canvasPng,plotFile} from '../simulation-files.mjs'
-import {defaults,choices,modes,keys,inputs,divisions,validate,labels,histories} from './model.mjs'
+import {defaults,choices,modes,keys,inputs,divisions,validate,labels,histories,shaped} from './model.mjs'
 import {mesh} from './mesh.mjs'
 import {supportsFit} from './elastic-fit.mjs'
 import {centroids,section,draw,fmt,snapshot,table} from './view.mjs'
+import {materials,available,applyMaterial,materialId,sizes,sizeId,sizeLength,resize,changeUnit,mmPerUnit,solverInput,inputSpec} from './examples.mjs'
 
 const p=ref(defaults()),grid=shallowRef(),frames=shallowRef(),pos=ref(0),selected=ref(0)
+const params=computed(()=>solverInput(p.value))
+const unit=computed(()=>p.value.unit||'mm')
+const material=computed(()=>materialId(p.value))
+const scaleId=computed(()=>sizeId(p.value))
+function sizeText(s){
+ const mm=sizeLength(p.value,s)
+ return mm>=1000?mm/1000+' m':mm+' mm'
+}
+function selectSize(s){
+ if(!s)return
+ p.value=resize(p.value,s)
+}
 const method=ref('fem'),report=shallowRef()
+const tensile=computed(()=>['elastic','plastic'].includes(p.value.mode))
+const local=computed(()=>p.value.mode==='plastic'||shaped(p.value))
+const runnable=computed(()=>grid.value&&(method.value==='fem'||local.value||supportsFit(p.value)))
 const modelUrls={
  8:new URL('./elastic-8.bin',import.meta.url).href,
  16:new URL('./elastic-16.bin',import.meta.url).href,
@@ -24,15 +40,18 @@ const canvas=ref(),profilePlot=ref(),historyPlot=ref(),showMesh=ref(false),verti
 const field=ref(''),metric=ref(''),deform=ref(false),lock=ref(true),retained=shallowRef()
 const title=computed(()=>choices[p.value.mode]?.[p.value.kind]||modes[p.value.mode])
 const frame=computed(()=>frames.value?.[pos.value])
-const samples=computed(()=>frame.value&&centroids(grid.value,frame.value.values[field.value]))
+const samples=computed(()=>frame.value&&centroids(grid.value,frame.value.values[field.value],field.value))
 const cell=computed(()=>grid.value?.cells[selected.value])
 const profile=computed(()=>samples.value?section(grid.value,samples.value,selected.value,vertical.value):[])
-const axis=computed(()=>vertical.value?'y (mm)':'x (mm)')
+const axis=computed(()=>(vertical.value?'y':'x')+' ('+unit.value+')')
+const coordinate=v=>v/mmPerUnit(p.value)
+const plotted=rows=>rows?.map(([x,...rest])=>[coordinate(x),...rest])
+const displayProfile=computed(()=>plotted(profile.value))
 const history=computed(()=>histories[p.value.kind])
 const trace=computed(()=>history.value&&frames.value?.map(({metrics:m})=>[m[history.value[0]],m[metric.value]]))
 const last=computed(()=>frames.value?.length-1)
 const limits=computed(()=>frames.value?.map(f=>{
- const d=centroids(grid.value,f.values[field.value])
+ const d=centroids(grid.value,f.values[field.value],field.value)
  return [Math.min(...d),Math.max(...d)]
 }))
 const range=computed(()=>!frames.value?null:lock.value?
@@ -41,7 +60,7 @@ const factor=computed(()=>{
  const u=frames.value?.at(-1).values
  if(!deform.value||!u?.ux)return 0
  const span=Math.max(...u.ux.map(Math.abs),...u.uy.map(Math.abs))
- return Math.min(100,.08*p.value.height/(span||1))
+ return Math.min(100,.08*params.value.height/(span||1))
 })
 const hints={
  elastic:'左端の x 変位と左下の y 変位を固定し、右端を引っ張ります。幅減少率を 0 にすると一様引張です。',
@@ -62,21 +81,55 @@ function play(){
  timer=setInterval(()=>{if(++pos.value>=last.value)pause()},140)
 }
 function change(mode,kind){
- p.value=defaults(mode,kind)
+ let next=defaults(mode,kind)
+ const prev=p.value
+ if(mode!==prev.mode||next.kind!==prev.kind){
+  if(scaleId.value)next=resize(next,scaleId.value)
+  next=changeUnit(next,unit.value)
+  if(prev.mode==='heat'&&mode==='heat'){
+   for(const k of ['length','height','n','left','right','source','k'])next[k]=prev[k]
+  }
+  if(tensile.value&&next.shape){
+   for(const k of ['shape','length','height','thickness','n','neck','cx','cy','radius','contours','young','nu']){
+    if(k in prev)next[k]=prev[k]
+   }
+  }
+  if(available(next).includes(material.value))next=applyMaterial(next,material.value)
+ }
+ p.value=next
  method.value='fem'
  retained.value=null;showMesh.value=false;deform.value=false;vertical.value=false;lock.value=true
 }
-watch([p,method],([a])=>{
+function example(type){
+ const {length:L,height:H}=p.value
+ const point=(x,y)=>[Number((x*L).toPrecision(7)),Number((y*H).toPrecision(7))].join(',')
+ const outer='0,0 '+L+',0 '+L+','+H+' '
+ const hole=x=>'C '+point(x,.45).replace(',',' ')+' '+Number((H*.13).toPrecision(7))
+ p.value.contours=type==='notch'?outer+[point(.6,1),point(.5,.75),point(.4,1),'0,'+H].join(' ')+'\n'+hole(.3)+'\n'+hole(.7):
+  outer+'0,'+H+'\n'+(type==='pair'?hole(.33)+'\n'+hole(.67):[point(.5,.25),point(.65,.5),point(.5,.75),point(.35,.5)].join(' '))
+}
+function setShape(shape){
+ const a=p.value
+ a.shape=shape
+ if(shape==='circle'&&a.cx==null){a.cx=a.length/2;a.cy=a.height/2;a.radius=a.height/5}
+ if(shape==='custom'&&!a.contours)example('notch')
+}
+watch([p,method],()=>{
+ const a=params.value
  if(busy.value)stop()
  pause();frames.value=null;report.value=null;pos.value=0;issue.value='';grid.value=null;locate=null
  try{
   validate(a)
   const g=mesh(a)
-  grid.value=g;selected.value=2*((g.nx/2)*g.ny+g.ny/2)
+  grid.value=g
+  if(g.irregular){
+   const d=c=>(c.x-a.length/2)**2+(c.y-a.height/2)**2
+   selected.value=g.cells.reduce((best,c,i)=>d(c)<d(g.cells[best])?i:best,0)
+  }else selected.value=2*((g.nx/2)*g.ny+g.ny/2)
  }catch(e){issue.value=e.message}
 },{deep:true,immediate:true})
 function run(){
- if(busy.value||!grid.value||method.value!=='fem'&&!supportsFit(p.value))return
+ if(busy.value||!runnable.value)return
  pause();progress.value=0;issue.value=''
  try{
   const w=worker??new Worker(new URL('./fem.worker.mjs',import.meta.url),{type:'module'})
@@ -93,12 +146,12 @@ function run(){
    frames.value=data.frames
   }
   w.onerror=()=>{if(worker===w){stop();issue.value='計算を開始できません。ページを再読み込みしてください。'}}
-  w.postMessage({params:{...p.value},method:method.value,url:modelUrls[p.value.n]})
+  w.postMessage({params:params.value,method:method.value,url:modelUrls[p.value.n]})
  }catch(e){stop();issue.value=e.message}
 }
 function render(){
  if(!canvas.value||!grid.value)return
- locate=draw(canvas.value,p.value,grid.value,{samples:samples.value,range:range.value,selected:selected.value,
+ locate=draw(canvas.value,params.value,grid.value,{unit:unit.value,samples:samples.value,range:range.value,selected:selected.value,
   profile:profile.value,mesh:showMesh.value,values:frame.value?.values,amplify:factor.value,crack:frame.value?.metrics.crack})
 }
 watch([canvas,grid,samples,profile,range,showMesh,factor],render,{flush:'post'})
@@ -111,24 +164,26 @@ function pick(e){
 onMounted(()=>{render();if(!location.hash)run()})
 onBeforeUnmount(stop)
 const reference=computed(()=>retained.value?.field===field.value&&retained.value.vertical===vertical.value?retained.value.points:null)
+const displayReference=computed(()=>plotted(reference.value))
 const files=computed(()=>{
  const {values,metrics}=frame.value,g=grid.value,k=field.value,m=metric.value
- const rows=profile.value.map(([x,v,i])=>[i,g.cells[i].x,g.cells[i].y,v])
+ const rows=profile.value.map(([x,v,i,gap])=>[i,g.cells[i].x,g.cells[i].y,v,...(g.irregular?[x,Number(gap)]:[])])
  const step=pos.value,all=frames.value,scale=range.value,header=Object.keys(metrics)
- const caption=title.value+(report.value.method==='fem'?'':' (Surrogate)')+' · '+labels[k]+'   #'+step+(factor.value?'   ×'+fmt(factor.value):'')
+ const caption=[title.value,materials[material.value]?.name,p.value.length+' '+unit.value].filter(Boolean).join(' · ')+(report.value.method==='fem'?'':' (Surrogate)')+' · '+labels[k]+'   #'+step+(factor.value?'   ×'+fmt(factor.value):'')
  const items=[
   file('field.png','分布 PNG',()=>canvasPng(snapshot(canvas.value,caption,scale))),
   file('nodes.csv','節点 CSV',()=>table(g,values,true)),
   file('elements.csv','要素 CSV',()=>table(g,values,false)),
-  file('profile.csv','断面 CSV',()=>[['element','x_mm','y_mm',labels[k]],...rows]),
+  file('profile.csv','断面 CSV',()=>[['element','x_mm','y_mm',labels[k],...(g.irregular?['section_mm','gap_before']:[])],...rows]),
   plotFile('profile.png','断面 PNG',()=>profilePlot.value.svg,caption),
-  jsonFile('conditions.json','条件 JSON',()=>({settings:p.value,units:Object.fromEntries(keys(p.value).map(x=>[x,inputs[x][0]])),
+  jsonFile('conditions.json','条件 JSON',()=>({settings:params.value,material:material.value,materialName:materials[material.value]?.name,
+   displayUnit:unit.value,sizeFactor:scaleId.value?Number(scaleId.value):null,units:Object.fromEntries(keys(p.value).map(x=>[x,inputs[x][0]])),
    solver:report.value,step,metrics,labels,field:k,scale,displacementScale:factor.value,element:selected.value,axis:axis.value,mesh:showMesh.value}))
  ]
  if(trace.value)items.push(
   file('history.csv','履歴 CSV',()=>[header.map(x=>labels[x]),...all.map(f=>header.map(x=>f.metrics[x]))]),
   plotFile('history.png','履歴 PNG',()=>historyPlot.value.svg,title.value+' · '+labels[m]))
- if(reference.value)items.push(file('reference.csv','比較断面 CSV',()=>[[axis.value,labels[k]],...reference.value.map(([x,v])=>[x,v])]))
+ if(reference.value)items.push(file('reference.csv','比較断面 CSV',()=>[[vertical.value?'y_mm':'x_mm',labels[k]],...reference.value.map(([x,v])=>[x,v])]))
  return items
 })
 </script>
@@ -152,38 +207,85 @@ const files=computed(()=>{
      <label v-if="choices[p.mode]">解析条件<select name="kind" :value="p.kind" @change="change(p.mode,$event.target.value)">
       <option v-for="(name,k) in choices[p.mode]" :key="k" :value="k">{{name}}</option>
      </select></label>
-     <p class="hint">{{hints[p.kind]}}</p>
+     <label>{{p.mode==='em'?'中央領域の材料':'材料・物質'}}<select name="material" :value="material" @change="p=applyMaterial(p,$event.target.value)">
+      <option value="default">教材の初期物性</option>
+      <option v-for="id in available(p)" :key="id" :value="id">{{materials[id].name}}</option>
+      <option value="manual">手入力</option>
+     </select></label>
+     <div class="dimensions">
+      <label>寸法例<select name="size" :value="scaleId" :disabled="!(p.length>0)" @change="selectSize($event.target.value)">
+       <option value="" disabled>任意の長さ</option>
+       <option v-for="(name,s) in sizes" :key="s" :value="s">{{name}} · {{sizeText(s)}}</option>
+      </select></label>
+      <label>長さ単位<select name="lengthUnit" :value="unit" @change="p=changeUnit(p,$event.target.value)">
+       <option value="mm">mm</option><option value="m">m</option>
+      </select></label>
+     </div>
+     <p v-if="p.mode==='plastic'" class="hint">材料選択で弾性定数と降伏応力を設定します。硬化係数は別途指定してください。</p>
+     <p v-if="p.mode==='crack'" class="hint">材料選択で弾性定数を設定します。臨界エネルギー解放率は別途指定してください。寸法例に合わせて開口変位も変わります。</p>
+     <p v-if="p.mode==='heat'" class="hint">寸法例に合わせて発熱密度と非定常解析の終了時刻も変わります。</p>
+     <p v-if="p.kind==='magnetic'" class="hint">寸法例に合わせて電流密度も変わります。</p>
+     <p v-if="unit==='m'&&p.thickness" class="hint">板厚・開口変位・変位の単位は mm です。</p>
+     <template v-if="tensile">
+      <div class="controls shapes" data-share-switch>
+       <button v-for="(name,key) in {neck:'絞り付き板',circle:'円孔板',custom:'任意形状'}" :key="key" :aria-pressed="p.shape===key" @click="setShape(key)">{{name}}</button>
+      </div>
+      <template v-if="p.shape==='custom'">
+       <label>輪郭と穴 ({{unit}})<textarea name="contours" rows="4" v-model="p.contours" spellcheck="false" maxlength="4096"/></label>
+       <input type="hidden" data-share-text :data-private-input="p.contours.length>200?'':null" :value="p.contours.replace(/\r?\n/g,';')" @input="p.contours=$event.target.value.replace(/;/g,'\n')">
+       <p class="hint">1行目は外形、2行目以降は穴です。頂点を x,y の順に空白で区切ります。円孔は C 中心x 中心y 半径 と入力します。</p>
+       <div class="controls shapes">
+        <button @click="example('pair')">円孔 2 個</button><button @click="example('diamond')">ひし形孔</button><button @click="example('notch')">切欠き＋円孔</button>
+       </div>
+      </template>
+     </template>
+     <p v-if="shaped(p)" class="hint">左端を水平に固定し、右端を引っ張ります。穴の縁は自由表面です。</p>
+     <p v-else class="hint">{{hints[p.kind]}}</p>
      <div class="parameters">
-      <label v-for="key in keys(p)" :key="key">{{inputs[key][0]}}
-       <input :name="key" type="number" v-model.number="p[key]" :min="inputs[key][1]" :max="inputs[key][2]" :step="key==='steps'?1:'any'">
+      <label v-for="key in keys(p)" :key="key">{{inputSpec(p,key)[0]}}
+       <input :name="key" type="number" v-model.number="p[key]" :min="inputSpec(p,key)[1]" :max="inputSpec(p,key)[2]" :step="key==='steps'?1:'any'">
       </label>
       <label>長さ方向の分割数<select name="divisions" v-model="p.n"><option v-for="n in divisions" :key="n" :value="n">{{2*n}}</option></select></label>
      </div>
-     <template v-if="p.mode==='elastic'">
+     <template v-if="tensile">
       <label class="method">計算方法<select name="method" v-model="method">
        <option value="fem">直接 FEM</option>
        <option value="fit">サロゲート（高速推定）</option>
        <option value="compare">サロゲートと FEM を比較</option>
       </select></label>
-      <p v-if="method!=='fem'" :class="supportsFit(p)?'hint':'problem'">適用範囲は長さ／高さ 1.5〜3、ポアソン比 0.2〜0.4、幅減少率 0〜60% です。</p>
+      <template v-if="method!=='fem'">
+       <p v-if="local&&p.mode==='plastic'" class="hint">初回に FEM で単調引張の応答を作成します。同じ形状・材料で最大ひずみを下げると再利用できます。範囲を超えると再構築します。</p>
+       <p v-else-if="local" class="hint">初回に FEM で変位場を求め、同じ形状・分割数・ポアソン比で再利用します。</p>
+       <p v-else :class="supportsFit(p)?'hint':'problem'">適用範囲は長さ／高さ 1.5〜3、ポアソン比 0.2〜0.4、幅減少率 0〜60% です。</p>
+      </template>
      </template>
-     <p class="hint" v-if="p.mode==='crack'&&grid">実際の初期き裂長さ　{{fmt(Math.round(2*p.n*p.initial/p.length)*p.length/(2*p.n))}} mm</p>
+     <p class="hint" v-if="p.mode==='crack'&&grid">実際の初期き裂長さ　{{fmt(Math.round(2*p.n*p.initial/p.length)*p.length/(2*p.n))}} {{unit}}</p>
      <p class="hint">初期値は教材用です。条件を変更すると計算結果が消えます。</p>
     </section>
     <section class="answers">
      <div class="bar"><h2>{{title}}</h2>
       <button v-if="busy" class="action" @click="stop">停止 {{Math.round(progress*100)}}%</button>
-      <button v-else class="action run" data-bs-run :disabled="!grid||method!=='fem'&&!supportsFit(p)" @click="run">計算開始</button>
+      <button v-else class="action run" data-bs-run :disabled="!runnable" @click="run">計算開始</button>
      </div>
      <p v-if="issue" class="problem" role="alert">{{issue}}</p>
-     <div v-if="report&&p.mode==='elastic'" class="report" aria-live="polite">
+     <div v-if="report&&tensile" class="report" aria-live="polite">
       <strong>{{report.method==='fem'?'直接 FEM':'サロゲート推定値'}}</strong>　{{fmt(report.ms)}} ms
+      <span v-if="report.errors"> / FEM　{{fmt(report.femMs)}} ms</span>
+      <div v-if="report.model">
+       <span v-if="report.model.reused">モデルを再利用</span>
+       <span v-else><span>モデル作成</span>　{{fmt(report.trainingMs)}} ms</span>
+       <span v-if="p.mode==='plastic'"><span>応答点数</span>　{{report.model.points}}</span>
+      </div>
       <template v-if="report.errors">
-       <span> / FEM　{{fmt(report.femMs)}} ms</span>
        <p>最終ステップの FEM に対する相対誤差</p>
        <div><span>ミーゼス応力分布（L²）</span><b>{{fmt(report.errors.mises)}}%</b></div>
        <div><span>公称応力</span><b>{{fmt(report.errors.nominal)}}%</b></div>
        <div><span>最大ミーゼス応力</span><b>{{fmt(report.errors.peak)}}%</b></div>
+       <template v-if="p.mode==='plastic'">
+        <p>全ステップの最大絶対誤差</p>
+        <div><span>公称応力</span><b>{{fmt(report.errors.curve)}} MPa</b></div>
+        <div><span>相当塑性ひずみ（全要素）</span><b>{{fmt(report.errors.plastic)}} %pt</b></div>
+       </template>
       </template>
       <small>計算時間はモデル読込・通信・描画を除きます。</small>
      </div>
@@ -210,7 +312,7 @@ const files=computed(()=>{
        </div>
        <p v-if="p.mode==='crack'&&frame.metrics.release===null" class="problem">き裂が計算範囲の上限に達しました。右端の1区間を残して進展を停止しています。</p>
        <p class="hint">図をタップすると要素重心の値を表示します。座標は変形前の値です。</p>
-       <p class="point">#{{selected}}　(x, y) = ({{fmt(cell.x)}}, {{fmt(cell.y)}}) mm<br>{{labels[field]}}　<strong>{{fmt(samples[selected])}}</strong></p>
+       <p class="point">#{{selected}}　(x, y) = ({{fmt(coordinate(cell.x))}}, {{fmt(coordinate(cell.y))}}) {{unit}}<br>{{labels[field]}}　<strong>{{fmt(samples[selected])}}</strong></p>
       </template>
       <p v-else class="hint">分割数と形状を確認し、「計算開始」を押してください。</p>
      </template>
@@ -220,8 +322,9 @@ const files=computed(()=>{
     <ResultViews v-slot="{view}" :options="[['profile','断面プロファイル'],trace&&['history','履歴']]">
      <section v-show="view==='profile'" class="plot">
       <div class="bar"><h2>{{labels[field]}}</h2><button class="action" @click="vertical=!vertical">{{vertical?'縦断面 ↕':'横断面 ↔'}}</button></div>
-      <p class="hint">白線は選択した行または列の要素重心を結びます。横軸は各重心の座標です。</p>
-      <Plot ref="profilePlot" precise :points="profile" :axis="axis" :reference="reference" :index="profile.findIndex(row=>row[2]===selected)" @pick="selected=profile[$event][2]"/>
+      <p v-if="grid.irregular" class="hint">白線は断面と交わる要素の重心を結びます。グラフの横軸は各交差区間の中点です。穴の部分は空白です。</p>
+      <p v-else class="hint">白線は選択した行または列の要素重心を結びます。横軸は各重心の座標です。</p>
+      <Plot ref="profilePlot" precise segmented :points="displayProfile" :axis="axis" :reference="displayReference" :index="profile.findIndex(row=>row[2]===selected)" @pick="selected=profile[$event][2]"/>
       <div class="controls">
        <button @click="retained={field,vertical,points:profile}">この断面を比較用に保持</button>
        <button v-if="retained" @click="retained=null">比較を解除</button>
@@ -236,11 +339,12 @@ const files=computed(()=>{
     </ResultViews>
     <details class="tool-fold"><summary>結果を保存<small>分布・断面・計算条件</small></summary>
      <p>節点と要素は表示ステップの値です。要素 CSV の節点番号は節点 CSV に対応します。</p>
+     <p>CSV と条件 JSON の座標・寸法は mm に統一しています。</p>
      <SimulationFiles :name="'fem-'+p.kind+(report.method==='fem'?'':'-surrogate')" :items="files"/>
     </details>
    </template>
    <details class="tool-fold notes"><summary>計算原理・適用範囲</summary>
-    <div class="vp-doc"><slot :mode="p.mode" :kind="p.kind"/></div>
+    <div class="vp-doc"><slot :mode="p.mode" :kind="p.kind" :shape="p.shape"/></div>
    </details>
    <ToolFooter/>
   </main>
@@ -256,6 +360,10 @@ const files=computed(()=>{
 .modes button[aria-pressed=true],.controls button[aria-pressed=true],.run{background:var(--vp-c-brand-3);color:white}
 .workbench{margin-bottom:18px}
 .method{display:block;margin-top:16px}
+.dimensions{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:10px;margin-top:10px}
+.dimensions select,select[name=material]{margin-top:4px}
+.shapes{gap:6px}.shapes button{flex:1 1 auto;padding:8px;font-size:13px}
+.editor textarea{display:block;margin:6px 0;width:100%;resize:vertical;box-sizing:border-box;padding:8px 10px;background:var(--vp-c-bg);border:1px solid var(--vp-c-divider);border-radius:8px;font:13px/1.6 monospace;color:inherit}
 .report{margin:12px 0;padding:12px 14px;background:var(--vp-c-brand-soft);border-radius:9px;font-size:14px;line-height:1.7}
 .report p{margin:8px 0 4px;font-weight:600}
 .report div{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}

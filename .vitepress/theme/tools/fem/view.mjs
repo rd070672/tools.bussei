@@ -1,11 +1,28 @@
 import {region,labels} from './model.mjs'
 
 export const fmt=v=>Number.isFinite(v)?Number(v.toPrecision(5)):'—'
-export function centroids(g,data){
- if(data.length===g.cells.length)return data
+export function centroids(g,data,field){
+ if(!nodalField(g,data,field))return data
  return Float64Array.from(g.cells,({ids:[a,b,c]})=>(data[a]+data[b]+data[c])/3)
 }
+// Small unstructured meshes can have as many nodes as elements.
+const nodalField=(g,data,key)=>g.irregular&&key?key==='ux'||key==='uy':data.length===g.nodes.length
 export function section(g,samples,index,vertical){
+ if(g.irregular){
+  const axis=vertical?1:0,level=vertical?g.cells[index].x:g.cells[index].y
+  const cuts=[]
+  g.cells.forEach(({ids},i)=>{
+   const hits=[]
+   ids.forEach((j,k)=>{
+    const a=g.nodes[j],b=g.nodes[ids[(k+1)%3]]
+    const u=a[1-axis],v=b[1-axis]
+    if((u>level)!==(v>level))hits.push(a[axis]+(level-u)/(v-u)*(b[axis]-a[axis]))
+   })
+   if(hits.length===2&&Math.abs(hits[0]-hits[1])>1e-10)cuts.push([Math.min(...hits),Math.max(...hits),i])
+  })
+  cuts.sort((a,b)=>a[0]-b[0])
+  return cuts.map(([a,b,i],k)=>[(a+b)/2,samples[i],i,k>0&&a-cuts[k-1][1]>1e-8])
+ }
  const row=vertical?'i':'j',axis=vertical?'y':'x'
  return g.cells.map((c,i)=>({c,i})).filter(({c})=>c[row]===g.cells[index][row])
   .sort((a,b)=>a.c[axis]-b.c[axis]).map(({c,i})=>[c[axis],samples[i],i])
@@ -16,7 +33,7 @@ function color(t){
  return 'rgb('+stops[i].map((x,j)=>Math.round(x+(v-i)*(stops[i+1][j]-x))).join(',')+')'
 }
 
-export function draw(canvas,p,g,{samples,range,selected,profile,mesh,values,amplify,crack}){
+export function draw(canvas,p,g,{samples,range,selected,profile,mesh,values,amplify,crack,unit='mm'}){
  const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height
  ctx.fillStyle='#f2f5fa';ctx.fillRect(0,0,w,h)
  const factor=amplify&&values?.ux?amplify:0
@@ -42,8 +59,9 @@ export function draw(canvas,p,g,{samples,range,selected,profile,mesh,values,ampl
  ctx.beginPath();ctx.moveTo(X(0),Y(p.height)+1);ctx.lineTo(X(0),Y(0));ctx.lineTo(X(p.length),Y(0));ctx.stroke()
  ctx.fillStyle='#17253f';ctx.font='26px sans-serif'
  ctx.fillText('0',X(0)-22,Y(0)+25)
- ctx.fillText('y   '+p.height+' mm',X(0),Math.max(25,Y(p.height)-13-(factor ? 0.08*p.height*scale : 0)))
- ctx.textAlign='right';ctx.fillText('x   '+p.length+' mm',X(p.length),Y(0)+32);ctx.textAlign='left'
+ const dimension=v=>fmt(v/(unit==='m'?1000:1))+' '+unit
+ ctx.fillText('y   '+dimension(p.height),X(0),Math.max(25,Y(p.height)-13-(factor ? 0.08*p.height*scale : 0)))
+ ctx.textAlign='right';ctx.fillText('x   '+dimension(p.length),X(p.length),Y(0)+32);ctx.textAlign='left'
  if(p.mode==='crack'){
   const tip=Math.round((crack??p.initial)*g.nx/p.length)
   ctx.beginPath()
@@ -55,7 +73,7 @@ export function draw(canvas,p,g,{samples,range,selected,profile,mesh,values,ampl
  }
  if(samples){
   ctx.beginPath()
-  for(const [,,i] of profile)ctx.lineTo(X(centers[i][0]),Y(centers[i][1]))
+  for(const [,,i,gap] of profile)ctx[gap?'moveTo':'lineTo'](X(centers[i][0]),Y(centers[i][1]))
   ctx.strokeStyle='#0d173a';ctx.lineWidth=4;ctx.stroke()
   ctx.strokeStyle='#ffffff';ctx.lineWidth=2;ctx.stroke()
   const [x,y]=centers[selected]
@@ -83,7 +101,7 @@ export function snapshot(canvas,title,[lo,hi]){
 }
 
 export function table(g,values,nodal){
- const keys=Object.keys(values).filter(k=>(values[k].length===g.nodes.length)===nodal)
+ const keys=Object.keys(values).filter(k=>nodalField(g,values[k],k)===nodal)
  const header=keys.map(k=>labels[k])
  if(nodal)return [['node','x_mm','y_mm',...header],...g.nodes.map(([x,y],i)=>[i,x,y,...keys.map(k=>values[k][i])])]
  return [['element','node_a','node_b','node_c','x_mm','y_mm',...header],...g.cells.map(({ids,x,y},i)=>[i,...ids,x,y,...keys.map(k=>values[k][i])])]

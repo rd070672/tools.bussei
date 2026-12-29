@@ -44,7 +44,7 @@ function equilibrium(p,g,elements,fixed,start,old){
  for(const [i,value] of fixed){u[i]=value;zero.set(i,0)}
  let last=Infinity,delta
  for(let it=0;it<60;it++){
-  const K=system(u.length,2*(g.step+2),zero),force=new Float64Array(u.length)
+  const K=system(u.length,g.band??2*(g.step+2),zero),force=new Float64Array(u.length)
   const responses=elements.map(({area,dof,B},e)=>{
    const strain=[0,0,0]
    for(let i=0;i<6;i++)for(let k=0;k<3;k++)strain[k]+=B[i][k]*u[dof[i]]
@@ -83,7 +83,7 @@ function fields({u,responses},scale){
  return {ux,uy,mises:cell(r=>r.q),sx:cell(r=>r.stress[0]),sy:cell(r=>r.stress[1]),tau:cell(r=>r.stress[2])}
 }
 
-export function mechanics(p,g,progress){
+export function mechanics(p,g,progress,schedule){
  const elements=prepare(g),empty=elements.map(()=>[0,0,0,0]),start=new Float64Array(g.nodes.length*2)
  const right=2*g.nx*g.step,frames=[]
  if(p.mode==='crack'){
@@ -115,22 +115,27 @@ export function mechanics(p,g,progress){
   return frames
  }
  const plastic=p.mode==='plastic'
+ const leftNodes=g.left??Array.from({length:g.step},(_,j)=>j)
+ const rightNodes=g.right??leftNodes.map(j=>right/2+j)
  let old=empty,u=start,sol
  for(let i=0;i<=p.steps;i++){
-  const strain=p.strain*i/p.steps,scale=plastic?1:i/p.steps
+  const strain=schedule?schedule[i]:p.strain*i/p.steps,scale=plastic?1:i/p.steps
   if(plastic||!sol){
-   const fix=new Map([[1,0]])
+   const fix=new Map([[2*leftNodes[0]+1,0]])
+   // Two single-point grips leave a free rigid rotation.
+   if(leftNodes.length===1&&rightNodes.length===1)fix.set(2*rightNodes[0]+1,0)
    const elongation=p.length*(plastic?strain:p.strain)/100
-   for(let j=0;j<g.step;j++){fix.set(2*j,0);fix.set(right+2*j,elongation)}
+   for(const j of leftNodes)fix.set(2*j,0)
+   for(const j of rightNodes)fix.set(2*j,elongation)
    // Start each increment with an affine extension of the previous solution.
-   const increment=elongation-u[right]
+   const increment=elongation-u[2*rightNodes[0]]
    g.nodes.forEach(([x,y],k)=>{u[2*k]+=increment*x/p.length;u[2*k+1]-=increment*y*p.nu/p.length})
    sol=equilibrium(p,g,elements,fix,u,old)
    u=sol.u;old=sol.responses.map(r=>r.state)
   }
   const values=fields(sol,scale)
   let force=0
-  for(let j=0;j<g.step;j++)force+=sol.force[right+2*j]*scale
+  for(const j of rightNodes)force+=sol.force[2*j]*scale
   const metrics={strain,nominal:force/p.height,load:force*p.thickness,peak:Math.max(...values.mises)}
   if(plastic){
    values.plastic=Float64Array.from(old,r=>100*r[3])

@@ -1,5 +1,15 @@
+import {shaped} from './model.mjs'
+import {contourMesh} from './contour.mjs'
+
+function element(nodes,ids,i,j){
+ const [[x,y],[u,v],[s,t]]=ids.map(k=>nodes[k])
+ const det=(u-x)*(t-y)-(s-x)*(v-y)
+ const dx=[v-t,t-y,y-v].map(q=>q/det),dy=[s-u,x-s,u-x].map(q=>q/det)
+ return {ids,dx,dy,area:det/2,i,j,x:(x+u+s)/3,y:(y+v+t)/3}
+}
 // Coordinates in mm, numbered up each column to keep the stiffness band narrow.
 export function mesh(p){
+ if(shaped(p))return contourMesh(p,element)
  const nx=2*p.n,ny=p.mode==='crack'?p.n/2:p.n
  const nodes=[],cells=[],step=ny+1
  for(let i=0;i<=nx;i++){
@@ -7,10 +17,7 @@ export function mesh(p){
   for(let j=0;j<=ny;j++)nodes.push([p.length*i/nx,p.height*(.5+(j/ny-.5)*scale)])
  }
  function triangle(a,b,c,i,j){
-  const ids=[a,b,c],[[x,y],[u,v],[s,t]]=ids.map(k=>nodes[k])
-  const det=(u-x)*(t-y)-(s-x)*(v-y)
-  const dx=[v-t,t-y,y-v].map(q=>q/det),dy=[s-u,x-s,u-x].map(q=>q/det)
-  cells.push({ids,dx,dy,area:det/2,i,j,x:(x+u+s)/3,y:(y+v+t)/3})
+  cells.push(element(nodes,[a,b,c],i,j))
  }
  for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){
   const a=i*step+j,b=a+step

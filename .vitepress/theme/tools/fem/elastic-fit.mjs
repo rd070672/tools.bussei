@@ -1,11 +1,11 @@
-import {validate} from './model.mjs'
+import {validate,shaped} from './model.mjs'
 import {mesh} from './mesh.mjs'
 
 // [lower bound, upper bound, number of Chebyshev nodes]
 export const axes=[[0,60,10],[1.5,3,7],[.2,.4,5]]
 const parameters=p=>[p.neck,p.length/p.height,p.nu]
 export function supportsFit(p){
- return p.mode==='elastic'&&p.kind==='elastic'&&parameters(p).every((v,i)=>v>=axes[i][0]&&v<=axes[i][1])
+ return !shaped(p)&&p.mode==='elastic'&&p.kind==='elastic'&&parameters(p).every((v,i)=>v>=axes[i][0]&&v<=axes[i][1])
 }
 
 function basis(value,i){

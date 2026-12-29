@@ -1,4 +1,7 @@
 {
+ "{} · {#} mm": "$1 · $2 mm",
+ "{} · {#} m": "$1 · $2 m",
+ "輪郭と穴 ({})": "Outline and holes ($1)",
  "{#} 節点 · {#} 要素": "$1 nodes · $2 elements",
  "M = m₁ + m₂ を満たす各 J の係数を示します。": "Coefficients are listed for each J that satisfies M = m₁ + m₂.",
  "セルの大きさや格子によって指定値に届かない場合があります。": "Some targets cannot be reached for a given cell size and lattice.",
