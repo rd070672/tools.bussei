@@ -25,7 +25,7 @@ export function xyz(p,meta,frames){
 export function beadDump(p,meta,frames){
  return frames.map(({step,L,r})=>{
   const lines=['ITEM: TIMESTEP',step,'ITEM: NUMBER OF ATOMS',meta.types.length,'ITEM: BOX BOUNDS pp pp pp',...L.map(x=>'0 '+x),'ITEM: ATOMS id mol type xu yu zu']
-  meta.types.forEach((t,i)=>lines.push([i+1,1+Math.floor(i/p.length),t+1,...r.slice(3*i,3*i+3)].join(' ')))
+  meta.types.forEach((t,i)=>lines.push([i+1,p.architecture==='composite'&&t?0:1+Math.floor(i/p.length),t+1,...r.slice(3*i,3*i+3)].join(' ')))
   return lines.join('\n')
  }).join('\n')+'\n'
 }
@@ -33,8 +33,8 @@ export function dump(meta,frames,material=meta.material){
  const species=materials[material]?.species
  const real=species&&!materials[material].frac
  return frames.map(({step,L,r})=>{
-  const lines=['ITEM: TIMESTEP',step,'ITEM: NUMBER OF ATOMS',meta.types.length,'ITEM: BOX BOUNDS pp pp pp',...L.map(x=>'0 '+x),'ITEM: ATOMS id type xu yu zu'+(real?' element':'')+' mass']
-  meta.types.forEach((t,i)=>lines.push([i+1,t+1,...r.slice(3*i,3*i+3),...(real?[species[t]]:[]),meta.masses[i]].join(' ')))
+  const lines=['ITEM: TIMESTEP',step,'ITEM: NUMBER OF ATOMS',meta.types.length,'ITEM: BOX BOUNDS pp pp pp',...L.map(x=>'0 '+x),'ITEM: ATOMS id type xu yu zu'+(real?' element':'')+(meta.masses?' mass':'')]
+  meta.types.forEach((t,i)=>lines.push([i+1,t+1,...r.slice(3*i,3*i+3),...(real?[species[t]]:[]),...(meta.masses?[meta.masses[i]]:[])].join(' ')))
   return lines.join('\n')
  }).join('\n')+'\n'
 }

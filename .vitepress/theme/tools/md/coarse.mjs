@@ -3,14 +3,17 @@ import {visitPairs} from './neighbors.mjs'
 // Kremer–Grest beads, reduced units m = σ = ε = kB = 1.
 // All bonds join consecutive unwrapped positions within the same chain.
 export const kg={K:30,R0:1.5,cut:2**(1/6)}
+export const chainBeads=p=>p.length*(p.chains-(p.architecture==='composite'?p.filler:0))
 export const architectures={homo:'ホモポリマー',blend:'A/B ブレンド',block:'AB ジブロック共重合体'}
 export const lengths=[4,6,8,12,16,24,32,48,64],chainCounts=[12,16,24,32,36,48,64]
 export const beadLimits={
+ filler:['フィラー置換列数',1,8,1],affinity:['界面の引力 / ε',0,3,.1],
  density:['ビーズ数密度 ρ*',.2,1,.01],bend:['曲げ剛性 κ / ε',0,12,.1],ab:['非結合 A–B 反発力の倍率',1,8,.1],
  initial:['初期温度 T*',0,3,.01],target:['目標温度 T*',.1,3,.01],tau:['熱浴の緩和時間 / τ',.1,20,.1],
  steps:['ステップ数',1,50000,1],dt:['時間刻み Δt / τ',.0001,.005,.0001],seed:['乱数シード',0,4294967295,1]
 }
 export const beadNames={
+ adsorption:'フィラー近傍の鎖ビーズ (%)',
  rg:'慣性半径 Rg / σ',end:'末端間距離 Re / σ',bond:'平均結合長 / σ',maxBond:'最大結合長 / σ',
  unlike:'異種鎖間接触数 / ビーズ',msd:'MSD / σ²',temperature:'温度 T*',target:'目標温度 T*',
  pressure:'圧力 P*',volume:'V / σ³',total:'E / (Nε)',kinetic:'K / (Nε)',potential:'U / (Nε)'
@@ -20,12 +23,12 @@ export function beadDefaults(){
   density:.85,bend:0,ab:3,ensemble:'NVT',initial:1,target:1,tau:1,dt:.004,steps:1500,seed:42}
 }
 export function beadFields(p){
- return ['density','bend',...(p.architecture==='homo'?[]:['ab']),'initial',
+ return ['density','bend',...(p.architecture==='composite'?['filler','affinity']:p.architecture==='homo'?[]:['ab']),'initial',
   ...(p.ensemble==='NVT'?['target','tau']:[]),'steps','dt','seed']
 }
 export function validateBeads(p){
  if(p.mode!=='cg'||p.dim!==3||p.potential!=='kg'||p.material!=='KG'||p.viewerCell||
-    !['NVE','NVT'].includes(p.ensemble)||!Object.hasOwn(architectures,p.architecture)||
+    !['NVE','NVT'].includes(p.ensemble)||!(Object.hasOwn(architectures,p.architecture)||p.architecture==='composite')||
     !lengths.includes(p.length)||!chainCounts.includes(p.chains))throw Error('高分子鎖の設定を確認してください。')
  for(const key of beadFields(p)){
   const [label,lo,hi,step]=beadLimits[key],v=p[key]
@@ -59,9 +62,10 @@ export function beadSystem(p,random){
  for(let chain=0;chain<chains;chain++)for(let b=0;b<length;b++){
   const i=chain*length+b,row=Math.floor(b/x)
   r[3*i]=d*((row%2?x-1-b%x:b%x)+.5)
-  r[3*i+1]=(chain%ny)*(width+gap)+gap/2+d*row
-  r[3*i+2]=gap*(Math.floor(chain/ny)+.5)
-  types[i]=Number(architecture==='block'?b>=length/2:architecture==='blend'&&order[chain]>=chains/2)
+  const slot=architecture==='composite'?order[chain]:chain
+  r[3*i+1]=(slot%ny)*(width+gap)+gap/2+d*row
+  r[3*i+2]=gap*(Math.floor(slot/ny)+.5)
+  types[i]=Number(architecture==='composite'?i>=chainBeads(p):architecture==='block'?b>=length/2:architecture==='blend'&&order[chain]>=chains/2)
  }
  return {n,L,r,types,masses:new Float64Array(n).fill(1),groups:new Uint8Array(n),spacing:1,periodic:true}
 }
@@ -71,7 +75,8 @@ export function beadSystem(p,random){
 export function bonded(p,r,energies,add){
  const {K,R0}=kg,{length,bend}=p
  let x=0,y=0,z=0,sq=0
- for(let i=1;i<energies.length;i++){
+ const n=Math.min(energies.length,chainBeads(p))
+ for(let i=1;i<n;i++){
   if(i%length===0)continue
   const a=r[3*i]-r[3*i-3],b=r[3*i+1]-r[3*i-2],c=r[3*i+2]-r[3*i-1]
   const d2=a*a+b*b+c*c,q=d2/(R0*R0)
@@ -90,9 +95,9 @@ export function bonded(p,r,energies,add){
  }
 }
 export function beadStats(p,r,L,types){
- const {length,chains}=p
+ const {length}=p,n=chainBeads(p),chains=n/length
  let rg=0,end=0,sum=0,maxBond=0
- for(let start=0;start<types.length;start+=length){
+ for(let start=0;start<n;start+=length){
   for(let k=0;k<3;k++){
    const first=3*start+k
    let mean=0
@@ -105,8 +110,12 @@ export function beadStats(p,r,L,types){
    sum+=b;maxBond=Math.max(maxBond,b)
   }
  }
- const stats={rg:Math.sqrt(rg/types.length),end:Math.sqrt(end/chains),bond:sum/(types.length-chains),maxBond}
- if(p.architecture!=='homo'){
+ const stats={rg:Math.sqrt(rg/n),end:Math.sqrt(end/chains),bond:sum/(n-chains),maxBond}
+ if(p.architecture==='composite'){
+  const contact=new Set()
+  visitPairs(r,L,3,true,1.35,(i,j)=>{if(types[i]!==types[j])contact.add(types[i]?j:i)})
+  stats.adsorption=100*contact.size/n
+ }else if(p.architecture!=='homo'){
   let unlike=0
   visitPairs(r,L,3,true,1.5,(i,j)=>{
    if(Math.floor(i/length)===Math.floor(j/length))return

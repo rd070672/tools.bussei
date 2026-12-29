@@ -38,7 +38,7 @@ $('xImport').onchange=async e=>{
    if(!line.trim()||/^\s*[#;]/.test(line))continue
    const parts=line.trim().split(/\s*[,;]\s*|\s+/)
    const [x,y]=parts.map(Number)
-   if(!rows.length&&/^[a-zA-Z角]/.test(line)&&!Number.isFinite(x))continue
+   if(!rows.length&&/[a-zA-Zα-ω角]/.test(line)&&!Number.isFinite(x))continue
    if(parts.length!==2||parts.includes('')||!Number.isFinite(x+y)||x<0||x>180||x<=rows.at(-1)?.[0])throw Error()
    rows.push([x,y])
   }

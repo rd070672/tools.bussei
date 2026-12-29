@@ -158,7 +158,7 @@ async function local(e){
         const row=line.trim()
         if(!row||/^[#!;]/.test(row))continue
         const fields=row.split(/[,\s]+/)
-        if(!x.length&&/^(2theta|two_theta|angle|2θ|回折角)/i.test(row))continue
+        if(!x.length&&/^"?(2[ _-]?theta|two[ _-]?theta|angle|2θ|回折角)/i.test(row))continue
         const [a,v]=fields.map(Number)
         if(fields.length<2||!Number.isFinite(a)||!Number.isFinite(v)||v<0||a<0||a>180||(x.length&&a<=x.at(-1)))
           throw Error('2θ（昇順、度）と非負の強度を空白かカンマで区切ってください。')

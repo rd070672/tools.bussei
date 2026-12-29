@@ -12,6 +12,7 @@ const related=computed(()=>{
  const id=currentId.value
  const linked=new Set(comparisons.value.flatMap(row=>row.links.map(item=>item.id)))
  const paths=[
+  ['particles','md','trajectory','micromagnetics'],
   ['fem','phase-field','film-stress','electromagnetics'],
   ['mae','dft','micromagnetics'],
   ['gst225','trajectory','neb','dft','kinetics'],['neb','md','monte-carlo'],

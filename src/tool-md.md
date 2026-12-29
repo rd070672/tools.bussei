@@ -3,7 +3,7 @@ layout: page
 sidebar: false
 aside: false
 title: 分子動力学（MD）シミュレーション
-description: 金属・共有結合・イオン結合系の原子MDと、高分子の粗視化MDをブラウザで計算できます。
+description: 材料・原子数・ポテンシャルを選び、原子の運動、き裂進展、薄膜形成など7種類のMD計算ができます。
 toolPath: /tools/md
 ---
 <script setup>
@@ -11,48 +11,6 @@ import MolecularDynamics from '../.vitepress/theme/tools/md/MolecularDynamics.vu
 </script>
 
 <MolecularDynamics v-slot="{mode, p}">
-
-<section v-show="mode==='cg'">
-
-## 高分子の粗視化MD
-
-[Kremer–Grest 型のモデル](https://iopscience.iop.org/article/10.1088/0953-8984/2/S/045)では、複数の原子を代表する粒子をビーズと呼びます。各鎖は同じ質量のビーズをつないだ線状高分子です。結合相手は計算中に変わりません。
-
-### ビーズ間の反発と鎖の弾性
-
-$$
-\begin{aligned}
-U_{\mathrm{WCA}}(r)&=
-\begin{cases}
-4\varepsilon_{ij}[(\sigma/r)^{12}-(\sigma/r)^6]+\varepsilon_{ij} & r<2^{1/6}\sigma\\
-0 & r\ge 2^{1/6}\sigma
-\end{cases}\\
-U_{\mathrm{FENE}}(r)&=-\tfrac12 KR_0^2\ln[1-(r/R_0)^2]\\
-U_{\mathrm{bend}}&=\kappa(1-\cos\theta)
-\end{aligned}
-$$
-
-反発は全ビーズ対に一度だけ加えます。鎖に沿って隣り合う対には [FENE ばね](https://docs.lammps.org/bond_fene.html)も加えます。ばね定数は 30 ε/σ²、最大伸長は 1.5 σ です。θ は鎖の進行方向の変化角で、直線ならゼロです。曲げ剛性を上げると直線に近い配向が有利になります。
-
-ブレンドは A 鎖と B 鎖を等量含み、ジブロックでは A と B が一本の鎖の中でつながります。非結合 A–B 対だけ反発の強さを変えます。異種接触数は別の鎖の異種ビーズが 1.5 σ 未満にある個数のビーズ平均です。
-
-### 長さと時間の読み方
-
-$$
-\tau=\sigma\sqrt{m/\varepsilon},\qquad T^*=k_\mathrm BT/\varepsilon,\qquad
-\rho^*=N\sigma^3/V,\qquad P^*=P\sigma^3/\varepsilon
-$$
-
-長さ σ、質量 m、エネルギー ε を基準とする換算単位です。実在の樹脂の温度や拡散時間に対応させるには、粗視化の単位と相互作用、摩擦の校正が必要です。
-
-$$
-R_g^2=\left\langle\frac{1}{n}\sum_{i=1}^n|\mathbf r_i-\mathbf r_\mathrm{cm}|^2\right\rangle_\mathrm{chains},
-\qquad R_e^2=\left\langle|\mathbf r_n-\mathbf r_1|^2\right\rangle_\mathrm{chains}
-$$
-
-慣性半径と末端間距離は、各鎖の二乗値を全鎖で平均して平方根を取ります。計算には周期境界を越えても連続する座標を使います。動径分布には結合対も含めます。規則的な初期配置からの短い計算だけで、平衡構造や相分離を判定することはできません。
-
-</section>
 
 <section v-show="mode==='motion'">
 

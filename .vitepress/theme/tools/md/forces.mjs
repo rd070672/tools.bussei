@@ -7,6 +7,12 @@ import {tersoffPairs,tersoffBond,tersoffEnergy} from './tersoff.mjs'
 
 // U and dU/dr. Morse uses the same reference minimum r0 as unshifted LJ.
 function radial(r,pair,out=[0,0]){
+ if(pair.tail!=null&&r>=kg.cut){
+  const width=pair.cut-kg.cut,u=(r-kg.cut)/width
+  out[0]=-pair.tail*(1-u*u*(3-2*u))
+  out[1]=6*pair.tail*u*(1-u)/width
+  return out
+ }
  if(pair.charge)return saltRadial(r,pair,out)
  const {sigma,eps,alpha,r0}=pair
  if(alpha){
@@ -16,6 +22,7 @@ function radial(r,pair,out=[0,0]){
  }
  const q=sigma*sigma/(r*r),t=q*q*q
  out[0]=4*eps*t*(t-1);out[1]=24*eps*t*(1-2*t)/r
+ if(pair.tail!=null)out[0]+=1-pair.tail
  return out
 }
 export function referenceDistance(p){
@@ -26,7 +33,11 @@ export function referenceDistance(p){
 }
 export function pairParameters(p){
  const m=materials[p.material]
- if(p.mode==='cg')return [1,p.architecture==='homo'?1:p.ab,1].map(eps=>({eps,sigma:1,cut:kg.cut,energy:-eps,grad:0}))
+ if(p.mode==='cg'){
+  const pairs=[1,p.architecture==='homo'?1:p.ab,1].map(eps=>({eps,sigma:1,cut:kg.cut,energy:-eps,grad:0}))
+  if(p.architecture==='composite')pairs[1]={eps:1,sigma:1,cut:1.5,tail:p.affinity,energy:0,grad:0}
+  return pairs
+ }
  if(p.potential==='dpa')return [{cut:0}] // DeePMD constructs its own periodic images.
  if(p.potential==='sw')return [silicon]
  if(p.potential==='tersoff')return tersoffPairs(m)

@@ -5,7 +5,7 @@ export function kinetics(v){
  const points=[]
  let skipped=0,early=false
  for(const [i,line] of raw.entries()){
-  const parts=line.trim().split(/\s*[,;\t]\s*| +/).map(x=>x.replace(/^"(.*)"$/,'$1'))
+  const parts=line.trim().split(/\s*[,;\t]\s*|[ \u3000]+/).map(x=>x.replace(/^"(.*)"$/,'$1'))
   if(parts.length!==2)throw Error((i+1)+'行目を2列にしてください。')
   if(!i&&parts.every(x=>/[a-zA-Zぁ-龥β]/.test(x)&&!Number.isFinite(Number(x))))continue
   const a=(iso?number:positive)(parts[0],(i+1)+'行目の'+(iso?'時間':'昇温速度'))

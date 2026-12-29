@@ -11,6 +11,7 @@ const { frontmatter } = useData()
 const refs = computed(() => frontmatter.value.toolReferences || [])
 const id = computed(() => frontmatter.value.tool || frontmatter.value.toolPath?.split('/').filter(Boolean).at(-1))
 const tips = {
+  particles:'粒子モデルを選んで計算を開始してください。同じシードで条件を一つ変え、配置と時系列を比較できます。',
   fem:'モデルと条件を選んで計算します。分布図をタップすると、その要素の値と断面を読み取れます。',
   mae: '物質と経路の点数を選んで計算します。グラフ上の点を選ぶと、結晶上の磁化方向とエネルギーを確認できます。',
   gst225: '原子を選ぶか、環の変化を選んで前後のフレームを比較します。図をドラッグすると回転します。',
@@ -53,6 +54,7 @@ const tips = {
   interface: '基板と薄膜の材料、接合する結晶面を順に選び、面内の格子不整合を比較します。'
 }
 const destinations={
+ particles:['粒子配置','.answers'],
  crystal:['構造を開く','iframe'],xrd:['回折図を開く','iframe'],tem:['像・回折図を開く','iframe'],interface:['界面モデルを開く','iframe'],
  xray:['吸収端・蛍光線','.report'],xps:['検索結果','.panel:nth-of-type(2)'],elements:['物性を比較','.panel'],
  'clebsch-gordan':['係数と遷移','.cg:last-of-type'],ellingham:['反応を選ぶ','.panel:not(.chart)'],

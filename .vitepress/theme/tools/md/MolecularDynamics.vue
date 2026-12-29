@@ -9,28 +9,22 @@ import XYZCell from '../XYZCell.vue'
 import Atoms from './Atoms.vue'
 import FilmRelax from './FilmRelax.vue'
 import Plot from './Plot.vue'
-import {beadDefaults,architectures,beadFields,beadLimits,beadNames,lengths,chainCounts,kg} from './coarse.mjs'
-import {modes as atomicModes,materials,potentials,defaults,collisionExample,choices,ensembles,limits,options,controls,cycle,isBulk,layerSpacing,contactGap,minimumGap,snapshotStride,adjustable,ionic,validate,ratio} from './presets.mjs'
+import {modes,materials,potentials,defaults,collisionExample,choices,ensembles,limits,options,controls,cycle,isBulk,layerSpacing,contactGap,minimumGap,snapshotStride,adjustable,ionic,validate,ratio} from './presets.mjs'
 import {minimumCount} from './structure.mjs'
 import {loadEam,needsEam,tables,eamTable} from './eam.mjs'
 import Compare from './Compare.vue'
 import {model as dpaModel} from './dpa.mjs'
 import {simulation} from './engine.mjs'
-import {name as atomicName,potentialCurve,radial,speedDistribution,extendedRdf} from './observables.mjs'
-import {beadDump,inspection,xyz,dump,canExportInput,lammps,eamFile,download} from './outputs.mjs'
+import {name,potentialCurve,radial,speedDistribution,extendedRdf} from './observables.mjs'
+import {inspection,xyz,dump,canExportInput,lammps,eamFile,download} from './outputs.mjs'
 import {decks,deck} from './decks.mjs'
 import SimulationFiles from '../SimulationFiles.vue'
 import {file,jsonFile,canvasPng,plotFile} from '../simulation-files.mjs'
 
-const modes={...atomicModes,cg:['粗視化MD']}
-const modeDefaults=key=>key==='cg'?beadDefaults():defaults(key)
 const draft=ref(defaults()),p=shallowRef({...draft.value}),keys=Object.keys(modes),active=ref('motion')
-const cg=computed(()=>p.value.mode==='cg')
-const bulk=computed(()=>cg.value||isBulk(p.value.mode))
-const name=(key,dim)=>cg.value?beadNames[key]:atomicName(key,dim)
-const timeUnit=computed(()=>cg.value?'τ':'ps')
-const lengthUnit=computed(()=>cg.value?'σ':'Å')
-const exercise=ref('graphene'),selected=computed(()=>decks[exercise.value])
+const bulk=computed(()=>isBulk(p.value.mode))
+const exercises=Object.fromEntries(Object.entries(decks).filter(([k])=>k!=='chains'))
+const exercise=ref('graphene'),selected=computed(()=>exercises[exercise.value])
 const incoming=ref('')
 const pendingXYZ=shallowRef(null),readError=ref(''),loading=ref(false)
 function cancelFile(){pendingXYZ.value=null;readError.value=''}
@@ -115,7 +109,7 @@ const frames=shallowRef([]),meta=shallowRef(null),pos=ref(0),busy=ref(false),pla
 const metric=ref('temperature'),which=ref(0),scene=ref(),reference=shallowRef()
 const frame=computed(()=>frames.value[pos.value])
 const metrics=computed(()=>Object.keys(frame.value?.stats||{}))
-const main=computed(()=>cg.value?['temperature','rg','end',p.value.architecture==='homo'?'bond':'unlike']:['temperature',...(p.value.mode==='film'?['substrate']:[]),bulk.value?'pressure':'potential','msd',metric.value].filter((s,i,a)=>a.indexOf(s)===i))
+const main=computed(()=>['temperature',...(p.value.mode==='film'?['substrate']:[]),bulk.value?'pressure':'potential','msd',metric.value].filter((s,i,a)=>a.indexOf(s)===i))
 const byStep=ref(false),showOverlay=ref(true)
 const abscissa=row=>byStep.value?row.step:row.time
 function seek(i){
@@ -177,7 +171,7 @@ function preview(commit=false){
   pos.value=0;which.value=0
   meta.value=model.meta
   frames.value=[first]
-  metric.value=({cg:'rg',strain:'stress',crack:'advance',boundary:'potential',nano:'potential',film:'substrate',friction:next.velocityY||next.offsetY?'normalForce':'force'})[next.mode]||'temperature'
+  metric.value=({strain:'stress',crack:'advance',boundary:'potential',nano:'potential',film:'substrate',friction:next.velocityY||next.offsetY?'normalForce':'force'})[next.mode]||'temperature'
  }catch(e){
   if(frames.value.length<2){frames.value=[];meta.value=null}
   error.value=e.message
@@ -201,10 +195,7 @@ watch(draft,async (a,prev,onCleanup)=>{
 function change(key){
  if(key===active.value)return
  stop();cancelFile();incoming.value='';active.value=key
- if(draft.value.mode==='cg'||key==='cg'){
-  frames.value=[];meta.value=null;pos.value=0
- }
- if(draft.value.mode!==key)draft.value=modeDefaults(key)
+ if(draft.value.mode!==key)draft.value=defaults(key)
  if(typeof window!=='undefined'&&urlMode()!==key){
   const url=new URL(location.href)
   url.searchParams.set('mode',key)
@@ -254,6 +245,11 @@ onMounted(async()=>{
   return
  }
  const key=urlMode()
+ if(key==='cg'){
+  const url=new URL(location.href)
+  url.pathname=url.pathname.replace(/md\/?$/,'particles')
+  return location.replace(url.href)
+ }
  if(key==='analysis')return location.replace(location.pathname.replace(/md\/?$/, 'trajectory'))
  if(Object.hasOwn(modes,key))change(key)
  else if(key==='melt'||key==='glass'){
@@ -270,7 +266,7 @@ function loadCollision(){
 function reset(){
  stop();frames.value=[];cancelFile()
  incoming.value=''
- draft.value=modeDefaults(active.value);reference.value=null
+ draft.value=defaults(active.value);reference.value=null
 }
 function run(){
  if(incoming.value||readError.value||loading.value||!preview(true))return
@@ -296,7 +292,7 @@ function replay(){
 }
 function retain(){
  showOverlay.value=true
- reference.value={mode:p.value.mode,dim:p.value.dim,label:cg.value?[architectures[p.value.architecture],p.value.chains+' × '+p.value.length,'κ='+p.value.bend,'ρ*='+p.value.density,'AB='+p.value.ab,'T*='+(p.value.ensemble==='NVE'?p.value.initial:p.value.target)].join(' · '):p.value.material+' / '+p.value.potential+' / '+p.value.ensemble+' / '+(p.value.ensemble==='NVE'?p.value.initial:p.value.target)+' K',
+ reference.value={mode:p.value.mode,dim:p.value.dim,label:p.value.material+' / '+p.value.potential+' / '+p.value.ensemble+' / '+(p.value.ensemble==='NVE'?p.value.initial:p.value.target)+' K',
   rows:frames.value.map(({time,step,stats})=>({time,step,stats}))}
 }
 async function inspect(extract=false){
@@ -309,15 +305,6 @@ const files=computed(()=>{
  const par=p.value,m=meta.value,rows=frames.value,now=frame.value,keys=metrics.value
  const graph=(id,label,plot,title,referenceLabel)=>plotFile(id+'.png',label+' PNG',()=>plot.value.svg,title,
   referenceLabel?[{label:'計算値',color:'#2978ac'},{label:referenceLabel,color:'#e98c36',dash:[6,3]}]:[])
- if(par.mode==='cg')return [
-  file('cg.png','ビーズ配置 PNG',()=>canvasPng(scene.value.canvas)),
-  file('cg.csv','時系列 CSV',()=>[['step','time_tau',...keys],...rows.map(f=>[f.step,f.time,...keys.map(k=>f.stats[k])])]),
-  graph('time','時間変化',timePlot,name(metric.value,3),compare.value&&overlay.value?reference.value.label:overlay.value?'目標温度':''),
-  file('cg-rdf.csv','距離分布 CSV',()=>[['r_sigma','g_r'],...rdf.value]),
-  file('cg.dump','LAMMPS dump',()=>beadDump(par,m,rows)),
-  file('in.chains','in.chains',()=>deck('chains',{p:par,types:m.types,first:rows[0]})),
-  jsonFile('cg.json','条件 JSON',()=>({...par,...kg,units:'lj',lastStep:rows.at(-1).step}))
- ]
  const result=[
   file('md-'+par.mode+'-'+now.step+'.png','原子配置 PNG',()=>canvasPng(scene.value.canvas)),
   file('md-'+par.mode+'.csv','時系列 CSV',()=>[['step','time_ps',...keys],...rows.map(f=>[f.step,f.time,...keys.map(k=>f.stats[k])])]),
@@ -365,11 +352,11 @@ const files=computed(()=>{
   <header class="tool-hero"><div class="tool-wrap">
    <p class="tool-label">Tools</p>
    <h1>分子動力学（MD）シミュレーション</h1>
-   <p class="tool-desc">原子や高分子鎖の運動を計算し、構造・温度・圧力の変化を追います。古典ポテンシャルはブラウザ内で、汎用MLの推論は同じPCのPythonで実行します。</p>
+   <p class="tool-desc">原子間力から運動を計算し、構造・温度・圧力の変化を追います。古典ポテンシャルはブラウザ内で、汎用MLの推論は同じPCのPythonで実行します。</p>
   </div></header>
   <main class="tool-wrap tool-body">
    <ToolGuide @reset="reset" hide-sources/>
-   <p class="transfer">記録済みの XYZ・LAMMPS dump は <a href="/tools/trajectory">原子構造・軌跡データ解析 →</a> で開けます。</p>
+   <p class="transfer"><a href="/tools/particles">粗視化・粒子シミュレーション →</a>　記録済みの XYZ・LAMMPS dump は <a href="/tools/trajectory">原子構造・軌跡データ解析 →</a> で開けます。</p>
    <p v-if="incoming==='error'" role="alert">構造を読み込めませんでした。送信元からもう一度送るか、ファイルを選択してください。<button class="link" @click="reset">初期材料に戻す</button></p>
    <div data-conditions data-settings-version="2" :data-private-input="draft.viewerCell||draft.eamInput||incoming||readError?'true':null">
     <select class="hidden" tabindex="-1" aria-hidden="true" aria-label="モデル" :value="active" @change="change($event.target.value)">
@@ -386,34 +373,7 @@ const files=computed(()=>{
       <button class="action" v-if="saved&&!incoming" @click="saved.open=true;saved.scrollIntoView({block:'start'})">保存へ</button>
      </div>
      <div class="workbench">
-      <fieldset v-if="active==='cg'" class="editor">
-       <div class="bar"><h2>粗視化MD</h2><button class="link" @click="reset">初期値に戻す</button></div>
-       <p class="intro">複数の原子を代表するビーズをつなぎ、高分子鎖の広がりと混合を調べます。</p>
-       <p class="hint">Kremer–Grest · FENE + WCA · 3D · LJ 換算単位</p>
-       <div class="fields">
-        <label class="wide">鎖の構成<select v-model="draft.architecture" name="architecture">
-         <option v-for="(s,k) in architectures" :key="k" :value="k">{{s}}</option>
-        </select></label>
-        <label>鎖あたりのビーズ数<select v-model="draft.length" name="length"><option v-for="n in lengths" :key="n" :value="n">{{n}}</option></select></label>
-        <label>鎖の本数<select v-model="draft.chains" name="chains"><option v-for="n in chainCounts" :key="n" :value="n">{{n}}</option></select></label>
-        <label class="wide">アンサンブル・熱浴<select name="ensemble" v-model="draft.ensemble"><option v-for="k in ['NVT','NVE']" :key="k" :value="k">{{targetNames[k]}}</option></select></label>
-        <label v-for="k in beadFields(draft)" :key="k">{{beadLimits[k][0]}}
-         <input type="number" :name="k" v-model.number="draft[k]" :min="beadLimits[k][1]" :max="beadLimits[k][2]" :step="beadLimits[k][3]">
-        </label>
-       </div>
-       <p class="hint">{{draft.length*draft.chains}} beads · K* = 30 · R₀ = 1.5 σ · Δt ≤ 0.005 τ</p>
-       <p class="hint" v-if="draft.architecture==='blend'">A 鎖と B 鎖を同数配置します。</p>
-       <p class="hint" v-if="draft.architecture==='block'">各鎖の前半が A、後半が B です。</p>
-       <p class="hint">初期配置は規則的です。鎖の緩和を確認してから統計量を比較してください。</p>
-       <details class="examples">
-        <summary>高分子の例題</summary>
-        <div><button @click="draft=beadDefaults()">柔軟鎖</button><button @click="draft={...beadDefaults(),bend:5}">半剛直鎖</button>
-         <p class="hint">曲げ剛性を変え、慣性半径と末端間距離の時系列を重ねてください。</p></div>
-        <div><button v-for="key in ['blend','block']" :key="key" @click="draft={...beadDefaults(),architecture:key}">{{architectures[key]}}</button>
-         <p class="hint">A/B 比を同じにして、別の鎖に属する異種ビーズの接触数を比べてください。</p></div>
-       </details>
-      </fieldset>
-      <fieldset v-else class="editor" :disabled="incoming==='loading'">
+      <fieldset class="editor" :disabled="incoming==='loading'">
        <div class="bar"><h2>{{modes[draft.mode][0]}}</h2><button class="link" @click="reset">初期値に戻す</button></div>
        <p class="intro">{{hints[draft.mode]}}</p>
        <details v-if="active==='motion'" class="examples">
@@ -524,14 +484,14 @@ const files=computed(()=>{
       </fieldset>
       <section class="answers" id="md-structure" data-playback>
        <div class="bar">
-        <h2>{{cg?'ビーズの配置':'原子配置'}}</h2>
+        <h2>原子配置</h2>
 
        </div>
        <p v-if="error" role="alert" class="problem">{{error}} <button v-if="needsEam(draft)&&!fetching" class="link" @click="draft={...draft}">再試行</button></p>
        <p v-else-if="ml&&!frame" role="status">{{busy?'DPA で初期構造を計算しています。':'計算開始後に初期構造とエネルギーを表示します。'}}</p>
        <p v-if="dirty&&frame" class="problem" role="status">条件を変更しました。再計算まで、図と保存データは前回の条件（{{p.material}} · {{p.steps}} ステップ）です。</p>
        <template v-if="frame&&!incoming">
-        <div class="bar meta"><span>{{meta.types.length}} <span>{{cg?'ビーズ':'原子'}}</span> · <span>{{bulk?'周期境界':'自由表面'}}</span></span><span>{{frame.L.slice(0,p.dim).map(x=>x.toFixed(2)).join(' × ')}} {{lengthUnit}}</span></div>
+        <div class="bar meta"><span>{{meta.types.length}} <span>原子</span> · <span>{{bulk?'周期境界':'自由表面'}}</span></span><span>{{frame.L.slice(0,p.dim).map(x=>x.toFixed(2)).join(' × ')}} Å</span></div>
         <div v-if="p.mode==='friction'" class="hint">
          <span>初期のずれ</span>　x = {{fmt(-meta.leftShift*meta.spacing)}} Å　y = {{p.offsetY}} Å
          <br><span>駆動速度</span>　x = {{p.slide}} m/s　y = {{p.velocityY}} m/s
@@ -541,7 +501,7 @@ const files=computed(()=>{
         <div class="timing">
          <button :disabled="busy||frames.length<2" @click="replay">{{playing?'一時停止':'再生'}}</button>
          <input type="range" min="0" :max="frames.length-1" :disabled="busy||playing" aria-label="表示ステップ" v-model.number="pos">
-         <span>{{frame.step}} / {{p.steps}} · {{fmt(frame.time)}} {{timeUnit}}</span>
+         <span>{{frame.step}} / {{p.steps}} · {{fmt(frame.time)}} ps</span>
         </div>
         <div class="metrics">
          <div v-for="k in main" :key="k"><span>{{name(k,p.dim)}}</span><strong>{{fmt(frame.stats[k])}}</strong></div>
@@ -559,9 +519,8 @@ const files=computed(()=>{
          </div>
          <p class="hint">表面の平均変位と相対変位は x 方向です。垂直力は上向きが正です。</p>
         </template>
-        <p class="hint" v-if="averages&&bulk&&!cg"><span>保存フレーム後半の平均</span>　{{averages.T}} K · {{averages.P}} {{p.dim===2?'N/m':'GPa'}}</p>
-        <p v-if="cg" class="hint">ビーズを選ぶと、その鎖の結合を黄色で示します。</p>
-        <p v-else class="hint">原子をタップして選択します。3D ではドラッグで回転できます。</p>
+        <p class="hint" v-if="averages&&bulk"><span>保存フレーム後半の平均</span>　{{averages.T}} K · {{averages.P}} {{p.dim===2?'N/m':'GPa'}}</p>
+        <p class="hint">原子をタップして選択します。3D ではドラッグで回転できます。</p>
        </template>
       </section>
      </div>
@@ -572,7 +531,7 @@ const files=computed(()=>{
     <p>初期構造と計算条件を含む独立した入力を保存します。各例題は専用のフォルダで実行してください。</p>
     <div class="deck">
      <select aria-label="LAMMPS" v-model="exercise">
-      <option v-for="(item,key) in decks" :key="key" :value="key">{{item[0]}}</option>
+      <option v-for="(item,key) in exercises" :key="key" :value="key">{{item[0]}}</option>
      </select>
      <button class="inspect" @click="download('in.'+exercise,deck(exercise))">in.{{exercise}} ↓</button>
     </div>
@@ -581,8 +540,7 @@ const files=computed(()=>{
      <a v-for="f in selected[2]" :key="f" :href="['CuNi.eam.alloy','Fe_mm.eam.fs'].includes(f)?'/tools/eam/'+f:'https://raw.githubusercontent.com/lammps/lammps/stable_22Jul2025_update4/potentials/'+f" target="_blank" rel="noopener">{{f}} ↗　</a>
     </p>
     <p><code>lmp -in in.{{exercise}}</code> · 500 steps → {{exercise}}.dump <span v-if="selected[4]">· {{selected[4]}}</span></p>
-    <p v-if="exercise==='chains'">16 ビーズの鎖を25本配置します。長さ・時間・温度は LJ 換算単位です。各鎖の回転半径を比較してください。</p>
-    <p v-else-if="exercise==='spin'">Fe の格子とスピンを同時に積分します。交換相互作用と格子の係数を組み合わせた例で、磁気転移温度は評価できません。</p>
+    <p v-if="exercise==='spin'">Fe の格子とスピンを同時に積分します。交換相互作用と格子の係数を組み合わせた例で、磁気転移温度は評価できません。</p>
     <p v-else-if="exercise==='heat'">速度交換で生じる温度分布を確認します。熱伝導率の評価には定常化と長時間平均が必要です。</p>
     <p v-else-if="exercise==='methane'">反応性モデルで電荷と結合次数を記録します。短時間で反応が起こるとは限りません。</p>
     <p v-else-if="exercise==='indent'">圧子に働く z 方向の力と、表面近傍の原子配置の変化を比較してください。</p>
@@ -592,14 +550,14 @@ const files=computed(()=>{
    <template v-if="frame&&!incoming">
    <ResultViews :key="p.mode+p.potential" v-slot="{view}" :options="[
     ['time','時間・ステップ変化'],['pair',['strain','crack'].includes(p.mode)?'応力とひずみ':bulk?'動径分布':'原子対数'],
-    bulk&&!cg&&['speed','速さの分布'],hasCurve&&['potential','原子対ポテンシャル']]">
+    bulk&&['speed','速さの分布'],hasCurve&&['potential','原子対ポテンシャル']]">
     <div class="graphs single-plot">
     <section v-show="view==='time'"><div class="plot-controls">
       <label>評価量<select v-model="metric" name="metric"><option v-for="k in metrics" :value="k" :key="k">{{name(k,p.dim)}}</option></select></label>
-     <label>横軸<select v-model="byStep"><option :value="false">{{cg?'時間 (τ)':'時間 (ps)'}}</option><option :value="true">ステップ</option></select></label></div>
+     <label>横軸<select v-model="byStep"><option :value="false">時間 (ps)</option><option :value="true">ステップ</option></select></label></div>
      <label v-if="available" class="plot-check"><input type="checkbox" v-model="showOverlay">{{compare?'保持した条件':'目標温度'}}を重ねる</label>
-      <Plot ref="timePlot" :points="data" :reference="overlay" :index="pos" :read-only="busy" :axis="byStep?'Step':'t ('+timeUnit+')'" @pick="seek" />
-     <p class="hint">ステップ {{frame.step}} · {{fmt(frame.time)}} {{timeUnit}}　{{name(metric,p.dim)}}　{{fmt(frame.stats[metric])}}<span v-if="!busy">　グラフで時刻を選択し、<a href="#md-structure">{{cg?'ビーズの配置':'原子配置を確認'}}</a>できます。</span></p>
+      <Plot ref="timePlot" :points="data" :reference="overlay" :index="pos" :read-only="busy" :axis="byStep?'Step':'t (ps)'" @pick="seek" />
+     <p class="hint">ステップ {{frame.step}} · {{fmt(frame.time)}} ps　{{name(metric,p.dim)}}　{{fmt(frame.stats[metric])}}<span v-if="!busy">　グラフで時刻を選択し、<a href="#md-structure">原子配置を確認</a>できます。</span></p>
       <div class="bar">
        <button :disabled="busy||frames.length<2" @click="retain">比較用に時系列を保持</button>
        <button v-if="reference" @click="reference=null">比較を解除</button>
@@ -613,10 +571,10 @@ const files=computed(()=>{
      </section>
     <section v-else v-show="view==='pair'">
       <h3>{{bulk?'動径分布関数 g(r)':'距離別の原子対数'}}</h3>
-      <Plot v-if="meta.types.length<=2000||view==='pair'||saveOpen" ref="pairPlot" :points="rdf" :axis="cg?'r (σ)':'r (Å)'"/>
+      <Plot v-if="meta.types.length<=2000||view==='pair'||saveOpen" ref="pairPlot" :points="rdf" axis="r (Å)"/>
       <small v-if="extendedRdf(frame,meta,p)">小さい周期セルのため、周期像を含めて初期の基準距離の 1.5 倍まで集計します。</small>
      </section>
-     <section v-show="view==='speed'" v-if="bulk&&!cg">
+     <section v-show="view==='speed'" v-if="bulk">
       <h3>速さの分布 (%)</h3>
       <Plot ref="speedPlot" :points="speeds.rows" :reference="speeds.theory" axis="v (m/s)"/>
       <small>破線は同じ温度の Maxwell–Boltzmann 分布です。</small>
@@ -630,7 +588,7 @@ const files=computed(()=>{
     </div>
    </ResultViews>
     <FilmRelax ref="relaxation" v-if="p.mode==='film'&&frame&&!busy&&!playing" :p="p" :meta="meta" :frame="frame"/>
-   <section v-if="!cg" class="save"><div class="handoff"><h2>表示中の構造を解析</h2>
+   <section class="save"><div class="handoff"><h2>表示中の構造を解析</h2>
 
      <button class="inspect" :disabled="busy" @click="inspect()">計算結果を軌跡解析へ →</button>
      <button v-if="p.dim===3" class="inspect" :disabled="busy" @click="inspect(true)">局所構造を切り出す · DFT / NEB →</button>
@@ -638,8 +596,7 @@ const files=computed(()=>{
    <details class="tool-fold" ref="saved" @toggle="saveOpen=$event.target.open">
     <summary>結果を保存<small>{{state}} · {{p.material}} · {{frames.at(-1).step}} ステップまで</small></summary>
      <p v-if="dirty" class="problem">変更前の条件とその結果を保存します。</p>
-     <p v-if="cg">dump は鎖番号・ビーズ種と連続座標を含みます。in.chains は初期配置と力場を再現します。初速度と熱浴の実装は異なります。<span v-if="p.bend&&Math.min(...frame.L)<6">曲げ項を使う小さなセルでは、LAMMPS 実行前に鎖の本数を増やし、各辺を 6 σ 以上にしてください。</span></p>
-     <p v-else>PNG は表示中の配置、CSV は熱力学量と変位、XYZ は全保存時刻の連続座標、JSON は入力条件です。</p>
+     <p>PNG は表示中の配置、CSV は熱力学量と変位、XYZ は全保存時刻の連続座標、JSON は入力条件です。</p>
      <SimulationFiles :name="'md-'+p.mode+'-'+frame.step" :items="files"/>
      <p v-if="canExportInput(p,meta)&&eamFile(p)" class="hint">LAMMPS の MANYBODY を有効にし、in.lammps・structure.data・係数表を同じフォルダに保存してください。</p>
      <p v-else-if="canExportInput(p,meta)" class="hint">LAMMPS では入力と初期構造の両方を保存し、EXTRA-PAIR を有効にしてください。熱浴の実装や乱数列は異なります。</p>

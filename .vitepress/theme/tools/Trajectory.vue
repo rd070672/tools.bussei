@@ -24,6 +24,7 @@ import teCache from './gst225-ptm.json'
 import {runs as gapRuns,reference as loadGap} from './gst/reference.mjs'
 const LocalCluster=defineAsyncComponent(()=>import('./LocalCluster.vue'))
 const extracting=ref(false)
+const fromParticles=ref(false)
 function showLocal(i,center){
  jump(i);f.value.index=center;f.value.avg=0;f.value.near=true
  canvas.value.scrollIntoView({block:'center'})
@@ -110,7 +111,8 @@ function use(data){
  if(data.demo==='au147')Object.assign(f.value,{panel:'CNA',color:'CNA',adaptive:true})
  if(data.demo==='fa-rotation')Object.assign(f.value,{bonds:true,radius:.65})
  frames.value=rows;source.value=data.source;issue.value=data.warning||'';pasted.value=''
- extracting.value=d===3&&(!!data.extract||location.hash==='#extract')
+ fromParticles.value=!!data.particles
+ extracting.value=!fromParticles.value&&d===3&&(!!data.extract||location.hash==='#extract')
 }
 async function load(task){
  if(recording.value)return
@@ -531,7 +533,7 @@ async function record(){
     <button class="primary-btn" :disabled="recording" @click="input.click()">ファイルを開く</button>
     <span>XYZ・Extended XYZ・LAMMPS dump をドロップ</span>
     <button class="link" :disabled="recording" @click="reset">GST225 · 結晶化</button>
-    <button class="link" v-if="dim===3" :disabled="recording" @click="openLocal">局所構造の切り出し · DFT / NEB</button>
+    <button class="link" v-if="dim===3&&!fromParticles" :disabled="recording" @click="openLocal">局所構造の切り出し · DFT / NEB</button>
     <a class="link" v-if="hasTe&&!f.avg" :href="'/tools/gst225?frame='+f.t+'&atom='+atom.key">近傍原子と空孔候補を詳しく見る</a>
     <a class="link" href="/tools/gst225#reference">ガラスと液体の比較</a>
     <button v-for="d in examples" :key="d.id" class="link" :disabled="recording" @click="example(d)">{{d.name}}</button>
@@ -544,7 +546,8 @@ async function record(){
    <p v-if="loading" role="status">読み込み中…</p>
    <p v-if="issue" role="alert">{{issue}} <span v-if="frame">現在のデータを保持しています。</span></p>
    <template v-if="frame">
-    <div class="bar data"><h2>{{source}}</h2><span>{{frame.atoms.length}} 原子 · {{frames.length}} フレーム · {{dim}}D</span></div>
+    <div class="bar data"><h2>{{source}}</h2><span>{{frame.atoms.length}} {{fromParticles?'粒子':'原子'}} · {{frames.length}} フレーム · {{dim}}D</span></div>
+    <p v-if="fromParticles" class="minor">粗視化した粒子中心を表示しています。原子・元素の欄は粒子・粒子種を示します。時間は実時間に換算していません。</p>
     <p class="info" v-if="sample">結晶化の記録から250フレームごとに抽出。セル長と時間間隔が不確かなため非周期で表示し、変位・ひずみ・拡散の評価を除外しています。 <a :href="sampleURL" download>XYZ を保存</a> · <a href="#gst225">出典と条件</a></p>
     <p class="info" v-else-if="variable">可変セルのため、拡散係数の回帰は行いません。MSDではセルの一様伸縮を除くか選択できます。</p>
     <template v-if="extracting">
