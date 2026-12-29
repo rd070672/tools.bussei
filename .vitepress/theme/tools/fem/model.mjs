@@ -5,12 +5,13 @@ const presets={
  elastic:tensile,
  plastic:{...tensile,strain:.3,yieldStress:250,hardening:2000},
  crack:{length:60,height:10,thickness:1,young:70,nu:.3,initial:15,opening:.3,gc:.5,steps:40},
- transient:{length:40,height:20,k:50,left:120,right:20,source:20,density:7800,capacity:460,duration:20,steps:40},
+ transient:{length:40,height:20,k:50,left:120,right:20,source:20,density:7800,capacity:460,duration:60,steps:60},
  steady:{length:40,height:20,k:50,left:120,right:20,source:20},
 }
 export const choices={heat:{transient:'非定常伝熱',steady:'定常伝熱'}}
 export function defaults(mode='elastic',kind=choices[mode]?Object.keys(choices[mode])[0]:mode){
- const p={mode,kind,n:16,...presets[kind]}
+ // Tensile models keep 16 to match the stored comparisons and fitted responses.
+ const p={mode,kind,n:mode==='crack'||mode==='heat'?32:16,...presets[kind]}
  if(mode==='elastic'||mode==='plastic')p.shape='neck'
  return p
 }

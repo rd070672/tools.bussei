@@ -10,7 +10,7 @@ const p=props.p
 const keys=props.inputs.filter(v=>!v.opts&&!['seed','steps','warm','cycles','res','k','particles','cells','dt','nz','ions'].includes(v.key)&&(!p.imported||!['grains','n','h'].includes(v.key)))
 const metrics=Object.keys(props.result.metrics)
 const best=({spin:'M',alloy:'alpha',grain:'diameter',kinetic:'D',perc:'horizontal',orbit:'radius',pic:'maxField',sheath:'width',impact:'meanEnergy'})[p.mode]
-const key=ref(metrics.includes(best)?best:metrics[0]),reps=ref(1),issue=ref(''),map=ref(),selection=ref(null)
+const key=ref(metrics.includes(best)?best:metrics[0]),reps=ref(1),steps=ref(p.steps?Math.min(p.steps,{spin:5000,alloy:5000,grain:1000,kinetic:300000,perc:500}[p.mode]??p.steps):null),issue=ref(''),map=ref(),selection=ref(null)
 const get=k=>keys.find(f=>f.key===k)
 function make(k){
  if(!k)return {key:'',count:1}
@@ -38,8 +38,8 @@ function run(){
  issue.value=''
  try{
   const a=axis(x.value),b=axis(y.value)
-  if(a.key===b.key||!Number.isInteger(reps.value)||reps.value<1||reps.value>10||a.values.length*b.values.length*reps.value>400)throw Error()
-  emit('run',{key:key.value,x:a,y:b,reps:reps.value})
+  if(a.key===b.key||!Number.isInteger(reps.value)||reps.value<1||reps.value>10||a.values.length*b.values.length*reps.value>400||steps.value!=null&&(!Number.isInteger(steps.value)||steps.value<10||steps.value>1e7))throw Error()
+  emit('run',{key:key.value,x:a,y:b,reps:reps.value,steps:steps.value})
  }catch{issue.value='各軸2〜40点、異なる変数、範囲内の値、合計400計算以内で指定してください。'}
 }
 const points=computed(()=>props.scan?.rows.map(([u,,v])=>[u,v]))
@@ -69,6 +69,8 @@ function select(e){
   <label>評価量<select v-model="key" name="objective"><option v-for="k in metrics" :key="k" :value="k">{{name(p,k)}}</option></select></label>
   <label v-if="!plasma||p.mode==='pic'||p.mode==='impact'">独立シード数（1～10）<input name="reps" type="number" min="1" max="10" v-model.number="reps"></label>
   <div v-else></div>
+  <label v-if="!plasma">1点あたりのステップ数<input name="scanSteps" type="number" min="10" max="10000000" v-model.number="steps"></label>
+  <div v-if="!plasma"></div>
   <div v-for="(o,i) in [x,y]" :key="i">
    <label>{{i?'Y':'X'}}<select :name="'scan'+i" :value="o.key" @change="Object.assign(o,make($event.target.value))">
     <option v-if="i" value="">なし（1変数）</option>

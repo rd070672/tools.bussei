@@ -29,12 +29,11 @@ test('four modes per tool, every default passes validation and builds a grid',()
  assert.throws(()=>validate({...fieldDefault(),n:47}))
  assert.throws(()=>validate({...fieldDefault('static','iron'),muModel:'bh',bh:[[0,0],[2,1],[1,3]]}))
 })
-test('FDTD halves automatic runs for all presets and preserves manual step counts',()=>{
- const exceptions={film:2350,multi:2350,coat:3000,mirror:3800,absorber:3700,shield:1850,cavity:1850,ring:2200}
+test('FDTD automatic runs cover the propagation estimate and preserve manual step counts',()=>{
  for(const mode in waves)for(const model of Object.keys(waves[mode][1])){
   const p=waveDefault(mode,model),g=waveGrid(p)
   assert.equal(p.steps,0)
-  assert.equal(g.steps,exceptions[model]??1500,model)
+  assert.ok(g.steps>=1500&&g.steps>=g.needed&&g.steps<Math.max(1500,g.needed)+50,model)
   const manual=waveGrid({...p,steps:50000})
   assert.equal(manual.steps,50000)
   assert.equal(manual.needed,g.needed)
@@ -121,7 +120,7 @@ test('passive, impedance-matched negative-index layers attenuate without reflect
 test('periodic presets fit the height and put probes downstream; reject invalid apertures',()=>{
  for(const m in waves.pattern[1]){
   const p=waveDefault('pattern',m),g=waveGrid(p)
-  close(g.h*g.dx/p.period,5)
+  close(g.h*g.dx/p.period,['lattice','defect'].includes(m)?7:5)
   const col=Math.floor(g.n*p.probeX/100)
   assert.ok((col+.5)*g.dx-p.width/2>p.period*p.rows/2)
   for(let j=0;j<g.h;j++)assert.equal(g.tag[j*g.n+col],0)

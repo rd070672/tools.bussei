@@ -14,7 +14,7 @@ export function plasmaDefaults(mode='orbit',model=Object.keys(plasma[mode][1])[0
  const a={mode,model,seed:42,species:mode==='orbit'?'electron':'Ar',amu:40,energy:5,pitch:90,phase:0,bz:10,ex:0,ez:0,cycles:5,res:100,
   density:1e16,te:3,cells:96,length:32,particles:6144,drift:3,beam:10,perturb:.025,dt:.06,steps:1400,k:1,
   voltage:80,mach:1.05,edge:.01,n:320,gasTemp:300,pressure:3,cross:5,ti:.08,ions:6000}
- return Object.assign(a,{drift:{ex:1800},helix:{pitch:55},accel:{ez:300,pitch:70},cold:{steps:700},two:{dt:.032,steps:1900,drift:3,length:32,k:1},landau:{length:4*Math.PI,perturb:.12,particles:16384,dt:.02,steps:1300},beam:{dt:.028,steps:1800,length:30,drift:4.5,k:1},debye:{voltage:.1},thermal:{ti:.5}}[model])
+ return Object.assign(a,{drift:{ex:1800},helix:{pitch:55},accel:{ez:300,pitch:70},cold:{steps:700},two:{dt:.016,steps:3800,drift:3,length:32,k:1},landau:{length:4*Math.PI,perturb:.12,particles:65536,dt:.02,steps:1300},beam:{dt:.028,steps:1800,length:30,drift:4.5,k:1},debye:{voltage:.1},thermal:{ti:.5}}[model])
 }
 export const plasmaFields={
  species:['粒子種'],amu:['イオン質量 (u)',1,300],seed:['乱数シード',0,4294967295,1],

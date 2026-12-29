@@ -16,10 +16,12 @@ export function waveDefault(mode='wave',model=Object.keys(waves[mode][1])[0]){
   diameter:26,gap:18,aperture:10,period:pattern?21:19,fill:9,rows:5,thick:5,sub:1,back:'air',repeat:1,
   layers:[],measured:[],pieces:[],probeX:pattern?85:78,probeY:50,start:5,end:15,disp:'fixed',strength:3,pole:9,damp:1}
  if(guide)Object.assign(p,{aperture:22,diameter:45,gap:4,waist:8,probeX:72})
+ // Silicon rods, r/a = 0.2: the TM gap covers 7 GHz.
+ const crystal={mat:'silicon',eps:11.7,period:15,fill:6,rows:5,freq:7,n:250}
  const overrides={
-  plates:{signal:'cw'},vacuum:{mat:'air',eps:1},interface:{angle:25,source:'beam',waist:24},antenna:{aperture:22,source:'beam'},double:{gap:28},
+  plates:{signal:'cw'},vacuum:{mat:'air',eps:1},interface:{angle:25,source:'beam',waist:24},antenna:{aperture:22,source:'beam'},double:{gap:28,freq:20,end:25},
   lens:{diameter:75},cavity:{diameter:50,aperture:41,probeX:57},ring:{aperture:6,probeY:72,waist:4},
-  bend:{probeY:27},branch:{probeY:29},defect:{source:'beam'},split:{pol:'TE',gap:4},
+  bend:{probeY:27},branch:{probeY:29},lattice:crystal,defect:{...crystal,source:'beam'},grating:{freq:20,end:25},split:{pol:'TE',gap:4},
   coat:{sub:5.0625},mirror:{repeat:4,mat:'alumina',eps:9.6,thick:2.42},
   absorber:{mat:'lossy',eps:6,mu:1.5,sigma:2,back:'pec',thick:2.5,probeX:32},
   shield:{mat:'free',eps:1,sigma:12,thick:3},multi:{repeat:1}}
@@ -90,8 +92,7 @@ export function waveGrid(p){
  const period=1/(f*dt),ppw=c/(dx*unit*f*maxN)
  const transit=n*maxN/.65
  const needed=Math.ceil((2*transit+(p.signal==='pulse'?20:10)*period)*(m==='cavity'||m==='ring'?2:1))
- // Shorten automatic runs only. Keep the propagation estimate for convergence checks.
- const steps=p.steps||Math.min(25000,Math.max(1500,Math.ceil(needed/100)*50))
+ const steps=p.steps||Math.min(25000,Math.max(1500,Math.ceil(needed/50)*50))
  const warnings=[]
  if(f*dt>=.5)throw Error('波源周波数がナイキスト限界以上です。格子数を増やすか領域幅を小さくしてください。')
  if(!flat&&p.end*units(p)>1/(2*dt))throw Error('表示帯域が標本化周波数の半分を超えています。')

@@ -5016,7 +5016,7 @@ export default {
  "正方晶 BaTiO₃ の格子定数と分率座標（COD 1513252）": "Lattice parameters and fractional coordinates of tetragonal BaTiO₃ (COD 1513252)",
  "正方晶系": "Square crystal system",
  "正方格子": "Square",
- "正方格子の安定条件内で時間刻みを設定します。自動（0）では初回の確認用に、伝搬時間と波源周期から求めた目安の約半分を使います（1,500〜25,000ステップ）。手動では最大50,000ステップまで指定できます。共振や反射を詳しく調べるときは、格子数と観測時間を別々に増やして結果を比較してください。": "The time step satisfies the square-grid stability bound. Automatic mode (0) uses about half the estimate based on propagation time and source period for a quick first run (1,500 to 25,000 steps). You can specify up to 50,000 steps manually. For resonance or reflection studies, refine the grid and lengthen the observation time independently to compare results.",
+ "正方格子の安定条件内で時間刻みを設定します。自動（0）では、伝搬時間と波源周期から求めた目安を使います（1,500〜25,000ステップ）。手動では最大50,000ステップまで指定できます。共振や反射を詳しく調べるときは、格子数と観測時間を別々に増やして結果を比較してください。": "The time step satisfies the square-grid stability bound. Automatic mode (0) uses the estimate based on propagation time and source period (1,500 to 25,000 steps). You can specify up to 50,000 steps manually. For resonance or reflection studies, refine the grid and lengthen the observation time independently to compare results.",
  "正方格子・単純立方": "Square or simple cubic",
  "正規分布": "Normal",
  "正規分布は正の値が出るまで再抽出するため、指定した平均と変動係数は打ち切り前の値です。": "The normal model resamples nonpositive rates, so the specified mean and CV refer to the distribution before truncation.",

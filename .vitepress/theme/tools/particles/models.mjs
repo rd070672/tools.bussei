@@ -23,14 +23,17 @@ export function mcDefaults(mode='spin',model=Object.keys(mc[mode][1])[0]){
   grains:65,radius:2,volume:4,gain:5,stored:.7,nuclei:6,anis:.6,orient:24,pore:15,
   atoms:80,kelvin:600,barrier:.5,attempt:1e12,spacing:.3,gb:.34,bond:.12,flux:100,desorb:1e4,
   fill:.59,aspect:6,alignment:0,conductance:1,contact:0}
- const base={alloy:{steps:2500,temp:1.1},grain:{n:80,h:80,temp:.32,steps:1200,init:'voronoi'},
-  kinetic:{steps:100000},perc:{steps:100,bc:'open'}}
+ const base={alloy:{steps:2500,temp:1.1},grain:{n:128,h:128,grains:180,temp:.32,steps:1500,init:'voronoi'},
+  kinetic:{steps:100000},perc:{n:96,h:96,steps:3000,bc:'open'}}
+ // Long enough to pass equilibration and leave 50 or more effective samples for most seeds.
+ const long={steps:20000}
  const presets={
-  anti:{j:-1},ferri:{j:-1},frustrated:{j:-1,temp:.5,lattice:'tri'},xy:{temp:.8,steps:1200},heisenberg:{temp:.5,steps:1200},
-  glass:{temp:.9},dilute:{prob:.15,temp:1.65},ternary:{b:35},order:{temp:.7},separate:{ab:1,temp:.65,swap:'local'},
+  ferro:long,anti:{j:-1,...long},ferri:{j:-1,...long},frustrated:{j:-1,temp:.5,lattice:'tri'},xy:{temp:.8,...long},heisenberg:{temp:.5,...long},
+  glass:{temp:.9,steps:12000},dilute:{prob:.15,temp:1.4,...long},ternary:{b:35},binary:long,order:{temp:.95,...long},separate:{ab:1,temp:.65,swap:'local',...long},
   sro:{temp:1.5,b:30},boundary:{b:12,ab:0,temp:.65},surface:{b:12,ab:0,temp:.65,bc:'open'},
-  pin:{radius:2},recryst:{steps:400},sinter:{temp:.65,init:'voronoi',pore:20},fast:{atoms:120},
-  growth:{steps:60000,barrier:.9},adatom:{atoms:400,barrier:.55},couple:{atoms:1152},gas:{flux:2500},
+  pin:{radius:1.5,volume:8,steps:3000},recryst:{steps:400,stored:1,nuclei:12},sinter:{temp:.65,init:'voronoi',pore:20,steps:3000},walk:{atoms:1000,steps:3e6},vacancy:{n:128,h:128,atoms:500,steps:3e6},interstitial:{n:128,h:128,atoms:500,steps:3e6},
+  fast:{n:96,h:96,atoms:300,kelvin:400,steps:3e6},
+  growth:{n:96,h:96,steps:1e6,barrier:.9},adatom:{atoms:400,barrier:.55},couple:{n:96,h:128,steps:600000},gas:{n:128,h:128,flux:2500,steps:60000},
   bond:{fill:.5},network:{fill:.69,n:40,h:40,steps:40},rod:{fill:.35,radius:1},plate:{fill:.48,aspect:4},disk:{fill:.62,radius:3},pore:{fill:.55,radius:3}}
  return Object.assign(p,base[mode],presets[model])
 }

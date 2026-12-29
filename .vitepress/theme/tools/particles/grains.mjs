@@ -36,6 +36,8 @@ export function grains(p,rng,s){
    const goal=N*(sinter?p.pore:p.volume)/100,r=sinter?2:p.radius
    for(let k=1;k<N&&inactive<goal;k++)disk(seeds[k],r,sinter?0:-1)
   }
+  // Start grain 1 at 1.6 times the mean radius: below the mean it can shrink away despite its mobility.
+  if(m==='abnormal'&&!p.imported&&p.init!=='random')disk(seeds[0],1.6*Math.sqrt(N/p.grains/Math.PI),1)
   if(rx)for(let k=0;k<p.nuclei;k++)disk(seeds[k],1.5,p.grains+1+k)
  }
  const e=(u,v)=>u===v?0:u<=0||v<=0?1.35:m==='anisotropy'?1-p.anis*Math.cos(2*Math.PI*(angle[u]-angle[v])/p.orient):1

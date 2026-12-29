@@ -1,4 +1,11 @@
 {
+  "ホウ化": "Boridation",
+  "さび": "Rust",
+  "FEFF10 の": "FEFF10 module ",
+  "が異常終了しました（": " stopped unexpectedly (",
+  "、終了コード": ", exit code ",
+  "FEFF10 の入力を確認してください（": "Check the FEFF10 input (",
+ "1点あたりのステップ数": "Steps per point",
   "条件を設定": "Set conditions",
   "使い方・出典": "Guide and sources",
   "原理を学ぶ": "Learn the theory",

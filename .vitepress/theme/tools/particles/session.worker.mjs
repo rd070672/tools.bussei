@@ -13,13 +13,14 @@ self.onmessage=async({data})=>{
  }
  try{
   if(scan){
-   const {x,y,key,reps}=scan,rows=[]
+   const {x,y,key,reps,steps}=scan,rows=[]
    let flagged=0
    for(const b of y.values)for(const a of x.values){
     const values=[]
     for(let j=0;j<reps;j++){
      const q={...p,[x.key]:a,seed:(p.seed+j)>>>0}
      if(y.key)q[y.key]=b
+     if(steps!=null)q.steps=steps
      const track=f=>progress((rows.length+(j+f)/reps)/(x.values.length*y.values.length))
      const r=plasma?computePlasma(q,track,true):computeMC(q,track,null,true)
      if(r.warnings.length)flagged++

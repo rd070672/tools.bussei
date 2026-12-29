@@ -344,11 +344,11 @@ import {wallCenter} from './magnetics.mjs'
    <details v-else class="fold examples"><summary>計算例を選ぶ（磁化反転・磁歪・渦）</summary>
    <div class="samples">
     <button class="action" @click="example(defaults)">Fe 自由膜・x 方向正弦波（1 GHz）</button>
-    <button class="action" @click="example({...standard,...materials.Fe,material:'Fe',elastic:true,boundary:'free',start:'uniform',hy:800,dt:.02,steps:2000,n:24})">Fe 自由膜の磁化回転と磁歪</button>
+    <button class="action" @click="example({...standard,...materials.Fe,material:'Fe',elastic:true,boundary:'free',start:'uniform',hy:800,dt:.02,steps:4000,n:24})">Fe 自由膜の磁化回転と磁歪</button>
     <button class="action" @click="example({...disk,boundary:'free'})">円盤の磁化反転（x 方向）</button>
     <button class="action" @click="example(standard)">楕円のランダム磁化と y 方向 2 T</button>
     <button class="action" @click="example({...standard,start:'vortex'})">楕円の渦と y 方向 2 T</button>
-    <button class="action" @click="example({...standard,ly:96,start:'vortex',hy:0,hx:25})">円盤の渦と横磁場の例を使う</button>
+    <button class="action" @click="example({...standard,ly:96,start:'vortex',hy:0,hx:25,n:24,dt:.04,steps:3000})">円盤の渦と横磁場の例を使う</button>
    </div>
    </details>
    <div class="fields">

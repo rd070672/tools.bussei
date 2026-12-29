@@ -61,7 +61,7 @@ export const standard={
  material:'Py',...materials.Py,exchange:true,demag:true,crystal:true,zeeman:true,
  dmi:false,D:1,elastic:false,boundary:'fixed',exx:.1,eyy:0,ezz:0,exy:0,eyz:0,ezx:0,
  surface:false,Ks:.4,reverse:false,sine:false,frequencyGHz:1,switchAt:30,includeElastic:true,
- shape:'ellipse',lx:96,ly:64,t:4,n:32,axis:'x',hx:0,hy:2000,hz:0,alpha:0.25,start:'random',seed:42,steps:600,dt:.025}
+ shape:'ellipse',lx:96,ly:64,t:4,n:32,axis:'x',hx:0,hy:2000,hz:0,alpha:0.25,start:'random',seed:42,steps:3000,dt:.025}
 export const disk={...standard,ly:96,t:3,n:24,hy:0,hx:2000,reverse:true,switchAt:20,steps:4200,dt:.04}
 export const cycle={...standard,...materials.Fe,material:'Fe',elastic:true,boundary:'free',
  lx:36,ly:24,t:3,n:12,hx:500,hy:0,sine:true,dt:.025,steps:40000}
@@ -70,11 +70,11 @@ export function extraMaterial(material='Py'){
 }
 export function preset(mode){
  if(mode==='single')return {...cycle,steps:disk.steps}
- const common={...standard,mode,shape:'box',lx:48,ly:36,t:3,n:16,steps:1200,dt:.02,
+ const common={...standard,mode,shape:'box',lx:48,ly:36,t:3,n:16,steps:12000,dt:.02,
   hx:150,hy:20,hz:0,structureSeed:123,texture:'isotropic',coupling:.7}
  if(mode==='grains')return {...common,...extraMaterial('Fe'),grainCount:14}
  if(mode==='nano')return {...common,diameter:10,fraction:35,others:[extraMaterial('Fe')]}
- if(mode==='layers')return {...common,start:'angles',theta:90,phi:15,interlayer:true,
+ if(mode==='layers')return {...common,start:'angles',theta:90,phi:15,hx:300,steps:8000,interlayer:true,
   others:[{...extraMaterial('Fe'),t:2,gap:1,J:-.5,invert:true}]}
  throw Error('構造モードを選択してください。')
 }

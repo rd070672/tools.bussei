@@ -14,6 +14,7 @@ test('36 MC presets have finite results and exact restart states',()=>{
  let count=0
  for(const mode in mc)for(const m in mc[mode][1]){
   const p={...mcDefaults(mode,m),steps:mode==='kinetic'?100:15,n:24,h:24}
+  p.atoms=Math.min(p.atoms,500)
   const first=computeMC(p)
   const file=JSON.stringify({version:1,p,checkpoint:first.checkpoint},(_,v)=>ArrayBuffer.isView(v)?Array.from(v):v)
   const parsed=restore(file,false)
@@ -41,6 +42,15 @@ test('adjacency symmetry, periodic coordination and reduced Ising ground state',
  assert.ok(computeMC({...cold,method:'wolff'}).metrics.M>.95)
  assert.throws(()=>checkMC({...cold,method:'wolff',field:1}))
  assert.ok(stats([0,0,0,1,1,1,1,0,0,0]).ess<10)
+})
+test('defaults last long enough to show the phenomenon: abnormal growth, pinning and recrystallization',()=>{
+ for(const seed of [42,2,3]){
+  const a=computeMC({...mcDefaults('grain','abnormal'),seed}).frames.at(-1).data
+  assert.ok(a.reduce((s,v)=>s+(v===1),0)/a.length>.2,'grain 1 outgrows the matrix, seed '+seed)
+ }
+ assert.ok(computeMC(mcDefaults('grain','recryst')).metrics.recryst>.99)
+ const pin=computeMC(mcDefaults('grain','pin')).metrics.diameter,free=computeMC(mcDefaults('grain','normal')).metrics.diameter
+ assert.ok(pin<.75*free)
 })
 test('canonical swaps conserve species, vacancies and particles are conserved',()=>{
  for(const [mode,m] of [['alloy','ternary'],['grain','sinter'],['kinetic','vacancy'],['kinetic','walk']]){

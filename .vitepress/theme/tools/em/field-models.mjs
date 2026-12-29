@@ -15,15 +15,15 @@ export const isAxis=p=>axisModels.includes(p.model)
 export const isCoil=p=>isAxis(p)||p.model==='yoke'
 export const isShield=p=>['screen','skin','laminate'].includes(p.model)
 export function fieldDefault(mode='static',model=Object.keys(fields[mode][1])[0]){
- const p={mode,model,n:64,width:120,depth:10,diameter:24,thick:12,gap:12,angle:90,remanent:1.2,reverse:'same',
+ const p={mode,model,n:120,width:120,depth:10,diameter:24,thick:12,gap:12,angle:90,remanent:1.2,reverse:'same',
   turns:100,secondary:160,current:1,freq:50,mu:1,eps:4,sigma:5.8e7,voltage:1,external:1,
   material:'copper',layers:3,ratio:.5,muModel:'linear',bh:[],pieces:[],span:12,probeX:50,probeY:50,
   tolerance:1e-5,maxIter:60}
- if(isAxis(p))Object.assign(p,{n:96,width:200,diameter:40,thick:6,gap:20,probeX:0})
+ if(isAxis(p))Object.assign(p,{width:200,diameter:40,thick:6,gap:20,probeX:0})
  if(model==='custom'&&isMag(p))p.pieces=[{shape:'rect',kind:'wire',x:32,y:50,w:12,h:12,value:1,angle:90},{shape:'rect',kind:'wire',x:68,y:50,w:12,h:12,value:-1,angle:90}]
  if(model==='solenoid')p.thick=60
  if(['iron','yoke','transformer'].includes(model))Object.assign(p,{mu:500,sigma:.01,material:'ferrite',thick:25})
- if(model==='screen')Object.assign(p,{n:96,mu:100,sigma:2e6,material:'soft',diameter:52,thick:6})
+ if(model==='screen')Object.assign(p,{mu:100,sigma:2e6,material:'soft',diameter:52,thick:6})
  if(['skin','laminate'].includes(model))Object.assign(p,{n:96,width:60,thick:24})
  if(['eddy','heating'].includes(model))Object.assign(p,{freq:100,thick:10,gap:6})
  if(mode==='current')Object.assign(p,{voltage:.001,depth:model==='thin'?.01:1})
