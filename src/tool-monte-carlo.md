@@ -23,21 +23,15 @@ $$
 -h\sum_i m_i S_i^z-K\sum_i(S_i^z)^2
 $$
 
-温度はエネルギーと同じ単位で入力します。Metropolis 法では下式の確率で候補を採択します。熱浴法では局所場から向きを再抽選します。Wolff 法は1クラスターの反転を1回と数えます。
+温度には $k_{\mathrm B}T$ を入力します。Metropolis 法はエネルギー差に応じて更新を受け入れ、熱浴法は局所場から向きを再抽選します。Wolff 法では1クラスターの反転を1回と数えます。
 
-$$
-P_{\rm acc}=\min(1,\exp[-\Delta E/(k_BT)])
-$$
+「磁化振幅の揺らぎ χ」は磁化の大きさの分散から求めます。反強磁性 Ising では交替磁化の大きさを使います。[Notes｜磁化が反転しても振幅が変わらない例と磁化率の違い](https://notes.bussei.jp/calc/mc-mag#fluctuation)
 
 <div v-show="p.model==='ferro'">
 
 ### 相転移を調べる
 
-J₁ = 1、J₂ = 0、磁場ゼロの正方格子では転移点の厳密値は約 2.269 です。温度を 1.6 から 3.1 まで走査し、格子サイズを変えて比熱のピークや Binder 累積量の交点を比べてください。
-
-$$
-U_4=1-\frac{\langle M^4\rangle}{3\langle M^2\rangle^2}
-$$
+正方格子で J₁ = 1、J₂ = 0、磁場ゼロに設定し、温度を 1.6 から 3.1 まで走査します。格子の一辺を 16、32、48 と変え、比熱のピークと Binder 累積量の交点を比べてください。[Notes｜転移温度の厳密解と交点の読み方](https://notes.bussei.jp/calc/mc-mag#binder)
 
 </div>
 <div v-show="p.model==='anti'||p.model==='ferri'||p.model==='frustrated'">
@@ -47,16 +41,9 @@ $$
 </div>
 <div v-show="p.model==='xy'||p.model==='heisenberg'">
 
-連続スピンでは相関関数の距離依存性にも注目します。短距離相互作用のみの等方的な二次元系で有限サイズの磁化が残っても、強磁性長距離秩序の証明にはなりません。
+磁場と異方性をゼロにし、格子を大きくしたときに磁化がどう変わるかを調べます。[Notes｜二次元のハイゼンベルク模型で磁化が残る理由](https://notes.bussei.jp/calc/mc-mag#continuous)
 
 </div>
-
-比熱と磁化揺らぎは1サイトあたりのエネルギーと磁化の大きさの分散から計算します。反強磁性 Ising の揺らぎには交替磁化を用います。
-
-$$
-C_V/k_B=N\,\mathrm{Var}(E/N)/(k_BT)^2,\qquad
-\chi=N\,\mathrm{Var}(|M|)/(k_BT)
-$$
 
 </section>
 <section v-show="mode==='alloy'">
