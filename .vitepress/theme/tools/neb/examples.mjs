@@ -32,8 +32,8 @@ function hydrogen(angle){
   return {base:[[4,0,0],[0,4,0],[0,0,4]],atoms}
 }
 export const examples=[
-  {name:'PZT · 立方晶母相 → 斜方晶',note:'Pb(Zr₀.₅Ti₀.₅)O₃ の擬立方晶を 1×1×2 に拡張し、Zr/Ti を層状に配置。斜方ひずみと c 軸変位を与えたモデルです。',pair:[perovskite(true,0),perovskite(true,1)]},
-  {name:'HfO₂ · Pca2₁ の分極反転',note:'Hf の位置を保ち、酸素を c 軸方向に移して鏡映関係にある端点を結びます。',pair:[oxide(false),oxide(true)]},
+  {name:'PZT · 立方晶母相 → 斜方晶',note:'Pb(Zr₀.₅Ti₀.₅)O₃ の擬立方晶を 1×1×2 に拡張し、Zr/Ti を層状に配置。斜方ひずみと c 軸変位を与えたモデルです。8 点の走査に数分以上かかります。',pair:[perovskite(true,0),perovskite(true,1)]},
+  {name:'HfO₂ · Pca2₁ の分極反転',note:'Hf の位置を保ち、酸素を c 軸方向に移して鏡映関係にある端点を結びます。8 点の走査に 10 分前後かかります。',pair:[oxide(false),oxide(true)]},
   {name:'PbTiO₃ · 分極反転',note:'正方晶の固定セル内で Pb・Ti と O を逆向きに動かすモデルです。',pair:[perovskite(false,1),perovskite(false,-1)]},
   {name:'H₂ · 分子の回転（軽量）',note:'一辺 4 Å の周期セルで結合長 0.84 Å の分子を 60° 回転。直線補間で縮む結合が緩和される様子を試せます。',pair:[hydrogen(0),hydrogen(Math.PI/3)]}
 ].map(({name,note,pair},i)=>({name,note,texts:pair.map((p,j)=>poscar(p,['PZT','HfO2','PbTiO3','H2'][i]+' '+(j?'final':'initial')))}))

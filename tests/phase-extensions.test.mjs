@@ -89,12 +89,12 @@ test('uniaxial bias selects opposite variants',()=>{
  assert.ok(run('martensite',200,{stressBias:-.08}).metrics.positive<10)
 })
 test('cooling changes Landau curvature and ordering, heating suppresses order',()=>{
- const a=run('order',500).metrics,b=run('order',500,{finalT:1350}).metrics
+ const a=run('order',500,{steps:500}).metrics,b=run('order',500,{steps:500,finalT:1350}).metrics
  close(a.scheduleT,500);close(a.landau,-.8)
  assert.ok(b.landau>0&&a.amplitude>b.amplitude)
 })
 test('tough layer impedes damage at equal time and load',()=>{
- const a=run('crack',500),b=run('crack',500,{toughRatio:1})
+ const a=run('crack',500,{steps:500}),b=run('crack',500,{steps:500,toughRatio:1})
  close(a.time,b.time);close(a.metrics.strain,b.metrics.strain)
  assert.ok(a.metrics.tip<b.metrics.tip)
  assert.ok(a.fields[3].includes(2))

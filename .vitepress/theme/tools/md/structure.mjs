@@ -197,7 +197,7 @@ export function structure(p,random){
  const {mode,dim,count,material}=p,m=materials[material],periodic=isBulk(mode)
  // Zero-virial spacing of the 2D triangular Sutton–Chen lattice in
  // units of the FCC reference distance (verified against forces()).
- const planarScale=mode==='friction'&&dim===2&&p.potential==='sc' ? .949580080314 : 1
+ const planarScale=dim===2&&p.potential==='sc' ? .949580080314 : 1
  const spacing=p.spacing*planarScale*referenceDistance(p)
  const atoms=[],groups=[]
  let L,leftShift=0,minOffsetY=0,compressed=false,registered=true,vacancies=0,midplane,flightSteps=0

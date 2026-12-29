@@ -73,7 +73,7 @@ const examples=[
 ]
 const processes=[
  ['Al','Al の加熱・冷却',{schedule:'ramp',spacing:1.05,hot:2000},'高温保持の前後で動径分布の長距離秩序を比較してください。'],
- ['CuNi','Cu/Ni 拡散対',{arrangement:'layers',spacing:1.06,initial:2800,target:2800},'同種近接対の割合を、同じ温度のランダム固溶体と比較してください。'],
+ ['CuNi','Cu/Ni 拡散対',{arrangement:'layers',spacing:1.06,initial:2800,target:2800,dt:2,steps:5000,tau:40},'同種近接対の割合を、同じ温度のランダム固溶体と比較してください。'],
  ['CuZr','CuZr の急冷',{schedule:'ramp',spacing:1.07,initial:3500,hot:3500,hold:50,cooling:50},'急冷前後の動径分布と平均二乗変位から、結晶秩序と原子の移動を調べてください。'],
  ['Al','Al の単空孔',{count:255},'255 原子で空孔数を確認し、256 原子に戻して物性比較から空孔形成エネルギーを求めてください。']
 ]
@@ -256,7 +256,11 @@ onMounted(async()=>{
   draft.value=defaults('motion',key==='glass'?'KA':'Ar')
   draft.value.schedule='ramp'
   if(key==='glass')draft.value.initial=draft.value.hot
- }else if(key==='diffusion')draft.value.initial=draft.value.target=Math.round(draft.value.hot*.84)
+  else draft.value.spacing=1.06
+ }else if(key==='diffusion'){
+  draft.value.spacing=1.06
+  draft.value.initial=draft.value.target=Math.round(draft.value.hot*.84)
+ }
 })
 onBeforeUnmount(stop)
 function loadCollision(){

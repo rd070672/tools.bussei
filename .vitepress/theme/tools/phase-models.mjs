@@ -19,13 +19,13 @@ const surface={barrier:1,kappa:.65,curvature:2,diffusion:1,mobility:1}
 const base={
  grain:{...common,...grains,steps:5000,boost:1,pins:0,pinRadius:2},
  recrystal:{...common,...grains,steps:2000,count:32,nuclei:8,stored:.13},
- spinodal:{...scalar,steps:1800,noise:.12,mean:.5,quad:-1},
+ spinodal:{...scalar,n:128,steps:5000,noise:.12,mean:.5,quad:-1},
  precip:{...scalar,steps:12000,count:14,matrix:-.90,radius:3,quad:-1},
  martensite:{...scalar,a:-.32,noise:.18,quartic6:-1,well:'sixth',elastic:'periodic',strength:1.2},
- order:{...scalar,a:-.7,noise:.12,quartic6:-1},
- crack:{n:64,steps:500,law:'at2',length:2,load:.26,notch:.3,gc:1,shear:1},
- corrosion:{...surface,n:64,steps:900,pit:8,drive:.19,sat:.12},
- oxidation:{...surface,n:64,steps:1200,radius:5,uptake:.6,oxygen:.7,equilibrium:.1,
+ order:{...scalar,n:128,steps:1500,a:-.7,noise:.12,quartic6:-1},
+ crack:{n:128,steps:1000,law:'at2',length:2,load:.26,notch:.3,gc:1,shear:1},
+ corrosion:{...surface,n:64,steps:5000,pit:8,drive:.19,sat:.12},
+ oxidation:{...surface,n:64,steps:5000,radius:5,uptake:.6,oxygen:.7,equilibrium:.1,
   supply:'surface',pbr:1.3,bulk:1.5,anisotropy:.35,axis:0}
 }
 export function defaults(mode){const p={mode,...base[mode]};return {...p,...switches(p),...extraDefaults(mode)}}

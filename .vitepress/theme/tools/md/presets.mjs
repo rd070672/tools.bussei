@@ -5,8 +5,8 @@ export const kb=8.617333262e-5, conversion=.00964853321233, pressureUnits=d=>d==
 export const materials={
  Ar:{name:'Ar（アルゴン）',species:['Ar'],mass:39.948,sigma:3.405,epsilon:119.8*kb,T:65,hot:200,dt:5},
  Kr:{name:'Kr（クリプトン）',species:['Kr'],mass:83.798,sigma:3.59,epsilon:173*kb,T:95,hot:290,dt:5},
- Cu:{name:'Cu（銅）',species:['Cu'],mass:63.546,a:3.61,e:.012382,T:300,hot:2200,dt:2},
- Ni:{name:'Ni（ニッケル）',species:['Ni'],mass:58.6934,a:3.52,e:.015707,T:400,hot:2600,dt:2},
+ Cu:{name:'Cu（銅）',species:['Cu'],mass:63.546,a:3.61,e:.012382,T:300,nanoT:1200,hot:2200,dt:2},
+ Ni:{name:'Ni（ニッケル）',species:['Ni'],mass:58.6934,a:3.52,e:.015707,T:400,nanoT:1500,hot:2600,dt:2},
  Fe:{name:'α-Fe（鉄・体心立方）',species:['Fe'],mass:55.845,nn:2.866*Math.sqrt(3)/2,structure:'bcc',models:['fs'],count:250,T:300,hot:2600,dt:1},
  Si:{name:'Si（共有結合・ダイヤモンド構造）',species:['Si'],mass:28.085,nn:5.431*Math.sqrt(3)/4,structure:'diamond',models:['sw','tersoff'],T:300,hot:2200,dt:1},
  C:{name:'C（ダイヤモンド）',species:['C'],mass:12.011,nn:3.567*Math.sqrt(3)/4,structure:'diamond',models:['tersoff'],T:300,hot:3500,dt:.5},
@@ -59,16 +59,18 @@ export const modes={
 export const isBulk=mode=>mode==='motion'
 export const cycle=p=>isBulk(p.mode)&&p.schedule==='ramp'&&p.ensemble!=='NVE'
 export const ensembles=mode=>isBulk(mode)?['NVT','NPT','NVE']:['NVT','NVE']
+// Atoms and steps needed to pass the stress peak, keep the boundary joined and grow a sintering neck.
+const scales={strain:[600,10000],boundary:[600,4000],nano:[300,15000]}
 export function defaults(mode='motion',material=modes[mode][1][0]){
- const m=materials[material],crack=mode==='crack',temp=crack?10:m.T
+ const m=materials[material],crack=mode==='crack',scale=scales[mode],temp=crack?10:mode==='nano'&&m.nanoT||m.T
  return {mode,material,potential:crack?'morse':choices(material)[0],ensemble:'NVT',
-  dim:isBulk(mode)?3:2,count:m.count??(m.structure?216:crack?480:isBulk(mode)?256:192),incident:48,
-  steps:mode==='film'||crack?5000:['MgO','SiO2'].includes(material)?500:3000,dt:m.dt,seed:42,arrangement:'random',
+  dim:isBulk(mode)?3:2,count:scale?.[0]??m.count??(m.structure?216:crack?480:isBulk(mode)?256:192),incident:48,
+  steps:scale?.[1]??(mode==='film'||crack?5000:['MgO','SiO2'].includes(material)?500:material==='CuZr'?1500:3000),dt:m.dt,seed:42,arrangement:'random',
   initial:temp,target:temp,hot:m.hot,pressure:.0001,tau:40*m.dt,schedule:'constant',
   structure:m.structure??'close',spacing:material==='KA'?.97:1,
   frac:m.frac??0,ab:m.ab??1,bb:m.bb??1,sab:m.sab??1,sbb:m.sbb??1,massRatio:1,
   sigma:m.sigma??(m.nn??m.a/Math.SQRT2)/2**(1/6),epsilon:m.epsilon??(material==='Ni'?.43:.34),
-  alpha:crack?9:6,angle:25,strain:crack?.10:.12,loading:'tension',notch:30,cohesion:.45,gripStrength:1,impact:m.a?.5:.025,
+  alpha:crack?9:6,angle:25,strain:crack?.10:.20,loading:'tension',notch:30,cohesion:.45,gripStrength:1,impact:m.a?.5:.025,
   surface:'flat',offsetY:0,velocityY:0,startX:'auto',leftShift:3,peakLayers:2,ridges:2,slide:200,hold:25,cooling:50,shape:'pair',gap:mode==='friction'?null:1.15}
 }
 export function collisionExample(surface){

@@ -18,7 +18,7 @@ import PathPlot from '../PathPlot.vue'
 import {download} from '../path-export.mjs'
 
 const emit=defineEmits(['busy'])
-const sample=ref(0),texts=ref([...examples[0].texts]),count=ref(8),mode=ref('linear')
+const sample=ref(2),texts=ref([...examples[2].texts]),count=ref(8),mode=ref('linear')
 const options=reactive({...defaults}),index=ref(0),metric=ref('energy')
 const running=ref(false),reason=ref(''),error=ref(''),active=ref(0),progress=ref(null)
 const current=shallowRef(null),rows=ref([]),histories=ref([]),round=ref(0),curve=ref([])
@@ -269,7 +269,7 @@ onMounted(()=>{
 function light(){
   choose(3)
   Object.assign(options,{...defaults,method:options.method,steps:60})
-  count.value=3
+  count.value=5
 }
 function edit(i){
   if(i<2)previousEnd.value=''
@@ -461,7 +461,7 @@ const files=computed(()=>{
       </select>
      </label>
      <p v-if="sample>=0">{{examples[sample].note}}</p>
-     <button class="action" v-if="moving" @click="light">H₂ で試す（3 点・DFT 初期値・最大 60 更新）</button>
+     <button class="action" v-if="moving" @click="light">H₂ で試す（5 点・DFT 初期値・最大 60 更新）</button>
      <div class="controls">
       <label>点数（両端含む）<input v-model.number="count" type="number" min="3" max="31"></label>
       <label>格子<select v-model="mode"><option v-if="!moving" value="linear">線形補間</option><option value="initial">初状態に固定</option><option value="final">終状態に固定</option></select></label>
