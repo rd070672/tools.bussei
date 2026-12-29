@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {example,presets,cluster,readModel,inputs,defaults} from '../.vitepress/theme/tools/feff/structure.mjs'
+import {countFor,factorsFor,repeatModel} from '../.vitepress/theme/tools/feff/supercell.mjs'
+import {exportPOSCAR} from '../src/public/tools/crystal/export.mjs'
 import {dftXYZ} from '../.vitepress/theme/tools/dft/xafs.mjs'
 import {defaults as dft} from '../.vitepress/theme/tools/dft/scf.mjs'
 import {finiteCluster,extractCluster} from '../.vitepress/theme/tools/local-cluster.mjs'
@@ -71,12 +73,16 @@ for(const p of presets)test(p.id+' • FEFF 10 SCF, raw chi.dat and independent 
  const {sites,job}=readZip(readFileSync(new URL('../src/public/tools/feff/'+p.id+'.zip',import.meta.url)))
  assert.deepEqual(job.model,example(p.id))
  assert.deepEqual(sites.map(s=>s.weight),p.weights)
- assert.deepEqual(sites.map(s=>s.paths.length),{fe:[32],fgt:[84,51],gst:[7,6,6]}[p.id])
+ assert.deepEqual(sites.map(s=>s.index),p.sites)
+ assert.equal(job.p.edge,'K')
+ const counts={fe:[32],fgt:[84,51],gst:[7,6,6],hematite:[126],magnetite:[77,81],zirconia:[277]}[p.id]
+ assert.deepEqual(sites.map(s=>s.paths.length),counts)
  for(const s of sites){
   const r=calculate([s],initial)
   const calc=r.oscillations.filter(([k])=>k>=3).map(row=>row[2])
   const ref=s.chi.filter(([k])=>k>=3).map(row=>row[1])
-  assert.equal(r.count,{fe:[32],fgt:[82,48],gst:[7,6,6]}[p.id][sites.indexOf(s)])
+  const used={fe:[32],fgt:[82,48],gst:[7,6,6],hematite:[100],magnetite:[72,61],zirconia:[224]}[p.id]
+  assert.equal(r.count,used[sites.indexOf(s)])
   assert.equal(calc.length,ref.length)
   const error=Math.hypot(...ref.map((x,i)=>x-calc[i]))/Math.hypot(...ref)
   assert.ok(error<.003,'relative L2 error '+error)
@@ -173,4 +179,42 @@ test('Local progress maps the existing module messages to the actual absorber an
  assert.equal(stage('起動中',indices),null)
  assert.equal(stage('3/2 XANES · pot',indices),null)
  assert.equal(elapsed(3662.2),'1:01:02')
+})
+
+test('Fe and Zr oxide reference sites have the expected symmetry multiplicities and oxygen neighbors',()=>{
+ for(const [id,sizes,neighbors] of [['hematite',[12,18],[6]],['magnetite',[24,32],[4,6]],['zirconia',[4,8],[7]]]){
+  const model=example(id),spec=presets.find(p=>p.id===id),symbol=id==='zirconia'?'Zr':'Fe'
+  assert.deepEqual([symbol,'O'].map(s=>model.atoms.filter(a=>a.s===s).length),sizes)
+  for(const [j,i] of spec.sites.entries()){
+   assert.equal(model.atoms[i].s,symbol)
+   const shell=cluster(model,i,2.4).slice(1)
+   assert.equal(shell.length,neighbors[j])
+   assert.ok(shell.every(t=>t.s==='O'))
+  }
+ }
+ assert.deepEqual(presets.find(p=>p.id==='magnetite').weights,[1,2])
+})
+test('Exact target atom counts and supercell input survive XYZ, POSCAR and FEFF ZIP handoffs',()=>{
+ assert.deepEqual(factorsFor(example('fe'),54),[3,3,3])
+ assert.deepEqual(factorsFor(example('fgt'),192),[4,4,1])
+ assert.throws(()=>factorsFor(example('fe'),55))
+ assert.throws(()=>factorsFor(example('fe'),46))
+ assert.throws(()=>countFor(example('fe'),[20,20,20]))
+ assert.throws(()=>repeatModel(readModel('1\nfinite\nFe 0 0 0'),[2,2,2]))
+ const models=[readModel(dftXYZ(dft('Fe'))),...presets.map(p=>example(p.id))]
+ for(const source of models){
+  const nx=[2,3,2],m=repeatModel(source,nx),n=source.atoms.length
+  const restored=readModel(exportPOSCAR(m))
+  assert.equal(m.atoms.length,n*12)
+  assert.equal(restored.atoms.length,n*12)
+  const signature=(model,i)=>cluster(model,i,8).map(t=>t.s+':'+t.r.toFixed(6)).sort()
+  assert.deepEqual(signature(source,0),signature(m,n*11))
+  assert.deepEqual(signature(source,0),signature(restored,0))
+  const files=unzipSync(inputZip(jobFor(m,[n*11],[1],defaults,'Supercell')))
+  const j=JSON.parse(strFromU8(files['job.json']))
+  assert.equal(j.model.atoms.length,n*12)
+  assert.equal(j.sites[0].index,n*11)
+  assert.deepEqual(j.model.base,m.base)
+  assert.equal(strFromU8(files['site0/exafs/feff.inp']).split('\nATOMS\n')[1].trim().split('\n').length-1,signature(source,0).length)
+ }
 })

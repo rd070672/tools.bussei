@@ -1,5 +1,6 @@
 import {parse,xyz} from '../../../../src/public/tools/crystal/parse.mjs'
-import {cart,reciprocal,norm,sub,symbols} from '../../../../src/public/tools/crystal/cell.mjs'
+import {dioxides} from '../../../../src/public/tools/crystal/oxides.mjs'
+import {basis,cell,groups,cart,reciprocal,norm,sub,symbols} from '../../../../src/public/tools/crystal/cell.mjs'
 
 const diag=(a,b=a,c=a)=>[[a,0,0],[0,b,0],[0,0,c]]
 const site=(s,...p)=>({s,p})
@@ -7,9 +8,25 @@ export const defaults={cluster:8,scf:4.5,fms:7,rpath:6,kmax:16,edge:'K',hole:'FS
 export const presets=[
  {id:'fe',name:'bcc Fe',sites:[0],weights:[1],info:'Im3̅m · a = 2.863036 Å'},
  {id:'fgt',name:'Fe₃GaTe₂',sites:[0,4],weights:[4,2],info:'P6₃/mmc · Fe1 と Fe2 を 4 : 2 で平均 · 理想占有'},
- {id:'gst',name:'fcc GST225',sites:[0,1,2],weights:[1,1,1],info:'岩塩型 · Ge 72 / Sb 72 / Te 180 / 空孔 36 · Ge 3点の標本平均'}
+ {id:'gst',name:'fcc GST225',sites:[0,1,2],weights:[1,1,1],info:'岩塩型 · Ge 72 / Sb 72 / Te 180 / 空孔 36 · Ge 3点の標本平均'},
+ {id:'hematite',name:'α-Fe₂O₃',sites:[0],weights:[1],info:'赤鉄鉱 · R3̅c · Fe K 端 · FeO₆ 八面体'},
+ {id:'magnetite',name:'Fe₃O₄',sites:[0,8],weights:[1,2],info:'磁鉄鉱 · Fd3̅m · Fe K 端 · 四面体 A と八面体 B を 1 : 2 で平均'},
+ {id:'zirconia',name:'m-ZrO₂',sites:[0],weights:[1],info:'単斜晶 · P2₁/c · Zr K 端 · 7配位'}
 ]
+function crystal(params,n,choice,sites){
+ const {ops}=groups.find(g=>g.n===n&&g.choice===choice)
+ const {base,atoms}=cell(basis(params),sites,ops)
+ return {base,atoms}
+}
 export function example(id){
+ if(id==='hematite')return crystal([5.038,5.038,13.772,90,90,120],167,'H',[
+  site('Fe',0,0,.3553),site('O',.3059,0,.25)])
+ if(id==='magnetite')return crystal([8.396,8.396,8.396,90,90,90],227,'2',[
+  site('Fe',.125,.125,.125),site('Fe',.5,.5,.5),site('O',.2549,.2549,.2549)])
+ if(id==='zirconia'){
+  const {a,b,c,beta,sg,sites}=dioxides.find(s=>s.name==='ZrO2')
+  return crystal([a,b,c,90,beta,90],sg,'b1',sites.map(row=>site(...row)))
+ }
  if(id==='fe')return {base:diag(2.863036),atoms:[site('Fe',0,0,0),site('Fe',.5,.5,.5)]}
  if(id==='fgt'){
   const a=4.0794,u=1/3,v=2/3

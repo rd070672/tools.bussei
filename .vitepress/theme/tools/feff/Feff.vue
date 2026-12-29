@@ -9,6 +9,7 @@ import {initial,calculate,measurement,omitted} from './spectra.mjs'
 import {readZip,jobFor,inputZip,save,exportPlots} from './archive.mjs'
 import {launch,request} from './local.mjs'
 import Scene from './Scene.vue'
+import Supercell from './Supercell.vue'
 import Progress from './Progress.vue'
 import {stage} from './progress.mjs'
 import Plot from './Plot.vue'
@@ -20,10 +21,16 @@ const raw=ref(false),components=ref(false),derivative=ref(false),compare=shallow
 const upload=ref('energy'),observeError=ref(''),local=ref(null),sampleCount=ref(3)
 const fields=[['cluster','クラスター半径 (Å)'],['scf','SCF 半径 (Å)'],['fms','FMS 半径 (Å)'],['rpath','最大半経路長 (Å)'],['kmax','最大 k (Å⁻¹)']]
 const adjust=[['s02','S₀²',0,2,.01],['sigma2','σ² (Å²)',0,.03,.0001],['dr','ΔR (Å)',-.3,.3,.001],['e0','ΔE₀ (eV)',-15,15,.1]]
-const durations={fe:"Fe 1点 · EXAFS 3分16秒、XANES 15分9秒",fgt:"Fe 1点 · EXAFS 3分34秒～3分40秒、XANES 7分8秒～8分9秒",gst:"Ge 1点 · EXAFS 1分25秒～2分2秒、XANES 3分33秒～4分23秒"}
+const durations={
+ hematite:'Fe 1点 · EXAFS 12分44秒、XANES 34分40秒',
+ magnetite:'Fe 1点 · EXAFS 5分43秒～9分4秒、XANES 32分51秒～33分43秒',
+ zirconia:'Zr 1点 · EXAFS 9分20秒、XANES 27分52秒',
+ fe:"Fe 1点 · EXAFS 3分16秒、XANES 15分9秒",fgt:"Fe 1点 · EXAFS 3分34秒～3分40秒、XANES 7分8秒～8分9秒",gst:"Ge 1点 · EXAFS 1分25秒～2分2秒、XANES 3分33秒～4分23秒"}
 const labels={...destinations,'crystal-ai':'結晶構造予測',sqs:'SQS',interface:'界面',trajectory:'軌跡解析','local-md':'局所構造',neb:'反応経路'}
 const blocked=ref(false),progress=shallowRef(null)
 let serial=0,observation=0,controller
+const original=shallowRef(null)
+const averages=computed(()=>data.value?.sites??original.value?.data?.sites??[])
 const species=computed(()=>[...new Set(model.value.atoms.map(a=>a.s))])
 const element=computed(()=>model.value.atoms[index.value]?.s)
 const choices=computed(()=>model.value.atoms.flatMap((a,i)=>a.s===element.value?[i]:[]))
@@ -32,7 +39,7 @@ const spec=computed(()=>{
   const ids=extra.value.trim().split(/[\s,、]+/).map(s=>Number(s)-1)
   return {indices:ids,weights:ids.map(()=>1)}
  }
- if(sampling.value==='mean'&&data.value)return {indices:data.value.sites.map(s=>s.index),weights:data.value.sites.map(s=>s.weight)}
+ if(sampling.value==='mean'&&averages.value.length)return {indices:averages.value.map(s=>s.index),weights:averages.value.map(s=>s.weight)}
  return {indices:[index.value],weights:[1]}
 })
 const customError=computed(()=>{
@@ -58,7 +65,11 @@ const paths=computed(()=>sites.value.flatMap(s=>s.paths))
 const chosen=computed(()=>paths.value.find(t=>t.key===focus.value))
 const graph=computed(()=>sites.value.length?attempt(()=>calculate(sites.value,settings.value,excluded.value,focus.value)):null)
 const activeStage=computed(()=>busy.value?stage(status.value,spec.value.indices):null)
-const center=computed(()=>busy.value?(activeStage.value?.atom??(spec.value.indices[0]+1))-1:chosen.value?.index??(sampling.value==='custom'&&!customError.value?spec.value.indices[0]:index.value))
+const center=computed(()=>{
+ if(busy.value)return activeStage.value?activeStage.value.atom-1:spec.value.indices[0]
+ if(sampling.value==='custom'&&!customError.value)return spec.value.indices[0]
+ return chosen.value?.index??index.value
+})
 const scene=computed(()=>blocked.value||customError.value?{error:customError.value||'構造例またはファイルを選択してください。'}:attempt(()=>cluster(model.value,center.value,config.value.cluster)))
 const firstShell=computed(()=>{
  const a=scene.value
@@ -75,10 +86,37 @@ function sample(){
  sampling.value='custom';clearSelection()
 }
 function pickResult(v){
- if(v==='mean'){choose(data.value.sites[0].index);sampling.value='mean';clearSelection()}
+ if(v==='mean'){choose(averages.value[0].index);sampling.value='mean';clearSelection()}
  else choose(Number(v))
 }
+function expandCell(next,ns){
+ ++serial
+ if(!original.value)original.value={
+  model:model.value,name:name.value,data:data.value,preset:preset.value,index:index.value,
+  sampling:sampling.value,extra:extra.value,config:{...config.value},settings:{...settings.value}
+ }
+ const src=original.value
+ model.value=next;name.value=src.name+' · '+ns.join(' × ')
+ preset.value=null;data.value=null;issue.value=''
+ // Copies retain the original site order. Preserve the representative orbits and weights.
+ if(index.value>=src.model.atoms.length){
+  index.value%=src.model.atoms.length
+  if(sampling.value!=='custom')choose(index.value)
+ }
+ if(sampling.value==='mean'&&!averages.value.length)choose(index.value)
+ clearSelection()
+ status.value='入力構造を '+next.atoms.length+' 原子に変更しました。'
+}
+function restoreCell(){
+ ++serial
+ const src=original.value
+ original.value=null;model.value=src.model;name.value=src.name;preset.value=src.preset;data.value=src.data
+ index.value=src.index;sampling.value=src.sampling;extra.value=src.extra
+ config.value=src.config;settings.value=src.settings;issue.value='';status.value='元のセルに戻しました。'
+ clearSelection()
+}
 function assign(source,title,example=null){
+ original.value=null
  blocked.value=false;observation++;model.value=source;name.value=title;preset.value=example
  data.value=null;config.value={...defaults};choose(0);extra.value='';settings.value={...initial}
  observeError.value='';observed.value=null;issue.value='';status.value=''
@@ -148,13 +186,15 @@ async function start(){
    status.value=step
    progress.value=info
   },controller.signal)
+  const source=original.value
   apply(readZip(bytes))
+  original.value=source
  }catch(e){status.value='';issue.value=e.message}
  finally{busy.value=false}
 }
 onMounted(()=>{
- const from=new URLSearchParams(location.search).get('from')
- if(!from)return loadExample(presets[0])
+ const query=new URLSearchParams(location.search),from=query.get('from')
+ if(!from)return loadExample(presets.find(p=>p.id===query.get('example'))??presets[0])
  try{
   const input=sessionStorage.getItem('bussei:feff:input')
   if(!input)throw Error('転送元で構造を選び直してください。')
@@ -245,22 +285,32 @@ function reset(){if(!busy.value){compare.value=null;raw.value=false;components.v
    <section class="editor">
     <div class="bar"><h2>構造と吸収サイト</h2></div>
     <p class="hint">構造例は計算済みです。経路の選択・補正・FT はブラウザだけで実行できます。</p>
-    <p class="guide"><a href="/tools/feff-guide" target="_blank" rel="noopener">FEFF10 の導入方法・計算原理 ↗</a><br>
-     <a v-for="[id,os] in [['windows','Windows'],['macos','macOS'],['linux','Linux']]" :key="id" :href="'/tools/feff-guide#'+id" target="_blank" rel="noopener">{{os}}</a></p>
+    <p class="guide"><a href="https://notes.bussei.jp/calc/feff10" target="_blank" rel="noopener">Notes｜FEFF10 の導入と XAFS 計算 ↗</a><br>
+     端末での起動、接続キーの入力、計算結果の読み方を解説しています。<br>
+     <a v-for="[id,os] in [['windows','Windows'],['macos','macOS'],['linux','Linux']]" :key="id" :href="'https://notes.bussei.jp/calc/feff10#'+id" target="_blank" rel="noopener">{{os}}</a></p>
     <fieldset :disabled="busy">
      <div class="switch"><button v-for="p in presets" :key="p.id" :aria-pressed="preset?.id===p.id" @click="loadExample(p)">{{p.name}}</button></div>
      <label class="action file">CIF・POSCAR・XYZ・結果 ZIP を開く<input type="file" @change="openFile"></label>
+     <details class="transfer"><summary>他のツールで作った構造を使う</summary>
+      <p>下のツールで構造を用意し、各画面の「XAFS」ボタンで送ります。新しいタブに表示された転送元と原子数を確認してください。</p>
+      <div class="row"><a v-for="id in ['crystal','xrd','md','dft','trajectory','sqs','tem','rietveld']" :key="id" :href="'/tools/'+id" target="_blank" rel="noopener">{{labels[id]}} ↗</a></div>
+      <p><a href="https://notes.bussei.jp/calc/feff10#structure" target="_blank" rel="noopener">Notes｜構造の転送とスーパーセルの作り方 ↗</a></p>
+      <p>MD は表示中のステップ、DFT は入力または緩和後の構造、XRD は回折計算に使った構造を渡します。</p>
+     </details>
      <template v-if="!blocked">
-     <p class="info">{{name}} · {{model.atoms.length}} 原子 · {{model.base?'周期セル':'有限系'}}<br>{{preset?.info}}</p>
+     <p class="info">{{name}} · <strong>{{model.atoms.length}} 原子</strong> · {{model.base?'周期セル':'有限系'}}<br>{{preset?.info}}</p>
+     <p v-if="preset&&sites.length" class="hint"><a :href="'/tools/feff?example='+preset.id" target="_blank" rel="noopener">この計算例の初期結果を別タブで開く ↗</a></p>
+     <Supercell v-if="model.base" :source="original?.model??model" :model="model" @apply="expandCell" @restore="restoreCell"/>
+     <p v-else class="hint">有限系のため周期複製は行いません。スーパーセルには格子情報のある構造を指定してください。</p>
      <div class="fields">
       <label>吸収元素<select :value="element" @change="choose(model.atoms.findIndex(a=>a.s===$event.target.value))"><option v-for="s in species" :key="s">{{s}}</option></select></label>
       <label>吸収端<select v-model="config.edge"><option v-for="s in ['K','L1','L2','L3']" :key="s">{{s}}</option></select></label>
      </div>
      <label>サイト（構造中の通し番号）
       <select :value="sampling" @change="pickResult($event.target.value)">
-       <option v-if="data?.sites.length>1&&element===model.atoms[data.sites[0].index].s" value="mean">サイト平均 · {{data.sites.map(a=>'#'+(a.index+1)).join(' + ')}}</option>
+       <option v-if="averages.length>1&&element===model.atoms[averages[0].index].s" value="mean">サイト平均 · {{averages.map(a=>'#'+(a.index+1)).join(' + ')}}（{{averages.map(a=>a.weight).join(' : ')}}）</option>
        <option v-if="sampling==='custom'" value="custom" disabled>複数サイト</option>
-       <option v-for="i in choices" :key="i" :value="String(i)">#{{i+1}} {{element}} · {{model.atoms[i].p.map(x=>x.toFixed(3)).join(' ')}} {{data?.sites.some(a=>a.index===i)?'✓':''}}</option>
+       <option v-for="i in choices" :key="i" :value="String(i)">#{{i+1}} {{element}}{{preset?.id==='magnetite'&&element==='Fe'?(i<8?' A（四面体）':' B（八面体）'):''}} · {{model.atoms[i].p.map(x=>x.toFixed(3)).join(' ')}} {{data?.sites.some(a=>a.index===i)?'✓':''}}</option>
       </select>
      </label>
      <details><summary>複数サイトの平均を計算</summary>
@@ -282,15 +332,15 @@ function reset(){if(!busy.value){compare.value=null;raw.value=false;components.v
     <details v-show="!blocked" ref="local" :open="!sites.length&&!preset">
      <summary>この PC の FEFF10 で新規計算</summary>
      <p>Python 3.9 以降と FEFF10 が必要です。構造は端末内で処理します。新規計算は各サイトについて EXAFS、XANES の順に実行します。</p>
-     <p>収録例の実測時間（6ジョブ並列時）<br>{{durations[preset?.id]||"1点 · EXAFS 約1～4分、XANES 約4～15分"}}。構造、半径、PC により変わります。</p>
-     <a href="/tools/feff-guide#connect" target="_blank" rel="noopener">起動・接続の手順 ↗</a> · <a download="feff-local.py" href="/tools/feff/feff-local.py">起動用 Python ファイル ↓</a>
-     <p>上の「起動・接続の手順」に従い、PowerShell またはターミナルで起動します。端末を開いたまま、<code>Local key:</code> の右側の文字列だけを下の欄に貼り付けてください。終了は端末で Ctrl+C。</p>
+     <p>{{durations[preset?.id]?'収録例の実測時間（最大6ジョブ並列時）':'計算時間の目安'}}<br>{{durations[preset?.id]||"1点 · EXAFS 約1～13分、XANES 約4～35分"}}。構造、半径、PC の負荷により変わります。複数サイトは順番に実行します。</p>
+     <a href="https://notes.bussei.jp/calc/feff10#connect" target="_blank" rel="noopener">起動・接続の手順 ↗</a> · <a download="feff-local.py" href="/tools/feff/feff-local.py">起動用 Python ファイル ↓</a>
+     <p>上の「起動・接続の手順」（Notes）に従い、PowerShell またはターミナルで起動します。端末を開いたまま、<code>Local key:</code> の右側の文字列だけを下の欄に貼り付けてください。終了は端末で Ctrl+C。</p>
      <label>接続キー<input type="password" autocomplete="off" :disabled="busy||checking" v-model.trim="key" @input="connection=''"></label>
      <button class="action" :disabled="busy||checking||!key" @click="checkConnection">{{checking?'確認中…':'接続テスト'}}</button>
      <button v-if="!busy" class="action run" :disabled="!key||checking||!!customError" @click="start">FEFF10 計算開始 · {{spec.indices.length}} 点</button>
      <button v-else class="action" @click="controller?.abort()">中止</button>
      <p v-if="connection" role="status">{{connection}}</p>
-     <p>接続できない場合は <a href="/tools/feff-guide#offline" target="_blank" rel="noopener">ZIP 方式 ↗</a> を利用できます。</p>
+     <p>接続できない場合は <a href="https://notes.bussei.jp/calc/feff10#offline" target="_blank" rel="noopener">ZIP 方式 ↗</a> を利用できます。</p>
     </details>
     <div v-if="!blocked" class="row buttons"><button class="action" :disabled="busy||!!customError" @click="download">入力 ZIP ↓</button>
      <button v-if="data&&same&&!busy" class="action" @click="save('feff-result.zip',data.bytes)">計算済み全サイト ZIP ↓</button></div>
@@ -319,7 +369,7 @@ function reset(){if(!busy.value){compare.value=null;raw.value=false;components.v
   <template v-if="sites.length&&!busy">
    <section class="panel">
     <div class="bar"><h2>吸収スペクトル</h2><div class="row">
-     <a href="/tools/feff-guide#theory" class="action" target="_blank" rel="noopener">図の読み方と原理 ↗</a>
+     <a href="https://notes.bussei.jp/calc/feff10#theory" class="action" target="_blank" rel="noopener">図の読み方と原理 ↗</a>
      <button class="action" :disabled="!plots.length" @click="freeze">比較用に保持</button>
      <button v-if="compare" class="action" @click="compare=null">比較を解除</button>
      <button class="action" :disabled="!plots.length" @click="savePlots">CSV・条件 ZIP ↓</button>
@@ -376,6 +426,7 @@ function reset(){if(!busy.value){compare.value=null;raw.value=false;components.v
 <style scoped>
 .answers.running{display:flex;flex-direction:column}.running .progress{margin-top:auto}.running details{margin-bottom:16px}
 @media(max-width:850px){.running .progress{order:-1;margin:0 0 16px}}
+.editor .switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:15px;gap:3px}.editor .switch button{font-size:13px;border-radius:11px;white-space:normal}.transfer a{font-size:13px}
 .editor>.hint{margin-bottom:6px}.guide{font-size:14px;margin:6px 0 16px;line-height:1.8}.guide a{display:inline-block;margin-right:14px}.guide a:not(:first-child){font-size:13px}fieldset{min-width:0;margin:0;padding:0;border:0}
 .panel{background:var(--vp-c-bg);border:1px solid var(--line);border-radius:14px;padding:22px;margin-top:20px}
 .editor,.answers{padding:22px}.row,.metrics{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
