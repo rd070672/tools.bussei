@@ -84,6 +84,8 @@ Chemeleon-DNG で既約組成の構造を生成し、原子当たりの体積を
 
 ## 物性予測の学習データと精度 {#property-models}
 
+[Notes｜第一原理計算のサロゲートモデルと予測精度の読み方](https://notes.bussei.jp/calc/dft-surrogate)
+
 [Data & AI · 8 物性の予測性能（R²・MSE）](https://ai.bussei.jp/crystal-prediction#validation)
 
 [Chemeleon2 のデータ作成手順](https://github.com/hspark1212/chemeleon2/blob/main/data/alex_mp_20_bandgap/README.md) に沿って、[Microsoft MatterGen の Alex-MP-20](https://github.com/microsoft/mattergen#pre-process-a-dataset-for-training) からバンドギャップの値がある構造を抽出したデータを使いました。学習用 38,950 構造のうち、組成欄の原子数とサイト数が一致する 38,626 構造で、物性を予測する小型ニューラルネットワークを本サイト用に 2 つ学習しました。

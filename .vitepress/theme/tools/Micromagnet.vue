@@ -318,6 +318,7 @@ import {wallCenter} from './magnetics.mjs'
      </button>
     </div>
     <p class="hint">計算条件を変更すると前の結果が消えます。必要な結果は先に保存してください。</p>
+    <a class="surrogate-note" href="https://notes.bussei.jp/calc/llg-surrogate" target="_blank" rel="noopener">Notes｜反磁場の高速化とヒステリシス曲線の予測</a>
    </section>
    <MagnetLoop :p="p" :busy="busy" :invalid="!!grid.error" :worker-url="workerUrl" @running="loopBusy=$event"/>
   </template>
@@ -706,6 +707,7 @@ import {wallCenter} from './magnetics.mjs'
 <style scoped src="./tools.css"></style>
 <style scoped src="./simulation-ui.css"></style>
 <style scoped>
+.surrogate-note{display:block;margin-top:10px;font-size:14px;color:var(--vp-c-brand-1);text-decoration:underline;text-underline-offset:3px}
 .mesh{margin:0}
 .grid-sizes{flex-wrap:wrap}
 .demag-mode{margin:0 0 16px}
