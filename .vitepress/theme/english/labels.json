@@ -5,7 +5,7 @@
   "が異常終了しました（": " stopped unexpectedly (",
   "、終了コード": ", exit code ",
   "FEFF10 の入力を確認してください（": "Check the FEFF10 input (",
- "1点あたりのステップ数": "Steps per point",
+  "1点あたりのステップ数": "Steps per point",
   "条件を設定": "Set conditions",
   "使い方・出典": "Guide and sources",
   "原理を学ぶ": "Learn the theory",
@@ -3619,5 +3619,11 @@
   "逆圧電効果": "Converse piezoelectric effect",
   "強弾性": "Ferroelasticity",
   "固有ひずみ": "Eigenstrain",
-  "負性微分抵抗": "Negative differential resistance"
+  "負性微分抵抗": "Negative differential resistance",
+  "BKT転移": "Berezinskii–Kosterlitz–Thouless transition",
+  "XY模型": "XY model",
+  "ジャロシンスキー・守谷相互作用": "Dzyaloshinskii–Moriya interaction",
+  "位相すべり": "Phase slip",
+  "準長距離秩序": "Quasi-long-range order",
+  "保存雑音": "Conserved noise"
 }
