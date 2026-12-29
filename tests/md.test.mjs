@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {choices,defaults,modes,ensembles,thermals,validate} from '../.vitepress/theme/tools/md/presets.mjs'
+import {choices,collisionExample,defaults,modes,ensembles,thermals,validate} from '../.vitepress/theme/tools/md/presets.mjs'
 import {simulation} from '../.vitepress/theme/tools/md/engine.mjs'
 import {forces,pairParameters,pairValue} from '../.vitepress/theme/tools/md/forces.mjs'
 import {xyz,dump,inspection,lammps,canExportInput} from '../.vitepress/theme/tools/md/outputs.mjs'
@@ -380,5 +380,63 @@ test('crack: notch percentages use the final cropped width in 2D and 3D',()=>{
   for(let j=0;j<r.length;j+=3)
    if(Math.abs(r[j+1]-L[1]/2)<.6*d)tip=Math.min(tip,r[j])
   assert.ok(Math.abs(tip-L[0]*notch/100)<=d)
+ }
+})
+
+test('friction: signed y offsets, driving and thermostat use the upper slab reference frame',()=>{
+ for(const dim of [2,3])for(const surface of ['flat','rough'])for(const sign of [-1,1]){
+  const p={...defaults('friction'),dim,surface,count:317,slide:85,startX:'aligned'}
+  const base=simulation(p).frame()
+  const offsetY=sign*.15,velocityY=sign*40
+  const m=simulation({...p,offsetY,velocityY}),first=m.frame(),split=Math.ceil(p.count/2)
+  close(first.stats.temperature,p.initial)
+  close(first.stats.travelY,0)
+  for(let i=0;i<p.count;i++){
+   const j=3*i+1
+   close(first.r[j]-base.r[j],i>=split?offsetY:0)
+   close(first.velocities[j]-base.velocities[j],i>=split?velocityY*1e-5:0)
+   close(first.speed[i],base.speed[i])
+  }
+  m.advance(20)
+  const next=m.frame()
+  close(next.stats.travelY,20*p.dt*velocityY*1e-5)
+  m.meta.groups.forEach((g,i)=>{
+   if(g===1||g===2)close(next.r[3*i+1]-first.r[3*i+1],g===2?next.stats.travelY:0)
+  })
+ }
+})
+test('friction: safe approach checks the actual opposing surfaces and rejects tunneling',()=>{
+ for(const dim of [2,3])for(const count of [64,193,10000])for(const surface of ['flat','rough']){
+  const p={...defaults('friction'),dim,surface,count,startX:'manual',leftShift:1}
+  const {minOffsetY,spacing}=simulation(p).meta
+  assert.ok(minOffsetY<0)
+  assert.throws(()=>simulation({...p,offsetY:minOffsetY-.001}),/原子が近/)
+  assert.throws(()=>simulation({...p,offsetY:-90}),/原子が近/)
+  const {r,L}=simulation({...p,offsetY:minOffsetY}).frame()
+  let shortest=Infinity
+  visitPairs(r,L,dim,false,spacing,(i,j,d)=>{
+   if(i>=Math.ceil(count/2)&&j<Math.ceil(count/2))shortest=Math.min(shortest,Math.sqrt(d))
+  })
+  close(shortest,.9*spacing)
+ }
+ assert.throws(()=>simulation({...defaults('friction'),velocityY:-1000}),/支持層/)
+ const rough=simulation({...defaults('friction'),surface:'rough',offsetY:-2})
+ assert.ok(rough.meta.leftShift>0&&rough.meta.minOffsetY<=-2)
+})
+test('friction: impact examples finish and load the opposing slab',()=>{
+ for(const surface of ['flat','rough']){
+  const p=collisionExample(surface),m=simulation(p)
+  const first=m.frame()
+  if(surface==='flat')close(first.stats.normalForce,0)
+  else assert.ok(p.offsetY<0)
+  let peak=-Infinity
+  for(let t=0;t<p.steps;t+=100){
+   m.advance(100)
+   peak=Math.max(peak,m.frame().stats.normalForce)
+  }
+  const {stats}=m.frame()
+  assert.ok(peak>1)
+  close(stats.travelY,surface==='flat'?-6:0)
+  close(stats.travel,surface==='flat'?0:12)
  }
 })

@@ -37,7 +37,12 @@ export function defaults(mode='motion',material=modes[mode][1][0]){
   frac:m.frac??0,ab:m.ab??1,bb:m.bb??1,sab:m.sab??1,sbb:m.sbb??1,massRatio:1,
   sigma:m.sigma??m.a/Math.SQRT2/2**(1/6),epsilon:m.epsilon??(material==='Ni'?.43:.34),
   alpha:crack?9:6,angle:25,strain:crack?.10:.12,loading:'tension',notch:30,cohesion:.45,gripStrength:1,impact:m.a?.5:.025,
-  surface:'flat',startX:'auto',leftShift:3,peakLayers:2,ridges:2,slide:200,hold:25,cooling:50,shape:'pair',gap:mode==='friction'?null:1.15}
+  surface:'flat',offsetY:0,velocityY:0,startX:'auto',leftShift:3,peakLayers:2,ridges:2,slide:200,hold:25,cooling:50,shape:'pair',gap:mode==='friction'?null:1.15}
+}
+export function collisionExample(surface){
+ const p=defaults('friction')
+ if(surface==='rough')return {...p,surface,peakLayers:3,startX:'manual',leftShift:4,offsetY:-2}
+ return {...p,startX:'aligned',slide:0,offsetY:5,velocityY:-100}
 }
 export function thermals(p,progress){
  if(p.ensemble==='NVE')return []
@@ -74,6 +79,7 @@ export const limits={
  sigma:['σAA (Å)',1,6,.01],epsilon:['εAA (eV)',.001,1,.001],alpha:['α r₀',3,9,.1],
  angle:['方位差 (°)',0,90,1],loading:['変形方法'],strain:['最終ひずみ（絶対値）',0,.35,.01],
  impact:['入射エネルギー (eV)',.001,2,.001],
+ offsetY:['初期の y ずれ (Å)',-100,100,.01],velocityY:['y 方向の駆動速度 (m/s)',-1000,1000,.1],
  startX:['上側試料の初期位置'],leftShift:['左へのずれ（原子列数）',0,200,1],
  slide:['滑り速度 (m/s)',0,1000,1],
  peakLayers:['凹凸の高低差（原子層）',1,8,1],ridges:['滑り方向の周期数',1,12,1],
@@ -92,7 +98,8 @@ export function controls(p){
   ...(p.ensemble==='NPT'?['pressure']:[]),...(special[p.mode]||[]),
   ...(materials[p.material].frac?['frac']:[]),'steps','dt','seed','spacing',
   ...(p.ensemble==='NVE'?[]:['tau']),...(p.potential==='sc'?[]:['sigma','epsilon']),
-  ...(p.potential==='morse'?['alpha']:[]),...(materials[p.material].frac?['ab','bb','sab','sbb','massRatio']:[])]
+  ...(p.potential==='morse'?['alpha']:[]),...(materials[p.material].frac?['ab','bb','sab','sbb','massRatio']:[]),
+  ...(p.mode==='friction'?['offsetY','velocityY']:[])]
 }
 export function validate(p){
  if(!modes[p.mode]?.[1].includes(p.material)||!choices(p.material).includes(p.potential)||!ensembles(p.mode).includes(p.ensemble))throw Error('材料と計算条件の組み合わせを確認してください。')

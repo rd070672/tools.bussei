@@ -147,6 +147,34 @@ function roughSlab(p,n,upper){
  return upper?sites.reverse():sites
 }
 
+// Each lattice column has x,z on a quarter-grid with half-site steps.
+// Only the topmost lower atom and bottommost upper atom in a column
+// can limit a downward translation. Check the whole approach, so a
+// large negative offset cannot tunnel through the opposite body.
+function offsetLimit(base,upper,flip,top,lo,gap,spacing){
+ // The largest possible lateral span is below 4096 quarter-sites
+ // for the supported atom counts, so z rows have distinct keys.
+ const columns=(sites,sign,extreme)=>{
+  const map=new Map()
+  for(const [x,y,z] of sites){
+   const key=4*sign*x+4096*4*sign*z
+   map.set(key,extreme(y,map.get(key)??y))
+  }
+  return map
+ }
+ const lower=columns(base,1,Math.max),higher=columns(upper,flip,Math.min)
+ return shift=>{
+  let min=-Infinity
+  for(const [key,y] of higher)for(const dx of [-2,0,2])for(const dz of [-2,0,2]){
+   const bottom=lower.get(key-4*shift+dx+4096*dz)
+   if(bottom===undefined)continue
+   const dy=Math.sqrt(.9**2-(dx*dx+dz*dz)/16)
+   min=Math.max(min,dy-(top-bottom+gap+y-lo))
+  }
+  return min*spacing
+ }
+}
+
 export function structure(p,random){
  const {mode,dim,count,material}=p,m=materials[material],periodic=isBulk(mode)
  // Zero-virial spacing of the 2D triangular Sutton–Chen lattice in
@@ -154,7 +182,7 @@ export function structure(p,random){
  const planarScale=mode==='friction'&&dim===2&&p.potential==='sc' ? .949580080314 : 1
  const spacing=p.spacing*(p.potential==='sc'?planarScale*m.a/Math.SQRT2:p.sigma*2**(1/6))
  const atoms=[],groups=[]
- let L,leftShift=0,registered=true,vacancies=0,midplane,flightSteps=0
+ let L,leftShift=0,minOffsetY=0,registered=true,vacancies=0,midplane,flightSteps=0
  const add=(r,g=0)=>{atoms.push(r);groups.push(g)}
  // 1 = fixed, 2 = driven, 3 = incident. Free specimens use spacing units
  // until the final bounding box is known.
@@ -214,14 +242,31 @@ export function structure(p,random){
    const lowerTips=base.filter(r=>r[1]===top),upperTips=upper.filter(r=>r[1]===lo)
    const facesMeet=dx=>upperTips.some(([x,,z])=>lowerTips.some(([u,,w])=>
     Math.abs(flip*x-dx-u)===.5&&(dim===2||Math.abs(flip*z-w)===.5)))
+   const limit=offsetLimit(base,upper,flip,top,lo,gap,spacing)
    if(p.startX==='auto'){
     leftShift=Math.min(3,Math.floor(width/4))
     while(leftShift>0&&!facesMeet(leftShift))leftShift--
+    // With a negative offset, allow opposing ridges to interlock.
+    if(rough&&p.offsetY<limit(leftShift)){
+     for(let dx=1;dx<=Math.floor(width/4);dx++){
+      if(limit(dx)>limit(leftShift)+1e-10)continue
+      leftShift=dx
+      if(p.offsetY>=limit(dx))break
+     }
+    }
    }else if(p.startX==='manual')leftShift=p.leftShift
    if(leftShift>=width-1)throw Error('初期のずれが大きすぎます。上下の試料が重なるように原子列数を減らしてください。')
+   minOffsetY=limit(leftShift)
+   if(!Number.isFinite(minOffsetY))throw Error('上下の試料が重なりません。左へのずれを減らしてください。')
+   if(p.offsetY<minOffsetY-1e-9)
+    throw Error('原子が近すぎます。初期の y ずれの下限 (Å) '+Math.ceil(minOffsetY*100)/100)
    registered=facesMeet(leftShift)
    const driven=lo+mobileDepth(hi-lo)
-   for(const [x,y,z] of upper)add([flip*x-leftShift,top+gap+(y-lo),flip*z],y>driven?2:0)
+   const start=top+gap+p.offsetY/spacing
+   const end=start+p.velocityY*1e-5*p.dt*p.steps/spacing
+   if(Math.min(start,end)+driven-lo-fixed<.9)
+    throw Error('支持層同士が接近しすぎます。下向きの速度かステップ数を減らしてください。')
+   for(const [x,y,z] of upper)add([flip*x-leftShift,start+(y-lo),flip*z],y>driven?2:0)
   }else{
    const [x0,x1]=bounds(base,0),[z0,z1]=bounds(base,2)
    const nx=Math.max(1,Math.floor((x1-x0)/1.5)),nz=Math.max(1,Math.floor((z1-z0)/1.5))
@@ -276,5 +321,5 @@ export function structure(p,random){
   types[indices[i]]=1
  }
  const masses=Float64Array.from(types,t=>m.mass*(t?p.massRatio:1))
- return {n,leftShift,registered,flightSteps,vacancies,midplane,types,masses,groups:Uint8Array.from(groups),r:Float64Array.from(atoms.flat()),L,spacing,periodic}
+ return {n,leftShift,minOffsetY,registered,flightSteps,vacancies,midplane,types,masses,groups:Uint8Array.from(groups),r:Float64Array.from(atoms.flat()),L,spacing,periodic}
 }

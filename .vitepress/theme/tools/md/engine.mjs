@@ -80,6 +80,7 @@ export function simulation(p){
  const potential=forces(p,types,periodic,side,groups),v=new Float64Array(r.length)
  const friction=mode==='friction',split=Math.ceil(n/2)
  const driftX=i=>friction&&i>=split?p.slide*1e-5:0
+ const driftY=i=>friction&&i>=split?p.velocityY*1e-5:0
  const moving=Array.from(types,(_,i)=>i).filter(i=>groups[i]!==1&&groups[i]!==2)
  const volume=()=>L[0]*L[1]*(dim===3?L[2]:1)
  const mass=moving.reduce((s,i)=>s+masses[i],0)
@@ -123,7 +124,7 @@ export function simulation(p){
   for(const i of moving)v[3*i+1]+=(r[3*i+1]-y0)*rate
  }
  for(let i=0;i<n;i++){
-  if(friction)v[3*i]+=driftX(i)
+  if(friction){v[3*i]+=driftX(i);v[3*i+1]+=driftY(i)}
   if(groups[i]===3)v[i*3+1]=-Math.sqrt(2*p.impact*conversion/masses[i])
   if(groups[i]===2&&!friction){
    v[3*i+driveAxis]=(p.loading==='compression'?-1:1)*p.strain*gauge/(p.steps*p.dt)
@@ -149,7 +150,10 @@ export function simulation(p){
    const sd=Math.sqrt((1-damping*damping)*conversion*kb*temp/masses[i])
    // Apply the thermostat to fluctuations in the support frame.
    for(let j=3*i;j<3*i+dim;j++)v[j]=v[j]*damping+sd*normal()
-   if(friction)v[3*i]+=(1-damping)*driftX(i)
+   if(friction){
+    v[3*i]+=(1-damping)*driftX(i)
+    v[3*i+1]+=(1-damping)*driftY(i)
+   }
   }
   layers?.center(true)
  }
@@ -180,16 +184,16 @@ export function simulation(p){
   const kineticByAtom=Float64Array.from(types,(_,i)=>kinetic(i))
   const energy=moving.reduce((s,i)=>s+kineticByAtom[i],0)
   const meanV=[0,0,0],shift=[0,0,0],axial=layers?.means()
-  const flow=(i,k)=>k===0?driftX(i):k===1&&axial?axial[i]:0
+  const flow=(i,k)=>k===0?driftX(i):k===1?(axial?axial[i]:driftY(i)):0
   for(const i of moving)for(let k=0;k<dim;k++){
    const j=3*i+k
    meanV[k]+=masses[i]*(v[j]-flow(i,k))/mass
    shift[k]+=masses[i]*(r[j]-initial[j]*L[k]/box[k])/mass
   }
   const thermalEnergy=friction||crack?moving.reduce((s,i)=>{
-   const u=flow(i,driveAxis)
-   return s+masses[i]*u*(u/2-v[3*i+driveAxis])/conversion
-  },energy):energy
+   const x=flow(i,0),y=flow(i,1)
+   return s+.5*masses[i]*((v[3*i]-x)**2+(v[3*i+1]-y)**2+v[3*i+2]**2)/conversion
+  },0):energy
   const internal=Math.max(0,thermalEnergy-.5*mass*meanV.reduce((s,x)=>s+x*x,0)/conversion)
   const temperature=2*internal/(dof*kb)
   const speed=new Float64Array(n),disp=new Float64Array(n)
@@ -231,6 +235,12 @@ export function simulation(p){
   if(friction){
    stats.force=force*1.602176634
    stats.travel=p.slide*1e-5*step*dt
+   stats.travelY=p.velocityY*1e-5*step*dt
+   // Sum over the original upper body. Internal forces cancel, including
+   // for many-body potentials. Positive y is an upward contact force.
+   let normal=0
+   for(let i=split;i<n;i++)normal+=state.force[3*i+1]
+   stats.normalForce=normal*1.602176634
    const dx=ids=>ids.reduce((sum,i)=>sum+r[3*i]-initial[3*i],0)/ids.length
    stats.upper=dx(face[1]);stats.lower=dx(face[0])
    stats.slip=stats.upper-stats.lower
@@ -242,5 +252,5 @@ export function simulation(p){
   return {step,time:step*dt/1000,stats,r:r.slice(),L:L.slice(),speed,disp,atomEnergy:state.atomEnergy.slice(),velocities:v.slice()}
  }
  return {frame,advance(count){for(let i=0;i<count;i++)tick()},
-  meta:{material:p.material,gripSpeed:crack?1e5*p.strain*gauge/(p.steps*dt):0,leftShift:sys.leftShift,registered:sys.registered,flightSteps:sys.flightSteps,vacancies:sys.vacancies,types,groups,masses,spacing,periodic,cutoff:potential.cutoff}}
+  meta:{material:p.material,gripSpeed:crack?1e5*p.strain*gauge/(p.steps*dt):0,leftShift:sys.leftShift,minOffsetY:sys.minOffsetY,registered:sys.registered,flightSteps:sys.flightSteps,vacancies:sys.vacancies,types,groups,masses,spacing,periodic,cutoff:potential.cutoff}}
 }

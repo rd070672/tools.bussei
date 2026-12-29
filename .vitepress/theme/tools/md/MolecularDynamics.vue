@@ -9,7 +9,7 @@ import XYZCell from '../XYZCell.vue'
 import Atoms from './Atoms.vue'
 import FilmRelax from './FilmRelax.vue'
 import Plot from './Plot.vue'
-import {modes,materials,potentials,defaults,choices,ensembles,limits,options,controls,cycle,isBulk,layerSpacing,contactGap,minimumGap,snapshotStride} from './presets.mjs'
+import {modes,materials,potentials,defaults,collisionExample,choices,ensembles,limits,options,controls,cycle,isBulk,layerSpacing,contactGap,minimumGap,snapshotStride} from './presets.mjs'
 import {minimumCount} from './structure.mjs'
 import {simulation} from './engine.mjs'
 import {name,potentialCurve,radial,speedDistribution} from './observables.mjs'
@@ -22,7 +22,7 @@ const bulk=computed(()=>isBulk(p.value.mode))
 const incoming=ref('')
 const pendingXYZ=shallowRef(null),readError=ref(''),loading=ref(false)
 function cancelFile(){pendingXYZ.value=null;readError.value=''}
-const fields=computed(()=>controls(draft.value).filter(k=>!draft.value.viewerCell||!['dim','structure','count','spacing'].includes(k))),mat=computed(()=>materials[p.value.material])
+const fields=computed(()=>controls(draft.value).filter(k=>!['offsetY','velocityY'].includes(k)&&(!draft.value.viewerCell||!['dim','structure','count','spacing'].includes(k)))),mat=computed(()=>materials[p.value.material])
 const interfaceGap=computed({
  get:()=>draft.value.gap??Number(layerSpacing(draft.value.dim).toFixed(8)),
  set:value=>{draft.value.gap=value}
@@ -89,7 +89,7 @@ function preview(commit=false){
   pos.value=0;which.value=0
   meta.value=model.meta
   frames.value=[first]
-  metric.value=({strain:'stress',crack:'advance',boundary:'potential',nano:'potential',film:'substrate',friction:'force'})[next.mode]||'temperature'
+  metric.value=({strain:'stress',crack:'advance',boundary:'potential',nano:'potential',film:'substrate',friction:next.velocityY||next.offsetY?'normalForce':'force'})[next.mode]||'temperature'
  }catch(e){
   if(frames.value.length<2){frames.value=[];meta.value=null}
   error.value=e.message
@@ -160,6 +160,10 @@ onMounted(async()=>{
  }else if(key==='diffusion')draft.value.initial=draft.value.target=Math.round(draft.value.hot*.84)
 })
 onBeforeUnmount(stop)
+function loadCollision(){
+ stop()
+ draft.value=collisionExample(draft.value.surface)
+}
 function reset(){
  stop();frames.value=[];cancelFile()
  incoming.value=''
@@ -291,7 +295,7 @@ const files=computed(()=>{
         <component :is="i?'details':'div'">
          <summary v-if="i">原子配置・ポテンシャルの詳細</summary>
          <div class="fields">
-          <label v-for="k in group" :key="k"><span><span>{{k==='pressure'?pressureLabel:k==='count'&&draft.mode==='film'?'基板原子数':k==='gap'&&draft.mode==='friction'?'界面の層間隔 / 最近接距離':limits[k][0]}}</span>
+          <label v-for="k in group" :key="k"><span><span>{{k==='pressure'?pressureLabel:k==='count'&&draft.mode==='film'?'基板原子数':k==='gap'&&draft.mode==='friction'?'基準の層間隔 / 最近接距離':limits[k][0]}}</span>
            <small v-if="k==='count'||k==='incident'||k==='steps'">{{k==='count'?countMin:limits[k][1]}} – {{limits[k][2]}}</small></span>
            <select v-if="options[k]" :name="k" v-model="draft[k]" @change="lattice">
             <option v-for="(s,v) in options[k]" :key="v" :value="k==='dim'?Number(v):v" :disabled="v==='bcc'&&draft.dim===2">{{s}}</option>
@@ -302,13 +306,17 @@ const files=computed(()=>{
          </div>
         </component>
        </template>
-       <p v-if="draft.mode==='friction'" class="hint">
-        <span>上側を左にずらしてから、右向き（+x）に駆動します。自動では山頂の接触位置を保つ範囲で最大3列ずらします。</span>
-        <span v-if="draft.surface==='rough'">両面を原子層単位の波形にします。間隔は向かい合う山頂の原子層間で指定します。</span>
-        <span v-else>初期値では結晶内部と界面の層間隔が同じです。</span>
-        <span>間隔を広げると、上下の試料が離れます。</span>
-        <button class="link" @click="draft.gap=null">結晶の層間隔に戻す</button>
-       </p>
+       <section v-if="draft.mode==='friction'" class="vertical">
+        <div class="bar"><b>上側試料の上下移動</b><button class="link" @click="draft.offsetY=0;draft.velocityY=0;draft.gap=null">上下の設定を戻す</button></div>
+        <div class="fields">
+         <label v-for="k in ['offsetY','velocityY']" :key="k"><span>{{limits[k][0]}}</span>
+          <input type="number" :name="k" v-model.number="draft[k]" :min="limits[k][1]" :max="limits[k][2]" :step="limits[k][3]">
+         </label>
+        </div>
+        <p class="hint">＋y は上向き、−y は下向きです。初期のずれを基準の層間隔に加えます。速度を負にすると上側が下がり続けます。</p>
+        <p v-if="draft.surface==='rough'" class="hint">基準は上下の山頂の層間隔です。自動では原子が重ならないように左右の位置も調整します。</p>
+        <button class="link" @click="loadCollision">{{draft.surface==='rough'?'凹凸を横からぶつける例（Cu・192原子）':'上からぶつける例（Cu・192原子）'}}</button>
+       </section>
        <p v-if="!dirty&&meta&&stride>Math.ceil(p.steps/100)" class="hint">
         <span>保存間隔（ステップ）</span> {{stride}}　<span>初期状態と最終状態も保存します。</span>
        </p>
@@ -336,9 +344,9 @@ const files=computed(()=>{
        <template v-if="frame&&!incoming">
         <div class="bar meta"><span>{{meta.types.length}} <span>原子</span> · <span>{{bulk?'周期境界':'自由表面'}}</span></span><span>{{frame.L.slice(0,p.dim).map(x=>x.toFixed(2)).join(' × ')}} Å</span></div>
         <div v-if="p.mode==='friction'" class="hint">
-         <span>上側の初期位置（基準からのずれ）</span> {{fmt(-meta.leftShift*meta.spacing)}} Å
-         <span v-if="p.slide">　駆動方向 +x →</span>
-         <p v-if="!meta.registered">山頂が向かい合わないため、初期状態では隙間があります。</p>
+         <span>初期のずれ</span>　x = {{fmt(-meta.leftShift*meta.spacing)}} Å　y = {{p.offsetY}} Å
+         <br><span>駆動速度</span>　x = {{p.slide}} m/s　y = {{p.velocityY}} m/s
+         <span v-if="p.dim===2">　+x →　+y ↑</span>
         </div>
         <Atoms ref="scene" :meta="meta" :p="p" :frame="frame" :history="frames"/>
         <div class="timing">
@@ -358,9 +366,9 @@ const files=computed(()=>{
         </template>
         <template v-if="p.mode==='friction'">
          <div class="metrics">
-          <div v-for="k in ['travel','upper','lower','slip']" :key="k"><span>{{name(k,p.dim)}}</span><strong>{{fmt(frame.stats[k])}}</strong></div>
+          <div v-for="k in ['travel','travelY','upper','lower','slip','normalForce']" :key="k"><span>{{name(k,p.dim)}}</span><strong>{{fmt(frame.stats[k])}}</strong></div>
          </div>
-         <p class="hint">表面の変位は初期の最外接触層を追跡した平均値です。相対変位は上側と下側の差です。</p>
+         <p class="hint">表面の平均変位と相対変位は x 方向です。垂直力は上向きが正です。</p>
         </template>
         <p class="hint" v-if="averages&&bulk"><span>保存フレーム後半の平均</span>　{{averages.T}} K · {{averages.P}} {{p.dim===2?'N/m':'GPa'}}</p>
         <p class="hint">原子をタップして選択します。3D ではドラッグで回転できます。</p>
@@ -430,9 +438,9 @@ const files=computed(()=>{
 </template>
 <style scoped src="../tools.css"></style>
 <style scoped>
-.contact{margin:14px 0;font-size:14px}
-.contact>div{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
-.contact button{padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--vp-c-bg-soft)}
+.contact,.vertical{margin:14px 0;font-size:14px}
+.contact>div[data-share-switch]{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.contact [data-share-switch] button{padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--vp-c-bg-soft)}
 .contact button[aria-pressed=true]{background:var(--accent);color:var(--vp-c-bg)}
 .transfer{font-size:14px;margin-bottom:16px}.transfer a{color:var(--accent);font-weight:600}
 .structure-reader{margin:12px 0;overflow-wrap:anywhere}
