@@ -51,24 +51,30 @@ onBeforeUnmount(()=>window.removeEventListener('hashchange',reveal))
 
 1. [Java](https://www.java.com/ja/download/) を確認し、公式 Assets の `jfeffv9.7.1_feffv10.0.0_win_install.exe` を実行します。
 2. インストール先の `JFEFF_FEFF10\feff10\bin` に `rdinp.exe`、`pot.exe`、`fms.exe`、`ff2x.exe` などがあることを確認します。`MPI` フォルダーは選びません。
-3. PowerShell を開き、次の順に実行します。`py` が使えない場合は、Python 環境を開いて `python` に読み替えてください。
+3. **エクスプローラー**で `feff-local.py` を保存したフォルダーを開きます。上部のアドレスバーをクリックし、`powershell` と入力して Enter を押します。
+4. **開いた PowerShell** に次の1行を貼り付け、Enter を押します。
 
 ```powershell
-Set-Location "$HOME\Downloads"
-py -3 --version
 py -3 .\feff-local.py --check
+```
+
+5. **OK: 18 modules** と表示されたら、同じ PowerShell に次の1行を貼り付け、Enter を押します。
+
+```powershell
 py -3 .\feff-local.py
 ```
 
-既定の参照先は `C:\Program Files (x86)\JFEFF_FEFF10\feff10\bin` です。別の場所にインストールした場合は、次の例のパスを実際の場所に置き換えてください。
+**Local key** が表示されたら PowerShell を開いたまま、[接続手順の3番](#connect)に進みます。
+
+`py` が見つからない場合は、`python` が使える環境で上の2行の `py -3` を `python` に置き換えます。Anaconda・Miniconda をお使いの方は、Anaconda Prompt で Python 環境を有効にし、`feff-local.py` の保存先に移動して実行してください。
+
+既定の参照先は `C:\Program Files (x86)\JFEFF_FEFF10\feff10\bin` です。別の場所にインストールした場合のみ、次の例のパスを実際の場所に置き換え、PowerShell で実行してください。
 
 ```powershell
 $env:FEFF10_BIN = "D:\JFEFF_FEFF10\feff10\bin"
-py -3 .\feff-local.py --check
-py -3 .\feff-local.py
 ```
 
-[接続テストへ](#connect)
+設定後、同じ PowerShell で手順4から再開してください。
 
 </details>
 
@@ -85,22 +91,22 @@ find . -name jfeff_installer.sh -print
 ```
 
 3. 表示された `jfeff_installer.sh` があるフォルダーでターミナルを開き、`./jfeff_installer.sh` を実行します。OS が実行を制限する場合は、配布元と対応状況を確認してください。
-4. 起動用ファイルを保存したターミナルで次を実行します。
+4. **ターミナル**（⌘＋スペースで「ターミナル」を検索）に次のコマンドを1行ずつ入力し、その都度 Return を押します。最初の行で `feff-local.py` の保存先に移動します。
 
 ```bash
 cd "$HOME/Downloads"
 python3 --version
 python3 feff-local.py --check
-python3 feff-local.py
 ```
 
-見つからない場合は、Finder でインストールしたアプリの「パッケージの内容を表示」を選び、`Contents/Resources/JFEFF/feff10/mac` に `rdinp` があることを確認します。例としてアプリを「アプリケーション」に置いた場合、以下のように明示できます。アプリ名と場所は実際のものに合わせます。
+FEFF10 のモジュールが見つからない場合だけ、Finder でインストールしたアプリの「パッケージの内容を表示」を選び、`Contents/Resources/JFEFF/feff10/mac` に `rdinp` があることを確認します。例としてアプリを「アプリケーション」に置いた場合、以下のように明示できます。アプリ名と場所は実際のものに合わせます。
 
 ```bash
 export FEFF10_BIN="/Applications/jfeff10.app/Contents/Resources/JFEFF/feff10/mac"
 python3 feff-local.py --check
-python3 feff-local.py
 ```
+
+**OK: 18 modules** と表示されたら、同じ端末で `python3 feff-local.py` を実行し、端末を開いたままにします。
 
 [接続テストへ](#connect)
 
@@ -120,14 +126,15 @@ find . -name jfeff_installer.run -print
 ```
 
 2. 表示された `jfeff_installer.run` のあるフォルダーで端末を開き、`./jfeff_installer.run` を実行します。インストーラーの案内に従います。
-3. 公式説明書の配置では `$HOME/JFEFF_FEFF10/feff10/linux` がモジュールの場所です。異なる場合は次のパスを変更してください。
+3. **端末**に次のコマンドを1行ずつ入力し、その都度 Enter を押します。1行目は `feff-local.py` の保存先、2行目は FEFF10 のモジュールの場所に合わせてください。
 
 ```bash
 cd "$HOME/Downloads"
 export FEFF10_BIN="$HOME/JFEFF_FEFF10/feff10/linux"
 python3 feff-local.py --check
-python3 feff-local.py
 ```
+
+**OK: 18 modules** と表示されたら、同じ端末で `python3 feff-local.py` を実行し、端末を開いたままにします。
 
 各ファイルがあるのに起動できない場合は、実行権限、CPU アーキテクチャ、共有ライブラリのエラーを確認します。手元のブラウザと別の計算機で実行する場合は [ZIP 方式](#offline) を使います。
 
@@ -140,9 +147,20 @@ python3 feff-local.py
 <details id="connect" open>
 <summary>ブラウザから接続し、最初の計算を試す</summary>
 
-1. `--check` で **OK: 18 modules** が出れば、必要なファイルを検出できています。これは実行結果の検証とは別です。
-2. `--check` を付けずに起動すると **Local key** が表示されます。端末は開いたままにします。これは起動ごとに変わる接続キーです。FEFF の登録パスワードはブラウザに入力しません。
-3. [計算画面](/tools/feff) の「この PC の FEFF10 で新規計算」を開き、Local key の値だけを貼り付けて「接続テスト」を押します。接続先は同じ PC の `127.0.0.1:18745` です。[ブラウザのローカルネットワーク許可](https://developer.chrome.com/blog/local-network-access) が求められる場合があります。接続テストでは構造を送らず、計算も開始しません。
+**端末に `Local key:` が表示されている方は、手順3へ進んでください。**
+
+1. **PC の端末で確認**　[Windows](#windows)・[macOS](#macos)・[Linux](#linux) の手順で `feff-local.py` の保存先を開き、次の「確認」欄のコマンドを入力します。`--check` も含めて1行すべてを入力して Enter を押します。
+
+| 入力する場所 | 確認 | 起動 |
+| --- | --- | --- |
+| Windows の PowerShell | `py -3 .\feff-local.py --check` | `py -3 .\feff-local.py` |
+| macOS のターミナル・Linux の端末 | `python3 feff-local.py --check` | `python3 feff-local.py` |
+
+2. **同じ端末で起動**　`OK: 18 modules` が表示されたら、必要なファイルが揃っています。「起動」欄のコマンドを入力して Enter を押します。
+3. **ブラウザで接続**　端末を開いたまま、`Local key:` の右側の文字列だけをコピーします。[計算画面](/tools/feff) の「この PC の FEFF10 で新規計算」を開き、**「接続キー」欄**に貼り付けて「接続テスト」を押します。FEFF の登録パスワードは入力しません。
+
+   接続先は同じ PC の `127.0.0.1:18745` です。[ブラウザのローカルネットワーク許可](https://developer.chrome.com/blog/local-network-access) が求められる場合があります。接続テストでは構造を送らず、計算も開始しません。
+
 4. **接続成功** を確認し、bcc Fe の Fe K 端で「FEFF10 計算開始」を押します。短い動作確認には下表の条件を使えます。
 
 | 項目 | 動作確認用 | 収録した bcc Fe |
@@ -152,6 +170,8 @@ python3 feff-local.py
 | FMS 半径 | 3.5 Å | 7 Å |
 | 最大半経路長 | 3.5 Å | 6 Å |
 | 最大波数 | 8 Å⁻¹ | 16 Å⁻¹ |
+
+   計算中は右側（スマートフォンでは操作欄の下）に、吸収サイト、処理中の工程、経過時間が表示されます。各バーは18個のモジュールの処理順を示します。特に `pot`（SCF）や `fms`（全多重散乱）では、同じ工程が数分続くことがあります。最新版の `feff-local.py` では、ログに出力された SCF の反復回数と電荷差、FMS のエネルギー点も確認できます。
 
 5. 動作確認用では最近接 Fe が **8原子、約 2.4795 Å**、散乱経路は **2本**です。4図と「計算ログと収束状況」を確認して、結果 ZIP を保存します。動作確認用の狭い範囲では遠方の散乱経路が欠けます。物性の議論には半径と波数範囲の収束を検証してください。
 6. 終了時は端末で `Ctrl+C` を押します。次に起動すると新しいキーが発行されます。

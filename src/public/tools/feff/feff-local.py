@@ -88,7 +88,23 @@ def write_results(z, folder, prefix, mode):
         raise RuntimeError("SCF convergence not confirmed. Check the cluster and SCF radius.")
 
 
-def calculate(job, bindir, report=print, stop=None):
+def progress(logfile):
+    # Only expose numerical diagnostics from complete lines of this site's current mode.
+    try:
+        with logfile.open("rb") as stream:
+            text = stream.read(256 * 1024).decode("ascii", errors="replace")
+    except OSError:
+        return {}
+    text = text.rpartition("\n")[0]
+    steps = re.findall(r"SCF ITERATION NUMBER\s+(\d+)", text)
+    charges = re.findall(r"Charge distance=\s*([0-9.]+(?:[Ee][+-]?\d+)?)\s", text)
+    points = re.findall(r"Energy point\s+(\d+)\s*/\s*(\d+)", text)
+    return dict(iteration=int(steps[-1]) if steps else 0, charges=charges[-30:],
+                converged="Convergence reached" in text,
+                energy=list(map(int, points[-1])) if points else None)
+
+
+def calculate(job, bindir, report=None, stop=None):
     check_job(job)
     output = io.BytesIO()
     with tempfile.TemporaryDirectory(prefix="bussei-") as root, ZipFile(output, "w", ZIP_DEFLATED) as z:
@@ -101,15 +117,24 @@ def calculate(job, bindir, report=print, stop=None):
                 (folder/"feff.inp").write_bytes(site[mode].encode("ascii"))
                 with (folder/"feff10.log").open("wb") as log:
                     for name in MODULES:
-                        report(f"{i+1}/{len(job['sites'])}  {mode.upper()}  ·  {name}")
+                        step = f"{i+1}/{len(job['sites'])}  {mode.upper()}  ·  {name}"
+                        if report:
+                            report(step, progress(folder/"feff10.log"))
+                        else:
+                            print(step)
                         exe = module_path(bindir, name)
                         start = time.monotonic()
-                        with subprocess.Popen([str(exe)], cwd=folder, stdout=log, stderr=subprocess.STDOUT,
+                        refresh = start + 1
+                        env = dict(os.environ, GFORTRAN_UNBUFFERED_PRECONNECTED="1") if report else None
+                        with subprocess.Popen([str(exe)], cwd=folder, env=env, stdout=log, stderr=subprocess.STDOUT,
                                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)) as proc:
                             while proc.poll() is None:
                                 if (stop and stop.is_set()) or time.monotonic()-start > 3600:
                                     proc.kill()
                                     raise RuntimeError("Cancelled or timed out")
+                                if report and name in ("pot", "fms") and time.monotonic() >= refresh:
+                                    report(step, progress(folder/"feff10.log"))
+                                    refresh = time.monotonic() + 1
                                 time.sleep(.15)
                             if proc.returncode:
                                 raise RuntimeError(f"{mode}: {name} failed ({proc.returncode})")
@@ -121,16 +146,19 @@ class Job:
     def __init__(self):
         self.id = secrets.token_hex(12)
         self.status = "running"
-        self.step = ""
+        self.activity = ("", {})
         self.stop = threading.Event()
         self.output = None
 
+    def report(self, step, info):
+        self.activity = (step, info)
+
     def run(self, data):
         try:
-            self.output = calculate(data, args.bin, lambda s: setattr(self, "step", s), self.stop)
+            self.output = calculate(data, args.bin, self.report, self.stop)
             self.status = "done"
         except Exception as exc:
-            self.step += "  " + str(exc)
+            self.activity = (self.activity[0] + "  " + str(exc), {})
             self.status = "error"
 
 
@@ -187,7 +215,9 @@ class Local(BaseHTTPRequestHandler):
                 job.stop.set()
             if self.path == "/result" and job.status == "done":
                 return self.reply(job.output)
-            self.reply(dict(id=job.id, status=job.status, step=job.step))
+            status = job.status
+            step, info = job.activity
+            self.reply(dict(id=job.id, status=status, step=step, info=info))
         except (ValueError, KeyError, TypeError, AttributeError) as exc:
             self.reply({"error": str(exc)}, 400)
 

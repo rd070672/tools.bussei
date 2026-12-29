@@ -13,7 +13,7 @@ export async function launch(job,key,notify,signal){
  const {id}=state
  while(state.status==='running'){
   if(!signal.aborted){
-   notify(state.step||'起動中')
+   notify(state.step||'起動中',state.info)
    await new Promise(resolve=>{
     function finish(){clearTimeout(timer);signal.removeEventListener('abort',finish);resolve()}
     const timer=setTimeout(finish,1500)
@@ -26,6 +26,7 @@ export async function launch(job,key,notify,signal){
  }
  if(signal.aborted)throw cancelled()
  if(state.status!=='done')throw Error(state.step)
+ notify('計算結果を読み込み中')
  const bytes=await request('result',{id},key)
  if(signal.aborted)throw cancelled()
  return bytes

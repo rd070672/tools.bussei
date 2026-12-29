@@ -9,6 +9,8 @@ import {initial,calculate,measurement,omitted} from './spectra.mjs'
 import {readZip,jobFor,inputZip,save,exportPlots} from './archive.mjs'
 import {launch,request} from './local.mjs'
 import Scene from './Scene.vue'
+import Progress from './Progress.vue'
+import {stage} from './progress.mjs'
 import Plot from './Plot.vue'
 const {frontmatter}=useData()
 const model=shallowRef(example('fe')),name=ref(presets[0].name),preset=ref(presets[0])
@@ -20,7 +22,7 @@ const fields=[['cluster','クラスター半径 (Å)'],['scf','SCF 半径 (Å)']
 const adjust=[['s02','S₀²',0,2,.01],['sigma2','σ² (Å²)',0,.03,.0001],['dr','ΔR (Å)',-.3,.3,.001],['e0','ΔE₀ (eV)',-15,15,.1]]
 const durations={fe:"Fe 1点 · EXAFS 3分16秒、XANES 15分9秒",fgt:"Fe 1点 · EXAFS 3分34秒～3分40秒、XANES 7分8秒～8分9秒",gst:"Ge 1点 · EXAFS 1分25秒～2分2秒、XANES 3分33秒～4分23秒"}
 const labels={...destinations,'crystal-ai':'結晶構造予測',sqs:'SQS',interface:'界面',trajectory:'軌跡解析','local-md':'局所構造',neb:'反応経路'}
-const blocked=ref(false)
+const blocked=ref(false),progress=shallowRef(null)
 let serial=0,observation=0,controller
 const species=computed(()=>[...new Set(model.value.atoms.map(a=>a.s))])
 const element=computed(()=>model.value.atoms[index.value]?.s)
@@ -55,7 +57,8 @@ const sites=computed(()=>same.value?selectedSites.value:[])
 const paths=computed(()=>sites.value.flatMap(s=>s.paths))
 const chosen=computed(()=>paths.value.find(t=>t.key===focus.value))
 const graph=computed(()=>sites.value.length?attempt(()=>calculate(sites.value,settings.value,excluded.value,focus.value)):null)
-const center=computed(()=>chosen.value?.index??(sampling.value==='custom'&&!customError.value?spec.value.indices[0]:index.value))
+const activeStage=computed(()=>busy.value?stage(status.value,spec.value.indices):null)
+const center=computed(()=>busy.value?(activeStage.value?.atom??(spec.value.indices[0]+1))-1:chosen.value?.index??(sampling.value==='custom'&&!customError.value?spec.value.indices[0]:index.value))
 const scene=computed(()=>blocked.value||customError.value?{error:customError.value||'構造例またはファイルを選択してください。'}:attempt(()=>cluster(model.value,center.value,config.value.cluster)))
 const firstShell=computed(()=>{
  const a=scene.value
@@ -139,9 +142,12 @@ async function start(){
  issue.value='';++serial
  try{
   const next=job()
-  busy.value=true;controller=new AbortController()
+  progress.value=null;busy.value=true;controller=new AbortController()
   status.value='FEFF10 に接続中'
-  const bytes=await launch(next,key.value,s=>status.value=s,controller.signal)
+  const bytes=await launch(next,key.value,(step,info)=>{
+   status.value=step
+   progress.value=info
+  },controller.signal)
   apply(readZip(bytes))
  }catch(e){status.value='';issue.value=e.message}
  finally{busy.value=false}
@@ -278,7 +284,7 @@ function reset(){if(!busy.value){compare.value=null;raw.value=false;components.v
      <p>Python 3.9 以降と FEFF10 が必要です。構造は端末内で処理します。新規計算は各サイトについて EXAFS、XANES の順に実行します。</p>
      <p>収録例の実測時間（6ジョブ並列時）<br>{{durations[preset?.id]||"1点 · EXAFS 約1～4分、XANES 約4～15分"}}。構造、半径、PC により変わります。</p>
      <a href="/tools/feff-guide#connect" target="_blank" rel="noopener">起動・接続の手順 ↗</a> · <a download="feff-local.py" href="/tools/feff/feff-local.py">起動用 Python ファイル ↓</a>
-     <p>保存先で <code>python feff-local.py</code> を実行し、表示された Local key を入力します。終了は Ctrl+C。</p>
+     <p>上の「起動・接続の手順」に従い、PowerShell またはターミナルで起動します。端末を開いたまま、<code>Local key:</code> の右側の文字列だけを下の欄に貼り付けてください。終了は端末で Ctrl+C。</p>
      <label>接続キー<input type="password" autocomplete="off" :disabled="busy||checking" v-model.trim="key" @input="connection=''"></label>
      <button class="action" :disabled="busy||checking||!key" @click="checkConnection">{{checking?'確認中…':'接続テスト'}}</button>
      <button v-if="!busy" class="action run" :disabled="!key||checking||!!customError" @click="start">FEFF10 計算開始 · {{spec.indices.length}} 点</button>
@@ -287,29 +293,30 @@ function reset(){if(!busy.value){compare.value=null;raw.value=false;components.v
      <p>接続できない場合は <a href="/tools/feff-guide#offline" target="_blank" rel="noopener">ZIP 方式 ↗</a> を利用できます。</p>
     </details>
     <div v-if="!blocked" class="row buttons"><button class="action" :disabled="busy||!!customError" @click="download">入力 ZIP ↓</button>
-     <button v-if="data&&same" class="action" @click="save('feff-result.zip',data.bytes)">計算済み全サイト ZIP ↓</button></div>
+     <button v-if="data&&same&&!busy" class="action" @click="save('feff-result.zip',data.bytes)">計算済み全サイト ZIP ↓</button></div>
     <p v-if="issue" class="problem" role="alert">{{issue}}</p>
     <p v-if="status" role="status" class="info">{{status}}</p>
    </section>
-   <section class="answers">
+   <section class="answers" :class="{running:busy}">
     <div class="bar"><h2>局所構造</h2><b v-if="!blocked&&!customError">{{element}} {{config.edge}} 端 · #{{center+1}}</b></div>
     <p v-if="scene.error" class="problem" role="alert">{{scene.error}}</p>
     <template v-else>
-     <Scene :atoms="scene" :path="chosen" :params="config"/>
+     <Scene :atoms="scene" :path="busy?null:chosen" :params="config"/>
      <div class="metrics"><div>半径 {{config.cluster}} Å<strong>{{scene.length}} 原子</strong></div><div>最近接殻<strong>{{firstShell}}</strong></div>
-      <div>散乱経路<strong>{{sites.length?paths.length+' 本':'未計算'}}</strong></div></div>
-     <div v-if="chosen" class="pathline">{{chosen.vertices.map(t=>t.s).join(' → ')}} → {{element}} · R<sub>eff</sub> = {{chosen.r.toFixed(4)}} Å <button class="action" @click="focus=''">解除</button></div>
-     <p v-if="!sites.length" class="info">この条件のスペクトルは未計算です。入力 ZIP を保存するか、この PC の FEFF10 で計算してください。</p>
-     <details v-if="sites.length"><summary>計算ログと収束状況</summary>
+      <div>散乱経路<strong>{{busy?'計算中':sites.length?paths.length+' 本':'未計算'}}</strong></div></div>
+     <div v-if="chosen&&!busy" class="pathline">{{chosen.vertices.map(t=>t.s).join(' → ')}} → {{element}} · R<sub>eff</sub> = {{chosen.r.toFixed(4)}} Å <button class="action" @click="focus=''">解除</button></div>
+     <p v-if="!sites.length&&!busy" class="info">この条件のスペクトルは未計算です。入力 ZIP を保存するか、この PC の FEFF10 で計算してください。</p>
+     <details v-if="sites.length&&!busy"><summary>計算ログと収束状況</summary>
       <p v-for="s in sites" :key="s.index">#{{s.index+1}} · {{s.log}}</p>
       <p>IEEE フラグは実行中の浮動小数点演算の警告です。出力値の有限性と SCF 収束を確認しています。半径・ポテンシャルに対する収束は別途確認してください。</p>
      </details>
      <details><summary>周辺の原子と距離</summary><div class="scroll"><table><thead><tr><th>原子</th><th v-for="s in ['x','y','z','距離']" :key="s">{{s}} (Å)</th></tr></thead><tbody>
      <tr v-for="(t,j) in scene" :key="j"><td>{{t.s}} #{{t.i+1}}</td><td v-for="(v,h) in [...t.v,t.r]" :key="h">{{v.toFixed(4)}}</td></tr></tbody></table></div></details>
     </template>
+    <Progress v-if="busy" :step="status" :info="progress" :current="activeStage" :element="element" :edge="config.edge"/>
    </section>
   </div>
-  <template v-if="sites.length">
+  <template v-if="sites.length&&!busy">
    <section class="panel">
     <div class="bar"><h2>吸収スペクトル</h2><div class="row">
      <a href="/tools/feff-guide#theory" class="action" target="_blank" rel="noopener">図の読み方と原理 ↗</a>
@@ -367,6 +374,8 @@ function reset(){if(!busy.value){compare.value=null;raw.value=false;components.v
 </template>
 <style scoped src="../tools.css"></style>
 <style scoped>
+.answers.running{display:flex;flex-direction:column}.running .progress{margin-top:auto}.running details{margin-bottom:16px}
+@media(max-width:850px){.running .progress{order:-1;margin:0 0 16px}}
 .editor>.hint{margin-bottom:6px}.guide{font-size:14px;margin:6px 0 16px;line-height:1.8}.guide a{display:inline-block;margin-right:14px}.guide a:not(:first-child){font-size:13px}fieldset{min-width:0;margin:0;padding:0;border:0}
 .panel{background:var(--vp-c-bg);border:1px solid var(--line);border-radius:14px;padding:22px;margin-top:20px}
 .editor,.answers{padding:22px}.row,.metrics{display:flex;flex-wrap:wrap;align-items:center;gap:8px}

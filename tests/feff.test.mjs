@@ -5,6 +5,7 @@ import {example,presets,cluster,readModel,inputs,defaults} from '../.vitepress/t
 import {dftXYZ} from '../.vitepress/theme/tools/dft/xafs.mjs'
 import {defaults as dft} from '../.vitepress/theme/tools/dft/scf.mjs'
 import {finiteCluster,extractCluster} from '../.vitepress/theme/tools/local-cluster.mjs'
+import {elapsed,stage} from '../.vitepress/theme/tools/feff/progress.mjs'
 import {launch} from '../.vitepress/theme/tools/feff/local.mjs'
 import {measurement,differentiate,omitted,initial,calculate,meanCurve,transform,table,contribution} from '../.vitepress/theme/tools/feff/spectra.mjs'
 import {readZip,jobFor,inputZip,exportPlots} from '../.vitepress/theme/tools/feff/archive.mjs'
@@ -155,4 +156,21 @@ test('A cancelled local calculation never loads a late result',async t=>{
  })
  await assert.rejects(launch({},'key',()=>controller.abort(),controller.signal),/中止/)
  assert.deepEqual(requests,['start','cancel'])
+})
+
+test('Local progress maps the existing module messages to the actual absorber and phase',()=>{
+ const indices=[4,0]
+ const first=stage('1/2  EXAFS  ·  rdinp',indices)
+ assert.equal(first.atom,5)
+ assert.deepEqual(first.phases.map(p=>p.done),[0,0])
+ const scf=stage('1/2 XANES · pot',indices)
+ assert.equal(scf.size,18)
+ assert.deepEqual(scf.phases.map(p=>p.done),[18,3])
+ assert.equal(scf.phases[1].active,true)
+ const next=stage('2/2  EXAFS  ·  atomic',indices)
+ assert.equal(next.atom,1)
+ assert.deepEqual(next.phases.map(p=>p.done),[2,0])
+ assert.equal(stage('起動中',indices),null)
+ assert.equal(stage('3/2 XANES · pot',indices),null)
+ assert.equal(elapsed(3662.2),'1:01:02')
 })
