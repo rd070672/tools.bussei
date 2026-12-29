@@ -273,6 +273,7 @@ const files=computed(()=>{
        <option value="fit">サロゲート（高速推定）</option>
        <option value="compare">サロゲートと FEM を比較</option>
       </select></label>
+      <a class="surrogate-note" href="https://notes.bussei.jp/calc/simulation-surrogate#fem" target="_blank" rel="noopener">Notes｜FEMのサロゲートモデルの作り方と検証</a>
       <template v-if="method!=='fem'">
        <p v-if="local&&p.mode==='plastic'" class="hint">初回に FEM で単調引張の応答を作成します。同じ形状・材料で最大ひずみを下げると再利用できます。範囲を超えると再構築します。</p>
        <p v-else-if="local" class="hint">初回に FEM で変位場を求め、同じ形状・分割数・ポアソン比で再利用します。</p>
@@ -385,6 +386,7 @@ const files=computed(()=>{
 .method{display:block;margin-top:16px}
 .dimensions{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:10px;margin-top:10px}
 .dimensions select,select[name=material]{margin-top:4px}
+.surrogate-note{display:block;margin-top:10px;font-size:14px;color:var(--vp-c-brand-1);text-decoration:underline;text-underline-offset:3px}
 .shapes{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:7px;margin:12px 0 20px}
 .shapes button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:var(--vp-c-bg-soft);border:1px solid var(--line);border-radius:10px;color:var(--vp-c-text-1);font-size:13px;font-weight:600;line-height:1.35;padding:10px 2px}
 .shapes svg{width:68px;max-width:92%;color:var(--accent)}

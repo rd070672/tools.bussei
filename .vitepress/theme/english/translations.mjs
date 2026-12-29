@@ -3528,6 +3528,8 @@ export default {
  "モンテカルロ Ising Potts スピン 規則化 結晶粒 拡散 KMC パーコレーション": "Monte Carlo Ising Potts spins ordering grains diffusion KMC percolation",
  "モンテカルロシミュレーション": "Monte Carlo simulation",
  "モード III の面外せん断です。上下端の変位を全ステップの 70% まで増やし、以後は固定します。左右端は自由です。": "This is mode III shear. Top and bottom displacements increase over the first 70% of steps and are then held fixed. The sides are free.",
+ "Notes｜FEMのサロゲートモデルの作り方と検証": "Notes | Building and validating a FEM surrogate (Japanese)",
+ "Notes｜時空間PODによるサロゲートモデルの作り方と検証": "Notes | Building and validating a space-time POD surrogate (Japanese)",
  "モデルや条件を変更すると、前の計算結果は消えます。": "Changing models or settings clears the previous result.",
  "ユニットセルは入力格子、原始胞は元素配置を保つ最小体積の並進単位である。": "The unit cell is the input lattice. The primitive cell is the smallest translational unit that preserves the arrangement of elements.",
  "ラザホージウム ドブニウム シーボーギウム ボーリウム ハッシウム マイトネリウム ダームスタチウム レントゲニウム コペルニシウム ニホニウム フレロビウム モスコビウム リバモリウム テネシン オガネソン": "Rutherfordium Dubnium Seaborgium Bohrium Hassium Meitnerium Darmstadtium Roentgenium Copernicium Nihonium Flerovium Moscovium Livermorium Tennessine Oganesson",

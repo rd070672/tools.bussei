@@ -150,6 +150,7 @@ const files=computed(()=>{
      <button v-for="key in keys" :key="key" :aria-pressed="mode===key" @click="mode=key">{{modes[key]}}</button>
     </div>
     <p class="hint">モデルや条件を変更すると、前の計算結果は消えます。</p>
+    <a class="surrogate-note" href="https://notes.bussei.jp/calc/simulation-surrogate#phase-field" target="_blank" rel="noopener">Notes｜時空間PODによるサロゲートモデルの作り方と検証</a>
    </section>
    <PhaseExperiment v-if="mode!=='solid'" :key="mode" :mode="mode" ref="experiment"/>
    <template v-else>
@@ -238,6 +239,7 @@ const files=computed(()=>{
 <style scoped>
 .physics-tool :deep(mjx-container[display="true"] > svg){max-width:100%;height:auto}
 .mode-row.phenomena{grid-template-columns:repeat(5,minmax(0,1fr))}
+.surrogate-note{display:block;margin-top:10px;font-size:14px;color:var(--vp-c-brand-1);text-decoration:underline;text-underline-offset:3px}
 @media(max-width:850px){.mode-row.phenomena{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .notes{width:100%;max-width:none}
 @media(max-width:520px){
