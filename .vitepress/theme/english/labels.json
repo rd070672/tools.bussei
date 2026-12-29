@@ -1,4 +1,6 @@
 {
+  "四面体秩序度": "Tetrahedral order parameter",
+  "Ge2Sb2Te5 GST225 Al Fe Si アルミニウム 鉄 シリコン 四面体 FCC BCC 結晶化 局所秩序 環構造 GAP MD CNA Te6 配位 空孔 4員環 6員環 前駆 核生成 相変化メモリ": "Ge2Sb2Te5 GST225 Al Fe Si aluminum iron silicon tetrahedral FCC BCC crystallization local order rings GAP MD CNA Te6 coordination vacancies four-membered rings six-membered rings precursors nucleation phase-change memory",
   "GST225・Al・Fe・Si の MD 軌跡から、結晶化に伴う配位数と局所秩序の変化を追跡します。": "Track changes in coordination and local order during crystallization using MD trajectories for GST225, Al, Fe and Si.",
   "物質と中心原子を選び、フレーム間で局所構造を比較します。図をドラッグすると回転します。": "Select a material and a central atom to compare local structures across frames. Drag the view to rotate it.",
   "対象物質": "Material",

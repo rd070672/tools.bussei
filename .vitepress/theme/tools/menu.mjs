@@ -16,7 +16,7 @@ export const groups = [
     text: 'X線分光・光電子分光',
     items: [
       { text: 'X線吸収端と蛍光X線', link: '/tools/xray', keywords: 'X線吸収端・蛍光X線', summary: '周期表から元素を選び、X線吸収端と蛍光X線のエネルギーを調べます。' },
-      { text: 'XAFS測定用の試料厚さ', link: '/tools/xafs', keywords: 'XAFS試料厚さ計算 X線吸収微細構造 吸収端', summary: '透過法・蛍光法の測定条件に合わせて、窒化ホウ素（BN）で希釈した試料の厚さや秤量値を求めます。' },
+      { text: 'XAFS測定用の試料厚さ', link: '/tools/xafs-thickness', keywords: 'XAFS試料厚さ計算 X線吸収微細構造 吸収端', summary: '透過法・蛍光法の測定条件に合わせて、窒化ホウ素（BN）で希釈した試料の厚さや秤量値を求めます。' },
       { text: 'XAFSシミュレーション（FEFF10）', link: '/tools/feff', keywords: 'XANES EXAFS 多重散乱 吸収端 散乱経路 局所構造 フーリエ変換', summary: '結晶やMDの原子配置を使い、吸収端付近のスペクトルと散乱経路ごとのEXAFSを比較します。' },
       { text: 'XPS結合エネルギーの検索', link: '/tools/xps', keywords: 'XPS結合エネルギー検索', summary: 'X線光電子分光（XPS）の結合エネルギーを検索し、ピークに対応する軌道や化学状態を調べます。' },
       { text: 'Clebsch–Gordan係数の計算', link: '/tools/clebsch-gordan', keywords: 'Clebsch–Gordan係数計算 角運動量 クレブシュ ゴルダン X線磁気円二色性', summary: '二つの角運動量を合成する係数を計算し、XMCD の例で円偏光の向きによる遷移の違いを調べます。' }
@@ -36,10 +36,10 @@ export const groups = [
     text: '構造モデリング・データ解析',
     items: [
       { text: '結晶化過程の局所構造解析', link: '/tools/local-structure', keywords: 'Ge2Sb2Te5 GST225 Al Fe Si アルミニウム 鉄 シリコン 四面体 FCC BCC 結晶化 局所秩序 環構造 GAP MD CNA Te6 配位 空孔 4員環 6員環 前駆 核生成 相変化メモリ', summary: 'GST225・Al・Fe・Si の MD 軌跡から、結晶化に伴う配位数と局所秩序の変化を追跡します。' },
-      { text: '合金の原子配列と短距離秩序', link: '/tools/sqs', keywords: '短範囲規則度 合金の原子配置 二元合金 三元合金 不規則合金 ランダム合金 固溶体 SQS SRO α モンテカルロ法 Warren Cowley POSCAR CIF Fe-Si Co-Mn-Al Co2MnAl ホイスラー L21 B2 A2', summary: 'Fe–Si などの二元合金で目標の短範囲規則度に近い配置を生成し、Co₂MnAl の規則・不規則配置も比較できます。' },
+      { text: '合金の原子配列と短距離秩序', link: '/tools/alloy-order', keywords: '短範囲規則度 合金の原子配置 二元合金 三元合金 不規則合金 ランダム合金 固溶体 SQS SRO α モンテカルロ法 Warren Cowley POSCAR CIF Fe-Si Co-Mn-Al Co2MnAl ホイスラー L21 B2 A2', summary: 'Fe–Si などの二元合金で目標の短範囲規則度に近い配置を生成し、Co₂MnAl の規則・不規則配置も比較できます。' },
       { text: '相同定・リートベルト解析', link: '/tools/rietveld', keywords: '粉末XRD 相同定 精密化 Rietveld bcc Fe Fe4N 窒化鉄 リードベルト X線回折 結晶構造 精密化 格子定数 ペロブスカイト', summary: '実測図と構造モデルを照合し、格子定数やピーク形状を精密化して差曲線を調べます。' },
       { text: '原子構造・軌跡データ解析', link: '/tools/trajectory', keywords: 'MD 軌跡解析 GST225 LAMMPS XYZ CNA RDF MSD PTM CSP 結合角 配位多面体 リング 結晶核 ボロノイ 拡散係数 局所ひずみ 結晶粒 構造因子', summary: '記録済みの原子配置を再生し、局所構造や結晶粒、原子の移動を解析します。' },
-      { text: '反応経路とエネルギー障壁', link: '/tools/neb', keywords: 'NEB CI-NEB String off-lattice オンザフライ KMC 鞍点 拡散 活性化エネルギー DFT GST225 MD 局所構造 CIF POSCAR PZT HfO2 分極反転', summary: '共通の結晶構造と DFT で経路走査、NEB、CI-NEB、オンザフライ KMC、Off-lattice KMC を計算します。' },
+      { text: '反応経路とエネルギー障壁', link: '/tools/reaction-path', keywords: 'NEB CI-NEB String off-lattice オンザフライ KMC 鞍点 拡散 活性化エネルギー DFT GST225 MD 局所構造 CIF POSCAR PZT HfO2 分極反転', summary: '共通の結晶構造と DFT で経路走査、NEB、CI-NEB、オンザフライ KMC、Off-lattice KMC を計算します。' },
     ]
   },
   {
@@ -68,7 +68,7 @@ export const groups = [
       { text: '分子動力学（MD）シミュレーション', link: '/tools/md', keywords: 'MD 分子動力学 Sutton–Chen EAM LAMMPS XYZ ポテンシャル 融解 凝固 拡散 アモルファス き裂進展 引張 圧縮 粒界 ナノ粒子 薄膜形成 摩擦 摩耗 NVE NVT NPT', summary: '原子間力から原子の運動を計算し、温度や圧力、構造の変化を調べます。' },
       { text: '粗視化・粒子シミュレーション', link: '/tools/particles', keywords: 'CGMD BD DEM 粗視化MD 高分子 Kremer–Grest FENE WCA 無機粒子 コロイド DLVO 磁性流体 粉末 圧粉 焼結 複合材料 電極 導電経路', summary: '高分子鎖、無機粒子の凝集、磁場配向、粉末の充填・焼結と導電経路を計算します。' },
       { text: 'モンテカルロシミュレーション', link: '/tools/monte-carlo', keywords: 'モンテカルロ Ising Potts スピン 規則化 結晶粒 拡散 KMC パーコレーション', summary: '磁気秩序、合金の原子配置、粒成長、拡散、粒子の連結性を確率モデルで比較します。' },
-      { text: '核生成・結晶成長シミュレーション', link: '/tools/nano', keywords: '核生成 結晶成長 ナノ結晶 アモルファス 多結晶 ボロノイ Voronoi 粒径分布 粒界 金属ガラス', summary: 'アモルファス中の結晶成長とボロノイ多結晶を比較し、粒径分布と粒界の面積率を調べます。' },
+      { text: '核生成・結晶成長シミュレーション', link: '/tools/nucleation-growth', keywords: '核生成 結晶成長 ナノ結晶 アモルファス 多結晶 ボロノイ Voronoi 粒径分布 粒界 金属ガラス', summary: 'アモルファス中の結晶成長とボロノイ多結晶を比較し、粒径分布と粒界の面積率を調べます。' },
       { text: 'マイクロ磁気シミュレーション', link: '/tools/micromagnetics', keywords: 'LLG 磁区 磁化過程 マイクロマグネティクス', summary: '薄膜の形状、寸法、材料定数、磁場を指定し、磁化分布の時間変化を計算します。' },
       { text: 'フェーズフィールドシミュレーション', link: '/tools/phase-field', keywords: 'フェーズフィールド 二元合金 デンドライト 凝固 樹枝状晶 Allen-Cahn Cahn-Hilliard Ni-Cu Si-As 熱拡散 粒成長 再結晶 スピノーダル分解 析出 粗大化 マルテンサイト 規則 不規則 き裂 腐食 酸化 体積膨張 異方性 弾性エネルギー', summary: '酸化・体積膨張を含む10種類のモデルで自由エネルギーの項を選び、二次元の分布と時系列を比較できます。' },
       { text: '有限要素法（FEM）シミュレーション', link: '/tools/fem', keywords: 'FEM 有限要素解析 弾性変形 塑性変形 き裂進展 熱伝導 ミーゼス応力 熱流束 ダンベル形 円孔 長穴 任意形状 サロゲート', summary: '試験片の応力やき裂長さ、温度を二次元の三角形要素で計算し、分布と断面を比較します。' },

@@ -82,7 +82,7 @@ test('pair handoff is scoped to the NEB tab and carries both ordered structures'
     global.document={documentElement:{lang:'ja'}}
     openEndpoints(texts)
     assert.equal(next.opener,null)
-    assert.equal(next.url,'/tools/neb?from=local-md')
+    assert.equal(next.url,'/tools/reaction-path?from=local-md')
     assert.deepEqual(JSON.parse(items['bussei:neb:input']),texts)
     assert.throws(()=>openEndpoints([texts[0]]))
   }finally{delete global.window;delete global.document}

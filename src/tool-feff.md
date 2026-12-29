@@ -48,6 +48,6 @@ MD の局所構造抽出から渡した座標は有限系として扱います�
 
 「比較用に保持」を押し、経路や補正量を一つずつ変えます。補正は全選択経路に共通で、下段の再合成とフーリエ変換に反映されます。上段は計算時の値です。[Notes｜経路合成の式](https://notes.bussei.jp/calc/feff10#exafs) ・ [フーリエ変換とサイト平均](https://notes.bussei.jp/calc/feff10#ft)
 
-[FEFF10 の原著論文](https://arxiv.org/abs/2106.13334) ・ [XAFS の原理](https://notes.bussei.jp/exp/sr-xafs) ・ [試料厚さの計算](/tools/xafs)
+[FEFF10 の原著論文](https://arxiv.org/abs/2106.13334) ・ [XAFS の原理](https://notes.bussei.jp/exp/sr-xafs) ・ [試料厚さの計算](/tools/xafs-thickness)
 
 </Feff>

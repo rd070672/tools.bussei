@@ -1,4 +1,5 @@
 <script setup>
+import {toolPath} from '../tool-routes.mjs'
 import {ref,shallowRef,computed,onMounted,onBeforeUnmount} from 'vue'
 import {useData} from 'vitepress'
 import ToolGuide from '../ToolGuide.vue'
@@ -293,7 +294,7 @@ function reset(){if(!busy.value){compare.value=null;raw.value=false;components.v
      <label class="action file">CIF・POSCAR・XYZ・結果 ZIP を開く<input type="file" @change="openFile"></label>
      <details class="transfer"><summary>他のツールで作った構造を使う</summary>
       <p>下のツールで構造を用意し、各画面の「XAFS」ボタンで送ります。新しいタブに表示された転送元と原子数を確認してください。</p>
-      <div class="row"><a v-for="id in ['crystal','xrd','md','dft','trajectory','sqs','tem','rietveld']" :key="id" :href="'/tools/'+id" target="_blank" rel="noopener">{{labels[id]}} ↗</a></div>
+      <div class="row"><a v-for="id in ['crystal','xrd','md','dft','trajectory','sqs','tem','rietveld']" :key="id" :href="toolPath(id)" target="_blank" rel="noopener">{{labels[id]}} ↗</a></div>
       <p><a href="https://notes.bussei.jp/calc/feff10#structure" target="_blank" rel="noopener">Notes｜構造の転送とスーパーセルの作り方 ↗</a></p>
       <p>MD は表示中のステップ、DFT は入力または緩和後の構造、XRD は回折計算に使った構造を渡します。</p>
      </details>

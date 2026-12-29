@@ -1,3 +1,5 @@
+import {toolPath} from './tool-routes.mjs'
+
 // Keep each cell in the destination tab only. No coordinates in the URL.
 export const destinations = {
   feff:'XAFS（FEFF10）', crystal:'結晶構造Viewer', xrd:'粉末XRD', dft:'第一原理計算（DFT）',
@@ -24,6 +26,6 @@ function openInput(target,structure,source,settings){
     if(target==='dft'&&source==='neb')next.sessionStorage.setItem('bussei:dft:settings',JSON.stringify(settings))
     if(target==='rietveld'&&settings)next.sessionStorage.setItem('bussei:rietveld:settings',JSON.stringify(settings))
     const prefix=document.documentElement.lang==='en'?'/en':''
-    next.location.replace(prefix+'/tools/'+target+'?from='+source)
+    next.location.replace(prefix+toolPath(target)+'?from='+source)
   } catch(e) { next.close(); throw e }
 }

@@ -234,7 +234,7 @@ function save(kind){
    <div class="row links">
     <a :href="'/tools/trajectory?gstFrame='+t+'&atom='+(focus+1)">軌跡解析で開く · F{{t}} #{{focus+1}}</a>
     <a href="/tools/dft?mode=gst">結晶のフォノン（MACE）</a>
-    <a href="/tools/neb">NEB / CI-NEB</a>
+    <a href="/tools/reaction-path">NEB / CI-NEB</a>
     <a href="/tools/kinetics">結晶化速度の解析</a>
     <a href="/tools/gst225.txt">GAP-MD · CC BY-SA 4.0</a>
    </div>

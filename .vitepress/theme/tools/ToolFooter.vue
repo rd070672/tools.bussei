@@ -11,12 +11,12 @@ const related=computed(()=>{
   ['particles','md','trajectory','micromagnetics'],
   ['fem','phase-field','film-stress','electromagnetics'],
   ['mae','dft','micromagnetics'],
-  ['local-structure','trajectory','neb','dft','kinetics'],['neb','md','monte-carlo'],
+  ['local-structure','trajectory','reaction-path','dft','kinetics'],['reaction-path','md','monte-carlo'],
   ['magnetic-units','demag','domain-wall','micromagnetics'],['magnetostriction','micromagnetics','fmr','film-stress'],
-  ['skin-depth','electromagnetics','fdtd'],['xray','xafs','feff','xps','elements'],['feff','crystal','md','dft','xrd'],['xps','mean-free-path','clebsch-gordan'],
-  ['crystal','xrd','rietveld','tem'],['sqs','crystal-ai','crystal','dft'],['brillouin','pole-figure','crystal','dft'],
+  ['skin-depth','electromagnetics','fdtd'],['xray','xafs-thickness','feff','xps','elements'],['feff','crystal','md','dft','xrd'],['xps','mean-free-path','clebsch-gordan'],
+  ['crystal','xrd','rietveld','tem'],['alloy-order','crystal-ai','crystal','dft'],['brillouin','pole-figure','crystal','dft'],
   ['interface','film-stress','crystal','dft'],['elements','composition','mixing','ellingham'],
-  ['kinetics','nano','phase-field','monte-carlo'],['md','trajectory','sqs','monte-carlo'],['local-structure','trajectory','md','sqs'],['neb','dft','monte-carlo'],['plasma','electromagnetics','mean-free-path']
+  ['kinetics','nucleation-growth','phase-field','monte-carlo'],['md','trajectory','alloy-order','monte-carlo'],['local-structure','trajectory','md','alloy-order'],['reaction-path','dft','monte-carlo'],['plasma','electromagnetics','mean-free-path']
  ]
  const tools=groups.flatMap(g=>g.items)
  return [...new Set(paths.filter(p=>p.includes(id)).flat())].filter(k=>k!==id).slice(0,5)

@@ -124,6 +124,6 @@ $$
 
 温度を変える場合は非平衡の最終値を表示します。追加計算の統計は新しい区間で取り直し、貫通確率だけは累積します。スイープでは各条件を初期配置から計算します。
 
-[ALPS · Phase transition](https://alps.comp-phys.org/tutorials/mcs/mc07/) · [SPPARKS · Potts](https://spparks.github.io/tutorial/html/potts_model_context.html) · [KMC](https://kmos.readthedocs.io/en/latest/topic_guides/kmc_concept.html) · [ナノ組織形成](/tools/nano)
+[ALPS · Phase transition](https://alps.comp-phys.org/tutorials/mcs/mc07/) · [SPPARKS · Potts](https://spparks.github.io/tutorial/html/potts_model_context.html) · [KMC](https://kmos.readthedocs.io/en/latest/topic_guides/kmc_concept.html) · [ナノ組織形成](/tools/nucleation-growth)
 
 </Lab>

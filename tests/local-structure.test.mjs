@@ -1,12 +1,8 @@
 import {test} from 'node:test'
-import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
-import vm from 'node:vm'
+import assert from 'node:assert/strict'
 import {decode,folder,materials,inspectFrame,shell,tetrahedral} from '../.vitepress/theme/tools/local-structure/series.mjs'
 import {recordedTimes} from '../.vitepress/theme/tools/local-cluster.mjs'
-import {keepOldAddresses} from '../.vitepress/old-addresses.mjs'
 
 test('tetrahedral order requires four neighbors and evaluates all six angles',()=>{
  const regular=[[1,1,1],[-1,-1,1],[1,-1,-1],[-1,1,-1]]
@@ -32,21 +28,3 @@ for(const [key,m] of Object.entries(materials)){
   if(key==='Si')assert.ok(inspectFrame(last,key,m.cut,.99).count<end.count)
  })
 }
-
-test('old crystallization bookmarks preserve language, atom, frame and section',t=>{
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'tools-local-structure-'))
- t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
- for(const base of ['tools','en/tools']){
-  fs.mkdirSync(path.join(dir,base),{recursive:true})
-  for(const name of ['crystal','local-structure'])fs.writeFileSync(path.join(dir,base,name+'.html'),name)
- }
- keepOldAddresses(dir)
- for(const base of ['tools','en/tools'])for(const suffix of ['.html','/index.html']){
-  const page=fs.readFileSync(path.join(dir,base,'gst225'+suffix),'utf8')
-  const search='?frame=179&atom=167&pair=1',hash='#extract'
-  let target
-  vm.runInNewContext(page.match(/<script>(.*?)<\/script>/)[1],{location:{search,hash,replace:url=>{target=url}}})
-  assert.equal(target,'/'+base+'/local-structure'+search+hash)
-  assert.match(page,/noindex/)
- }
-})

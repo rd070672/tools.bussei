@@ -36,7 +36,7 @@ export function report(canvas,source,m,t,s,{histogram,curve,view,series,views,un
   rect(0,0,1200,820,'white')
   rect(44,34,6,35,accent)
   text(tr(nano?'アモルファス・ナノ結晶':'ボロノイ多結晶'),64,62,31,700)
-  text('Bussei Tools   /   tools.bussei.jp/tools/nano',1156,59,18,600,accent,'right')
+  text('Bussei Tools   /   tools.bussei.jp/tools/nucleation-growth',1156,59,18,600,accent,'right')
   const conditions=[m.g.w+' × '+m.g.h+' nm',tr('核数')+' '+m.p.count,tr('乱数シード')+' '+m.p.seed,
     tr('粒界幅')+' '+m.p.band+' nm',tr(m.g.py?'縦横とも周期':m.g.px?'横方向のみ周期':'非周期')]
   text(conditions.join('     ·     '),44,104,19,500,muted,'left',1112)

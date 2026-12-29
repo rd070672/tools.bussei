@@ -4,7 +4,7 @@ sidebar: false
 aside: false
 title: 反応経路とエネルギー障壁
 description: 同じ結晶構造と DFT 条件で経路走査、NEB、CI-NEB、オンザフライ KMC、Off-lattice KMC を計算します。
-toolPath: /tools/neb
+toolPath: /tools/reaction-path
 ---
 <script setup>
 import Neb from '../.vitepress/theme/tools/neb/Neb.vue'

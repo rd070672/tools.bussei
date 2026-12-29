@@ -1,11 +1,12 @@
 <script setup>
+import {toolPath} from './tool-routes.mjs'
 import {withBase} from 'vitepress'
 defineProps({symbol:String,edge:String,targets:Array})
 const titles={elements:'元素物性',xray:'吸収端・蛍光線',xps:'XPS',xafs:'XAFS 試料厚さ'}
 function link(id,symbol,edge){
  const query=new URLSearchParams({element:symbol})
  if(edge&&(id==='xray'||id==='xafs'))query.set('edge',edge)
- return withBase('/tools/'+id)+'?'+query
+ return withBase(toolPath(id))+'?'+query
 }
 </script>
 <template>

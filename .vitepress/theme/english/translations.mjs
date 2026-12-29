@@ -1,4 +1,5 @@
 export default {
+ "Notes｜分子動力学でのエネルギー・力と適用範囲の検証": "Notes | Validating energies, forces and applicability in molecular dynamics (Japanese)",
  "Notes｜反磁場の高速化とヒステリシス曲線の予測": "Notes | Accelerating demagnetizing fields and predicting hysteresis loops (Japanese)",
  "Notes｜第一原理計算のサロゲートモデルと予測精度の読み方": "Notes | Surrogates for first-principles calculations and interpreting prediction errors (Japanese)",
  "ヒステリシス曲線の予測": "Predict the hysteresis loop",

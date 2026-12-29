@@ -87,7 +87,7 @@ Node.js 24 と npm を使用します。初回は PowerShell で `npm.cmd ci` �
 
 ## 二元合金の原子配置と短範囲規則度
 
-- `/tools/sqs` で二元素と B の at.%、格子と反復数を指定します。5配置から選ぶか、目標 α を指定して1配置を探し、表示中の結果を CIF・POSCAR で保存できます。
+- `/tools/alloy-order` で二元素と B の at.%、格子と反復数を指定します。5配置から選ぶか、目標 α を指定して1配置を探し、表示中の結果を CIF・POSCAR で保存できます。
 - `.vitepress/theme/tools/binary-sqs.mjs` に初期条件と第1近接の探索を定義しています。格子やペア数の計算は sqs.mjs、表示は Sqs.vue、ワーカーは sqs.worker.mjs です。
 - `node --test tests/sqs.test.mjs` で配位数・既知の α・組成の保存・再現性を確認します。
 

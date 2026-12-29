@@ -324,6 +324,8 @@ SiO₂ は Si のダイヤモンド格子の各結合中点に O を置いた理
 
 ### 汎用機械学習ポテンシャル
 
+[Notes｜分子動力学でのエネルギー・力と適用範囲の検証](https://notes.bussei.jp/calc/mlmd)
+
 [DPA-4.1-Max-OAM-PFT](https://arxiv.org/abs/2606.02419) の学習済み重みを使い、各ステップでエネルギー・力・ビリアルを計算します。[Matbench Discovery の評価](https://github.com/janosh/matbench-discovery/blob/main/matbench_discovery/models/deepmd/dpa-4.1-max-oam-pft.yml) は材料ごとの精度を保証しません。異なるモデル間ではエネルギーの基準が異なるため、同じ初期配置からの変化量や動径分布を比較してください。
 
 「動作確認用の短い計算に設定」で接続を試します。初回の準備、起動コマンドと終了方法は [Notes｜DPA で分子動力学を実行する](https://notes.bussei.jp/sys/tools-python#dpa) を参照してください。
