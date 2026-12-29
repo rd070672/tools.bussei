@@ -12,7 +12,8 @@ head:
 <script setup>
 import {onMounted} from 'vue'
 onMounted(()=>{
- const target=new URL('https://notes.bussei.jp/calc/feff10')
+ const path = location.pathname.startsWith('/en/') ? '/en/calc/feff10' : '/calc/feff10'
+ const target = new URL(path, 'https://notes.bussei.jp')
  target.hash=location.hash
  location.replace(target.href)
 })

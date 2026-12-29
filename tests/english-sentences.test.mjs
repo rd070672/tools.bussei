@@ -31,3 +31,12 @@ test('訳せない値を含む文は、一部だけ訳さず未翻訳として�
  assert.equal(translate(text),text)
  assert.deepEqual(missed,[text])
 })
+
+test('FEFF10 examples, supercells and running jobs keep live values in English',()=>{
+ assert.equal(translate('サイト平均 · #1 + #9（1 : 2）'),'Site average · #1 + #9 (1 : 2)')
+ assert.equal(translate('入力構造を 16 原子に変更しました。'),'The input structure now contains 16 atoms.')
+ assert.equal(translate('Fe K 端 · 吸収原子 #9　サイト 2 / 2'),'Fe K edge · Absorber #9 · Site 2 of 2')
+ assert.equal(translate('接続成功 · 18 モジュール確認済み'),'Connected · 18 modules verified')
+ assert.equal(translate('Fe 1点 · EXAFS 12分44秒、XANES 34分40秒。'),'One Fe site · EXAFS 12 min 44 s, XANES 34 min 40 s.')
+ assert.equal(translate('比較中 · bcc Fe · FT 3～15 Å⁻¹ · hann（エネルギー軸または k 重みが異なる図では非表示）'),'Comparing with bcc Fe · FT 3–15 Å⁻¹ · hann (hidden when energy axes or k weights differ)')
+})

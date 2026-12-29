@@ -126,7 +126,7 @@ function englishHTML(html,translate,originals,url,canonical,glossary) {
      if(link===a.href&&/^(?:\/|https:\/\/)/.test(link)&&!hasEnglish(new URL(link,canonical)))s=s.replace('<a ','<a data-japanese="true" ')
      if(link!==a.href)s=s.replace('href="'+a.href+'"','href="'+link+'"')
    }
-   if(tag==='a'&&a.hreflang==='en')s=s.replace('href="'+a.href+'"','href="'+url+'"').replace('hreflang="en"','hreflang="ja"').replace('aria-label="English"','aria-label="日本語"')
+   if(tag==='a'&&a.hreflang==='en')s=s.replace('href="'+a.href+'"','href="'+url+'"').replace('hreflang="en"','hreflang="ja"').replace('aria-label="English"','aria-label="Switch to Japanese"')
    if(tag==='meta'&&a.property==='og:url')s=s.replace('content="'+a.content+'"','content="'+canonical+'"')
    if(tag==='link'&&a.rel==='canonical')s=s.replace('href="'+a.href+'"','href="'+canonical+'"')
    for(const k of attributes){

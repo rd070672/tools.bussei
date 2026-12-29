@@ -3551,5 +3551,20 @@
   "小さい周期セルのため、周期像を含めて初期の基準距離の 1.5 倍まで集計します。": "For this small cell, periodic images are included up to 1.5 times the initial reference distance.",
   "DPA の応答が 180 秒を超えました。原子数を減らしてください。": "DPA did not respond within 180 seconds. Reduce the atom count.",
   "四面体型 Si": "Tetrahedral Si",
-  "4配位で四面体秩序度 q がしきい値以上の Si を数えます。非晶質にも現れるため、この割合を結晶化率とはみなせません。": "Count fourfold Si sites with tetrahedral order q at or above the threshold. These sites also occur in amorphous Si, so this fraction does not measure crystallinity."
+  "4配位で四面体秩序度 q がしきい値以上の Si を数えます。非晶質にも現れるため、この割合を結晶化率とはみなせません。": "Count fourfold Si sites with tetrahedral order q at or above the threshold. These sites also occur in amorphous Si, so this fraction does not measure crystallinity.",
+  "選択経路（合算外）": "Selected path (excluded)",
+  "P6₃/mmc · Fe1 と Fe2 を 4 : 2 で平均 · 理想占有": "P6₃/mmc · Fe1 and Fe2 weighted 4:2 · Ideal occupancies",
+  "岩塩型 · Ge 72 / Sb 72 / Te 180 / 空孔 36 · Ge 3点の標本平均": "Rock salt · 72 Ge / 72 Sb / 180 Te / 36 vacancies · Average over three Ge sites",
+  "赤鉄鉱 · R3̅c · Fe K 端 · FeO₆ 八面体": "Hematite · R3̅c · Fe K edge · FeO₆ octahedra",
+  "磁鉄鉱 · Fd3̅m · Fe K 端 · 四面体 A と八面体 B を 1 : 2 で平均": "Magnetite · Fd3̅m · Fe K edge · Tetrahedral A and octahedral B sites weighted 1:2",
+  "単斜晶 · P2₁/c · Zr K 端 · 7配位": "Monoclinic · P2₁/c · Zr K edge · Sevenfold coordination",
+  "Fe 1点 · EXAFS 12分44秒、XANES 34分40秒。": "One Fe site · EXAFS 12 min 44 s, XANES 34 min 40 s.",
+  "Fe 1点 · EXAFS 5分43秒～9分4秒、XANES 32分51秒～33分43秒。": "One Fe site · EXAFS 5 min 43 s to 9 min 4 s, XANES 32 min 51 s to 33 min 43 s.",
+  "Zr 1点 · EXAFS 9分20秒、XANES 27分52秒。": "One Zr site · EXAFS 9 min 20 s, XANES 27 min 52 s.",
+  "Fe 1点 · EXAFS 3分16秒、XANES 15分9秒。": "One Fe site · EXAFS 3 min 16 s, XANES 15 min 9 s.",
+  "Fe 1点 · EXAFS 3分34秒～3分40秒、XANES 7分8秒～8分9秒。": "One Fe site · EXAFS 3 min 34 s to 3 min 40 s, XANES 7 min 8 s to 8 min 9 s.",
+  "Ge 1点 · EXAFS 1分25秒～2分2秒、XANES 3分33秒～4分23秒。": "One Ge site · EXAFS 1 min 25 s to 2 min 2 s, XANES 3 min 33 s to 4 min 23 s.",
+  "1点 · EXAFS 約1～13分、XANES 約4～35分。": "Per site · EXAFS about 1–13 min, XANES about 4–35 min.",
+  "FT の上下限を補正後の有効範囲内で指定してください。": "Set both FT limits within the corrected range.",
+  "1 原子": "1 atom"
 }
