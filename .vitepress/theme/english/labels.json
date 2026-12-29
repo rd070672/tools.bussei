@@ -3566,5 +3566,11 @@
   "Ge 1点 · EXAFS 1分25秒～2分2秒、XANES 3分33秒～4分23秒。": "One Ge site · EXAFS 1 min 25 s to 2 min 2 s, XANES 3 min 33 s to 4 min 23 s.",
   "1点 · EXAFS 約1～13分、XANES 約4～35分。": "Per site · EXAFS about 1–13 min, XANES about 4–35 min.",
   "FT の上下限を補正後の有効範囲内で指定してください。": "Set both FT limits within the corrected range.",
-  "1 原子": "1 atom"
+  "1 原子": "1 atom",
+  "もつれの深さ": "Entanglement depth",
+  "格子計量": "Lattice metric",
+  "自発的対称性の破れ": "Spontaneous symmetry breaking",
+  "分率座標": "Fractional coordinates",
+  "粉末X線回折": "Powder X-ray diffraction",
+  "量子フィッシャー情報": "Quantum Fisher information"
 }
