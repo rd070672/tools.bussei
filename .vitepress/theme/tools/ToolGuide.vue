@@ -10,6 +10,7 @@ const { frontmatter } = useData()
 const refs = computed(() => frontmatter.value.toolReferences || [])
 const id = computed(() => frontmatter.value.tool || frontmatter.value.toolPath?.split('/').filter(Boolean).at(-1))
 const tips = {
+  feff:'構造例を選ぶと FEFF10 の計算結果を読み込みます。散乱経路を選んで振動とフーリエ変換を比較してください。',
   particles:'粒子モデルを選んで計算を開始してください。同じシードで条件を一つ変え、配置と時系列を比較できます。',
   fem:'モデルと条件を選んで計算します。分布図をタップすると、その要素の値と断面を読み取れます。',
   mae: '物質と経路の点数を選んで計算します。グラフ上の点を選ぶと、結晶上の磁化方向とエネルギーを確認できます。',

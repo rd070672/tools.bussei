@@ -30,8 +30,8 @@ async function readCell(e){
     attach(await file.text())
   }catch(e){problem.value=e.message}
 }
-function sendCell(){
-  try{openStructure('crystal',refinedCIF(sample.value,result.value.p),'rietveld')}
+function sendCell(target){
+  try{openStructure(target,refinedCIF(sample.value,result.value.p),'rietveld')}
   catch{problem.value='構造を転送できません。CIF で保存して結晶構造Viewerで開いてください。'}
 }
 const config=ref(), data=shallowRef(null), result=shallowRef(null), plot=ref()
@@ -362,7 +362,8 @@ onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
               </tr></tbody>
             </table></div>
           </details>
-            <button class="action" @click="sendCell">結晶構造Viewerで開く ↗</button>
+            <button class="action" @click="sendCell('crystal')">結晶構造Viewerで開く ↗</button>
+            <button class="action" @click="sendCell('feff')">精密化後の構造を XAFS へ ↗</button>
           <details class="condition-fold"><summary>結果を保存（PNG・CSV・CIF・JSON）</summary>
 
           <div class="controls">

@@ -126,7 +126,7 @@ function fit(event) {
   if(typeof event.data?.structure==='string'){
     const {target,structure}=event.data
     const source=frontmatter.value.toolPath.split('/')[2]
-    if(!['tem','xrd','dft','md','rietveld'].includes(target)||(source==='interface'&&target!=='dft'))return
+    if(!['tem','xrd','dft','md','rietveld','feff'].includes(target)||(source==='interface'&&!['dft','feff'].includes(target)))return
     try{
       openStructure(target,structure,source,event.data.settings)
     }catch{

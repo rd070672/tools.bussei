@@ -2,6 +2,7 @@ import {structure,check} from './magnet-structure.mjs'
 import {prism,stackField} from './magnet-stack.mjs'
 import {elasticity,compositeElasticity,keys} from './magnetoelastic.mjs'
 import {demagFFT} from './field-fft.mjs'
+import {demagSurrogate,intervals} from './demag-surrogate.mjs'
 // SI convention H_d = -N M. Newell primitives for equal, axis-aligned cells in a single layer.
 const {sqrt,hypot,atan,asinh,PI,log,exp}=Math
 export const mu0=4*PI*1e-7
@@ -97,6 +98,23 @@ export function driveFactor(mode,u){
 }
 // Align the extrema of sine and triangle and all sinc zeros with saved samples.
 export const cycleIntervals=400
+export const maxLengthNm=10000
+export const maxDivisions=p=>p.mode==='layers'?128:256
+
+// Retain the original sampling for existing meshes. For larger models
+// cap the stored magnetization arrays, not the time integration. All
+// cycle counts divide 400 and retain field extrema and zero crossings.
+export function outputPlan(p,count,steps){
+ const cyclic=isCycle(p),flip=flipStep(p)
+ let intervals=cyclic?cycleIntervals:100
+ if(p.n>64){
+  const capacity=Math.floor(128*1024**2/(count*3*Float64Array.BYTES_PER_ELEMENT))-2
+  intervals=[400,200,100,80,40].find(n=>n<=intervals&&n<=capacity)
+ }
+ const every=cyclic?steps/intervals:Math.ceil(steps/intervals)
+ const frames=1+Math.ceil(steps/every)+(flip!=null&&flip%every!==0?1:0)
+ return {every,frames,bytes:frames*count*3*Float64Array.BYTES_PER_ELEMENT}
+}
 // Resolve the input ceiling before cycle alignment. Passing the rounded
 // cycle dt back into timing() could add an extra block of 400 steps.
 export function integrationPlan(p){
@@ -104,7 +122,8 @@ export function integrationPlan(p){
  if(manualDt!=null)input.dt=manualDt
  const g=mesh(input)
  if(manualDt==null)input.dt=Math.min(input.dt,Math.floor(g.limit*1e5)/1e5)
- return {...g,...timing(input),stepCap:input.dt}
+ const time=timing(input)
+ return {...g,...time,stepCap:input.dt,output:outputPlan(input,g.cells.length,time.steps)}
 }
 export function timing(p){
  if(!isCycle(p))return {steps:p.steps,dt:p.dt}
@@ -113,14 +132,15 @@ export function timing(p){
  if(!frequencies.includes(f))throw Error('周波数を選択してください。')
  const duration=(waveform(p)==='sinc'?2000:1000)/f
  const steps=cycleIntervals*Math.ceil(duration/(p.dt*cycleIntervals))
- // Only 401 frames are retained, independent of the number of integration steps.
+ // outputPlan retains at most 401 frames regardless of integration steps.
  return {steps,dt:duration/steps}
 }
 
 // All material inputs are in the UI units. Convert energies to J/m³ and
 // differentiate each bond with the magnetic volume of its own endpoint.
 export function mesh(p){
- const bounds={lx:[5,1000],ly:[5,1000],n:[8,64],steps:[1,20000],dt:[.00001,1]}
+ if(!intervals.includes(p.demagInterval??1))throw Error('反磁場の更新間隔を確認してください。')
+ const bounds={lx:[5,maxLengthNm],ly:[5,maxLengthNm],n:[8,maxDivisions(p)],steps:[1,20000],dt:[.00001,1]}
  if(p.zeeman!==false){
   bounds.hx=bounds.hy=bounds.hz=[-2000,2000]
   if(isCycle(p)){bounds.hx=[.001,2000];delete bounds.steps;timing(p)}
@@ -227,7 +247,7 @@ function strayField(grid,fast){
   return out
  }
 }
-export function solver(p,forceFFT=false){
+export function solver(p,forceFFT=false,probe=null){
  const grid=mesh(p)
  const {cells,local,media,volume,adj,planeSize:N,total,Ms,field,coupled,limit,initial:m}=grid
  const {dt,steps}=timing(p),mode=isCycle(p)?waveform(p):null,amplitude=field[0]
@@ -236,6 +256,8 @@ export function solver(p,forceFFT=false){
  if(flip!==null)field[0]*=-1
  if(mode)field[0]=amplitude*driveFactor(mode,0)
  const convolve=p.demag===false?null:strayField(grid,forceFFT||n>320)
+ const surrogate=convolve&&p.demagInterval>1?demagSurrogate(convolve,grid,
+  t=>tensor(grid.dx,grid.dy,t).slice(0,3).map(v=>-mu0*v),p.demagInterval,flip,probe):null
  const k1=m.slice(),k2=m.slice(),temp=m.slice(),M=m.slice()
  const inter=p.mode==='layers'&&p.interlayer
  let mechanical,energies,torque2,meanX
@@ -246,7 +268,7 @@ export function solver(p,forceFFT=false){
    const s=local[a].Ms,i=3*a
    M[i]=s*v[i];M[i+1]=s*v[i+1];M[i+2]=s*v[i+2]
   }
-  const B=convolve?.(M)
+  const B=surrogate?surrogate.evaluate(M,step,record):convolve?.(M)
   let demag=0,exchange=0,dmi=0,crystal=0,surface=0,zeeman=0,interlayer=0
   for(let a=0;a<n;a++){
    const i=3*a,x=v[i],y=v[i+1],z=v[i+2],q=local[a],s=q.Ms,t=q.t
@@ -348,7 +370,7 @@ export function solver(p,forceFFT=false){
   return {step,time:step*dt,avg,groups,E,energies,angle,work,loss:E0+work-E,
    maxTorque:sqrt(torque2),mechanical,hx:field[0]*1000,jump,m:m.slice()}
  }
- return {tick,snapshot}
+ return {tick,snapshot,demag:surrogate?.stats,cellCount:n}
 }
 
 // Unique sign change of the transverse average, interpolated in nm.

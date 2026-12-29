@@ -214,6 +214,7 @@ onMounted(()=>{
      <p v-if="check.large" class="problem">200 eV では推定 300 MB を超えます。半径・原子数や計算条件を見直してください。</p>
      <div class="row">
       <button v-if="pair" class="action run" :disabled="!!check.error" @click="send('neb')">2点を反応経路へ · NEB</button>
+      <button class="action" @click="send('feff')">選択した点を XAFS へ</button>
       <button class="action" :class="{run:!pair}" :disabled="!!check.error" @click="send('dft')">{{pair?'選択した点を DFT へ':'電子状態を計算 · DFT'}}</button>
       <button class="action" @click="send('crystal')">結晶構造Viewer で開く</button>
      </div>

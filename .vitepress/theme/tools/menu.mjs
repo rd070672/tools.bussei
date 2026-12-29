@@ -16,6 +16,7 @@ export const groups = [
     items: [
       { text: 'X線吸収端と蛍光X線', link: '/tools/xray', keywords: 'X線吸収端・蛍光X線', summary: '周期表から元素を選び、X線吸収端と蛍光X線のエネルギーを調べます。' },
       { text: 'XAFS測定用の試料厚さ', link: '/tools/xafs', keywords: 'XAFS試料厚さ計算 X線吸収微細構造 吸収端', summary: '透過法・蛍光法の測定条件に合わせて、窒化ホウ素（BN）で希釈した試料の厚さや秤量値を求めます。' },
+      { text: 'XAFSシミュレーション（FEFF10）', link: '/tools/feff', keywords: 'XANES EXAFS 多重散乱 吸収端 散乱経路 局所構造 フーリエ変換', summary: '結晶やMDの原子配置を使い、吸収端付近のスペクトルと散乱経路ごとのEXAFSを比較します。' },
       { text: 'XPS結合エネルギーの検索', link: '/tools/xps', keywords: 'XPS結合エネルギー検索', summary: 'X線光電子分光（XPS）の結合エネルギーを検索し、ピークに対応する軌道や化学状態を調べます。' },
       { text: 'Clebsch–Gordan係数の計算', link: '/tools/clebsch-gordan', keywords: 'Clebsch–Gordan係数計算 角運動量 クレブシュ ゴルダン X線磁気円二色性', summary: '二つの角運動量を合成する係数を計算し、XMCD の例で円偏光の向きによる遷移の違いを調べます。' }
     ]

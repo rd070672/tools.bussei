@@ -4,7 +4,8 @@ import {frameIndex} from './plot-position.mjs'
 import LabPanel from './LabPanel.vue'
 import MagnetTimeline from './MagnetTimeline.vue'
 import MagnetSweep from './MagnetSweep.vue'
-import {standard,disk,preset,extraMaterial,materials,integrationPlan,flipStep,isCycle,waveform,frequencies} from './magnetics.mjs'
+import MagnetAccuracy from './MagnetAccuracy.vue'
+import {standard,disk,preset,extraMaterial,materials,integrationPlan,flipStep,isCycle,waveform,frequencies,maxLengthNm,maxDivisions} from './magnetics.mjs'
 import {seriesFor,sweepRows} from './magnet-sweep.mjs'
 import {evaluate} from './analysis.mjs'
 import workerUrl from './magnet.worker.mjs?worker&url'
@@ -20,6 +21,14 @@ function closeChat(){
  nextTick(()=>chatButton.value?.focus())
 }
 const p=ref({...defaults}),frames=shallowRef([]),idx=ref(0),busy=ref(false),error=ref(''),canvas=ref()
+const fast=computed(()=>p.value.demag&&p.value.demagInterval>1)
+const report=computed(()=>frames.value.at(-1)?.report)
+const referenceTime=ref(null),notes=ref(),accuracy=ref()
+async function showAccuracy(){
+ notes.value.open=true
+ await nextTick()
+ accuracy.value.scrollIntoView({block:'start'})
+}
 const component=ref(0),playing=ref(false),arrows=ref(true)
 const axes=['x','y','z'],names=['mₓ','mᵧ','m𝓏'],colors=['#008778','#d3612e','#9474d9']
 const fmt=v=>Number(v.toPrecision(5))
@@ -70,7 +79,7 @@ function share(data){
  }
  // Accept only finite numbers, booleans and known options, never arbitrary
  // strings from the URL in a CSV or a material selector.
- const base={...preset(data.mode??'single'),autoStepCap:0}
+ const base={...preset(data.mode??'single'),autoStepCap:0,demagInterval:1,checkDemag:false}
  const enums={mode:Object.keys(structures),material:Object.keys(materials),shape:['ellipse','ring','box'],
   start:['random','uniform','wall','vortex','angles'],axis:axes,anisotropy:['uniaxial','cubic'],
   boundary:['fixed','film','free'],waveform:Object.keys(waveNames),texture:['plane','aligned','isotropic']}
@@ -162,7 +171,7 @@ function play(){
   if(idx.value===frames.value.length-1)pause()
  },75)
 }
-function stop(){worker?.terminate();worker=null;busy.value=false}
+function stop(){worker?.terminate();worker=null;busy.value=false;referenceTime.value=null}
 function clear(){view.value='magnetization';pause();stop();idx.value=0;frames.value=[];error.value='';previousRun.value=null;revision.value++}
 watch(p,clear,{deep:true,flush:'sync'})
 // 条件全体を一度だけ置換する。入力後に手動変更または計算開始があれば復元候補を破棄する。
@@ -186,9 +195,12 @@ function run(){
  if(grid.value.error||grid.value.dt>grid.value.limit)return
  const w=new Worker(workerUrl,{type:'module'})
  worker=w;busy.value=true
+ if(fast.value&&p.value.checkDemag)referenceTime.value=0
  w.onmessage=({data})=>{
   if(w!==worker)return
   if(data.error){error.value=data.error;stop();return}
+  if(data.referenceTime!=null){referenceTime.value=data.referenceTime;return}
+  referenceTime.value=null
   frames.value=[...frames.value,data];idx.value=frames.value.length-1
   if(data.step===grid.value.steps)stop()
  }
@@ -203,7 +215,8 @@ function paint(c,display){
  const m=current.value?.m||g.initial,ctx=c.getContext('2d')
  const cells=g.cells.slice(layer.value*g.planeSize,(layer.value+1)*g.planeSize)
  const offset=3*g.planeSize*layer.value
- const k=960/Math.max(p.value.lx,p.value.ly),len=.38*k*Math.min(g.dx,g.dy)
+ const stride=Math.ceil(p.value.n/64)
+ const k=960/Math.max(p.value.lx,p.value.ly),len=.38*k*Math.min(g.dx,g.dy)*stride
  c.width=Math.round(k*p.value.lx);c.height=Math.round(k*p.value.ly)
  cells.forEach(({x,y,grain,group},a)=>{
   const u=c.width/2+x*k,v=c.height/2-y*k,w=m[offset+3*a+component.value]
@@ -233,7 +246,8 @@ function paint(c,display){
   ctx.restore()
  }
  if(!arrows.value||display==='structure')return
- cells.forEach(({x,y},a)=>{
+ cells.forEach(({x,y,i,j},a)=>{
+  if(i%stride||j%stride)return
   const u=c.width/2+x*k,v=c.height/2-y*k,dx=m[offset+3*a]*len,dy=-m[offset+3*a+1]*len
   ctx.strokeStyle=Math.abs(m[offset+3*a+component.value])>.65?'white':'#132740';ctx.lineWidth=Math.max(1.8,.13*len)
   ctx.beginPath();ctx.moveTo(u-dx,v-dy);ctx.lineTo(u+dx,v+dy)
@@ -305,6 +319,20 @@ import {wallCenter} from './magnetics.mjs'
    </section>
   </template>
   <template #input>
+   <div v-if="p.demag" class="demag-mode">
+    <label>反磁場の計算
+     <select name="demagInterval" :value="p.demagInterval??1" @change="p.demagInterval=Number($event.target.value)">
+      <option value="1">通常計算（毎回評価）</option>
+      <option value="2">サロゲート（最大 2 ステップ間隔）</option>
+      <option value="4">サロゲート（最大 4 ステップ間隔）</option>
+      <option value="8">サロゲート（最大 8 ステップ間隔）</option>
+     </select>
+    </label>
+    <template v-if="fast">
+     <label class="arrow"><input type="checkbox" name="checkDemag" v-model="p.checkDemag">通常計算も実行して誤差を確認</label>
+     <p class="hint">磁化が急変すると通常計算に戻ります。磁化反転を調べる場合は誤差を確認してください。</p>
+    </template>
+   </div>
    <div v-if="mode!=='single'" class="intro">
     <p>{{structures[mode][1]}}</p>
     <button class="sample" @click="example(preset(mode))">この構造の計算例に戻す</button>
@@ -322,8 +350,8 @@ import {wallCenter} from './magnetics.mjs'
    <div class="fields">
     <label>平面形状<select v-model="p.shape"><option value="box">長方形</option><option value="ellipse">楕円・円</option><option value="ring">リング</option></select></label>
     <label>初期磁化<select v-model="p.start" @change="p.theta??=90;p.phi??=0"><option value="random">ランダム</option><option value="uniform">一様（+x）</option><option value="vortex">渦</option><option value="wall">180° 磁壁</option><option value="angles">一様（角度指定）</option></select></label>
-    <label>幅 x (nm)<input type="number" v-model.number="p.lx" step="any"></label>
-    <label>高さ y (nm)<input type="number" v-model.number="p.ly" step="any"></label>
+    <label>幅 x (nm)<input name="lx" type="number" v-model.number="p.lx" min="5" :max="maxLengthNm" step="any"></label>
+    <label>高さ y (nm)<input name="ly" type="number" v-model.number="p.ly" min="5" :max="maxLengthNm" step="any"></label>
     <label v-if="mode!=='layers'">膜厚 (nm)<input type="number" v-model.number="p.t" step="any"></label>
    </div>
    <div class="fields" v-if="p.start==='angles'">
@@ -332,17 +360,17 @@ import {wallCenter} from './magnetics.mjs'
    </div>
    <details class="fold"><summary>格子と初期配置<small>長辺 {{p.n}} 分割</small></summary>
    <div class="fields">
-    <label>長辺分割数（8～64）<input type="number" v-model.number="p.n" min="8" max="64"></label>
+    <label><span>長辺分割数</span> (8–{{maxDivisions(p)}})<input name="divisions" type="number" v-model.number="p.n" min="8" :max="maxDivisions(p)"></label>
     <div v-if="p.start==='random'" class="wide seed">
      <label>シード値（3次元のランダム配向）<input type="number" min="0" max="4294967295" v-model.number="p.seed"></label>
      <button class="sample" @click="p.seed=(p.seed+1)>>>0">別の初期配置</button>
     </div>
    </div>
    <p class="hint">円は幅と高さを同じにします。リングの内径は外径の半分です。</p>
-   <div class="switch">
-    <button v-for="n in [24,32,64]" :key="n" :aria-pressed="p.n===n" @click="p.n=n">長辺 {{n}}</button>
+   <div class="switch grid-sizes">
+    <button v-for="n in [24,32,64,128,256].filter(k=>k<=maxDivisions(p))" :key="n" :aria-pressed="p.n===n" @click="p.n=n">長辺 {{n}}</button>
    </div>
-   <p class="hint">縦横比に応じて短辺を分割します。</p>
+   <p class="hint">面内寸法は各辺 5 ～ 10,000 nm です。縦横比に応じて短辺を分割します。</p>
    </details>
    <fieldset v-if="mode==='grains'||mode==='nano'">
     <legend>{{mode==='nano'?'ナノ結晶の分散':'結晶粒の分布'}}</legend>
@@ -474,6 +502,27 @@ import {wallCenter} from './magnetics.mjs'
     <button data-bs-run class="action run" v-else @click="run" :disabled="grid.dt>grid.limit">計算開始</button>
   </template>
   <template #summary>
+   <div v-if="p.n>64||p.lx>1000||p.ly>1000" class="intro">
+    <b>{{grid.nx}} × {{grid.ny}} × {{grid.nz}}</b> · {{grid.cells.length}} <span>磁性セル</span>
+    <div><span>セル寸法</span>　{{fmt(grid.dx)}} × {{fmt(grid.dy)}} nm　<span>積分ステップ数</span>　{{grid.steps}}</div>
+    <div><span>保存時点数</span>　{{grid.output.frames}}　<span>磁化配列の容量</span>　{{fmt(grid.output.bytes/1048576)}} MiB</div>
+    <p v-if="p.n>64" class="hint">面内の矢印は間引いて表示します。色は全セルの値です。</p>
+   </div>
+   <div v-if="fast" class="intro" aria-live="polite">
+    <b>反磁場サロゲート</b> · <span>最大更新間隔</span> {{p.demagInterval}}
+    <template v-if="report">
+     <div><span>反磁場の予測回数</span>　{{report.predicted}} / {{report.full+report.predicted}}（{{fmt(100*report.predicted/(report.full+report.predicted))}}%）</div>
+     <div><span>磁化の変化による再評価</span>　{{report.fallback}}</div>
+     <div><span>LLG 計算時間</span>　{{fmt(report.ms)}} ms</div>
+     <p v-if="!report.predicted" class="warn">予測を使える時点がなく、全て通常計算で評価しました。</p>
+     <template v-if="report.samples">
+      <div><span>通常計算</span>　{{fmt(report.referenceMs)}} ms　<template v-if="report.ms>0"><span>速度比</span> <b>{{fmt(report.referenceMs/report.ms)}}×</b></template></div>
+      <div><span>平均磁化の最大ベクトル誤差</span>　{{fmt(report.maxMag)}}</div>
+      <p class="warn" v-if="report.maxMag>0.01">平均磁化の差が 0.01 を超えました。反転時刻や最終状態は通常計算で確認してください。</p>
+      <button class="sample" @click="showAccuracy">誤差グラフと計算原理を見る</button>
+     </template>
+    </template>
+   </div>
    <details class="fold mesh">
     <summary>計算格子と交換長　{{grid.nx}} × {{grid.ny}} × {{grid.nz}}</summary>
     <dl><div v-for="[name,value,unit] in grid.rows" :key="name"><dt>{{name}}</dt><dd>{{typeof value==='number'?fmt(value):value}} {{unit}}</dd></div></dl>
@@ -493,7 +542,7 @@ import {wallCenter} from './magnetics.mjs'
     <p class="warn" v-if="grid.stats.singletons||mode==='grains'&&grid.stats.count!==p.grainCount">格子上で消失した粒または 1 セルの粒があります。分割数を増やしてください。</p>
    </div>
    <p v-if="grid.ell&&grid.props.some(q=>Math.max(grid.dx,grid.dy,q.t)>q.ell)" class="warn">セル寸法が交換長を超えています。分割数を増やすか、寸法を見直してください。</p>
-   <p class="reading" v-if="busy">計算中　{{current?fmt(current.time):0}} / {{fmt(grid.steps*grid.dt)}} ps</p>
+   <p class="reading" v-if="busy"><span v-if="referenceTime!=null">通常計算</span><span v-else>計算中</span>　{{fmt(referenceTime??current?.time??0)}} / {{fmt(grid.steps*grid.dt)}} ps</p>
    <button v-if="grid.dt>grid.limit" class="sample" @click="setAutomatic(true)">時間刻みを自動設定</button>
    <p v-if="grid.steps>1000000" class="warn">100 万ステップを超えるため、計算に時間がかかります。途中で停止して保存できます。</p>
    <p v-if="error" role="alert">{{error}}</p>
@@ -632,7 +681,12 @@ import {wallCenter} from './magnetics.mjs'
     <p v-if="saveError" role="alert">{{saveError}}</p>
   </template>
   <template #notes>
-   <details class="fold notes"><summary>LLG方程式・計算例と適用範囲</summary><div class="vp-doc"><slot/></div></details>
+   <details class="fold notes" ref="notes"><summary>LLG方程式・計算例と適用範囲</summary>
+    <div class="vp-doc"><slot/></div>
+    <div ref="accuracy" class="demag-notes">
+     <MagnetAccuracy v-if="report?.samples" :frames="frames" :report="report"/>
+    </div>
+   </details>
   </template>
  </LabPanel>
  <Teleport v-if="chatEnabled&&mode==='single'" to="body">
@@ -650,6 +704,10 @@ import {wallCenter} from './magnetics.mjs'
 <style scoped src="./simulation-ui.css"></style>
 <style scoped>
 .mesh{margin:0}
+.grid-sizes{flex-wrap:wrap}
+.demag-mode{margin:0 0 16px}
+.demag-mode select{margin:5px 0 9px;width:100%}
+.demag-notes{scroll-margin-top:calc(var(--tool-sticky-top,100px) + 32px)}
 .intro,.structure-info{background:var(--vp-c-bg-soft);border-radius:10px;padding:12px 14px;font-size:14px;margin:10px 0 15px}
 .sheet{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
 .swatch:before{content:'';display:inline-block;width:13px;height:13px;border-radius:3px;margin-right:5px}

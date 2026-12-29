@@ -1,10 +1,11 @@
 <script setup>
 import {reactive,shallowReactive,defineAsyncComponent, ref, computed, shallowRef, onBeforeUnmount, onMounted} from 'vue'
-import {viewerSources} from '../structure-transfer.mjs'
+import {openStructure,viewerSources} from '../structure-transfer.mjs'
 import ToolGuide from '../ToolGuide.vue'
 import ToolFooter from '../ToolFooter.vue'
 import Results from './Results.vue'
 import {relaxationPlan,relaxationCSV} from './relaxation.mjs'
+import {dftXYZ} from './xafs.mjs'
 import {lattice} from './crystal.mjs'
 import Archive from './Archive.vue'
 import {projectionRows} from './projection.mjs'
@@ -290,6 +291,13 @@ function start(){
     w.postMessage(JSON.parse(JSON.stringify(p.value)))
   }catch{fail('wasm')}
 }
+const feffError=ref('')
+function sendFeff(settings){
+ feffError.value=''
+ try{
+  openStructure('feff',dftXYZ(settings),'dft')
+ }catch(e){feffError.value=e.message}
+}
 function structureRows(r){
   return [['element','u','v','w'],...cell(r.p).atoms.map(x=>[x.symbol,...x.p])]
 }
@@ -560,6 +568,12 @@ function openTheory(){
           <InputStructure v-else-if="input" :key="input.material+'-'+inputName" :p="input" :name="inputName"
             :source="fileError?null:source" :only="!!fileError"/>
         </Teleport>
+        <div v-if="!reading&&!fileError" class="reuse">
+          <button class="action" @click="sendFeff(input)">入力構造を XAFS へ ↗</button>
+          <button v-if="relaxed" class="action" @click="sendFeff(relaxed.params)">緩和構造を XAFS へ ↗</button>
+          <button v-if="result?.p" class="action" @click="sendFeff(result.p)">表示結果を XAFS へ ↗</button>
+        </div>
+        <p v-if="feffError" role="alert">{{feffError}}</p>
         <p v-if="fileError" class="problem">構造ファイルの入力を確認してください。</p>
         <template v-else-if="!reading">
         <details v-if="preview" class="fold">

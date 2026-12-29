@@ -1,4 +1,11 @@
 <script setup>
+import {openStructure} from './structure-transfer.mjs'
+import {poscar} from './sqs.mjs'
+const feffError=ref('')
+function sendFeff(){
+ try{openStructure('feff',poscar(g.value,atoms.value),'sqs')}
+ catch{feffError.value='構造とポップアップの許可を確認してください。'}
+}
 import {axisViews,axisVector,angles} from './axis-views.mjs'
 function setAxis(indices){
  const [a,e]=angles(axisVector(indices,g.value.cell),true)
@@ -189,6 +196,7 @@ const scene=computed(()=>{
        {{p.A}} の第1近接に {{p.B}} がある確率 {{pct(selected.ab/(model.links[0].zc*g.counts[0]))}}%</p>
       <p v-if="mode==='target'" class="hint">{{selected.nearest?'この組成・配位数で取り得るペア数のうち、目標に最も近い値です。':'探索中に見つかった最も近い配置です。シード値を変えると改善する場合があります。'}}</p>
       <p class="hint" v-if="model.links.some(link=>link.repeated)">小さなセルでは同じ隣接原子の周期像を別の結合として数えます。</p>
+      <button class="action" @click="sendFeff">表示中の構造を XAFS へ ↗</button><p v-if="feffError">{{feffError}}</p>
       <details><summary>表示中の構造を保存（CIF・POSCAR）</summary>
        <SqsExport :g="g" :atoms="atoms" :label="heusler?orders[order]:mode==='target'?'探索結果':'ランダム配置'"/>
       </details>

@@ -18,6 +18,11 @@ export function exportData(p,frames,index,cells){
   frequencyGHz:swept?p.frequencyGHz??1:'',last_saved_step:last.step,complete:last.step===timing(p).steps}
  const conditions=[...Object.keys(standard),'waveform','last_saved_step','complete']
  const params=conditions.map(k=>settings[k])
+ if(p.demag!==false&&p.demagInterval>1){
+  conditions.push('demag_max_interval')
+  params.push(p.demagInterval)
+  if(last.report)settings.demag_report=last.report
+ }
  const field=r=>[r.hx,p.zeeman?p.hy:0,p.zeeman?p.hz:0]
  const energyCols=['energy_J_m3',...terms.map(k=>k+'_J_m3')]
  const energy=r=>[r.E,...terms.map(k=>r.energies[k])]
@@ -68,9 +73,10 @@ export function exportData(p,frames,index,cells){
   }else if(id==='trajectory'){
    // Preserve the original leading columns and the common settings on each row.
    yield ['time_ps',...averages,'energy_J_m3',fields[0],...(current.mechanical?strainColumns:[]),
-    ...energyCols.slice(1),...(swept?slopeCols:[]),...fields.slice(1),...diagnostics,...conditions]
+    ...energyCols.slice(1),...(swept?slopeCols:[]),...fields.slice(1),...diagnostics,...conditions,
+    ...(current.reference?['reference_mx','reference_my','reference_mz']:[])]
    for(const [i,r] of frames.entries())yield [r.time,...r.avg,r.E,r.hx,...(r.mechanical?strainValues(r.mechanical):[]),
-    ...terms.map(k=>r.energies[k]),...(swept?slope(i):[]),...field(r).slice(1),...valuesFor(r),...params]
+    ...terms.map(k=>r.energies[k]),...(swept?slope(i):[]),...field(r).slice(1),...valuesFor(r),...params,...(r.reference??[])]
   }else{
    const [header,values]=specs[id]
    yield header

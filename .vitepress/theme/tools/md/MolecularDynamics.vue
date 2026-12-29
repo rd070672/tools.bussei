@@ -1,7 +1,7 @@
 <script setup>
 import ResultViews from '../ResultViews.vue'
 import {computed,ref,markRaw,shallowRef,watch,onMounted,onBeforeUnmount} from 'vue'
-import {viewerSources} from '../structure-transfer.mjs'
+import {openStructure,viewerSources} from '../structure-transfer.mjs'
 import ToolGuide from '../ToolGuide.vue'
 import ToolFooter from '../ToolFooter.vue'
 import {openTrajectory} from '../trajectory-transfer.mjs'
@@ -294,6 +294,11 @@ function retain(){
  showOverlay.value=true
  reference.value={mode:p.value.mode,dim:p.value.dim,label:p.value.material+' / '+p.value.potential+' / '+p.value.ensemble+' / '+(p.value.ensemble==='NVE'?p.value.initial:p.value.target)+' K',
   rows:frames.value.map(({time,step,stats})=>({time,step,stats}))}
+}
+function sendFeff(){
+ stop()
+ try{openStructure('feff',xyz(p.value,meta.value,[frame.value]),'md')}
+ catch{error.value='構造を渡せません。1 MB の上限とポップアップの許可を確認してください。'}
 }
 async function inspect(extract=false){
  const content=inspection(p.value,meta.value,frames.value,pos.value)
@@ -590,6 +595,7 @@ const files=computed(()=>{
     <FilmRelax ref="relaxation" v-if="p.mode==='film'&&frame&&!busy&&!playing" :p="p" :meta="meta" :frame="frame"/>
    <section class="save"><div class="handoff"><h2>表示中の構造を解析</h2>
 
+     <button class="inspect" v-if="p.dim===3" :disabled="busy" @click="sendFeff">表示ステップを XAFS へ →</button>
      <button class="inspect" :disabled="busy" @click="inspect()">計算結果を軌跡解析へ →</button>
      <button v-if="p.dim===3" class="inspect" :disabled="busy" @click="inspect(true)">局所構造を切り出す · DFT / NEB →</button>
    </div></section>

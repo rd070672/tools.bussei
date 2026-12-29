@@ -317,9 +317,9 @@ async function restore(e){
     sources.value=state.inputs.map(t=>t.split('\n',1)[0])
   }catch{error.value='経路データを復元できません。保存した経路走査・NEB の path.json を選択してください。'}
 }
-function sendDFT(){
+function sendPoint(target){
   const label='経路 '+(index.value+1)+' / '+count.value+(metadata.value?' · '+texts.value[0].split('\n',1)[0]:'')
-  try{openStructure('dft',poscar(image.value,label),'neb',budget.value.settings)}
+  try{openStructure(target,poscar(image.value,label),'neb',target==='dft'?budget.value.settings:null)}
   catch{error.value='新しいタブを開けません。ポップアップを許可してください。'}
 }
 function preset(key){
@@ -590,7 +590,8 @@ const files=computed(()=>{
      <div class="row">
       <b>{{index===0?'初状態':index===count-1?'終状態':'中間構造'}}　{{index+1}} / {{count}}</b>
       <input type="range" v-model.number="index" min="0" :max="count-1" aria-label="構造を選択">
-      <button class="action" :disabled="running||!!budget.error" @click="sendDFT">選択した点を DFT へ</button>
+      <button class="action" :disabled="running||!!budget.error" @click="sendPoint('dft')">選択した点を DFT へ</button>
+      <button class="action" :disabled="running" @click="sendPoint('feff')">選択した点を XAFS へ</button>
       <button data-bs-export class="action" @click="download(label(index)+'.vasp',poscar(image,label(index)))">POSCAR ↓</button>
      </div>
      <div v-if="running&&last&&(!kinetic||phase==='CI-NEB')" class="live">

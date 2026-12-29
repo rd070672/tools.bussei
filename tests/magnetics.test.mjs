@@ -53,7 +53,8 @@ test('FFT and direct fields agree for finite rectangular, ellipse and annular sa
  const big=solver(p)
  close(big.snapshot().E,mu0*(p.ms*1000)**2*tensor(128,128,4)[0]/2,.002)
  big.tick();assert.equal(big.snapshot().m.length,3*64*64)
- assert.throws(()=>mesh({...p,n:65}))
+ assert.equal(mesh({...p,n:65}).nx,65)
+ assert.throws(()=>mesh({...p,n:257}))
 })
 test('the initial LLG torque has the correct precession sign and SI time scale',()=>{
  const p={...standard,shape:'box',n:12,lx:96,ly:96,start:'uniform',hy:0,hz:500,dt:.0001}

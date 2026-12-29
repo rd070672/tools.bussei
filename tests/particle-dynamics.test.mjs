@@ -100,6 +100,10 @@ test('fixed seed examples distinguish screening, alignment, compression and neck
  close(run('powder').packing,63)
  const a=run('sinter'),b=run('sinter',{viscosity:1e7})
  assert.ok(b.neck>0&&a.shrink>b.shrink)
+ const coarse=run('sinter',{steps:80})
+ close(a.shrink,coarse.shrink,.0001)
+ close(a.neck,coarse.neck,.00001)
+ close(coarse.seconds,1)
  assert.ok(run('electrode',{additive:45}).spanning>run('electrode',{additive:15}).spanning)
 })
 test('composite fillers have no molecule ID, with differentiable attraction only at the interface',()=>{

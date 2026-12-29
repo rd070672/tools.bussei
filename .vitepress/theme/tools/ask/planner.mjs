@@ -84,7 +84,7 @@ function propose(d,base) {
   // n と dt の自動補正は未指定のときだけ行い、反転時刻を保つ。
   let g, problem
   if(supplied.n===undefined) {
-    const candidates=[p.n,...[8,16,24,32,40,48,56,64].filter(n=>n>p.n)]
+    const candidates=[p.n,...[8,16,24,32,40,48,56,64,80,96,128,160,192,224,256].filter(n=>n>p.n)]
     for (const n of candidates) {
       try {
         const trial=mesh({...p,n})
@@ -98,7 +98,7 @@ function propose(d,base) {
     }
   } else g=mesh(p)
   if(!g) throw problem
-  if(g.ell && Math.max(g.dx,g.dy)>g.ell) throw Error('面内セルが交換長を超えます。64分割以内で寸法と分割数を見直してください。')
+  if(g.ell && Math.max(g.dx,g.dy)>g.ell) throw Error('面内セルが交換長を超えます。寸法と分割数を見直してください。')
   if(timing(p).dt>g.limit && supplied.dt===undefined) {
     if(isCycle(p)) p.dt=Math.floor(g.limit*1e5)/1e5
     else {

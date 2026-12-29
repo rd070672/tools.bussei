@@ -1,6 +1,6 @@
 // Keep each cell in the destination tab only. No coordinates in the URL.
 export const destinations = {
-  crystal:'結晶構造Viewer', xrd:'粉末XRD', dft:'第一原理計算（DFT）',
+  feff:'XAFS（FEFF10）', crystal:'結晶構造Viewer', xrd:'粉末XRD', dft:'第一原理計算（DFT）',
   rietveld:'相同定・リートベルト解析', md:'分子動力学（MD）', tem:'TEM・電子回折'
 }
 export const viewerSources = ['crystal','crystal-ai','xrd','tem']

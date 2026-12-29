@@ -14,7 +14,7 @@ const fmt=x=>Number(x.toPrecision(5))
   <div class="fields"><label v-for="(label,key) in labels" :key="key">{{label}}<input type="number" :step="key==='n'?1:'any'" v-model.number="p[key]"></label></div>
   <p v-if="result.issue" role="alert">{{result.issue}}</p>
   <template v-else>
-   <p>凝固厚さ {{fmt(result.computed)}} mm · 解析解 {{fmt(result.exact)}} mm · 相対誤差 {{fmt(result.error)}} %</p>
+   <p><span>凝固厚さ</span> {{fmt(result.computed)}} mm · <span>解析解</span> {{fmt(result.exact)}} mm · <span>相対誤差</span> {{fmt(result.error)}} %</p>
    <svg viewBox="0 0 370 180" role="img" aria-label="時間に対する凝固厚さ">
     <path d="M20 15V155H345" stroke="currentColor" fill="none"/>
     <polyline :points="points(1)" stroke="#1e98ab" stroke-width="3" fill="none"/>
@@ -22,7 +22,7 @@ const fmt=x=>Number(x.toPrecision(5))
     <g font-size="11" fill="currentColor"><text x="22" y="15">{{fmt(result.exact)}} mm</text><text x="15" y="171">0</text><text x="340" y="171" text-anchor="end">{{p.time}} s</text></g>
    </svg>
    <p>実線は有限体積法、破線は Neumann 解です。分割数を倍にして界面位置の収束を確認してください。</p>
-   <p>Ste = {{fmt(result.ste)}} · {{result.steps}} steps · エネルギー収支の相対誤差 {{fmt(result.balance)}}</p>
+   <p>Ste = {{fmt(result.ste)}} · {{result.steps}} steps · <span>エネルギー収支の相対誤差</span> {{fmt(result.balance)}}</p>
    <button class="link" @click="csv('front',[['s','solid_mm','analytic_mm','heat_J_m2'],...result.rows])">界面位置 CSV</button>
    <button class="link" @click="csv('temperature',[['x_mm','T_K','solid_fraction'],...result.profile])">温度・固相率 CSV</button>
   </template>

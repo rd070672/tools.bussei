@@ -192,6 +192,9 @@
       "https://ai.bussei.jp/glass"
     ]
   ],
+  "/tools/feff": [
+    ["Notes", "X線吸収微細構造（XAFS）", "https://notes.bussei.jp/exp/sr-xafs"]
+  ],
   "/tools/xafs": [
     [
       "Notes",

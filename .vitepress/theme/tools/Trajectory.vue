@@ -1,4 +1,11 @@
 <script setup>
+import {openStructure} from './structure-transfer.mjs'
+function sendFeff(){
+ const {atoms}=frame.value,L=box.value
+ const note=L?'Lattice="'+[L[0],0,0,0,L[1],0,0,0,L[2]].join(' ')+'"':'finite'
+ try{openStructure('feff',[atoms.length,note,...atoms.map(a=>[a.el,...a.r].join(' '))].join('\n'),'trajectory')}
+ catch{issue.value='1 MB の上限とポップアップの許可を確認してください。'}
+}
 import {axisViews,angles as viewAngles} from './axis-views.mjs'
 import {ovitoPTM} from './trajectory-ovito.mjs'
 function setAxis(indices){
@@ -556,6 +563,7 @@ async function record(){
     <p v-if="fromParticles" class="minor">粗視化した粒子中心を表示しています。原子・元素の欄は粒子・粒子種を示します。時間は実時間に換算していません。</p>
     <p class="info" v-if="sample">結晶化の記録から250フレームごとに抽出。セル長と時間間隔が不確かなため非周期で表示し、変位・ひずみ・拡散の評価を除外しています。 <a :href="sampleURL" download>XYZ を保存</a> · <a href="#gst225">出典と条件</a></p>
     <p class="info" v-else-if="variable">可変セルのため、拡散係数の回帰は行いません。MSDではセルの一様伸縮を除くか選択できます。</p>
+    <button v-if="dim===3&&!fromParticles" class="action" @click="sendFeff">表示中の座標を XAFS へ ↗</button>
     <template v-if="extracting">
      <button class="link" @click="extracting=false">切り出し画面を閉じる</button>
      <p v-if="f.avg" class="info">切り出しには時間平均前の各時刻の座標を使います。</p>

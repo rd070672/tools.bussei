@@ -16,7 +16,7 @@ import abtem
 from ase import Atoms
 
 cfg=json.loads(${JSON.stringify(JSON.stringify(data))})
-cell=np.array(cfg["cell"])
+cell=np.array(cfg["cell"],dtype=float)
 beam=cfg["uvw"] @ cell
 beam/=np.linalg.norm(beam)
 ex=np.cross([0,1,0] if abs(beam[2])>.999 else [0,0,1],beam)

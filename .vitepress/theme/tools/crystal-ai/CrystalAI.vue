@@ -849,7 +849,7 @@ const files=computed(()=>{
       <div class="bar"><h2>選択した構造を開く</h2><span class="unit">候補 {{index+1}}　{{title(selected)}}　・　1 × 1 × 1</span></div>
       <div class="links">
         <button v-for="(name,key) in destinations" :key="key" :data-tool="key" class="minor"
-          :disabled="pending||(partial&&['dft','md'].includes(key))||(key==='dft'&&unavailable.length>0)" @click="transfer(key)">{{name}} ↗</button>
+          :disabled="pending||(partial&&['dft','md','feff'].includes(key))||(key==='dft'&&unavailable.length>0)" @click="transfer(key)">{{name}} ↗</button>
       </div>
       <p v-if="unavailable.length" class="hint"><span>DFT の未対応元素</span>　{{unavailable.join('、')}}</p>
       <p class="hint">別タブで開きます。MD は対応する単元素の直交セルで運動を計算し、その他の構造では原子配置を解析します。</p>

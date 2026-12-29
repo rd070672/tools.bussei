@@ -16,7 +16,7 @@ export const models={
 }
 export const polymer=m=>m==='cg'||m==='composite'
 export const brownian=m=>m==='magnet'||m==='colloid'
-export const unit=m=>polymer(m)?'τ':brownian(m)?'τᴮ':'τᴰ'
+export const unit=m=>polymer(m)?'τ':brownian(m)?'τᴮ':m==='sinter'?'s':'τᴰ'
 export const names={sigmaX:'実効導電率 σx (S/m)',residual:'電流保存の相対残差',physicalP:'接触圧力 (MPa)',rotation:'回転エネルギー / 粒子',pairShrink:'二粒子の収縮率 (%)',seconds:'経過時間 (s)',...beadNames,coord:'平均近接数',largest:'最大集団 (%)',order:'配向度 S',field:'外場 H*',moment:'規格化磁化',packing:'公称充填率 (%)',contact:'接触圧力 P*',neck:'平均ネック半径 / R',shrink:'線収縮率 (%)',conductive:'最大導電集団 (%)',spanning:'x 方向の貫通 (0 / 1)',motion:'MSD / d²'}
 export const ranges={
  side:['一辺の粒子数',4,6,1],fraction:['初期体積分率',.03,.25,.01],
@@ -107,7 +107,11 @@ export function particles(p){
   if(!Number.isFinite(v)||v<lo||v>hi||step===1&&!Number.isInteger(v))throw Error(label+' ('+lo+' – '+hi+')')
  }
  const bd=brownian(mode),sinter=mode==='sinter',electrode=mode==='electrode'
- const {side,seed,dt}=p,n=side**3,random=stream(seed)
+ const {side,seed}=p,n=side**3,random=stream(seed)
+ // Keep the mechanical relaxation interval fixed when the physical hold is
+ // sampled more or less frequently. Cap the explicit mechanical substep.
+ const substeps=sinter?Math.ceil(1500/p.steps):1
+ const dt=sinter?30/(p.steps*substeps):p.dt
  const normal=()=>Math.sqrt(-2*Math.log(1-random()))*Math.cos(2*Math.PI*random())
  const phi=bd?p.fraction:sinter?.51:.32,a=Math.cbrt(Math.PI/(6*phi)),L0=a*side,L=[L0,L0,L0]
  const types=new Uint8Array(n),r=new Float64Array(3*n),v=new Float64Array(3*n),f=new Float64Array(3*n)
@@ -126,7 +130,7 @@ export function particles(p){
  const timeScale=secondsPerStep(p),ages=[]
  if(sinter&&2e9*p.surface*p.duration/(p.diameter*p.viscosity)>.6+1e-12)
   throw Error('接触網の適用範囲を超えます。γt / (ηR) を 0.6 以下にしてください。')
- const growth=age=>ages[age]??=coalescence(2e9*p.surface*timeScale*age/(p.diameter*p.viscosity))
+ const growth=age=>ages[age]??=coalescence(2e9*p.surface*timeScale*age/(substeps*p.diameter*p.viscosity))
  const cut=bd?Math.min(L0*.499,mode==='magnet'?3:2):1.18
  const threshold=bd?1.15:electrode?1+p.gap:sinter?1.045:1
  const species=electrode?['活物質','導電相']:mode==='magnet'?['磁性粒子']:bd?['コロイド']:['粉末']
@@ -166,7 +170,7 @@ export function particles(p){
   pressure=virial/(3*L[0]**3)
  }
  function advance(steps){
-  for(let t=0;t<steps;t++){
+  for(let t=0;t<steps*substeps;t++){
    forces(true)
    if(moments)rotate(moments,torque,field(),dt,normal)
    const size=bd?L0:sinter?L[0]*Math.exp(.35*dt*pressure):
@@ -200,7 +204,7 @@ export function particles(p){
   const graph=network(types,edges,electrode)
   if(bd)stats.largest=graph.largest
   else Object.assign(stats,{packing:100*n*Math.PI/(6*L[0]**3),contact:pressure})
-  if(timeScale)stats.seconds=step*timeScale
+  if(timeScale)stats.seconds=step/substeps*timeScale
   if(moments){
    let moment=0
    for(let i=2;i<moments.length;i+=3)moment+=moments[i]/n
@@ -219,7 +223,7 @@ export function particles(p){
    Object.assign(stats,{conductive:graph.largest,spanning:graph.spanning,...electrical})
   }
   const links=electrode?edges.filter(([i,j])=>types[i]&&types[j]):edges
-  return {step,time:step*dt,L:L.slice(),r:r.slice(),disp,stats,links,moments:moments?.slice()}
+  return {step:step/substeps,time:sinter?stats.seconds:step*dt,L:L.slice(),r:r.slice(),disp,stats,links,moments:moments?.slice()}
  }
  return {meta,frame,advance}
 }

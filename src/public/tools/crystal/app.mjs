@@ -240,7 +240,7 @@ $('resumeCell').onclick=()=>{
 }
 function suspendCell(error){
   cellPending=true
-  for(const id of ['allFiles','png','saveStructure','saveFavorite','toDFT','toTEM','toXRD','toRIETVELD','toMD','shuffle'])$(id).disabled=true
+  for(const id of ['allFiles','png','saveStructure','saveFavorite','toDFT','toTEM','toXRD','toRIETVELD','toFEFF','toMD','shuffle'])$(id).disabled=true
   listener?.(null)
   showError('cellError',error)
 }
@@ -297,7 +297,7 @@ function updateVacancies(reshuffle=false){
   if(!active)$('seed').value=1
   const outputs=$('rates').querySelectorAll('output')
   $('favoriteStatus').hidden=true
-  const save=['allFiles','png','saveStructure','saveFavorite','toDFT','toTEM','toXRD','toRIETVELD','toMD']
+  const save=['allFiles','png','saveStructure','saveFavorite','toDFT','toTEM','toXRD','toRIETVELD','toFEFF','toMD']
   let result
   try{
     let seed=$('seed').valueAsNumber
@@ -582,7 +582,7 @@ if($('xPattern')){
   $('exports').after($('xFiles'))
   $('toRIETVELD').textContent='実測データと比較・リートベルト解析へ →'
 }
-for(const target of ['tem','xrd','dft','md','rietveld']){
+for(const target of ['tem','xrd','dft','md','rietveld','feff']){
   $('to'+target.toUpperCase()).onclick=()=>{
     if(cellPending||!current)return
     try{

@@ -210,7 +210,7 @@ async function inspect(){
         <input type="number" :name="k" :min="ranges[k][1]" :max="ranges[k][2]" :step="ranges[k][3]" v-model.number="draft[k]">
        </label>
       </div>
-      <p class="hint">N = {{draft.side**3}} · Δt = {{draft.dt}} {{unit(active)}} · d = 1</p>
+      <p class="hint">N = {{draft.side**3}} · Δt = {{active==='sinter'?fmt(draft.duration/draft.steps):draft.dt}} {{unit(active)}} · d = 1</p>
       <p class="hint" v-if="draft.mode==='colloid'">λᴅ = {{fmt(draft.screen*draft.diameter)}} nm · Aʜ = {{fmt(draft.hamaker*1.380649e-23*draft.temperature)}} J</p>
       <p class="hint" v-if="draft.mode==='magnet'&&draft.coupling>0">μ = {{fmt(Math.sqrt(draft.coupling*1.380649e-16*draft.temperature*(draft.diameter*1e-9)**3))}} A·m²</p>
       <div class="examples">
