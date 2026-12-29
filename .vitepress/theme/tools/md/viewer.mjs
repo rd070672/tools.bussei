@@ -1,6 +1,6 @@
 import {parse} from '../../../../src/public/tools/crystal/parse.mjs'
 import {cart,norm} from '../../../../src/public/tools/crystal/cell.mjs'
-import {defaults,limits,materials} from './presets.mjs'
+import {defaults,limits,materials,ratio} from './presets.mjs'
 import {pairParameters} from './forces.mjs'
 
 // The MD integrator implements orthogonal periodic boundaries. Never replace
@@ -14,7 +14,7 @@ export function viewerInput(text,parameters){
   const material=Object.keys(materials).find(key=>{
     const {species,frac}=materials[key]
     return !frac&&atoms.every(a=>species.includes(a.s))&&
-      (species.length===1||atoms.filter(a=>a.s===species[0]).length*2===atoms.length)
+      (species.length===1||atoms.filter(a=>a.s===species[0]).length*ratio(materials[key])===atoms.length)
   })
   const p=orthogonal&&material?defaults('motion',material):null
   const span=p?2*Math.max(...pairParameters(p).map(a=>a.cut)):0

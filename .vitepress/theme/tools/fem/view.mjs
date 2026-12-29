@@ -51,7 +51,7 @@ export function draw(canvas,p,g,{samples,range,selected,profile,mesh,values,ampl
   const {ids}=cell
   centers.push([0,1].map(k=>ids.reduce((s,i)=>s+points[i][k],0)/3))
   triangle(ids)
-  ctx.fillStyle=samples?color(flat ? 0.5 : (samples[e]-lo)/(hi-lo)):['#c6dcf4','#66c8ba','#ff9163','#4d76bb'][region(p,g,cell)]
+  ctx.fillStyle=samples?color(flat ? 0.5 : (samples[e]-lo)/(hi-lo)):['#c6dcf4','#66c8ba'][region(p,g,cell)]
   ctx.fill();ctx.lineWidth=mesh||!samples?1.15:1
   ctx.strokeStyle=mesh||!samples?'#14264469':ctx.fillStyle;ctx.stroke()
  })

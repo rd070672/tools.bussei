@@ -1,4 +1,5 @@
 import poly2tri from 'poly2tri'
+import {outline} from './specimens.mjs'
 
 const cross=([x,y],[a,b],[u,v])=>(a-x)*(v-y)-(b-y)*(u-x)
 const edges=ring=>ring.map((a,i)=>[a,ring[(i+1)%ring.length]])
@@ -16,8 +17,7 @@ const invalid='外形と穴の交差・接触・重複を避け、穴を外形�
 const format='各行に x,y の頂点列、または円孔 C x y r を選択中の単位で入力してください。'
 function parse(p){
  const {length:L,height:H,n}=p
- const lines=p.shape==='circle'?['0,0 '+L+',0 '+L+','+H+' 0,'+H,'C '+p.cx+' '+p.cy+' '+p.radius]:
-  (p.contours||'').trim().split(/\r?\n/).filter(s=>s.trim())
+ const lines=outline(p).trim().split(/\r?\n/).filter(s=>s.trim())
  if(!lines.length||lines.length>17||lines.join('').length>4096)throw Error(format)
  const h=Math.min(L/(2*n),H/n)
  const rings=lines.map((line,index)=>{

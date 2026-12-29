@@ -3,18 +3,18 @@ layout: page
 sidebar: false
 aside: false
 title: 有限要素法（FEM）シミュレーション
-description: 試験片の応力やき裂長さ、温度、電磁場を二次元の三角形要素で計算し、分布と断面を比較します。
+description: 試験片の応力やき裂長さ、温度を二次元の三角形要素で計算し、分布と断面を比較します。
 toolPath: /tools/fem
 ---
 <script setup>
 import Fem from '../.vitepress/theme/tools/fem/Fem.vue'
 </script>
 
-<Fem v-slot="{mode,kind,shape}">
+<Fem v-slot="{mode,shape}">
 
 ## 三角形一次要素と分布図
 
-節点の未知量を一次関数で補間し、要素ごとの行列を足し合わせて境界条件を課します。分布図の色と断面は要素重心の値です。変位・温度・ポテンシャルは3節点の平均、応力・熱流束・場は要素内で一定です。数値欄の最高温度は全節点から求めます。
+節点の未知量を一次関数で補間し、要素ごとの行列を足し合わせて境界条件を課します。分布図の色と断面は要素重心の値です。変位・温度は3節点の平均、応力・熱流束は要素内で一定です。数値欄の最高温度は全節点から求めます。
 
 分割数を増やし、着目する量がどの程度変化するか確認してください。角部やき裂先端の最大応力は分割数に強く依存します。
 
@@ -26,7 +26,6 @@ import Fem from '../.vitepress/theme/tools/fem/Fem.vue'
 
 - 引張では公称ひずみを保ちます。き裂進展では同じ相対き裂長さで G を保つため、開口変位を √s 倍します。
 - 熱伝導では発熱密度を s² で割り、非定常解析では終了時刻を s² 倍して温度分布を比較します。
-- 静電場では電位差を保ちます。静磁場では磁束密度を比較するため、電流密度を s で割ります。
 
 **比較例**　弾性変形で 6061-T6 を選び、幅減少率を 0%、公称ひずみを 0.05% にしてください。長さを寸法例で 40 mm から 4 m に変えると、公称応力は 34.45 MPa のまま、右端変位は 0.02 mm から 2 mm に変わります。
 
@@ -38,8 +37,7 @@ import Fem from '../.vitepress/theme/tools/fem/Fem.vue'
 
 - 構造用鋼とコンクリートは [S235](https://eurocodeapplied.com/design/en1993/steel-design-properties) と [C30/37](https://eurocodeapplied.com/design/en1992/concrete-design-properties) を参照しました。鋼の降伏応力は板厚 40 mm 以下の例で固定し、コンクリートは未ひび割れ部の弾性定数を用います。
 - [SUS304](https://asm.matweb.com/search/specificmaterial.asp?bassnum=mq304a) と [6061-T6](https://asm.matweb.com/search/SpecificMaterial.asp?bassnum=MA6061T6) は代表値です。[C11000](https://alloys.copper.org/alloy/C11000) のポアソン比はヤング率と剛性率から等方性を仮定して求めました。
-- [BOROFLOAT 33](https://www.schott.com/-/media/project/onex/products/b/borofloat/downloads/schott-borofloat-technical-data-sheet-english-26032019.pdf) と [AD-96](https://www2.coorstek.com/en/materials/alumina/) の比誘電率は 1 MHz での値を静電場の近似に使います。[AD-96 の比熱](https://apm.matweb.com/search/datasheet.aspx?ckck=1&matguid=d32d986bbfa24a31bbf8cf9b81bddf82&n=1) は 880 J/(kg·K) です。
-- [Ferroxcube 4C65 / 3C90](https://www.ferroxcube.com/en-global/download/download/11#page=1015) は初透磁率を一定とする弱磁場近似です。
+- [BOROFLOAT 33](https://www.schott.com/-/media/project/onex/products/b/borofloat/downloads/schott-borofloat-technical-data-sheet-english-26032019.pdf) と [AD-96](https://www2.coorstek.com/en/materials/alumina/) の熱物性を参照しました。[AD-96 の比熱](https://apm.matweb.com/search/datasheet.aspx?ckck=1&matguid=d32d986bbfa24a31bbf8cf9b81bddf82&n=1) は 880 J/(kg·K) です。
 
 <section v-show="['elastic','plastic','crack'].includes(mode)">
 
@@ -57,7 +55,13 @@ $$
 
 公称ひずみは伸びを初期長さで割った値です。公称応力は右端の水平反力の合計を「高さ × 板厚」で割った値で、穴を差し引く前の断面を基準にします。
 
-<section v-show="shape!=='neck'">
+## 初期形状と寸法
+
+平板は幅が一定です。絞り付き板は中央で最も細く、ダンベル形は中央に一定幅の平行部があります。両端のつかみ部は各々全長の 1/8 で、肩部は余弦曲線で平行部につながります。
+
+ダンベル形の初期値では、全長 40 mm、高さ 20 mm に対して平行部の長さは 40%（16 mm）、幅は 50%（10 mm）です。公称ひずみは全長、公称応力はつかみ部の断面積を基準にします。
+
+<section v-show="!['neck','dumbbell','plain'].includes(shape)">
 
 ## 円孔と任意形状
 
@@ -182,35 +186,6 @@ $$
 **確認例**　定常伝熱で発熱密度を 0 とし、長さ 40 mm、左端 120 °C、右端 20 °C、熱伝導率 50 W/(m·K) としてください。中心温度は 70 °C、熱流束は右向きに 125 kW/m² です。
 
 時間離散化は [J. S. Dokken, The heat equation](https://jsdokken.com/dolfinx-tutorial/chapter2/heat_equation.html) を参照してください。
-
-</section>
-<section v-show="kind==='electric'">
-
-## 誘電体を含む静電場
-
-自由電荷のない領域で電位を解きます。中央の誘電体は長さの 1/4、高さの 1/2 です。周囲の比誘電率は 1 です。
-
-$$
-\nabla\cdot(\epsilon_r\nabla V)=0,\qquad \mathbf E=-\nabla V
-$$
-
-**確認例**　比誘電率を 1、左端電位を 100 V、長さを 40 mm とすると、電場は一様に 2500 V/m です。比誘電率を 5 に変更し、界面の両側で電場を比較してください。
-
-</section>
-<section v-show="kind==='magnetic'">
-
-## 直線電流による静磁場
-
-左右の導体はそれぞれ長さの 1/8、中央の磁性体は 1/4 で、高さはいずれも 1/2 です。磁性体の外の比透磁率は 1 とします。正の電流密度は紙面の手前向きです。外周の位置が解に影響します。飽和やヒステリシス、誘導電流は扱いません。
-
-$$
--\nabla\cdot(\mu^{-1}\nabla A_z)=J_z,\qquad
-\mathbf B=(\partial_y A_z,-\partial_x A_z)
-$$
-
-**確認例**　電流密度を 5 から −5 A/mm² に変更し、磁束密度の大きさと y 成分の符号を比較してください。
-
-定式化は [J. S. Dokken, Electromagnetics example](https://jsdokken.com/dolfinx-tutorial/chapter3/em.html) を参照してください。
 
 </section>
 

@@ -3,7 +3,7 @@ layout: page
 sidebar: false
 aside: false
 title: 分子動力学（MD）シミュレーション
-description: 材料・原子数・ポテンシャルを選び、原子の運動、き裂進展、薄膜形成など7種類のMD計算ができます。
+description: 金属・共有結合・イオン結合系の原子MDと、高分子の粗視化MDをブラウザで計算できます。
 toolPath: /tools/md
 ---
 <script setup>
@@ -11,6 +11,48 @@ import MolecularDynamics from '../.vitepress/theme/tools/md/MolecularDynamics.vu
 </script>
 
 <MolecularDynamics v-slot="{mode, p}">
+
+<section v-show="mode==='cg'">
+
+## 高分子の粗視化MD
+
+[Kremer–Grest 型のモデル](https://iopscience.iop.org/article/10.1088/0953-8984/2/S/045)では、複数の原子を代表する粒子をビーズと呼びます。各鎖は同じ質量のビーズをつないだ線状高分子です。結合相手は計算中に変わりません。
+
+### ビーズ間の反発と鎖の弾性
+
+$$
+\begin{aligned}
+U_{\mathrm{WCA}}(r)&=
+\begin{cases}
+4\varepsilon_{ij}[(\sigma/r)^{12}-(\sigma/r)^6]+\varepsilon_{ij} & r<2^{1/6}\sigma\\
+0 & r\ge 2^{1/6}\sigma
+\end{cases}\\
+U_{\mathrm{FENE}}(r)&=-\tfrac12 KR_0^2\ln[1-(r/R_0)^2]\\
+U_{\mathrm{bend}}&=\kappa(1-\cos\theta)
+\end{aligned}
+$$
+
+反発は全ビーズ対に一度だけ加えます。鎖に沿って隣り合う対には [FENE ばね](https://docs.lammps.org/bond_fene.html)も加えます。ばね定数は 30 ε/σ²、最大伸長は 1.5 σ です。θ は鎖の進行方向の変化角で、直線ならゼロです。曲げ剛性を上げると直線に近い配向が有利になります。
+
+ブレンドは A 鎖と B 鎖を等量含み、ジブロックでは A と B が一本の鎖の中でつながります。非結合 A–B 対だけ反発の強さを変えます。異種接触数は別の鎖の異種ビーズが 1.5 σ 未満にある個数のビーズ平均です。
+
+### 長さと時間の読み方
+
+$$
+\tau=\sigma\sqrt{m/\varepsilon},\qquad T^*=k_\mathrm BT/\varepsilon,\qquad
+\rho^*=N\sigma^3/V,\qquad P^*=P\sigma^3/\varepsilon
+$$
+
+長さ σ、質量 m、エネルギー ε を基準とする換算単位です。実在の樹脂の温度や拡散時間に対応させるには、粗視化の単位と相互作用、摩擦の校正が必要です。
+
+$$
+R_g^2=\left\langle\frac{1}{n}\sum_{i=1}^n|\mathbf r_i-\mathbf r_\mathrm{cm}|^2\right\rangle_\mathrm{chains},
+\qquad R_e^2=\left\langle|\mathbf r_n-\mathbf r_1|^2\right\rangle_\mathrm{chains}
+$$
+
+慣性半径と末端間距離は、各鎖の二乗値を全鎖で平均して平方根を取ります。計算には周期境界を越えても連続する座標を使います。動径分布には結合対も含めます。規則的な初期配置からの短い計算だけで、平衡構造や相分離を判定することはできません。
+
+</section>
 
 <section v-show="mode==='motion'">
 
@@ -60,6 +102,8 @@ R_{\mathrm{cool}}=\frac{T_{\mathrm{hot}}-T_{\mathrm{end}}}{\Delta t_{\mathrm{coo
 $$
 
 Kob–Andersen 型の初期組成は A 80%、B 20% です。距離とエネルギーの比を採用し、単位は Ar に合わせています。実在の合金の物性値には対応しません。
+
+CuZr の例題では等原子比の B2 構造から開始します。高温保持中に結晶のピークが残る場合は、冷却前の保持時間を延ばしてください。Cu/Ni 拡散対は周期境界を含めて界面が2面あります。同種近接対の割合は初期の基準最近接距離の約 1.23 倍以内で集計します。
 
 急冷後の動径分布、平均二乗変位、局所構造を併せて調べます。短い計算で結晶化が見えなくてもガラス形成を確定できません。
 
@@ -214,6 +258,10 @@ $$
 </div>
 <div v-show="p.potential==='sc'">
 
+### Sutton–Chen と金属結合
+
+[Sutton–Chen](https://doi.org/10.1080/09500839008206493) は金属の古典MDに使う経験的な多体ポテンシャルです。第1項は原子対の反発、第2項は周囲の原子からの寄与を合計して求める凝集エネルギーです。表面のように隣接原子が少ない場所では凝集が弱まります。
+
 $$
 \begin{aligned}
 U&=\varepsilon\sum_i\left[\frac12\sum_{j\ne i}s_{ij}\left(\frac a{r_{ij}}\right)^9-C\sqrt{\rho_i}\right]\\
@@ -221,7 +269,7 @@ U&=\varepsilon\sum_i\left[\frac12\sum_{j\ne i}s_{ij}\left(\frac a{r_{ij}}\right)
 \end{aligned}
 $$
 
-Sutton–Chen 型では周囲の原子からの密度寄与を合計して多体の凝集力を求めます。Cu と Ni で C は 39.432 です。打ち切り関数は格子定数の 1.5 倍から 1.75 倍で滑らかに減衰します。
+このツールでは Cu と Ni に C = 39.432 を使い、格子定数の 1.5 倍から 1.75 倍まで滑らかに減衰させています。電子状態を明示的に解かず、原子ごとにニュートンの運動方程式を解きます。
 
 </div>
 
@@ -234,6 +282,27 @@ U_i=\sum_j s_{ij}A e^{-p x_{ij}}-\sqrt{\sum_j s_{ij}\xi^2 e^{-2q x_{ij}}},\quad 
 $$
 
 Cu と Ni に [Cleri–Rosato の係数（表1の組2）](https://doi.org/10.2320/matertrans.46.1127) を使います。最近接距離の 2.25 倍から 2.4 倍まで滑らかに減衰させた Gupta 型モデルです。配位数が減る表面と内部の原子で位置エネルギーを比べてください。
+
+</div>
+<div v-show="['eam','customEam'].includes(p.potential)">
+
+### 金属と合金の埋め込み原子法
+
+$$
+U_i=F_{\alpha_i}\left(\sum_{j\ne i} f_{\alpha_j\to\alpha_i}(r_{ij})\right)
++\frac{1}{2}\sum_{j\ne i}\phi_{\alpha_i\alpha_j}(r_{ij})
+$$
+
+[EAM の表](https://docs.lammps.org/pair_eam.html)から埋め込み関数、密度寄与、距離と対エネルギーの積を三次補間します。合金では異種原子間の係数を含む一つの表を使います。[係数と出典](/tools/eam/README.txt)を確認してください。
+
+物性比較では原子あたりの体積を V、静的エネルギーを E とし、極小での曲率から体積弾性率を求めます。
+
+$$
+B=V_0 E''(V_0),\quad E_\mathrm{coh}=E_\mathrm{atom}-E(V_0),\quad
+E_\mathrm{v}=U_{N-1}-(N-1)E(V_0)
+$$
+
+表面エネルギーはセルの x 方向に真空を挿入したときのエネルギー増加を、新しい2面の合計面積で割ります。原子位置の緩和や有限温度の効果は含みません。孤立原子の基準エネルギーは係数表に依存します。
 
 </div>
 <div v-show="p.potential==='fs'">
@@ -275,9 +344,9 @@ $$
 [Stillinger–Weber](https://doi.org/10.1103/PhysRevB.31.5262) の [Si 用係数](https://github.com/lammps/lammps/blob/develop/potentials/Si.sw) を使います。三体項は四面体角で最小になります。初期格子は格子定数 5.431 Å のダイヤモンド構造です。
 
 </div>
-<div v-show="['tf','buck','buck17'].includes(p.potential)">
+<div v-show="['tf','buck','buck17','bks'].includes(p.potential)">
 
-### 岩塩構造の静電相互作用
+### イオン間の静電相互作用
 
 $$
 U_{ij}=A_{ij} e^{-r/\rho_{ij}}-C_{ij}/r^6-D_{ij}/r^8+
@@ -287,6 +356,8 @@ $$
 NaCl と KCl には [Tosi–Fumi の係数（表5.2）](https://repository.lib.ncsu.edu/server/api/core/bitstreams/c161c51e-9581-4979-887f-9f573865fecf/content#page=74) を使います。陽イオンと陰イオンの電荷は +e と −e です。
 
 MgO には [Ball–Grimes の Buckingham 係数（表1）](https://doi.org/10.1103/PhysRevB.72.115437) を使います。形式電荷 ±2e と部分電荷 ±1.7e では、短距離の係数も変わります。どちらも D 項はゼロです。
+
+SiO₂ は Si のダイヤモンド格子の各結合中点に O を置いた理想構造です。[BKS](https://doi.org/10.1103/PhysRevLett.64.1955) の短距離項と部分電荷を使い、静電項を下記の DSF で近似します。短距離での非物理的な引力を避けるため、Si–O が 1.10 Å、O–O が 1.55 Å を下回ると停止します。
 
 上式を 7.8 Å でエネルギーと力がゼロになるようにシフトし、自己エネルギーを補正します。静電項は [DSF 近似](https://doi.org/10.1063/1.2206581)（α = 0.33 Å⁻¹）です。長距離の電場や分極を精密に扱う用途には適しません。
 

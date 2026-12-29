@@ -1,8 +1,10 @@
 import {snapshotStride} from './presets.mjs'
 import {simulation} from './engine.mjs'
 import {dpaEvaluator} from './dpa.mjs'
+import {loadEam} from './eam.mjs'
 self.onmessage=async ({data:p})=>{
  try{
+  await loadEam(p)
   const ml=p.potential==='dpa'
   const model=simulation(p,ml?dpaEvaluator(p):null),stride=snapshotStride(model.meta.types.length,p.steps)
   if(ml){

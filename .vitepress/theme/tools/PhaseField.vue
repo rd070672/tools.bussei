@@ -103,7 +103,11 @@ function draw(){
   ctx.putImageData(image,0,0)
  })
 }
-onMounted(draw)
+onMounted(()=>{
+ const key=new URL(location.href).searchParams.get('mode')
+ if(!location.hash.startsWith('#settings=')&&Object.hasOwn(modes,key))mode.value=key
+ draw()
+})
 watch([frame,adaptive],draw,{flush:'post'})
 function probe(e){
  const {left,top,width,height}=e.currentTarget.getBoundingClientRect(),n=p.value.n

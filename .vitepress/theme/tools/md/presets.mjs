@@ -1,4 +1,6 @@
+import {tables} from './eam.mjs'
 // Temperatures in K, lengths in angstrom, mass in u, energies in eV and time in fs.
+const fcc=(name,symbol,mass,a,hot)=>({name,species:[symbol],mass,nn:a/Math.SQRT2,structure:'close',models:['eam'],count:256,T:300,hot,dt:1})
 export const kb=8.617333262e-5, conversion=.00964853321233, pressureUnits=d=>d===3?160.2176634:16.02176634
 export const materials={
  Ar:{name:'Ar（アルゴン）',species:['Ar'],mass:39.948,sigma:3.405,epsilon:119.8*kb,T:65,hot:200,dt:5},
@@ -14,26 +16,39 @@ export const materials={
  NaCl:{name:'NaCl（イオン結合・岩塩構造）',species:['Na','Cl'],mass:22.98977,massB:35.45,nn:2.82,structure:'rocksalt',models:['tf'],T:300,hot:1400,dt:1},
  KCl:{name:'KCl（塩化カリウム）',species:['K','Cl'],mass:39.0983,massB:35.45,nn:3.146,structure:'rocksalt',models:['tf'],T:300,hot:1400,dt:1},
  MgO:{name:'MgO（酸化マグネシウム）',species:['Mg','O'],mass:24.305,massB:15.999,nn:2.106,structure:'rocksalt',models:['buck','buck17'],count:512,T:300,hot:3500,dt:.5},
+ Al:fcc('Al（アルミニウム）','Al',26.98154,4.05,1700),
+ Ag:fcc('Ag（銀）','Ag',107.8682,4.09,2000),
+ Au:fcc('Au（金）','Au',196.96657,4.08,2200),
+ CuNi:{...fcc('CuNi（等原子比）','Cu',63.546,3.57,2400),species:['Cu','Ni'],massB:58.6934,randomAlloy:true},
+ NiAl:{name:'NiAl（B2）',species:['Ni','Al'],mass:58.6934,massB:26.98154,nn:2.887*Math.sqrt(3)/2,structure:'bcc',models:['eam'],count:250,T:300,hot:2500,dt:1},
+ CuZr:{name:'CuZr（B2）',species:['Cu','Zr'],mass:63.546,massB:91.224,nn:3.26*Math.sqrt(3)/2,structure:'bcc',models:['eam'],count:432,T:300,hot:2200,dt:1},
+ SiO2:{name:'SiO₂（理想クリストバライト）',species:['Si','O'],mass:28.085,massB:15.999,ratio:3,nn:7.45*Math.sqrt(3)/8,structure:'silica',models:['bks'],count:648,T:300,hot:4000,dt:.5},
  KA:{name:'A–B（Kob–Andersen 型）',species:['A','B'],mass:39.948,sigma:3.405,epsilon:119.8*kb,T:40,hot:230,dt:5,frac:20,ab:1.5,bb:.5,sab:.8,sbb:.88},
  mix:{name:'A–B（等径・弱い異種結合）',species:['A','B'],mass:39.948,sigma:3.405,epsilon:119.8*kb,T:80,hot:190,dt:5,frac:50,ab:.3,bb:1,sab:1,sbb:1},
  size:{name:'A–B（原子サイズ差）',species:['A','B'],mass:39.948,sigma:3.405,epsilon:119.8*kb,T:65,hot:190,dt:5,frac:35,ab:1.1,bb:.9,sab:.91,sbb:.82}
 }
-export const potentials={lj:'Lennard-Jones',binary:'二成分 Lennard-Jones',morse:'Morse（モデル）',sc:'Sutton–Chen（多体）',
+export const potentials={lj:'Lennard-Jones',binary:'二成分 Lennard-Jones',morse:'Morse（モデル）',sc:'Sutton–Chen（金属・古典多体）',
+ eam:'EAM（金属・合金）',customEam:'EAM（入力ファイル）',bks:'BKS（SiO₂・DSF 近似）',
  gupta:'Gupta（金属）',fs:'Finnis–Sinclair（鉄）',sw:'Stillinger–Weber（共有結合）',tersoff:'Tersoff（結合次数）',
  tf:'Tosi–Fumi（イオン結合）',buck:'Buckingham（形式電荷 ±2e）',buck17:'Buckingham（部分電荷 ±1.7e）',dpa:'DPA-4.1-Max-OAM-PFT（汎用ML）'}
 export const adjustable=key=>['lj','binary','morse'].includes(key)
-export const ionic=key=>['tf','buck','buck17'].includes(key)
+export const ionic=key=>['tf','buck','buck17','bks'].includes(key)
+export const ratio=m=>m.ratio??(m.massB?2:1)
 export const countFloor=p=>p.potential==='dpa'?(materials[p.material].structure?8:4):limits.count[1]
-export function choices(material,mode='motion',dim=3){
+export function choices(material,mode='motion',dim=3,input=null){
  const m=materials[material]
  const local=m.models?[...m.models]:m.a?['sc','gupta','morse']:m.frac?['binary','morse']:['lj','morse']
  // Shared URLs encode option indices. Si previously offered SW then DPA.
  if(mode==='motion'&&dim===3&&!m.frac)local.splice(material==='Si'?1:local.length,0,'dpa')
+ if(mode==='motion'&&dim===3&&tables[material]){
+  if(!local.includes('eam'))local.push('eam')
+  if(input)local.push('customEam')
+ }
  return local
 }
 const simple=['Ar','Kr','Cu','Ni'],metals=['Cu','Ni','Ar','Kr'],binary=['KA','size','mix']
 export const modes={
- motion:['原子の運動',[...simple,'Si','NaCl',...binary,'Fe','C','Ge','SiC','SiGe','KCl','MgO']],
+ motion:['原子の運動',[...simple,'Si','NaCl',...binary,'Fe','C','Ge','SiC','SiGe','KCl','MgO','Al','Ag','Au','CuNi','NiAl','CuZr','SiO2']],
  strain:['引張・圧縮',metals],
  crack:['き裂進展',metals],
  boundary:['粒界',metals],
@@ -48,7 +63,7 @@ export function defaults(mode='motion',material=modes[mode][1][0]){
  const m=materials[material],crack=mode==='crack',temp=crack?10:m.T
  return {mode,material,potential:crack?'morse':choices(material)[0],ensemble:'NVT',
   dim:isBulk(mode)?3:2,count:m.count??(m.structure?216:crack?480:isBulk(mode)?256:192),incident:48,
-  steps:mode==='film'||crack?5000:material==='MgO'?500:3000,dt:m.dt,seed:42,
+  steps:mode==='film'||crack?5000:['MgO','SiO2'].includes(material)?500:3000,dt:m.dt,seed:42,arrangement:'random',
   initial:temp,target:temp,hot:m.hot,pressure:.0001,tau:40*m.dt,schedule:'constant',
   structure:m.structure??'close',spacing:material==='KA'?.97:1,
   frac:m.frac??0,ab:m.ab??1,bb:m.bb??1,sab:m.sab??1,sbb:m.sbb??1,massRatio:1,
@@ -70,6 +85,7 @@ export function thermals(p,progress){
  return [p.hot+(p.target-p.hot)*down]
 }
 export const options={
+ arrangement:{random:'ランダム固溶体',layers:'拡散対（x 方向に二層）'},
  schedule:{constant:'一定温度',ramp:'加熱・保持・冷却'},
  structure:{close:'最密配置（2D 三角・3D FCC）',simple:'正方格子・単純立方',bcc:'体心立方（BCC）'},
  startX:{auto:'左から（自動）',aligned:'ずらさない',manual:'左へのずれを指定'},
@@ -78,6 +94,7 @@ export const options={
  dim:{2:'2D',3:'3D'}
 }
 export const limits={
+ arrangement:['元素の配置'],
  initial:['初期温度 (K)',0,5000,1],
  target:['目標温度 (K)',1,5000,1],
  hot:['保持温度 (K)',1,5000,1],
@@ -112,7 +129,7 @@ export const snapshotStride=(n,steps)=>Math.ceil(steps/Math.min(100,Math.floor(3
 export function controls(p){
  const fixed=materials[p.material].structure
  const special={motion:fixed?[]:['structure'],strain:['loading','strain'],crack:['notch','strain',...(adjustable(p.potential)?['cohesion','gripStrength']:[])],boundary:['angle'],nano:['shape',...(p.shape==='pair'?['gap']:[])],film:['incident','impact'],friction:['slide','gap','startX',...(p.startX==='manual'?['leftShift']:[]),...(p.surface==='rough'?['peakLayers','ridges']:[])]}
- return [...(fixed||p.potential==='dpa'?[]:['dim']),'count','initial',...(p.ensemble==='NVE'?[]:['target',...(isBulk(p.mode)?['schedule']:[]),...(cycle(p)?['hot','hold','cooling']:[])]),
+ return [...(fixed||['dpa','eam','customEam'].includes(p.potential)?[]:['dim']),'count',...(p.material==='CuNi'&&!p.viewerCell?['arrangement']:[]),'initial',...(p.ensemble==='NVE'?[]:['target',...(isBulk(p.mode)?['schedule']:[]),...(cycle(p)?['hot','hold','cooling']:[])]),
   ...(p.ensemble==='NPT'?['pressure']:[]),...(special[p.mode]||[]),
   ...(materials[p.material].frac?['frac']:[]),'steps','dt','seed','spacing',
   ...(p.ensemble==='NVE'?[]:['tau']),...(adjustable(p.potential)?['sigma','epsilon']:[]),
@@ -120,10 +137,10 @@ export function controls(p){
   ...(p.mode==='friction'?['offsetY','velocityY']:[])]
 }
 export function validate(p){
- if(!modes[p.mode]?.[1].includes(p.material)||!choices(p.material,p.mode,p.dim).includes(p.potential)||!ensembles(p.mode).includes(p.ensemble))throw Error('材料と計算条件の組み合わせを確認してください。')
+ if(!modes[p.mode]?.[1].includes(p.material)||!choices(p.material,p.mode,p.dim,p.eamInput).includes(p.potential)||!ensembles(p.mode).includes(p.ensemble))throw Error('材料と計算条件の組み合わせを確認してください。')
  const fixed=materials[p.material].structure
  if(fixed&&(p.dim!==3||p.structure!==fixed))throw Error('材料に対応する3次元の初期格子を選んでください。')
- if(materials[p.material].massB&&p.count%2)throw Error('組成比を 1 対 1 に保つため、原子数は偶数にしてください。')
+ if(p.count%ratio(materials[p.material]))throw Error(p.material==='SiO2'?'Si と O の比を 1 対 2 に保つため、原子数は3の倍数にしてください。':'組成比を 1 対 1 に保つため、原子数は偶数にしてください。')
  for(const k of controls(p)){
   const contact=k==='gap'&&p.mode==='friction'
   const [label,lo,max,step]=limits[k],v=contact?contactGap(p):p[k]

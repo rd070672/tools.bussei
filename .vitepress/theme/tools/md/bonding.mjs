@@ -19,14 +19,17 @@ const salts={
 // Ball–Grimes rigid-ion parameters (Henkelman et al., PRB 72, Table I).
 // Mg-Mg is purely electrostatic. The short-range fits depend on the charge.
 const oxides={
+ bks:[[0,1,0],[18003.7572,1/4.87318,133.5381],[1388.773,1/2.76,175]],
  buck:[[0,1,0],[1279.69,.29969,0],[9547.96,.21916,32]],
  buck17:[[0,1,0],[929.69,.29909,0],[4870,.267,77]]
 }
 export function saltPairs(p,sigma){
  const z=p.potential==='tf'?1:p.potential==='buck'?2:1.7
+ const q=p.potential==='bks'?[2.4,-1.2]:[z,-z]
  const rows=oxides[p.potential]??salts[p.material]
  return rows.map(([A,rho,C,D=0],i)=>({A,rho,C,D,cut:rc,sigma,
-  charge:(i===1?-1:1)*coulomb*z*z,self:saltSelf*z*z}))
+  charge:coulomb*q[i===2?1:0]*q[i===0?0:1],self:saltSelf*q[i===2?1:0]**2,
+  min:p.potential==='bks'?[0,1.1,1.55][i]:0}))
 }
 
 // erfc(x) for x >= 0. Differentiate the same approximation for the force.

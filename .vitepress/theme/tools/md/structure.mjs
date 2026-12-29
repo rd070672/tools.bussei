@@ -1,19 +1,26 @@
-import {materials,isBulk,conversion,limits,layerSpacing,contactGap,countFloor} from './presets.mjs'
+import {materials,isBulk,conversion,limits,layerSpacing,contactGap,countFloor,ratio} from './presets.mjs'
 
 import {pairParameters,referenceDistance} from './forces.mjs'
 
-function cubicBasis(diamond){
+function cubicBasis(structure){
+ const diamond=structure!=='rocksalt'
  const fcc=[[0,0,0],[0,.5,.5],[.5,0,.5],[.5,.5,0]]
  const shift=diamond?[.25,.25,.25]:[.5,0,0]
- return [[...Array(3).fill(diamond?4/Math.sqrt(3):2),
-  fcc.concat(fcc.map(site=>site.map((x,k)=>(x+shift[k])%1)))]]
+ const basis=fcc.concat(fcc.map(site=>site.map((x,k)=>(x+shift[k])%1)))
+ if(structure==='silica'){
+  // Each Si–Si bond starts on the first sublattice. Insert one bridging O.
+  for(const site of fcc)for(const v of [[1,1,1],[1,-1,-1],[-1,1,-1],[-1,-1,1]])
+   basis.push(site.map((x,k)=>(1+x+v[k]/8)%1))
+  return [[...Array(3).fill(8/Math.sqrt(3)),basis]]
+ }
+ return [[...Array(3).fill(diamond?4/Math.sqrt(3):2),basis]]
 }
 
 // Search for a nearly isotropic periodic cell. A rotated FCC cell with
 // a two-site basis gives finer control over N than cubic cells alone.
 function grids(p){
  const planar=p.dim===2,simple=p.structure==='simple',bcc=p.structure==='bcc'
- const cells=materials[p.material].structure&&!bcc?cubicBasis(p.structure!=='rocksalt'):
+ const cells=materials[p.material].structure&&!bcc&&p.structure!=='close'?cubicBasis(p.structure):
   planar?simple?[[1,1,1,[[0,0,0]]]]:[[1,Math.sqrt(3),1,[[0,0,0],[.5,.5,0]]]]:
   simple?[[1,1,1,[[0,0,0]]]]:bcc?[[...Array(3).fill(2/Math.sqrt(3)),[[0,0,0],[.5,.5,.5]]]]:
   [[...Array(3).fill(Math.SQRT2),[[0,0,0],[0,.5,.5],[.5,0,.5],[.5,.5,0]]],
@@ -51,7 +58,7 @@ function periodicGrid(p,d){
    const offset=materials[p.material].structure ? .125 : .25
    sites.push([(i+u+offset)*a*d,(j+v+offset)*b*d,planar?0:(k+w+offset)*c*d])
   }
- return {sites,L:[x*a*d,y*b*d,z*c*d]}
+ return {sites,basisSize:basis.length,L:[x*a*d,y*b*d,z*c*d]}
 }
 
 // Centered, even number of close-packed layers. The y=0 plane lies
@@ -208,10 +215,9 @@ export function structure(p,random){
   L=grid.L
   vacancies=grid.sites.length-count
   if(m.massB&&!m.randomAlloy){
-   // Preserve the two FCC sublattices and remove equal numbers of each species.
-   const sub=[[],[]]
-   grid.sites.forEach((r,i)=>sub[Number(i%8>=4)].push(r))
-   for(const sites of sub)for(let i=0;i<vacancies/2;i++)sites.splice(Math.floor(random()*sites.length),1)
+   const sub=[[],[]],unit=ratio(m)
+   grid.sites.forEach((r,i)=>sub[Number(i%grid.basisSize>=grid.basisSize/unit)].push(r))
+   for(const [t,sites] of sub.entries())for(let i=0;i<vacancies/unit*(t?unit-1:1);i++)sites.splice(Math.floor(random()*sites.length),1)
    grid.sites=sub.flat()
   }else for(let i=0;i<vacancies;i++)grid.sites.splice(Math.floor(random()*grid.sites.length),1)
   for(const r of grid.sites)add(r)
@@ -341,15 +347,18 @@ export function structure(p,random){
   if(dim===2)L[2]=spacing
  }
  const n=atoms.length,types=new Uint8Array(n),indices=Array.from(types,(_,i)=>i)
- if(m.frac||m.randomAlloy&&!p.viewerCell)for(let i=0;i<(m.randomAlloy?n/2:Math.round(n*p.frac/100));i++){
+ if(material==='CuNi'&&p.arrangement==='layers'&&!p.viewerCell){
+  indices.sort((a,b)=>atoms[a][0]-atoms[b][0])
+  for(const i of indices.slice(n/2))types[i]=1
+ }else if(m.frac||m.randomAlloy&&!p.viewerCell)for(let i=0;i<(m.randomAlloy?n/2:Math.round(n*p.frac/100));i++){
   const j=i+Math.floor(random()*(n-i))
   ;[indices[i],indices[j]]=[indices[j],indices[i]]
   types[indices[i]]=1
  }
  if(m.massB){
   if(p.viewerCell)types.set(p.viewerCell.types)
-  else if(!m.randomAlloy)types.fill(1,n/2)
-  if(types.filter(t=>t===1).length!==n/2||types.some(t=>t>1))throw Error('二元素の原子数を同じにしてください。')
+  else if(!m.randomAlloy)types.fill(1,n/ratio(m))
+  if(types.filter(t=>t===0).length!==n/ratio(m)||types.some(t=>t>1))throw Error('元素の比率を確認してください。')
  }
  const masses=Float64Array.from(types,t=>t?(m.massB??m.mass*p.massRatio):m.mass)
  return {n,leftShift,minOffsetY,compressed,registered,flightSteps,vacancies,midplane,types,masses,groups:Uint8Array.from(groups),r:Float64Array.from(atoms.flat()),L,spacing,periodic}

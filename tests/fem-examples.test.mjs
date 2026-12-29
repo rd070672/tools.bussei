@@ -5,7 +5,7 @@ import {solve} from '../.vitepress/theme/tools/fem/solve.mjs'
 import {materials,available,applyMaterial,materialId,sizes,sizeId,resize,changeUnit,solverInput,inputSpec} from '../.vitepress/theme/tools/fem/examples.mjs'
 import {mesh} from '../.vitepress/theme/tools/fem/mesh.mjs'
 const close=(x,y,tolerance=1e-7)=>assert.ok(Math.abs(x-y)<=tolerance*Math.max(1,Math.abs(y)),x+' vs '+y)
-const variants=[['elastic'],['plastic'],['crack'],['heat','steady'],['heat','transient'],['em','electric'],['em','magnetic']]
+const variants=[['elastic'],['plastic'],['crack'],['heat','steady'],['heat','transient']]
 const sample=(...args)=>({...defaults(...args),n:8})
 const last=p=>solve(solverInput(p)).at(-1)
 
@@ -75,14 +75,10 @@ test('開口変位を長さの平方根倍にすると進展判定と相対き�
  })
 })
 
-test('伝熱の相似則、電位一定時の電場と電流密度変更後の磁束密度を確認する',()=>{
+test('伝熱の相似則を確認する',()=>{
  for(const kind of ['steady','transient']){
   const p=applyMaterial(sample('heat',kind),'copper'),a=last(p),b=last(resize(p,1000))
   close(b.metrics.center,a.metrics.center)
   close(b.metrics.maxFlux*1000,a.metrics.maxFlux)
  }
- const e=applyMaterial(sample('em','electric'),'vacuum')
- close(last(resize(e,1000)).metrics.maxE,2.5)
- const m=applyMaterial(sample('em','magnetic'),'mnZn')
- close(last(resize(m,1000)).metrics.maxB,last(m).metrics.maxB)
 })

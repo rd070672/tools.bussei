@@ -1,4 +1,4 @@
-import {shaped} from './model.mjs'
+import {usesContour,columnPosition,widthAt} from './specimens.mjs'
 import {contourMesh} from './contour.mjs'
 
 function element(nodes,ids,i,j){
@@ -9,12 +9,13 @@ function element(nodes,ids,i,j){
 }
 // Coordinates in mm, numbered up each column to keep the stiffness band narrow.
 export function mesh(p){
- if(shaped(p))return contourMesh(p,element)
+ if(usesContour(p))return contourMesh(p,element)
  const nx=2*p.n,ny=p.mode==='crack'?p.n/2:p.n
  const nodes=[],cells=[],step=ny+1
  for(let i=0;i<=nx;i++){
-  const scale=1-(p.neck||0)/100*Math.max(0,1-4*Math.abs(i/nx-.5))
-  for(let j=0;j<=ny;j++)nodes.push([p.length*i/nx,p.height*(.5+(j/ny-.5)*scale)])
+  const x=columnPosition(p,i)
+  const scale=widthAt(p,x)
+  for(let j=0;j<=ny;j++)nodes.push([p.length*x,p.height*(.5+(j/ny-.5)*scale)])
  }
  function triangle(a,b,c,i,j){
   cells.push(element(nodes,[a,b,c],i,j))

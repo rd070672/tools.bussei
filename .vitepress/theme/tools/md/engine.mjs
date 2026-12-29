@@ -1,9 +1,10 @@
-import {kb,conversion,pressureUnits,thermals,validate} from './presets.mjs'
+import {kb as atomicKB,conversion as atomicConversion,pressureUnits,thermals,validate} from './presets.mjs'
+import {beadSystem,beadStats} from './coarse.mjs'
 import {structure} from './structure.mjs'
 import {forces} from './forces.mjs'
 import {visitPairs} from './neighbors.mjs'
 
-function stream(seed){
+export function stream(seed){
  return ()=>{
   seed=(seed+0x6D2B79F5)>>>0
   let t=Math.imul(seed^(seed>>>15),seed|1)
@@ -72,9 +73,10 @@ function crackLayers(r,v,moving,masses,groups,L,dim,d){
 }
 
 export function simulation(p,evaluate){
- validate(p)
+ const cg=p.mode==='cg',kb=cg?1:atomicKB,conversion=cg?1:atomicConversion
+ if(!cg)validate(p)
  const random=stream(p.seed),normal=()=>Math.sqrt(-2*Math.log(1-random()))*Math.cos(2*Math.PI*random())
- const sys=structure(p,random)
+ const sys=cg?beadSystem(p,random):structure(p,random)
  const {n,types,masses,groups,r,L,periodic,spacing}=sys,{dim,mode,ensemble,dt}=p
  const side=mode==='crack'?Uint8Array.from(types,(_,i)=>Number(r[i*3+1]>sys.midplane)):null
  const remote=p.potential==='dpa'
@@ -98,7 +100,7 @@ export function simulation(p,evaluate){
   return x/count
  }
  const gauge=crack||mode==='strain'?gripCenter(2)-gripCenter(1):0
- const initial=r.slice(),box=L.slice(),units=pressureUnits(dim)
+ const initial=r.slice(),box=L.slice(),units=cg?1:pressureUnits(dim)
  // Track the original opposing faces, including atoms transferred during sliding.
  const face=friction?[split-1,split].map((tip,k)=>moving.filter(i=>(i>=split)===!!k&&r[3*i+1]===r[3*tip+1])):null
  let state,step=0,accepted=0,trials=0
@@ -221,7 +223,7 @@ export function simulation(p,evaluate){
     sq+=(r[j]-initial[j]*L[k]/box[k]-shift[k])**2
     s+=(v[j]-flow(i,k)-meanV[k])**2
    }
-   disp[i]=Math.sqrt(sq);speed[i]=Math.sqrt(s)*1e5
+   disp[i]=Math.sqrt(sq);speed[i]=Math.sqrt(s)*(cg?1:1e5)
    if(groups[i]===2)force-=state.force[3*i+driveAxis]
   }
   for(const i of moving)msd+=disp[i]**2
@@ -235,7 +237,7 @@ export function simulation(p,evaluate){
    stats.substrate=2*Math.max(0,K)/((thermal.length-1)*dim*kb)
   }
   if(periodic){
-   stats.pressure=(2*energy+state.virial)*units/(dim*volume())
+   stats.pressure=(2*(cg?internal:energy)+state.virial)*units/(dim*volume())
    stats.volume=volume()
   }
   if(ensemble==='NPT')stats.acceptance=trials?100*accepted/trials:0
@@ -261,11 +263,12 @@ export function simulation(p,evaluate){
    stats.upper=dx(face[1]);stats.lower=dx(face[0])
    stats.slip=stats.upper-stats.lower
   }
-  if(p.frac>0)stats.like=100*state.like
+  if(p.frac>0||p.material==='CuNi'&&!remote)stats.like=100*state.like
+  if(cg)Object.assign(stats,beadStats(p,r,L,types))
   const [target]=thermals(p,step/p.steps)
   if(target!=null)stats.target=target
   if(!Object.values(stats).every(Number.isFinite)||temperature>1e6)throw Error('計算が不安定です。時間刻みを小さくしてください。')
-  return {step,time:step*dt/1000,stats,r:r.slice(),L:L.slice(),speed,disp,atomEnergy:state.atomEnergy.slice(),velocities:v.slice()}
+  return {step,time:step*dt/(cg?1:1000),stats,r:r.slice(),L:L.slice(),speed,disp,atomEnergy:state.atomEnergy.slice(),velocities:v.slice()}
  }
  if(!remote)advance(0)
  return {frame,advance:remote?advanceAsync:advance,

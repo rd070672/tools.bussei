@@ -1,4 +1,6 @@
 import {visitPairs} from './neighbors.mjs'
+import {kg,bonded} from './coarse.mjs'
+import {eamTable,tables} from './eam.mjs'
 import {materials,adjustable,ionic} from './presets.mjs'
 import {gupta,iron,ironBond,silicon,siliconBond,siliconAngles,saltPairs,saltRadial} from './bonding.mjs'
 import {tersoffPairs,tersoffBond,tersoffEnergy} from './tersoff.mjs'
@@ -24,10 +26,15 @@ export function referenceDistance(p){
 }
 export function pairParameters(p){
  const m=materials[p.material]
+ if(p.mode==='cg')return [1,p.architecture==='homo'?1:p.ab,1].map(eps=>({eps,sigma:1,cut:kg.cut,energy:-eps,grad:0}))
  if(p.potential==='dpa')return [{cut:0}] // DeePMD constructs its own periodic images.
  if(p.potential==='sw')return [silicon]
  if(p.potential==='tersoff')return tersoffPairs(m)
  if(p.potential==='fs')return [iron]
+ if(p.potential==='eam'||p.potential==='customEam'){
+  const cut=p.potential==='eam'?tables[p.material][1]:eamTable(p,m.species).cut
+  return Array(m.massB?3:1).fill({cut,sigma:referenceDistance(p)/2**(1/6)})
+ }
  if(ionic(p.potential))return saltPairs(p,m.nn).map(pair=>{
   const [energy,grad]=radial(pair.cut,pair)
   return {...pair,energy,grad}
@@ -56,7 +63,8 @@ export function forces(p,types,periodic,side=null,groups=null){
  if(p.potential==='dpa')throw Error('DPA の計算にはローカルの DeePMD-kit が必要です。')
  const pairs=pairParameters(p),m=materials[p.material],sc=p.potential==='sc'
  const fs=p.potential==='fs',tersoff=p.potential==='tersoff'
- const metal=p.potential==='gupta'?gupta[p.material]:null,embedded=sc||!!metal||fs
+ const eam=['eam','customEam'].includes(p.potential)?eamTable(p,m.species):null
+ const metal=p.potential==='gupta'?gupta[p.material]:null,embedded=sc||!!metal||fs||!!eam
  const embedding=sc?m.e*39.432:fs?iron.embedding:1
  const cutoff=Math.max(...pairs.map(a=>a.cut)),skin=.4*pairs[0].sigma
  const n=types.length,ref=new Float64Array(3*n)
@@ -89,7 +97,7 @@ export function forces(p,types,periodic,side=null,groups=null){
    }
    list[length++]=i;list[length++]=j
   })
-  if(embedded&&(!bonds||bonds.length<length*3.5))bonds=new Float64Array(length*4)
+  if(embedded&&(!bonds||bonds.length<length*4))bonds=new Float64Array(length*4)
  }
  function compute(r,L){
   if(periodic&&L.slice(0,p.dim).some(x=>x<=2*cutoff))throw Error('セルが小さすぎます。原子数か原子間隔を増やしてください。')
@@ -97,7 +105,7 @@ export function forces(p,types,periodic,side=null,groups=null){
   const force=new Float64Array(3*n),atomEnergy=new Float64Array(n)
   const density=embedded?new Float64Array(n):null
   const angles=tersoff||p.potential==='sw'?Array.from(types,()=>[]):null
-  if(pairs[0].charge)atomEnergy.fill(pairs[0].self)
+  if(pairs[0].charge)for(let i=0;i<n;i++)atomEnergy[i]=pairs[2*types[i]].self
   let used=0
   let virial=0,xx=0,xy=0,like=0,total=0
   function vector(i,j,x,y,z,fx,fy,fz){
@@ -107,7 +115,9 @@ export function forces(p,types,periodic,side=null,groups=null){
   }
   function add(i,j,x,y,z,g){vector(i,j,x,y,z,g*x,g*y,g*z)}
   for(let t=0;t<length;t+=2){
-   const i=list[t],j=list[t+1],pair=pairs[types[i]+types[j]]
+   const i=list[t],j=list[t+1]
+   const linked=p.mode==='cg'&&Math.abs(i-j)===1&&Math.max(i,j)%p.length!==0
+   const pair=pairs[linked?0:types[i]+types[j]]
    let x=r[i*3]-r[j*3],y=r[i*3+1]-r[j*3+1],z=r[i*3+2]-r[j*3+2]
    if(images){
     const offset=t*1.5
@@ -118,7 +128,7 @@ export function forces(p,types,periodic,side=null,groups=null){
    }
    const dist=Math.sqrt(x*x+y*y+z*z)
    if(dist>=pair.cut)continue
-   if(!(dist>pair.sigma*.48))throw Error('原子が接近しすぎました。時間刻みや負荷を小さくしてください。')
+   if(!(dist>pair.sigma*.48)||dist<pair.min)throw Error('原子が接近しすぎました。時間刻みや負荷を小さくしてください。')
    if(dist<1.38*pairs[0].sigma){total++;if(types[i]===types[j])like++}
    if(tersoff){
     tersoffBond(angles,i,j,x,y,z,dist,pair)
@@ -134,6 +144,17 @@ export function forces(p,types,periodic,side=null,groups=null){
     const factor=central*grip
     const half=factor*u/2;atomEnergy[i]+=half;atomEnergy[j]+=half
     add(i,j,x,y,z,-factor*g/dist)
+   }else if(eam){
+    const a=types[i],b=types[j]
+    eam.pair[a][b](dist,radialPair)
+    const phi=radialPair[0]/dist
+    atomEnergy[i]+=.5*phi;atomEnergy[j]+=.5*phi
+    bonds[used++]=i;bonds[used++]=j;bonds[used++]=x;bonds[used++]=y;bonds[used++]=z
+    bonds[used++]=(radialPair[1]-phi)/(dist*dist)
+    eam.rho[b][a](dist,radialPair)
+    density[i]+=radialPair[0];bonds[used++]=radialPair[1]/dist
+    if(a!==b)eam.rho[a][b](dist,radialPair)
+    density[j]+=radialPair[0];bonds[used++]=radialPair[1]/dist
    }else if(fs){
     ironBond(dist,radialPair)
     if(radialPair[1]<0)throw Error('鉄の原子間距離が Finnis–Sinclair の適用範囲を外れました。')
@@ -162,17 +183,23 @@ export function forces(p,types,periodic,side=null,groups=null){
     bonds[used++]=rep*(ds-repSlope*s)/dist;bonds[used++]=rho*(ds-rhoSlope*s)/dist
    }
   }
+  if(p.mode==='cg')bonded(p,r,atomEnergy,vector)
   if(tersoff)tersoffEnergy(angles,types,m.species,atomEnergy,vector)
   else if(angles)siliconAngles(angles,atomEnergy,vector)
   if(embedded){
    for(let i=0;i<n;i++){
+    if(eam){
+     eam.F[types[i]](density[i],radialPair)
+     atomEnergy[i]+=radialPair[0];density[i]=radialPair[1]
+     continue
+    }
     const root=Math.sqrt(density[i])
     atomEnergy[i]-=embedding*root
     density[i]=root?-.5*embedding/root:0
    }
-   for(let t=0;t<used;t+=7){
+   for(let t=0;t<used;t+=eam?8:7){
     const i=bonds[t],j=bonds[t+1]
-    add(i,j,bonds[t+2],bonds[t+3],bonds[t+4],-bonds[t+5]-(density[i]+density[j])*bonds[t+6])
+    add(i,j,bonds[t+2],bonds[t+3],bonds[t+4],-bonds[t+5]-density[i]*bonds[t+6]-density[j]*bonds[t+(eam?7:6)])
    }
   }
   const potential=atomEnergy.reduce((s,v)=>s+v,0)

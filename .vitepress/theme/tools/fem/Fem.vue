@@ -7,6 +7,7 @@ import ResultViews from '../ResultViews.vue'
 import SimulationFiles from '../SimulationFiles.vue'
 import {file,jsonFile,canvasPng,plotFile} from '../simulation-files.mjs'
 import {defaults,choices,modes,keys,inputs,divisions,validate,labels,histories,shaped} from './model.mjs'
+import {specimens,selectSpecimen,outline,usesContour} from './specimens.mjs'
 import {mesh} from './mesh.mjs'
 import {supportsFit} from './elastic-fit.mjs'
 import {centroids,section,draw,fmt,snapshot,table} from './view.mjs'
@@ -65,13 +66,11 @@ const factor=computed(()=>{
  return Math.min(100,.08*params.value.height/(span||1))
 })
 const hints={
- elastic:'左端の x 変位と左下の y 変位を固定し、右端を引っ張ります。幅減少率を 0 にすると一様引張です。',
+ elastic:'左端の x 変位と左下の y 変位を固定し、右端を引っ張ります。',
  plastic:'右端の変位を段階的に増やします。降伏後の相当塑性ひずみと公称応力を比較できます。',
  crack:'対称な二重片持ちはりの上半分を表示します。高さは片腕の値です。赤線はき裂面、赤丸は先端です。',
  steady:'左右の温度を固定し、上下を断熱します。中央の長方形だけが発熱します。',
- transient:'初期温度から左端だけを瞬時に変更します。上下は断熱、中央の長方形は一定発熱です。',
- electric:'左端に電圧をかけて右端を接地します。中央の長方形に誘電体を置き、上下の法線電束をゼロとします。',
- magnetic:'左右の導体に紙面と垂直な逆向きの電流を流します。中央は磁性体、外周は Az = 0 です。'
+ transient:'初期温度から左端だけを瞬時に変更します。上下は断熱、中央の長方形は一定発熱です。'
 }
 let worker,timer,locate
 function pause(){clearInterval(timer);playing.value=false}
@@ -92,7 +91,7 @@ function change(mode,kind){
    for(const k of ['length','height','n','left','right','source','k'])next[k]=prev[k]
   }
   if(tensile.value&&next.shape){
-   for(const k of ['shape','length','height','thickness','n','neck','cx','cy','radius','contours','young','nu']){
+   for(const k of ['shape','length','height','thickness','n','neck','gaugeLength','gaugeWidth','holeSize','cx','cy','radius','contours','young','nu']){
     if(k in prev)next[k]=prev[k]
    }
   }
@@ -102,19 +101,17 @@ function change(mode,kind){
  method.value='fem'
  retained.value=null;showMesh.value=false;deform.value=false;vertical.value=false;lock.value=true
 }
-function example(type){
- const {length:L,height:H}=p.value
- const point=(x,y)=>[Number((x*L).toPrecision(7)),Number((y*H).toPrecision(7))].join(',')
- const outer='0,0 '+L+',0 '+L+','+H+' '
- const hole=x=>'C '+point(x,.45).replace(',',' ')+' '+Number((H*.13).toPrecision(7))
- p.value.contours=type==='notch'?outer+[point(.6,1),point(.5,.75),point(.4,1),'0,'+H].join(' ')+'\n'+hole(.3)+'\n'+hole(.7):
-  outer+'0,'+H+'\n'+(type==='pair'?hole(.33)+'\n'+hole(.67):[point(.5,.25),point(.65,.5),point(.5,.75),point(.35,.5)].join(' '))
-}
-function setShape(shape){
- const a=p.value
- a.shape=shape
- if(shape==='circle'&&a.cx==null){a.cx=a.length/2;a.cy=a.height/2;a.radius=a.height/5}
- if(shape==='custom'&&!a.contours)example('notch')
+const plate='M3 3H77V33H3Z'
+const hole=x=>'M'+(x-6)+' 18a6 6 0 1 0 12 0a6 6 0 1 0-12 0Z'
+const icons={
+ plain:plate,
+ neck:'M3 3H21L40 11L59 3H77V33H59L40 25L21 33H3Z',
+ dumbbell:'M3 3H13C19 3 19 11 25 11H55C61 11 61 3 67 3H77V33H67C61 33 61 25 55 25H25C19 25 19 33 13 33H3Z',
+ circle:plate+hole(40), pair:plate+hole(25)+hole(55),
+ slot:plate+'M29 12H51a6 6 0 0 1 0 12H29a6 6 0 0 1 0-12Z',
+ diamond:plate+'M25 18L40 9L55 18L40 27Z',
+ notch:'M3 3H32L40 12L48 3H77V33H3Z'+hole(25)+hole(55),
+ custom:'M3 3H16L27 11L58 3H77V25H57L48 33H3Z M16 14L28 25H16Z'+hole(46)
 }
 watch([p,method],()=>{
  comparison.value=null
@@ -170,7 +167,17 @@ function pick(e){
  const i=locate((e.clientX-b.left)*el.width/b.width,(e.clientY-b.top)*el.height/b.height)
  if(i>=0)selected.value=i
 }
-onMounted(()=>{render();if(!location.hash)run()})
+onMounted(async()=>{
+ if(!location.hash.startsWith('#settings=')){
+  const query=new URL(location.href).searchParams
+  const mode=query.get('mode'),shape=query.get('shape')
+  if(Object.hasOwn(modes,mode))change(mode)
+  if(tensile.value&&Object.hasOwn(specimens,shape))p.value=selectSpecimen(p.value,shape)
+  await nextTick()
+ }
+ render()
+ if(!location.hash)run()
+})
 onBeforeUnmount(stop)
 const reference=computed(()=>retained.value?.field===field.value&&retained.value.vertical===vertical.value?retained.value.points:null)
 const displayReference=computed(()=>plotted(reference.value))
@@ -178,7 +185,7 @@ const files=computed(()=>{
  const {values,metrics}=frame.value,g=grid.value,k=field.value,m=metric.value
  const rows=profile.value.map(([x,v,i,gap])=>[i,g.cells[i].x,g.cells[i].y,v,...(g.irregular?[x,Number(gap)]:[])])
  const step=pos.value,all=frames.value,scale=range.value,header=Object.keys(metrics)
- const caption=[title.value,materials[material.value]?.name,p.value.length+' '+unit.value].filter(Boolean).join(' · ')+(report.value.method==='fem'?'':' (Surrogate)')+' · '+labels[k]+'   #'+step+(factor.value?'   ×'+fmt(factor.value):'')
+ const caption=[title.value,specimens[p.value.shape],materials[material.value]?.name,p.value.length+' '+unit.value].filter(Boolean).join(' · ')+(report.value.method==='fem'?'':' (Surrogate)')+' · '+labels[k]+'   #'+step+(factor.value?'   ×'+fmt(factor.value):'')
  const items=[
   file('field.png','分布 PNG',()=>canvasPng(snapshot(canvas.value,caption,scale))),
   file('nodes.csv','節点 CSV',()=>table(g,values,true)),
@@ -202,7 +209,7 @@ const files=computed(()=>{
   <header class="tool-hero"><div class="tool-wrap">
    <p class="tool-label">Tools</p>
    <h1>有限要素法（FEM）シミュレーション</h1>
-   <p class="tool-desc">二次元の三角形要素で変形、き裂進展、熱伝導、電磁場を計算します。</p>
+   <p class="tool-desc">二次元の三角形要素で弾塑性変形、き裂進展、熱伝導を計算します。</p>
   </div></header>
   <main class="tool-wrap tool-body">
    <ToolGuide @reset="change(p.mode,p.kind)"/>
@@ -210,13 +217,22 @@ const files=computed(()=>{
    <div class="modes" data-share-switch>
     <button v-for="(name,key) in modes" :key="key" :aria-pressed="p.mode===key" @click="change(key)">{{name}}</button>
    </div>
+   <template v-if="tensile">
+    <h2 class="tool-heading">初期形状を選択</h2>
+    <div class="shapes" data-share-switch>
+     <button v-for="(name,key) in specimens" :key="key" :data-shape="key" :aria-pressed="p.shape===key" @click="p=selectSpecimen(p,key)">
+      <svg viewBox="0 0 80 36" aria-hidden="true"><path :d="icons[key]" fill="currentColor" fill-rule="evenodd"/></svg>
+      <span>{{name}}</span>
+     </button>
+    </div>
+   </template>
    <div class="workbench">
     <section class="editor" data-conditions>
      <div class="bar"><h2>{{modes[p.mode]}}</h2><button class="action" @click="change(p.mode,p.kind)">初期値に戻す</button></div>
      <label v-if="choices[p.mode]">解析条件<select name="kind" :value="p.kind" @change="change(p.mode,$event.target.value)">
       <option v-for="(name,k) in choices[p.mode]" :key="k" :value="k">{{name}}</option>
      </select></label>
-     <label>{{p.mode==='em'?'中央領域の材料':'材料・物質'}}<select name="material" :value="material" @change="p=applyMaterial(p,$event.target.value)">
+     <label>材料・物質<select name="material" :value="material" @change="p=applyMaterial(p,$event.target.value)">
       <option value="default">教材の初期物性</option>
       <option v-for="id in available(p)" :key="id" :value="id">{{materials[id].name}}</option>
       <option value="manual">手入力</option>
@@ -233,22 +249,17 @@ const files=computed(()=>{
      <p v-if="p.mode==='plastic'" class="hint">材料選択で弾性定数と降伏応力を設定します。硬化係数は別途指定してください。</p>
      <p v-if="p.mode==='crack'" class="hint">材料選択で弾性定数を設定します。臨界エネルギー解放率は別途指定してください。寸法例に合わせて開口変位も変わります。</p>
      <p v-if="p.mode==='heat'" class="hint">寸法例に合わせて発熱密度と非定常解析の終了時刻も変わります。</p>
-     <p v-if="p.kind==='magnetic'" class="hint">寸法例に合わせて電流密度も変わります。</p>
      <p v-if="unit==='m'&&p.thickness" class="hint">板厚・開口変位・変位の単位は mm です。</p>
      <template v-if="tensile">
-      <div class="controls shapes" data-share-switch>
-       <button v-for="(name,key) in {neck:'絞り付き板',circle:'円孔板',custom:'任意形状'}" :key="key" :aria-pressed="p.shape===key" @click="setShape(key)">{{name}}</button>
-      </div>
       <template v-if="p.shape==='custom'">
        <label>輪郭と穴 ({{unit}})<textarea name="contours" rows="4" v-model="p.contours" spellcheck="false" maxlength="4096"/></label>
        <input type="hidden" data-share-text :data-private-input="p.contours.length>200?'':null" :value="p.contours.replace(/\r?\n/g,';')" @input="p.contours=$event.target.value.replace(/;/g,'\n')">
        <p class="hint">1行目は外形、2行目以降は穴です。頂点を x,y の順に空白で区切ります。円孔は C 中心x 中心y 半径 と入力します。</p>
-       <div class="controls shapes">
-        <button @click="example('pair')">円孔 2 個</button><button @click="example('diamond')">ひし形孔</button><button @click="example('notch')">切欠き＋円孔</button>
-       </div>
       </template>
+      <button v-else class="action" :disabled="!grid" @click="p={...p,shape:'custom',contours:outline(p)}">この輪郭を任意形状で編集</button>
      </template>
-     <p v-if="shaped(p)" class="hint">左端を水平に固定し、右端を引っ張ります。穴の縁は自由表面です。</p>
+     <p v-if="p.shape==='dumbbell'" class="hint">平行部の長さと幅を指定できます。公称ひずみは試験片の全長を基準にします。</p>
+     <p v-else-if="usesContour(p)" class="hint">左端を水平に固定し、右端を引っ張ります。穴の縁は自由表面です。</p>
      <p v-else class="hint">{{hints[p.kind]}}</p>
      <div class="parameters">
       <label v-for="key in keys(p)" :key="key">{{inputSpec(p,key)[0]}}
@@ -272,7 +283,7 @@ const files=computed(()=>{
      <p class="hint">初期値は教材用です。条件を変更すると計算結果が消えます。</p>
     </section>
     <section class="answers">
-     <div class="bar"><h2>{{title}}</h2>
+     <div class="bar"><h2>{{title}}<span v-if="tensile"> · {{specimens[p.shape]}}</span></h2>
       <button v-if="busy" class="action" @click="stop">停止 {{Math.round(progress*100)}}%</button>
       <button v-else class="action run" data-bs-run :disabled="!runnable" @click="run">計算開始</button>
      </div>
@@ -366,7 +377,7 @@ const files=computed(()=>{
 <style scoped src="../tools.css"></style>
 <style scoped>
 .modes,.parameters,.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.modes{grid-template-columns:repeat(5,minmax(0,1fr));margin:16px 0;gap:7px}
+.modes{grid-template-columns:repeat(4,minmax(0,1fr));margin:16px 0;gap:7px}
 .modes button,.controls button{padding:9px 12px;border-radius:9px;font-size:14px;font-weight:600;background:var(--vp-c-brand-soft);color:var(--accent)}
 .modes button{background:var(--vp-c-bg-soft);color:var(--vp-c-text-1)}
 .modes button[aria-pressed=true],.controls button[aria-pressed=true],.run{background:var(--vp-c-brand-3);color:white}
@@ -374,7 +385,14 @@ const files=computed(()=>{
 .method{display:block;margin-top:16px}
 .dimensions{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:10px;margin-top:10px}
 .dimensions select,select[name=material]{margin-top:4px}
-.shapes{gap:6px}.shapes button{flex:1 1 auto;padding:8px;font-size:13px}
+.shapes{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:7px;margin:12px 0 20px}
+.shapes button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:var(--vp-c-bg-soft);border:1px solid var(--line);border-radius:10px;color:var(--vp-c-text-1);font-size:13px;font-weight:600;line-height:1.35;padding:10px 2px}
+.shapes svg{width:68px;max-width:92%;color:var(--accent)}
+.shapes button:hover,.shapes button[aria-pressed=true]{border-color:var(--vp-c-brand-1)}
+.shapes button[aria-pressed=true]{background:var(--vp-c-brand-3);color:white}
+.shapes button[aria-pressed=true] svg{color:inherit}
+.shapes [data-shape=plain]{order:-3}.shapes [data-shape=dumbbell]{order:-2}.shapes [data-shape=neck]{order:-1}.shapes [data-shape=custom]{order:1}
+@media(max-width:960px){.shapes{grid-template-columns:repeat(3,minmax(0,1fr))}.shapes button{padding:7px 2px}.shapes svg{width:54px}}
 .editor textarea{display:block;margin:6px 0;width:100%;resize:vertical;box-sizing:border-box;padding:8px 10px;background:var(--vp-c-bg);border:1px solid var(--vp-c-divider);border-radius:8px;font:13px/1.6 monospace;color:inherit}
 .report{margin:12px 0;padding:12px 14px;background:var(--vp-c-brand-soft);border-radius:9px;font-size:14px;line-height:1.7}
 .report p{margin:8px 0 4px;font-weight:600}
@@ -395,7 +413,7 @@ canvas{cursor:crosshair;width:100%;display:block;border-radius:8px}
 .plot svg{max-width:750px;margin:auto}.plot select{max-width:380px}
 .notes{width:100%;max-width:none}.notes :deep(mjx-container[display=true]>svg){height:auto;max-width:100%}
 @media(max-width:767px){
- .workbench{grid-template-columns:1fr}.modes{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .workbench{grid-template-columns:1fr}.modes{grid-template-columns:repeat(2,minmax(0,1fr))}
  .editor,.answers,.plot{padding:16px 12px}.modes button{padding:10px 4px;font-size:13px}
  .metrics strong{font-size:16px}
 }

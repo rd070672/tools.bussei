@@ -72,14 +72,8 @@ test('定常熱伝導の一次解と熱流束、後退 Euler 法の初期値と�
  assert.ok(solve({...p,source:20})[0].metrics.center>70)
 })
 
-test('一様誘電体の平行平板、対向電流の積分値と電流反転',()=>{
- const p=sample('em',{epsilon:1}),e=solve(p)[0]
- close(e.metrics.centerV,50)
- e.values.ex.forEach(v=>close(v,2500));e.values.ey.forEach(v=>close(v,0))
- const mag=sample('em',{},'magnetic'),a=solve(mag)[0],b=solve({...mag,current:-5})[0]
- close(a.metrics.current,250);assert.ok(a.metrics.maxB>0)
- a.values.by.forEach((v,i)=>close(v,-b.values.by[i]))
- close(a.values.vector[0],0)
+test('静電場・静磁場は電磁界ツールに集約し、FEMでは受け付けない',()=>{
+ for(const kind of ['electric','magnetic'])assert.throws(()=>solve(sample('em',{},kind)),/モデルと分割数/)
 })
 
 test('節点と要素の対応、断面の向き、範囲外入力',()=>{

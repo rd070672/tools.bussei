@@ -6,7 +6,7 @@ import {fmt} from './view.mjs'
 
 const props=defineProps({mode:String,shape:String,comparison:Object,busy:Boolean,available:Boolean,progress:Number,issue:String})
 defineEmits(['compare'])
-const data=computed(()=>props.comparison||examples[props.mode][props.shape])
+const data=computed(()=>props.comparison||examples[props.mode][props.shape==='notch'?'custom':props.shape])
 const field=ref('mises'),step=ref(0)
 const rows=computed(()=>data.value.history)
 const delta=([,fem,pred])=>pred-fem
@@ -62,6 +62,11 @@ const dots=computed(()=>{
    <p class="conditions">
     <span v-if="shape==='neck'">幅減少率 30% の絞り付き板。</span>
     <span v-else-if="shape==='circle'">中央に半径 4 mm の円孔を設けた板。</span>
+    <span v-else-if="shape==='plain'">穴や絞りのない平板。</span>
+    <span v-else-if="shape==='dumbbell'">平行部が長さ 16 mm、幅 10 mm のダンベル形。</span>
+    <span v-else-if="shape==='pair'">中心間距離 16 mm、半径 2.6 mm の円孔 2 個を設けた板。</span>
+    <span v-else-if="shape==='slot'">全長 15.2 mm、幅 5.2 mm の長穴板。</span>
+    <span v-else-if="shape==='diamond'">対角線が 12 mm と 5.2 mm のひし形孔を設けた板。</span>
     <span v-else>上辺中央に深さ 5 mm の切欠きと、半径 2.6 mm の円孔 2 個を設けた板。</span>
     <span>40 × 20 × 1 mm、長さ方向 32 分割、20 増分。E = 200 GPa、ν = 0.30。</span>
     <span v-if="mode==='plastic'">初期降伏応力 250 MPa、硬化係数 2 GPa。0.30% までの応答から 0.23% までを予測しました。</span>

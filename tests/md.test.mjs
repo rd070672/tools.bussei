@@ -1,4 +1,10 @@
 import {test} from 'node:test'
+import {readFile} from 'node:fs/promises'
+import {loadEam,tables,parseEam} from '../.vitepress/theme/tools/md/eam.mjs'
+import {reference,measure,minimum} from '../.vitepress/theme/tools/md/compare.mjs'
+import {decks,deck} from '../.vitepress/theme/tools/md/decks.mjs'
+const readTable=name=>readFile(new URL('../src/public/tools/eam/'+name,import.meta.url),'utf8')
+for(const material of Object.keys(tables))await loadEam({material,potential:'eam'},readTable)
 import assert from 'node:assert/strict'
 import {adjustable,choices,collisionExample,defaults,modes,ensembles,thermals,validate,materials,ionic} from '../.vitepress/theme/tools/md/presets.mjs'
 import {minimumCount,structure} from '../.vitepress/theme/tools/md/structure.mjs'
@@ -13,6 +19,63 @@ import {visitPairs} from '../.vitepress/theme/tools/md/neighbors.mjs'
 import {conversion,snapshotStride} from '../.vitepress/theme/tools/md/presets.mjs'
 
 const close=(a,b,tol=1e-8)=>assert.ok(Math.abs(a-b)<tol,a+' vs '+b)
+test('distorted periodic crystals match LAMMPS 22 Jul 2025 Update 4 run 0 (energy and first force component)',()=>{
+ const refs={
+  Cu:[-897.9253027851324,.005158076578032],Ni:[-1128.4996690501594,.008131060801992],
+  CuNi:[-1004.2633425138725,.07598902036339],NiAl:[-1097.3686060926516,-.4409948640483],
+  CuZr:[-2159.814483453638,.236758581508],Fe:[-1020.0580032911378,-.1698817366492],
+  Ag:[-722.7525552168698,.00694920229008],Au:[-1000.6245833021279,-.02670190342981],
+  Al:[-860.1157992833719,-.003127617312176]
+ }
+ for(const [id,[e,fx]] of Object.entries(refs)){
+  const p={...defaults('motion',id),potential:'eam',ensemble:'NVE'},s=simulation(p),a=s.frame()
+  const {input,data}=lammps(p,s.meta,a)
+  assert.ok(input.includes(tables[id][0]))
+  if(materials[id].massB)assert.ok(data.includes('2 '+materials[id].massB+' #'))
+  const out=forces(p,s.meta.types,true).compute(a.r.map((x,i)=>x+.07*Math.sin(11*i)),a.L)
+  close(out.potential,e);close(out.force[0],fx)
+  s.advance(3)
+  close(s.frame().stats.total,a.stats.total,5e-5)
+ }
+})
+test('EAM imports validate units, element mapping, dimensions and truncation',async()=>{
+ const name=tables.Cu[0],text=await readTable(name)
+ const p={...defaults('motion','Cu'),potential:'customEam',eamInput:{name,text}}
+ close(simulation(p).frame().stats.potential,-3.53991194712)
+ assert.throws(()=>simulation({...p,material:'Al'}))
+ assert.throws(()=>parseEam(name,text.replace('UNITS: metal','UNITS: real')))
+ assert.throws(()=>parseEam(name,text.slice(0,-100)))
+ assert.throws(()=>parseEam('bad.eam.fs',text))
+})
+test('silica has two bridging O per Si by composition, four by coordination',()=>{
+ const p=defaults('motion','SiO2'),s=simulation(p),a=s.frame(),coord=new Uint8Array(p.count)
+ assert.equal(s.meta.types.filter(x=>x===0).length,216)
+ visitPairs(a.r,a.L,3,true,2,(i,j)=>{
+  assert.notEqual(s.meta.types[i],s.meta.types[j]);coord[i]++;coord[j]++
+ })
+ assert.ok(coord.every((c,i)=>c===(s.meta.types[i]?2:4)))
+ assert.throws(()=>simulation({...p,count:650}))
+ const layered=simulation({...defaults('motion','CuNi'),arrangement:'layers'})
+ assert.ok(layered.frame().stats.like>simulation(defaults('motion','CuNi')).frame().stats.like+20)
+})
+test('common-volume comparison brackets the minimum and omits invalid crystal properties',async()=>{
+ const p=defaults('motion','Cu'),s=reference(p),r=s.r.slice()
+ const result=await measure(p,'eam',s,true)
+ assert.deepEqual(s.r,r)
+ close(result.a,3.616,.002);close(result.B,142,1);close(result.vac,1.283,.002)
+ assert.ok(result.surface>0&&Math.abs(result.drift)<.2)
+ assert.deepEqual(minimum([[1,0],[2,1],[3,2]]),{})
+ const q={...defaults('motion','Al'),count:255}
+ assert.equal((await measure(q,'eam',reference(q))).vac,undefined)
+})
+test('standalone LAMMPS decks identify their coefficient files and dump names',()=>{
+ for(const [id,[,,files]] of Object.entries(decks)){
+  const input=deck(id)
+  for(const f of files)assert.ok(input.includes(f))
+  assert.ok(input.includes(id+'.dump id type xu yu zu'))
+  assert.ok(input.endsWith('run 500\n'))
+ }
+})
 test('7 MD presets, compatible materials and ensembles',()=>{
  assert.equal(Object.keys(modes).length,7)
  for(const [key,[,list]] of Object.entries(modes)){

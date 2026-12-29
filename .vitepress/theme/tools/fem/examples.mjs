@@ -8,15 +8,12 @@ export const materials={
  aluminum:{name:'アルミニウム合金 6061-T6',young:68.9,nu:.33,yieldStress:276,k:167,density:2700,capacity:896},
  copper:{name:'銅 C11000',young:117,nu:.328,k:391,density:8910,capacity:385},
  concrete:{name:'コンクリート C30/37',young:32.837,nu:.2},
- glass:{name:'ホウケイ酸ガラス BOROFLOAT 33',young:64,nu:.2,k:1.2,density:2230,capacity:830,epsilon:4.6},
- alumina:{name:'アルミナ AD-96',young:303,nu:.21,k:24.7,density:3720,capacity:880,epsilon:9},
- vacuum:{name:'真空',epsilon:1,mu:1},
- niZn:{name:'NiZn フェライト 4C65',mu:125},
- mnZn:{name:'MnZn フェライト 3C90',mu:2300}
+ glass:{name:'ホウケイ酸ガラス BOROFLOAT 33',young:64,nu:.2,k:1.2,density:2230,capacity:830},
+ alumina:{name:'アルミナ AD-96',young:303,nu:.21,k:24.7,density:3720,capacity:880},
 }
 const properties={
  elastic:['young','nu'],plastic:['young','nu','yieldStress'],crack:['young','nu'],
- steady:['k'],transient:['k','density','capacity'],electric:['epsilon'],magnetic:['mu']
+ steady:['k'],transient:['k','density','capacity']
 }
 export const available=p=>Object.keys(materials).filter(id=>properties[p.kind].every(k=>k in materials[id]))
 export function applyMaterial(p,id){
@@ -76,9 +73,8 @@ export function resize(p,size){
  const next=geometry(p,length/mmPerUnit({unit})/p.length)
  next.unit=unit
  next.length=length/mmPerUnit(next)
- // Geometric similarity at fixed strain. Preserve G, thermal similarity
- // and magnetic flux density when moving between the example sizes.
- const powers={thickness:1,opening:.5,duration:2,source:-2,current:-1}
+ // Geometric similarity at fixed strain. Preserve G and thermal similarity.
+ const powers={thickness:1,opening:.5,duration:2,source:-2}
  for(const [k,power] of Object.entries(powers)){
   if(Number.isFinite(p[k]))next[k]=precision(p[k]*factor**power)
  }

@@ -10,7 +10,8 @@ import {materials} from './presets.mjs'
 
 const props=defineProps({meta:Object,p:Object,frame:Object,history:Array,relaxed:Boolean})
 const canvas=ref(null),az=ref(26),el=ref(20),zoom=ref(1),color=ref('type'),selected=ref(0),trail=ref(false)
-const spec=computed(()=>materials[props.p.material].species)
+const cg=computed(()=>props.p.mode==='cg')
+const spec=computed(()=>cg.value?(props.p.architecture==='homo'?['A']:['A','B']):materials[props.p.material].species)
 const values=computed(()=>color.value==='type'?null:props.frame[color.value])
 const limits=computed(()=>values.value?[Math.min(...values.value),Math.max(...values.value)]:[])
 const tint=['#57d7e9','#ffa656']
@@ -18,6 +19,7 @@ let drag,hits=[]
 const fmt=v=>Number(v.toPrecision(4))
 function reset(){
  az.value=26;el.value=20;zoom.value=1;selected.value=0
+ if(color.value==='chain'&&!cg.value)color.value='type'
 }
 watch(()=>props.meta,reset)
 function draw(){
@@ -54,11 +56,35 @@ function draw(){
   })
  }
  const [lo,hi]=limits.value
+ const chainColor=i=>'hsl('+Math.floor(i/p.length)*137.508%360+' 76% 63%)'
+ if(cg.value){
+  // Draw both visible ends of a bond that crosses a periodic face.
+  ctx.lineWidth=Math.max(2,radius*.38);ctx.lineCap='round'
+  for(let i=1;i<meta.types.length;i++){
+   if(i%p.length===0)continue
+   const a=Array.from(frame.r.slice(3*i-3,3*i), (v,k)=>v-L[k]*Math.floor(v/L[k]))
+   const b=a.map((v,k)=>v+frame.r[3*i+k]-frame.r[3*i-3+k])
+   ctx.strokeStyle=Math.floor(i/p.length)===Math.floor(selected.value/p.length)?'#ffe278':chainColor(i)
+   let s=a,t=b
+   for(let face=0;face<=3;face++){
+    let f=1,axis=-1
+    for(let k=0;k<3;k++)if(t[k]<0||t[k]>=L[k]){
+     const v=((t[k]<0?0:L[k])-s[k])/(t[k]-s[k])
+     if(v<=f){f=v;axis=k}
+    }
+    const u=s.map((v,k)=>v+f*(t[k]-v))
+    ctx.beginPath();ctx.moveTo(...xy(project(s)));ctx.lineTo(...xy(project(u)));ctx.stroke()
+    if(axis<0)break
+    const shift=t[axis]<0?L[axis]:-L[axis]
+    s=u;s[axis]+=shift;t[axis]+=shift
+   }
+  }
+ }
  hits=Array.from(meta.types,(t,i)=>{
   const [x,y,z]=point(frame,i)
   const h=values.value?218-210*(values.value[i]-lo)/(hi-lo||1):0
   const fill=values.value?'hsl('+h+' 82% 63%)':meta.groups[i]===1?'#7d8fae':meta.groups[i]===2?'#ff9a5d':meta.groups[i]===3?'#ffe579':p.mode==='friction'&&i>=Math.ceil(meta.types.length/2)?'#f8c37d':tint[t]
-  return {x,y,z,i,fill,radius}
+  return {x,y,z,i,fill:color.value==='chain'?chainColor(i):fill,radius}
  }).sort((a,b)=>a.z-b.z)
  for(const {x,y,fill,radius:r} of hits){
   const gradient=ctx.createRadialGradient(x-.32*r,y-.38*r,.05*r,x,y,r)
@@ -108,13 +134,14 @@ function save(){
 defineExpose({save,canvas})
 </script>
 <template>
- <canvas ref="canvas" width="1000" height="760" aria-label="原子の配置" @pointerdown="start" @pointermove="move" @pointerup="end" @pointercancel="drag=null"/>
+ <canvas ref="canvas" width="1000" height="760" :aria-label="cg?'ビーズの配置':'原子の配置'" @pointerdown="start" @pointermove="move" @pointerup="end" @pointercancel="drag=null"/>
  <div class="row">
   <select aria-label="色分け" v-model="color">
-   <option value="type">原子種・役割</option>
-   <option v-if="!relaxed" value="speed">速さ (m/s)</option>
-   <option value="disp">変位 (Å)</option>
-   <option value="atomEnergy">位置エネルギー (eV)</option>
+   <option value="type">{{cg?'ビーズ種':'原子種・役割'}}</option>
+   <option v-if="cg" value="chain">鎖番号</option>
+   <option v-if="!relaxed" value="speed">{{cg?'速さ (σ/τ)':'速さ (m/s)'}}</option>
+   <option value="disp">{{cg?'変位 (σ)':'変位 (Å)'}}</option>
+   <option value="atomEnergy">{{cg?'位置エネルギー (ε)':'位置エネルギー (eV)'}}</option>
   </select>
   <label v-if="!relaxed"><input type="checkbox" v-model="trail">軌跡</label>
   <button @click="zoom=Math.max(.5,zoom-.15)" aria-label="縮小">−</button>
@@ -123,7 +150,7 @@ defineExpose({save,canvas})
   <template v-if="p.dim===3"><button v-for="{indices,label} in axisViews" :key="label" type="button" @click="setAxis(indices)">{{label}}</button></template>
  </div>
  <div v-if="values" class="row">{{fmt(limits[0])}}<span class="scale"/>{{fmt(limits[1])}}</div>
- <div v-else class="row">
+ <div v-else-if="color!=='chain'" class="row">
   <template v-if="p.mode==='friction'">
    <span><i style="background:#f8c37d"/>{{spec[0]}} <span>上側（初期所属）</span></span>
    <span><i style="background:#57d7e9"/>{{spec[0]}} <span>下側（初期所属）</span></span>
@@ -133,7 +160,8 @@ defineExpose({save,canvas})
   <span v-if="meta.groups.includes(2)"><i style="background:#ff9a5d"/>駆動</span>
   <span v-if="meta.groups.includes(3)"><i style="background:#ffe579"/>入射</span>
  </div>
- <p>#{{selected+1}} {{spec[meta.types[selected]]}} · <span v-if="!relaxed">{{fmt(frame.speed[selected])}} m/s · </span>{{fmt(frame.disp[selected])}} Å · {{fmt(frame.atomEnergy[selected])}} eV</p>
+ <p v-if="cg">Chain {{1+Math.floor(selected/p.length)}} · #{{selected%p.length+1}} {{spec[meta.types[selected]]}} · {{fmt(frame.speed[selected])}} σ/τ · {{fmt(frame.disp[selected])}} σ · {{fmt(frame.atomEnergy[selected])}} ε</p>
+ <p v-else>#{{selected+1}} {{spec[meta.types[selected]]}} · <span v-if="!relaxed">{{fmt(frame.speed[selected])}} m/s · </span>{{fmt(frame.disp[selected])}} Å · {{fmt(frame.atomEnergy[selected])}} eV</p>
 </template>
 <style scoped>
 canvas{display:block;width:100%;aspect-ratio:1000/760;border-radius:12px;touch-action:none;cursor:grab}

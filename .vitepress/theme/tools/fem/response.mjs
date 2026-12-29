@@ -1,11 +1,12 @@
-import {validate,shaped} from './model.mjs'
+import {validate} from './model.mjs'
+import {shapeInputs} from './specimens.mjs'
 import {mesh} from './mesh.mjs'
 import {mechanics} from './mechanics.mjs'
 
 // Under proportional tensile loading the dimensionless J2 solution depends on
 // E*strain/Y, H/E, nu and geometry. Interpolate along a single loading path.
 export function responseKey(p){
- const shape=p.shape==='circle'?[p.cx,p.cy,p.radius]:shaped(p)?p.contours:p.neck
+ const shape=p.shape==='custom'?p.contours:shapeInputs[p.shape??'neck'].map(k=>p[k])
  return JSON.stringify([p.mode,p.n,p.length,p.height,p.shape,shape,p.nu,
   p.mode==='plastic'?p.hardening/p.young:null])
 }
