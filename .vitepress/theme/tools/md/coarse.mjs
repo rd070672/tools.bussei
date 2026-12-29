@@ -19,9 +19,12 @@ export const beadNames={
  unlike:'異種鎖間接触数 / ビーズ',msd:'MSD / σ²',temperature:'温度 T*',target:'目標温度 T*',
  pressure:'圧力 P*',volume:'V / σ³',total:'E / (Nε)',kinetic:'K / (Nε)',potential:'U / (Nε)'
 }
-export function beadDefaults(){
- return {mode:'cg',material:'KG',potential:'kg',dim:3,architecture:'homo',length:16,chains:24,
-  density:.85,bend:0,ab:3,ensemble:'NVT',initial:1,target:1,tau:1,dt:.004,steps:1500,seed:42}
+// In a melt the stiff chains stay locked in the folded start. The single-
+// component example is semidilute, so stiffness shows up in chain size.
+export const beadDensity=architecture=>architecture==='homo'?.3:.85
+export function beadDefaults(architecture='homo'){
+ return {mode:'cg',material:'KG',potential:'kg',dim:3,architecture,length:16,chains:24,
+  density:beadDensity(architecture),bend:0,ab:3,ensemble:'NVT',initial:1,target:1,tau:1,dt:.004,steps:architecture==='homo'?20000:10000,seed:42}
 }
 export function beadFields(p){
  return ['density','bend',...(p.architecture==='composite'?['filler','affinity']:p.architecture==='homo'?[]:['ab']),'initial',

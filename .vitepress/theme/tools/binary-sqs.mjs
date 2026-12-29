@@ -17,7 +17,12 @@ export function binaryModel(input){
  const {g,links}=prepare(p)
  // AB counts each bond once, from an A site towards a B site.
  const z=links[0].zc,ideal=z*g.counts[0]*g.counts[1]/g.n
- return {g,links,ideal,lower:-Math.min(...g.counts)/Math.max(...g.counts)}
+ const minor=Math.min(...g.counts)/g.n
+ let lower=-minor/(1-minor)
+ // Every close-packed nearest-neighbor bond belongs to two tetrahedra, each with at
+ // most 0, 3 or 4 unlike edges for 0, 1 or 2 minority atoms.
+ if(z===12&&['fcc','hcp'].includes(input.kind))lower=Math.max(lower,1-(4*minor<=1?12*minor:2+4*minor)/6/(2*minor*(1-minor)))
+ return {g,links,ideal,lower}
 }
 export function sampleFive(model,seed){
  const {g,links,ideal}=model
@@ -28,14 +33,15 @@ export function sampleFive(model,seed){
  })
 }
 export function targetOne(input,target){
- const {g,links,ideal}=binaryModel(input)
+ const {g,links,ideal,lower}=binaryModel(input)
  if(!Number.isFinite(target)||target< -1||target>1)throw Error('目標 α は −1 ～ 1 の数値で指定してください。')
  const rng=random(input.seed)
  const atoms=shuffle(g,rng),pairs=countsByShell(g,links,atoms)
  const desired=ideal*(1-target)
  // z*N_B = 2*BB + AB, hence accessible counts have the same parity.
  const parity=links[0].zc*g.counts[1]%2
- const closest=Math.min(links[0].zc*Math.min(...g.counts),Math.max(parity,parity+2*Math.round((desired-parity)/2)))
+ const most=Math.floor(ideal*(1-lower)+1e-9)
+ const closest=Math.min(most-(most-parity&1),Math.max(parity,parity+2*Math.round((desired-parity)/2)))
  const floor=Math.abs(closest-desired)
  let cost=Math.abs(pairs[0][1]-desired),best=cost,chosen=atoms.slice(),ab=pairs[0][1]
  const attempts=Math.min(50000,Math.max(6000,80*g.n))

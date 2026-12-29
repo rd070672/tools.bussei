@@ -85,6 +85,9 @@ test('B–N・B–C は BN と B₄C を選択し、NbC を含めない',()=>{
   assert.equal(bc.delta,null)
 })
 test('全118反応の温度域と描画範囲',()=>{
+  for(const [q,ids] of [['酸化鉄',['FeO','Fe0.947O','Fe3O4','Fe2O3']],['アルミナ',['Al2O3']],['窒化珪素',['Si3N4']],['鉄の硫化物',['Fe0.877S','FeS','FeS2']],['赤錆',['Fe2O3']]])
+    assert.deepEqual(filterProducts(q).flatMap(g=>g.ids),ids)
+  assert.equal(filterProducts('酸化鉄','N').length,0)
   assert.ok(filterProducts('Fe-O')[0].ids.includes('Fe3O4'))
   assert.deepEqual(filterProducts('HfO₂')[0].ids,['HfO2'])
   const ids=Object.values(families).flatMap(([, ...items])=>items)

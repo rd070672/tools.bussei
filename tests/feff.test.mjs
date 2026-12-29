@@ -8,8 +8,8 @@ import {dftXYZ} from '../.vitepress/theme/tools/dft/xafs.mjs'
 import {defaults as dft} from '../.vitepress/theme/tools/dft/scf.mjs'
 import {finiteCluster,extractCluster} from '../.vitepress/theme/tools/local-cluster.mjs'
 import {elapsed,stage} from '../.vitepress/theme/tools/feff/progress.mjs'
-import {launch} from '../.vitepress/theme/tools/feff/local.mjs'
-import {measurement,differentiate,omitted,initial,calculate,meanCurve,transform,table,contribution} from '../.vitepress/theme/tools/feff/spectra.mjs'
+import {launch,localMessage} from '../.vitepress/theme/tools/feff/local.mjs'
+import {measurement,measuredTransform,differentiate,omitted,initial,calculate,meanCurve,transform,table,contribution} from '../.vitepress/theme/tools/feff/spectra.mjs'
 import {readZip,jobFor,inputZip,exportPlots} from '../.vitepress/theme/tools/feff/archive.mjs'
 import {unzipSync,strFromU8,zipSync,strToU8} from 'fflate'
 
@@ -153,6 +153,21 @@ test('Measurements do not shift missing CSV columns. Quoted comparison labels st
  for(const s of ['1,,3\n2,4','1,2,3\n2,4','1,2\n2,','1,2\n2,NaN'])assert.throws(()=>measurement(s))
  const bytes=exportPlots([{id:'test',x:'E',y:'mu',lines:[{label:'Fe,"1"',rows:[[1,2]]}]}],{})
  assert.equal(strFromU8(unzipSync(bytes)['test-1.csv']),'E,"Fe,""1"" / mu"\n1,2')
+})
+test('Headings in any language are skipped, and measured chi(k) uses the calculated window',()=>{
+ for(const head of ['エネルギー,吸収','\uFEFF"エネルギー (eV)","μ"','χ\t値'])assert.deepEqual(measurement(head+'\n1,2\n2,4'),[[1,2],[2,4]])
+ assert.deepEqual(measurement('\uFEFF1,2\n2,4'),[[1,2],[2,4]])
+ for(const s of ['NaN,2\n1,2\n2,4','エネルギー,吸収\n1,NaN\n2,3'])assert.throws(()=>measurement(s))
+ const p={kmin:3,kmax:12,power:2,window:'hann'},rows=Array.from({length:300},(_,i)=>[i*.05,i?Math.sin(2*2.2*i*.05)/(i*.05)**2:0])
+ const peak=measuredTransform(rows,p).reduce((a,b)=>b[1]>a[1]?b:a)
+ assert.ok(Math.abs(peak[0]-2.2)<.021)
+ assert.equal(measuredTransform(rows.filter(([k])=>k<11),p),null)
+})
+test('Messages from the local helper are shown in Japanese with the failed step',()=>{
+ assert.match(localMessage('FEFF10 is busy'),/別の FEFF10 計算/)
+ assert.equal(localMessage('1/2  EXAFS  ·  pot  exafs: pot failed (-9)'),'FEFF10 の pot が異常終了しました（EXAFS、終了コード -9）。構造と計算条件を確認してください。 1/2  EXAFS  ·  pot')
+ assert.match(localMessage('1/1  XANES  ·  ff2x  SCF convergence not confirmed. Check the cluster and SCF radius.'),/^SCF の収束を確認できません/)
+ assert.equal(localMessage('unexpected'),'unexpected')
 })
 test('A cancelled local calculation never loads a late result',async t=>{
  const controller=new AbortController(),requests=[]

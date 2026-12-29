@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {particles,models,defaults,interaction,network} from '../.vitepress/theme/tools/particles/particles.mjs'
 import {dipole,rotors,rotate} from '../.vitepress/theme/tools/particles/dipoles.mjs'
 import {conductivity,coalescence} from '../.vitepress/theme/tools/particles/transport.mjs'
+import {beadDefaults} from '../.vitepress/theme/tools/md/coarse.mjs'
 import {contact} from '../.vitepress/theme/tools/particles/contacts.mjs'
 import {trajectory,chainSettings} from '../.vitepress/theme/tools/particles/exchange.mjs'
 import {pairParameters,pairValue} from '../.vitepress/theme/tools/md/forces.mjs'
@@ -21,8 +22,10 @@ test('old MD polymer links preserve variable-length controls and reject partial 
  cells.pop()
  assert.throws(read)
 })
+// The physics checks use small, short samples; the shipped defaults are larger.
+const quick={colloid:{side:4,steps:3000},magnet:{side:4,steps:3000},powder:{side:4,steps:1500},sinter:{side:4},electrode:{side:4,steps:1500}}
 function run(mode,params={}){
- const p={...defaults(mode),...params},s=particles(p)
+ const p={...defaults(mode),...quick[mode],...params},s=particles(p)
  s.advance(p.steps)
  return s.frame().stats
 }
@@ -105,6 +108,19 @@ test('fixed seed examples distinguish screening, alignment, compression and neck
  close(a.neck,coarse.neck,.00001)
  close(coarse.seconds,1)
  assert.ok(run('electrode',{additive:45}).spanning>run('electrode',{additive:15}).spanning)
+})
+test('the default electrode percolates and sintering stops before pores vanish',()=>{
+ const full=run('electrode',{side:defaults('electrode').side,steps:defaults('electrode').steps})
+ assert.equal(full.spanning,1);assert.ok(full.sigmaX>0)
+ const end=run('sinter',{surface:.45})
+ assert.ok(end.packing>85&&end.packing<100)
+ assert.throws(()=>particles({...defaults('sinter'),surface:.46}),/0\.45/)
+})
+test('a semidilute stiff chain opens wider than a flexible chain',()=>{
+ const size=bend=>run('cg',{bend,length:8,steps:4000}).end
+ assert.ok(size(5)>1.3*size(0))
+ for(const a of ['blend','block'])assert.equal(beadDefaults(a).density,.85)
+ assert.equal(defaults('composite').density,.85)
 })
 test('composite fillers have no molecule ID, with differentiable attraction only at the interface',()=>{
  const p=defaults('composite'),s=particles(p),pair=pairParameters(p)[1]

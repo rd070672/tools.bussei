@@ -52,11 +52,15 @@ export function initialize(p,target=referenceEV(p)){
   }
   return p
 }
+// bcc Fe needs a dense mesh: 2.86 μB at 3³, 2.08 at 4³ and 2.27 at 6³ (2.2 measured).
+// Ni and Co are close at 4³ already (0.56 and 1.56 μB). Sweeps repeat the SCF many times, so they start from 4³ at most.
+export const sweepMesh=4
+export const taskMesh=(mesh,task)=>task==='scf'?mesh:Math.min(mesh,sweepMesh)
 export function defaults(material='Si'){
   const [,a,moment]=materials[material]
-  const large=moment>=4,layered=material==='Fe3GeTe2'
+  const large=moment>=4,dense=['Fe','FeCo','Al','Na'].includes(material),layered=material==='Fe3GeTe2'
   const pd=material==='PdCoO2',heuslerSweep=material==='Co2MnGeGa'
-  return initialize({material,a,...compositionDefaults(material),...(heuslerSweep?{seedMoment:false}:{}),spin:!!moment,moment,xc:'PBE',mesh:pd||material==='C'?3:heuslerSweep?2:large?1:moment||material==='Cu'?3:4,shift:false,
+  return initialize({material,a,...compositionDefaults(material),...(heuslerSweep?{seedMoment:false}:{}),spin:!!moment,moment,xc:'PBE',mesh:pd||material==='C'?3:heuslerSweep?2:large?1:dense?6:4,shift:false,
     bands:layered?12:large?9:moment||material==='Cu'||pd?6:4,smear:pd||layered||material==='Cu' ? .12 : moment ? .15 : .05,
     mix:pd ? .18 : large ? .28 : moment ? .35 : .5,iterations:heuslerSweep?90:pd||layered||moment?80:60,tolerance:1e-5,segments:4,task:'scf',range:5,points:5,relaxMode:'full',positionRange:.015,angleRange:2,cycles:1,mobile:0})
 }

@@ -42,7 +42,8 @@ export function prepareStructure(raw,reduce=true){
   const sites=atoms.map(t=>[t.s,t.p.map(x=>x-Math.round(x))])
   const structure={A:base.map(v=>v.map(x=>x/a)),a,sites,original:raw.atoms.length}
   const mag=atoms.filter(t=>['Fe','Co','Ni','Mn','Cr','Nd','Sm','Gd'].includes(t.s)).length
-  const heavy=atoms.length>3||Math.abs(det(base))>85
+  // Keep n × (cell length) near 13 Å. Cells with many atoms start from Γ to stay responsive.
+  const mesh=atoms.length>8?1:Math.max(1,Math.min(6,Math.round(13/Math.cbrt(Math.abs(det(base))))))
   const symbol=atoms[0].s
   const single=atoms.every(t=>t.s===symbol)
   const template=single&&['Si','Ge','Cu','C','Al','Na','Fe','Co','Ni'].includes(symbol)?symbol:null
@@ -50,5 +51,5 @@ export function prepareStructure(raw,reduce=true){
   const settings=template?{...preset,moment:preset.moment*atoms.length}:
     {...preset,spin:!!mag,moment:mag*1.5,mix:.25,smear:mag ? .15 : .08,iterations:80,
       bands:Math.min(12,Math.max(mag?7:4,atoms.length))}
-  return initialize({...settings,a,material:'Custom',structure,mesh:heavy?1:2})
+  return initialize({...settings,a,material:'Custom',structure,mesh})
 }

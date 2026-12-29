@@ -6,7 +6,7 @@ import ToolGuide from '../ToolGuide.vue'
 import ToolFooter from '../ToolFooter.vue'
 import {destinations} from '../structure-transfer.mjs'
 import {presets,example,cluster,defaults,readModel} from './structure.mjs'
-import {initial,calculate,measurement,omitted} from './spectra.mjs'
+import {initial,calculate,measurement,measuredTransform,correctionKeys,omitted} from './spectra.mjs'
 import {readZip,jobFor,inputZip,save,exportPlots} from './archive.mjs'
 import {launch,request} from './local.mjs'
 import Scene from './Scene.vue'
@@ -124,8 +124,8 @@ function assign(source,title,example=null){
 }
 function resetCorrections(){
  const kmax=Math.min(initial.kmax,config.value.kmax,...data.value.sites.map(s=>s.chi.at(-1)[0]))
- settings.value={...initial,kmax}
- clearSelection()
+ // The energy axis, shift and chosen paths belong to other controls.
+ settings.value={...settings.value,...Object.fromEntries(correctionKeys.map(k=>[k,initial[k]])),kmax}
 }
 function apply(result,example){
  const {job}=result
@@ -232,6 +232,7 @@ function conditions(){
 function freeze(){
  compare.value={result:graph.value,name:name.value,axis:settings.value.axis,power:settings.value.power,conditions:conditions()}
 }
+const measuredFT=computed(()=>observed.value?.kind==='k'?measuredTransform(observed.value.rows,settings.value):null)
 const plots=computed(()=>{
  const r=graph.value,p=settings.value
  if(!r||r.error)return []
@@ -261,7 +262,10 @@ const plots=computed(()=>{
    a.push(line('実験',data,'#36536f'))
    const near=data.filter(([x])=>x>=r.near[0][0]&&x<=r.near.at(-1)[0])
    if(!derivative.value&&near.length>1)b.push(line('実験',near,'#36536f'))
-  }else c.push(line('実験',rows.map(([x,y])=>[x,y*x**p.power]),'#36536f'))
+  }else{
+   c.push(line('実験',rows.map(([x,y])=>[x,y*x**p.power]),'#36536f'))
+   if(measuredFT.value)d.push(line('実験',measuredFT.value,'#36536f'))
+  }
  }
  return [
   {id:'xafs',title:'XAFS 全域',lines:a,x:axis,y:mu,band:[r.near[0][0],r.near.at(-1)[0]],note:'重なりでは両計算法の出力を併記。経路展開は k ≥ 3 Å⁻¹。'},
@@ -387,10 +391,11 @@ function reset(){if(!busy.value){compare.value=null;raw.value=false;components.v
      <div class="row"><select v-model="upload" @change="clearObserved" aria-label="実験データの列"><option value="energy">E (eV), 規格化 μ</option><option value="k">k (Å⁻¹), χ(k)</option></select>
       <label class="file action">2列の CSV / テキスト<input type="file" @change="observe"></label><button v-if="observed" class="action" @click="clearObserved">実験値を解除</button></div>
      <p>昇順、背景除去済みの値を指定してください。相対軸では計算値の原点を固定し、実験値を逆方向にシフトします。</p><p class="problem">{{observeError}}</p>
+     <p v-if="observed?.kind==='k'" class="hint">{{measuredFT?'χ(k) は、計算値と同じ k 重み・窓関数でフーリエ変換し、FT の図にも重ねています。':'実験データが FT の k 範囲を満たさないため、FT の図には重ねていません。k 下限と上限を実験の範囲内にしてください。'}}</p>
     </details>
     <p v-if="graph.error||graph.ftError" class="problem" role="alert">{{graph.error||graph.ftError}}</p>
     <div class="plots"><Plot v-for="plot in plots" :key="plot.id" :plot="plot"/></div>
-    <div class="bar"><h2>EXAFS の経路合成と FT</h2><button class="action" @click="resetCorrections">補正を戻す</button></div>
+    <div class="bar"><h2>EXAFS の経路合成と FT</h2><button class="action" @click="resetCorrections">補正と FT 条件を戻す</button></div>
     <div class="adjust">
      <label v-for="[k,title,min,max,step] in adjust" :key="k">{{title}}
       <input type="number" v-model.number="settings[k]" :min="min" :max="max" :step="step">

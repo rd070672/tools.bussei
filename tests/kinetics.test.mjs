@@ -28,6 +28,7 @@ test('JMAK recovers n and k and excludes endpoints',()=>{
   assert.ok(Math.abs(r.rows[0][1]-1.8)<1e-10)
   assert.ok(Math.abs(r.rows[1][1]-.08)<1e-10)
  }
+ for(const [data,percent,expected] of [['1,.04\n2,.4\n3,.9',true,true],['1,.04\n2,.4\n3,.9',false,false],['1,4\n2,40\n3,90',true,false]])assert.equal(!!kinetics({iso:true,percent,data}).suspect,expected)
  assert.throws(()=>kinetics({iso:true,data:'0,.1\n2,.2\n3,.3'}))
  assert.throws(()=>kinetics({iso:true,data:'-1,.1\n2,.2\n3,.3\n4,.4'}),/0以上/)
  assert.throws(()=>kinetics({iso:true,data:'1,.2\n2,.5\n3,50'}))

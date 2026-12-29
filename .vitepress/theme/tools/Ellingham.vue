@@ -167,7 +167,7 @@ function download() {
           :aria-label="id+' を選択から外す'" @click="toggle(id)">{{ formula(id) }} ×</button>
       </div>
       <div class="filter">
-        <div class="search-product"><input v-model="query" type="search" aria-label="生成物を検索" placeholder="元素・化学式・系で検索　例 Hf、ZrO₂、B-C"><ElementField button-only label="生成物の元素" :allowed="productSymbols" v-model="query"/></div>
+        <div class="search-product"><input v-model="query" type="search" aria-label="生成物を検索" placeholder="名前・元素・化学式で検索　例 酸化鉄、Hf、ZrO₂、B-C"><ElementField button-only label="生成物の元素" :allowed="productSymbols" v-model="query"/></div>
         <select v-model="family" aria-label="生成物の分類">
           <option value="">すべての分類</option>
           <option v-for="(items,symbol) in families" :key="symbol" :value="symbol">{{ items[0] }}</option>

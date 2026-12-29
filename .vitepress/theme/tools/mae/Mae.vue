@@ -220,6 +220,8 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('storage',refresh)})
       <div>最低エネルギー点<strong>{{minima}}</strong></div>
      </div>
      <Curve :result="result" :index="index" @select="index=$event"/>
+     <p class="problem" v-if="mode==='force'&&key==='Fe'">鉄の異方性は 1 µeV 前後と小さく、k 点分割を変えると最低エネルギーの方向が入れ替わります。この例は計算手順の確認用です。実験値は K₁ が約 48 kJ/m³、磁気モーメントが約 2.2 μB です。</p>
+     <p class="problem" v-else-if="mode==='force'&&options.mesh<=3">k 点が粗い試算です。異方性の大きさは実験値の数倍になることがあります。値を使う前に k 点分割を増やしてください。</p>
      <p class="hint" v-if="mode==='force'">固定ポテンシャルでの試算です。容易方向の判定には計算条件に対する収束確認が必要です。</p>
     </template>
     <p v-else-if="!live.length" class="hint">{{busy?'計算中です。':raw?'計算後に各点のエネルギーを表示します。':'結晶構造を選択してください。'}}</p>

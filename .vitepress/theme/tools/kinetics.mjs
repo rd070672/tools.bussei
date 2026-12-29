@@ -3,7 +3,7 @@ export function kinetics(v){
  const iso=v.iso,raw=v.data.trim().split(/\r?\n/).filter(s=>s.trim())
  if(raw.length>5001)throw Error('5,000行以内にしてください。')
  const points=[]
- let skipped=0,early=false
+ let skipped=0,early=false,highest=0
  for(const [i,line] of raw.entries()){
   const parts=line.trim().split(/\s*[,;\t]\s*|[ \u3000]+/).map(x=>x.replace(/^"(.*)"$/,'$1'))
   if(parts.length!==2)throw Error((i+1)+'行目を2列にしてください。')
@@ -13,6 +13,7 @@ export function kinetics(v){
   if(iso){
    const f=b/(v.percent?100:1)
    if(a<0)throw Error('時間は0以上にしてください。')
+   highest=Math.max(highest,b)
    if(f<0||f>1)throw Error('結晶化率の単位と範囲を確認してください。')
    // ln t is undefined at t = 0. Curves with initial nuclei start above 0%.
    if(a===0&&f>0)early=true
@@ -53,5 +54,7 @@ export function kinetics(v){
  rows.push(['決定係数 R²',1-ss/yy,''],['傾き',slope,''],['切片',b,''],['回帰に使用',n,'点'])
  const bounds=j=>[Math.min(...points.map(p=>p[j])),Math.max(...points.map(p=>p[j]))]
  const [lo,hi]=bounds(0),[a,z]=bounds(1),bottom=Math.min(a,fit(lo),fit(hi)),top=Math.max(z,fit(lo),fit(hi))
- return {rows,interval,residuals,available,points,fit,skipped,early,lo,hi,bottom,top,X:q=>83+397*(q-lo)/(hi-lo),Y:q=>241-212*(q-bottom)/(top-bottom)}
+ // 0.04–0.92 read as percent gives a plausible fit with a wrong rate constant.
+ const suspect=iso&&v.percent&&highest<=1
+ return {rows,suspect,interval,residuals,available,points,fit,skipped,early,lo,hi,bottom,top,X:q=>83+397*(q-lo)/(hi-lo),Y:q=>241-212*(q-bottom)/(top-bottom)}
 }

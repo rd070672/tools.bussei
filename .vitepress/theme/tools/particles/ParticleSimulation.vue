@@ -8,7 +8,7 @@ import SimulationFiles from '../SimulationFiles.vue'
 import {file,jsonFile,plotFile,canvasPng} from '../simulation-files.mjs'
 import {openTrajectory} from '../trajectory-transfer.mjs'
 import {trajectory,chainSettings} from './exchange.mjs'
-import {beadDefaults,architectures,beadFields,beadLimits,lengths,chainCounts,kg} from '../md/coarse.mjs'
+import {beadDefaults,beadDensity,architectures,beadFields,beadLimits,lengths,chainCounts,kg} from '../md/coarse.mjs'
 import {radial} from '../md/observables.mjs'
 import {beadDump,dump} from '../md/outputs.mjs'
 import {deck} from '../md/decks.mjs'
@@ -26,7 +26,7 @@ const distance=computed(()=>polymer(mode.value)?'σ':'d')
 const label=computed(()=>models[mode.value][0])
 const dirty=computed(()=>frame.value&&JSON.stringify(p.value)!==JSON.stringify(draft.value))
 const state=computed(()=>{
- if(busy.value)return '計算中'
+ if(busy.value)return dirty.value?'計算中（変更前の条件）':'計算中'
  if(dirty.value)return '条件変更済み・再計算待ち'
  if(frames.value.length<2)return '初期構造'
  return frames.value.at(-1).step===p.value.steps?'計算完了':'途中結果'
@@ -36,7 +36,7 @@ const preset={
  magnet:[['無磁場',{field:0}],['直流磁場',{cycles:0}],['交流磁場',{cycles:2}]],
  powder:[['低充填',{final:.48}],['高充填',{final:.65}]],
  sinter:[['高粘度',{viscosity:1e7}],['低粘度',{viscosity:1e6}]],
- electrode:[['導電相 15%',{additive:15}],['導電相 45%',{additive:45}]],
+ electrode:[['導電相 15%',{additive:15}],['導電相 30%',{additive:30}],['導電相 45%',{additive:45}]],
  composite:[['引力なし',{affinity:0}],['強い界面引力',{affinity:2.5}]]
 }
 let worker,timer
@@ -60,13 +60,25 @@ function change(key){
  url.searchParams.set('mode',key)
  window.history.replaceState(window.history.state,'',url)
 }
+// Keep a density the user typed; otherwise follow the example for this architecture.
+function chooseArchitecture(next){
+ const q={...draft.value,architecture:next}
+ if(q.density===beadDensity(draft.value.architecture))q.density=beadDensity(next)
+ draft.value=q
+}
 function reset(){
  stop();frames.value=[];held.value=null;nm.value=null;transferError.value=''
  draft.value=defaults(active.value)
 }
 function preview(commit=false){
- stop();error.value=''
  const q={...draft.value}
+ // Editing the form must not discard a calculation in progress.
+ if(!commit&&busy.value&&modeOf(q)===mode.value){
+  try{particles(q);error.value=''}
+  catch(e){error.value=e.message}
+  return true
+ }
+ stop();error.value=''
  try{
   const model=particles(q)
   if(!commit&&modeOf(q)===mode.value&&frames.value.length>1)return true
@@ -175,7 +187,7 @@ async function inspect(){
        <p class="intro">{{models[active][2]}}</p>
        <p class="hint">Kremer–Grest · FENE + WCA · 3D · LJ 換算単位</p>
        <div class="fields">
-        <label v-if="active==='cg'" class="wide">鎖の構成<select v-model="draft.architecture" name="architecture">
+        <label v-if="active==='cg'" class="wide">鎖の構成<select :value="draft.architecture" @change="chooseArchitecture($event.target.value)" name="architecture">
          <option v-for="(s,k) in architectures" :key="k" :value="k">{{s}}</option>
         </select></label>
         <label>鎖あたりのビーズ数<select v-model="draft.length" name="length"><option v-for="n in lengths" :key="n" :value="n">{{n}}</option></select></label>
@@ -188,7 +200,8 @@ async function inspect(){
        <p class="hint">{{draft.length*draft.chains}} beads · K* = 30 · R₀ = 1.5 σ · Δt ≤ 0.005 τ</p>
        <p class="hint" v-if="draft.architecture==='blend'">A 鎖と B 鎖を同数配置します。</p>
        <p class="hint" v-if="draft.architecture==='block'">各鎖の前半が A、後半が B です。</p>
-       <p class="hint">初期配置は規則的です。鎖の緩和を確認してから統計量を比較してください。</p>
+       <p class="hint">初期配置は規則的に折り畳んだ形です。末端間距離の変化が落ち着いてから比較してください。</p>
+       <p class="hint" v-if="active==='cg'&&draft.architecture==='homo'&&draft.bend>0&&(draft.density>.5||draft.steps<10000)">高密度や短い計算では、硬い鎖は折り畳まれたままほどけず、柔軟鎖より短く出ることがあります。密度 0.3 前後、2 万ステップが目安です。</p>
        <div v-if="active==='composite'" class="examples">
         <p>{{draft.chains-draft.filler}} chains · {{draft.filler*draft.length}} fillers</p>
         <button v-for="[text,values] in preset.composite" :key="text" @click="Object.assign(draft,values)">{{text}}</button>
@@ -197,7 +210,7 @@ async function inspect(){
         <summary>高分子の例題</summary>
         <div><button @click="draft=beadDefaults()">柔軟鎖</button><button @click="draft={...beadDefaults(),bend:5}">半剛直鎖</button>
          <p class="hint">曲げ剛性を変え、慣性半径と末端間距離の時系列を重ねてください。</p></div>
-        <div><button v-for="key in ['blend','block']" :key="key" @click="draft={...beadDefaults(),architecture:key}">{{architectures[key]}}</button>
+        <div><button v-for="key in ['blend','block']" :key="key" @click="draft=beadDefaults(key)">{{architectures[key]}}</button>
          <p class="hint">A/B 比を同じにして、別の鎖に属する異種ビーズの接触数を比べてください。</p></div>
        </details>
       </fieldset>
@@ -218,7 +231,7 @@ async function inspect(){
       </div>
       <p class="hint" v-if="active==='magnet'">白線は各粒子の磁気モーメントの向きです。交流磁場で磁化と粒子対の配向度を比較してください。</p>
       <p class="hint" v-else-if="active==='colloid'">遮蔽長を短くすると、電気二重層による反発の到達距離が短くなります。</p>
-      <p class="hint" v-else-if="active==='sinter'">等温の粘性流動焼結です。二粒子解と接触網の収縮を比較してください。γt / (ηR) ≤ 0.6。</p>
+      <p class="hint" v-else-if="active==='sinter'">等温の粘性流動焼結です。二粒子解と接触網の収縮を比較してください。γt / (ηR) ≤ 0.45。</p>
       <p class="hint" v-else-if="active==='electrode'">接触抵抗と減衰長を指定してください。導電相に一定の電場を加え、電流保存を満たす周期電位から導電率を求めます。</p>
       <p class="hint" v-else>全時間の最初の 75% で圧縮し、残りの期間はセルを固定します。</p>
      </fieldset>

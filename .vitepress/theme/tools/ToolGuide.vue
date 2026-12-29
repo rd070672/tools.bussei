@@ -80,19 +80,33 @@ function go(event,selector){
 function jump(event){
  go(event,'.notes,.dft-theory')
 }
+function conditions(event){
+ const root=event.currentTarget.closest('main')
+ if(!root)return
+ const first=[...root.querySelectorAll('input:not([type=hidden]),select,textarea,iframe,button[aria-pressed]')]
+   .find(el=>!el.disabled&&!el.closest('.tool-guide,.notes,.related,.tool-footer')&&el.getClientRects().length)
+ if(!first)return go(event,'.controls,.workbench,.panel,.answers')
+ const dest=first.closest('label,fieldset,.controls,.panel,.settings,.conditions,.workbench')||first
+ first.scrollIntoView({block:first.offsetHeight>window.innerHeight/2?'start':'center'})
+ if(!dest.hasAttribute('tabindex')&&!dest.matches('input,select,textarea,button,iframe'))dest.tabIndex=-1
+ dest.focus({preventScroll:true})
+}
 </script>
 
 <template>
   <div class="tool-guide">
     <div>
-      <span>{{ tips[id] }}</span>
-      <div class="guide-jumps" data-playback>
+      <div class="guide-jumps primary-links" data-playback>
+        <button type="button" @click="conditions">条件を設定</button>
         <button type="button" @click="go($event,target[1])">{{target[0]}}</button>
-        <button type="button" @click="jump">原理・適用範囲</button>
-        <button type="button" @click="go($event,'.related,.tool-footer')">関連ツール</button>
       </div>
       <details class="guide-more">
-        <summary>操作の補足・出典</summary>
+        <summary>使い方・出典</summary>
+        <p>{{ tips[id] }}</p>
+        <div class="guide-jumps" data-playback>
+          <button type="button" @click="jump">原理・適用範囲</button>
+          <button type="button" @click="go($event,'.related,.tool-footer')">関連ツール</button>
+        </div>
         <p v-if="id==='alloy-order'">Fe–Si では5配置の α を比較できます。Co₂MnAl では規則度の異なる3配置について、第2近接までの α をペア別に比較できます。</p>
         <p v-if="id==='micromagnetics'">「磁気弾性」を有効にして自由膜と基板拘束を比較できます。色の成分を選ぶと対応する垂直ひずみの時系列も切り替わります。</p>
         <p v-if="id==='dft'">カットオフは使用する GTH 擬ポテンシャルに対する試算値です。構造と k 点を固定してカットオフを増やし、比較したい量が安定するか確認します。</p>
@@ -111,16 +125,24 @@ function jump(event){
 
 <style src="./workspace.css"></style>
 <style scoped>
-.guide-more{font-size:14px;margin-top:6px}.guide-more summary,.jump{cursor:pointer;color:var(--vp-c-brand-1)}.jump{text-decoration:underline}.guide-more p{margin:6px 0}
+.tool-guide>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 18px;min-width:0}
+.tool-guide .primary-links{margin-top:0}
+.guide-more{font-size:14px;max-width:100%}
+.guide-more summary{cursor:pointer;padding:6px 0}
+.guide-more p{margin:6px 0}
+.guide-more[open]{flex-basis:100%}
 .sources {margin-top:4px;overflow-wrap:anywhere}
 .sources a {color:var(--vp-c-brand-1);text-decoration:underline;text-underline-offset:3px}
 .tool-guide {
   display:flex; align-items:center; justify-content:space-between; gap:12px 24px;
-  margin-bottom:16px; padding:14px 20px; font-size:14px; line-height:1.75;
+  margin-bottom:14px; padding:6px 16px; font-size:14px; line-height:1.75;
   color:var(--vp-c-text-2); background:var(--vp-c-bg); border:1px solid var(--vp-c-divider);
   border-radius:12px;
 }
 @media(max-width:680px) {
-  .tool-guide {flex-direction:column;align-items:flex-start;padding:14px}
+  .tool-guide {flex-wrap:wrap;padding:4px 12px}
+  .tool-guide>div{gap:0 12px}
+  .tool-guide .guide-more,.tool-guide .primary-links{font-size:13px}
+  .tool-guide .guide-more summary,.tool-guide .primary-links button{min-height:40px}
 }
 </style>

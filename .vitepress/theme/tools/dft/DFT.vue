@@ -29,7 +29,7 @@ import Response from './Response.vue'
 import Differences from './Differences.vue'
 import XYZCell from '../XYZCell.vue'
 import {dimensions,elements,cell} from './crystal.mjs'
-import {defaults,plan,equilibrium,spinSeedSteps,referenceEV,maxCutoffEV,initialize} from './scf.mjs'
+import {defaults,plan,equilibrium,spinSeedSteps,referenceEV,maxCutoffEV,initialize,taskMesh} from './scf.mjs'
 import {cutoffEV,cutoffRy,edges,csv,densityLines,densityText,problem} from './analysis.mjs'
 
 const Hall=defineAsyncComponent(()=>import('./Hall.vue'))
@@ -84,7 +84,7 @@ async function readFile(event){
 }
 function configure(next){
   const {task,relaxMode}=p.value
-  const params={...next,task,relaxMode}
+  const params={...next,task,relaxMode,mesh:taskMesh(next.mesh,task)}
   // Reserve room for the expanded cell even when switching from positions only.
   if(task==='volume')return {...initialize({...params,relaxMode:'full'},cutoffEV(params.cut)),relaxMode}
   return params
@@ -232,7 +232,7 @@ function applyRelaxed(){
   const {params,name}=relaxed.value,task=p.value.task
   const target=task==='alloy'&&!alloys[params.material]
     ?defaults(params.material==='Fe'?'FeCo':'Co2MnGeGa'):params
-  p.value={...target,a:params.a,task}
+  p.value={...target,a:params.a,task,mesh:params.material==='Custom'?target.mesh:taskMesh(defaults(target.material).mesh,task)}
   source.value=null;filename.value=name;cancelImport();clear()
 }
 function taskChanged(task){
@@ -246,6 +246,11 @@ function taskChanged(task){
   if(priorInput&&(task==='scf'||task==='volume')){
     p.value=priorInput.p;source.value=priorInput.source;filename.value=priorInput.name
     priorInput=null
+  }
+  // Follow the default of the new task unless the mesh was changed by hand.
+  if(p.value.material!=='Custom'){
+    const {mesh}=defaults(p.value.material)
+    if([mesh,taskMesh(mesh,p.value.task)].includes(p.value.mesh))p.value.mesh=taskMesh(mesh,task)
   }
   p.value.task=task;clear()
 }

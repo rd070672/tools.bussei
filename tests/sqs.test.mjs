@@ -97,6 +97,12 @@ test('Binary random samples and target generation preserve composition and cell'
  for(const patch of [{percent:0},{percent:100},{B:'Fe'},{A:'Fe Cu'}])assert.throws(()=>binaryModel({...example(),...patch}))
  for(const alpha of [NaN,2,-2,''])assert.throws(()=>targetOne(example(),alpha))
  assert.ok(targetOne(example(),-.9).alpha>=-11/43-1e-12)
+ // Tetrahedra of nearest neighbors frustrate close-packed lattices, not bcc.
+ const bound=(kind,percent)=>binaryModel({...example(1),kind,percent,nx:4,ny:4,nz:4}).lower
+ for(const kind of ['fcc','hcp'])assert.ok(Math.abs(bound(kind,50)+1/3)<1e-12)
+ assert.equal(bound('bcc',50),-1)
+ assert.ok(Math.abs(bound('fcc',12.5)+1/7)<1e-12)
+ assert.ok(targetOne({...example(1),kind:'hcp',nx:4,ny:4,nz:4},-1).alpha>=-1/3-1e-12)
 })
 
 import {heuslerModel,heuslerOrder} from '../.vitepress/theme/tools/heusler.mjs'

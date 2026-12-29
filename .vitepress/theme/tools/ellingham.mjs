@@ -1,3 +1,4 @@
+import {atoms} from './element-input.mjs'
 // Gibbs energies per mole of formula units, kJ/mol. JANAF pairs are
 // [T/K, delta-f G] from columns 1 and 7, including the 298.15 K anchor.
 export const maxTemperature=1200
@@ -13,13 +14,34 @@ export const families={
   S:['硫化物','BeS','Na2S','Na2S2','MgS','Al2S3','SiS2','K2S','CaS','Fe0.877S','FeS','FeS2','Ni3S2','NiS','Ni3S4','NiS2','SrS','Mo2S3','MoS2','BaS','PbS']
 }
 export const productCount=Object.values(families).reduce((n,group)=>n+group.length-1,0)
+const elementNames=new Map(atoms.map(a=>[a.name,a.symbol]))
+const kinds={酸化:'O',窒化:'N',炭化:'C',ホウ化:'B',硫化:'S'}
+const commonNames={
+  アルミナ:['Al2O3'],コランダム:['Al2O3'],シリカ:['SiO2'],石英:['SiO2'],マグネシア:['MgO'],カルシア:['CaO'],生石灰:['CaO'],
+  チタニア:['TiO2'],ルチル:['TiO2'],ジルコニア:['ZrO2'],ハフニア:['HfO2'],ベリリア:['BeO'],クロミア:['Cr2O3'],
+  ウスタイト:['Fe0.947O','FeO'],マグネタイト:['Fe3O4'],磁鉄鉱:['Fe3O4'],四酸化三鉄:['Fe3O4'],ヘマタイト:['Fe2O3'],赤鉄鉱:['Fe2O3'],
+  赤さび:['Fe2O3'],黒さび:['Fe3O4'],セメンタイト:['Fe3C'],黄鉄鉱:['FeS2'],一酸化炭素:['CO'],二酸化炭素:['CO2'],
+  二酸化ケイ素:['SiO2'],二酸化チタン:['TiO2'],五酸化バナジウム:['V2O5'],三酸化タングステン:['WO3'],五酸化タンタル:['Ta2O5'],二硫化モリブデン:['MoS2'],
+  亜酸化銅:['Cu2O'],二ホウ化マグネシウム:['MgB2'],二ホウ化チタン:['TiB2'],二ホウ化ジルコニウム:['ZrB2']
+}
+// 酸化鉄, 鉄の酸化物 and 鉄酸化物 name every product of that pair.
+function namedProducts(query){
+  const text=query.replace(/[珪硅]素/g,'ケイ素').replace(/[硼ほ]う?素/g,'ホウ素').replace(/硼化|ほう化/g,'ホウ化').replace(/錆/g,'さび').replace(/シリコン/g,'ケイ素').replace(/アルミ(?!ニウム|ナ)/g,'アルミニウム')
+  if(Object.hasOwn(commonNames,text))return commonNames[text]
+  const prefix=text.match(/^(酸化|窒化|炭化|ホウ化|硫化)(.+)$/),suffix=text.match(/^(.+?)の?(酸化|窒化|炭化|ホウ化|硫化)物$/)
+  const [type,name]=prefix?[prefix[1],prefix[2]]:suffix?[suffix[2],suffix[1]]:[]
+  const symbol=elementNames.get(name)
+  if(!symbol)return null
+  return families[kinds[type]].slice(1).filter(id=>id.match(/^[A-Z][a-z]?/)[0]===symbol)
+}
 export function filterProducts(term,kind=''){
   const query=term.normalize('NFKC').replace(/\s+/g,'').toLowerCase()
+  const named=namedProducts(query)
   const exact=term.trim().normalize('NFKC').match(/^[A-Z][a-z]?$/)
   const pair=query.match(/^([a-z]{1,2})[-‐‑–—−ー]([a-z])$/)
   return Object.entries(families).flatMap(([symbol,[label,...ids]])=>{
     if(kind && symbol!==kind)return []
-    const matches=ids.filter(id=>exact?id.match(/[A-Z][a-z]?/g).includes(exact[0]):pair
+    const matches=ids.filter(id=>named?named.includes(id):exact?id.match(/[A-Z][a-z]?/g).includes(exact[0]):pair
       ? id.replace(/[\d.]/g,'').toLowerCase()===pair[1]+pair[2]
       : id.toLowerCase().includes(query)||label.includes(query))
     return matches.length?[{symbol,label,ids:matches}]:[]

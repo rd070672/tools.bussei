@@ -14,7 +14,11 @@ export function table(text,n){
 }
 export function measurement(text){
  const lines=text.trim().split(/\r?\n/).map(s=>s.trim()).filter(s=>s&&!/^[#!%]/.test(s))
- if(/^[a-zA-Z]/.test(lines[0]||'')&&!/^(NaN|Infinity)\b/i.test(lines[0]))lines.shift()
+ // Skip one heading row in any language, quoted or not. NaN and Infinity are bad data.
+ const first=(lines[0]||'').replace(/^\uFEFF/,'')
+ const cells=first.split(first.includes(',')?',':/\s+/).map(s=>s.replaceAll('"','').trim())
+ if(/^[a-zA-Z]/.test(first)&&!/^(NaN|Infinity)\b/i.test(first)||first&&!cells.some(s=>!s||/^[+-]?(NaN|Infinity)$/i.test(s)||Number.isFinite(Number(s.replace(/[Dd]([+-]?\d+)$/,'e$1')))))lines.shift()
+ else if(lines.length)lines[0]=first
  for(const line of lines){
   const cols=line.includes(',')?line.split(','):line.split(/\s+/)
   if(cols.length!==2||cols.some(x=>!x.trim()))throw Error('欠損のない2列のデータを指定してください。')
@@ -96,6 +100,16 @@ export function transform(rows,window){
   return [r,Math.hypot(re,im),re,im]
  })
 }
+// Same window and k weight as the calculated curve. Null when the measured range is too short.
+export function measuredTransform(rows,{kmin,kmax,power,window},dk=.05){
+ const n=Math.floor((kmax-kmin)/dk+1e-6)+1
+ const data=Array.from({length:Math.max(0,n)},(_,i)=>{
+  const k=kmin+i*dk
+  return [k,interp(rows,k,1)*k**power]
+ })
+ return data.length<3||data.some(row=>!Number.isFinite(row[1]))?null:transform(data,window)
+}
+export const correctionKeys=['s02','sigma2','dr','e0','power','kmin','kmax','window']
 export const omitted=sites=>new Set(sites.flatMap(s=>s.paths.filter(t=>!t.used).map(t=>t.key)))
 export function calculate(sites,p,excluded=omitted(sites),focus=''){
  if(!sites.length)throw Error('サイトを選択してください。')

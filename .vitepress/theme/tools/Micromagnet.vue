@@ -545,7 +545,8 @@ import {wallCenter} from './magnetics.mjs'
     </template>
     <p class="warn" v-if="grid.stats.singletons||mode==='grains'&&grid.stats.count!==p.grainCount">格子上で消失した粒または 1 セルの粒があります。分割数を増やしてください。</p>
    </div>
-   <p v-if="grid.ell&&grid.props.some(q=>Math.max(grid.dx,grid.dy,q.t)>q.ell)" class="warn">セル寸法が交換長を超えています。分割数を増やすか、寸法を見直してください。</p>
+   <p v-if="grid.ell&&grid.props.some(q=>Math.max(grid.dx,grid.dy)>q.ell)" class="warn">面内のセル寸法が交換長を超えています。分割数を増やすか、寸法を見直してください。</p>
+   <p v-if="grid.ell&&grid.props.some(q=>q.t>q.ell)" class="warn">膜厚が交換長を超えています。各層は厚さ方向に 1 セルで計算するため、厚さ方向の磁化の変化は表せません。</p>
    <p class="reading" v-if="busy"><span v-if="referenceTime!=null">通常計算</span><span v-else>計算中</span>　{{fmt(referenceTime??current?.time??0)}} / {{fmt(grid.steps*grid.dt)}} ps</p>
    <button v-if="grid.dt>grid.limit" class="sample" @click="setAutomatic(true)">時間刻みを自動設定</button>
    <p v-if="grid.steps>1000000" class="warn">100 万ステップを超えるため、計算に時間がかかります。途中で停止して保存できます。</p>

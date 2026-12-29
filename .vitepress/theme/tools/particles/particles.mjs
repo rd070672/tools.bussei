@@ -37,12 +37,13 @@ export const modelFields={
 }
 export const fields=m=>['side',...modelFields[m],'steps','seed']
 export function defaults(m){
- if(polymer(m))return m==='cg'?beadDefaults():{...beadDefaults(),architecture:'composite',filler:3,affinity:1}
+ if(polymer(m))return m==='cg'?beadDefaults():{...beadDefaults('composite'),filler:3,affinity:1}
  const bath={temperature:298,solvent:.89},solid={final:.63,damping:.8,young:1,poisson:.3,friction:.3}
  const presets={colloid:{...bath,diameter:100,fraction:.12,barrier:12,screen:.08,hamaker:8},magnet:{...bath,diameter:20,fraction:.12,coupling:5,field:6,cycles:0},
   powder:solid,sinter:{diameter:2000,surface:.3,viscosity:1e6,duration:1,damping:.8},
-  electrode:{...solid,diameter:50,resistance:1000,decay:.5,additive:35,gap:.06}}
- return {mode:m,dim:3,side:4,seed:42,steps:brownian(m)?3000:1500,dt:brownian(m)?.0001:.02,...presets[m]}
+  electrode:{...solid,diameter:50,resistance:1000,decay:.5,additive:45,gap:.06}}
+ // Large enough for clusters, chains and a percolating path to develop.
+ return {mode:m,dim:3,side:6,seed:42,steps:brownian(m)?10000:m==='sinter'?1500:4000,dt:brownian(m)?.0001:.02,...presets[m]}
 }
 export const modeOf=p=>p.architecture==='composite'?'composite':p.mode
 export function metrics(mode,p){
@@ -128,8 +129,9 @@ export function particles(p){
  const spin=new Float64Array(3*n),torque=new Float64Array(3*n)
  const moments=mode==='magnet'?rotors(n,random):null
  const timeScale=secondsPerStep(p),ages=[]
- if(sinter&&2e9*p.surface*p.duration/(p.diameter*p.viscosity)>.6+1e-12)
-  throw Error('接触網の適用範囲を超えます。γt / (ηR) を 0.6 以下にしてください。')
+ // Near 0.5 the nominal packing reaches 100%: no pores are left to shrink.
+ if(sinter&&2e9*p.surface*p.duration/(p.diameter*p.viscosity)>.45+1e-12)
+  throw Error('接触網の適用範囲を超えます。γt / (ηR) を 0.45 以下にしてください。')
  const growth=age=>ages[age]??=coalescence(2e9*p.surface*timeScale*age/(substeps*p.diameter*p.viscosity))
  const cut=bd?Math.min(L0*.499,mode==='magnet'?3:2):1.18
  const threshold=bd?1.15:electrode?1+p.gap:sinter?1.045:1
