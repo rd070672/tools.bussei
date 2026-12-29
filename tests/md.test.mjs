@@ -1,6 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {choices,collisionExample,defaults,modes,ensembles,thermals,validate} from '../.vitepress/theme/tools/md/presets.mjs'
+import {adjustable,choices,collisionExample,defaults,modes,ensembles,thermals,validate} from '../.vitepress/theme/tools/md/presets.mjs'
+import {dpaEvaluator,model} from '../.vitepress/theme/tools/md/dpa.mjs'
+import {viewerInput} from '../.vitepress/theme/tools/md/viewer.mjs'
 import {simulation} from '../.vitepress/theme/tools/md/engine.mjs'
 import {forces,pairParameters,pairValue} from '../.vitepress/theme/tools/md/forces.mjs'
 import {xyz,dump,inspection,lammps,canExportInput} from '../.vitepress/theme/tools/md/outputs.mjs'
@@ -14,7 +16,7 @@ test('7 MD presets, compatible materials and ensembles',()=>{
  assert.equal(Object.keys(modes).length,7)
  for(const [key,[,list]] of Object.entries(modes)){
   assert.ok(list.length>=3)
-  for(const id of list)for(const potential of choices(id))for(const ensemble of ensembles(key)){
+  for(const id of list)for(const potential of choices(id,key))for(const ensemble of ensembles(key)){
    validate({...defaults(key,id),potential,ensemble})
   }
   const s=simulation(defaults(key)),a=s.frame()
@@ -30,10 +32,11 @@ test('7 MD presets, compatible materials and ensembles',()=>{
  assert.throws(()=>simulation({...defaults(),schedule:'ramp',hold:80,cooling:80}))
 })
 test('force is minus the energy gradient for pair and many-body models',()=>{
- for(const material of ['Ar','KA','Cu','Ni'])for(const potential of choices(material)){
+ for(const material of ['Ar','KA','Cu','Ni','NaCl','Si'])for(const potential of choices(material)){
+  if(potential==='dpa')continue
   const p={...defaults('motion',material),potential}
-  const s=potential==='sc'?2.7:p.sigma
-  const types=material==='KA'?[0,1,0]:[0,0,0]
+  const s=adjustable(potential)?p.sigma:2.7
+  const types=['KA','NaCl'].includes(material)?[0,1,0]:[0,0,0]
   const F=forces(p,types,false),r=[0,0,0,s*.97,.36*s,.1*s,1.9*s,-.1*s,.3*s],L=[20,20,20]
   const {force}=F.compute(r,L)
   for(let k=0;k<3;k++)close(force[k]+force[k+3]+force[k+6],0)
@@ -42,12 +45,73 @@ test('force is minus the energy gradient for pair and many-body models',()=>{
    a[i]+=h;b[i]-=h
    close(force[i],(F.compute(b,L).potential-F.compute(a,L).potential)/(2*h),1e-6)
   }
-  if(potential!=='sc')for(const pair of pairParameters(p)){
+  const h=1e-6,scaled=t=>F.compute(r.map(x=>x*t),L).potential
+  close(F.compute(r,L).virial,(scaled(1-h)-scaled(1+h))/(2*h),1e-6)
+  if(adjustable(potential)||potential==='tf')for(const pair of pairParameters(p)){
    assert.deepEqual(pairValue(pair.cut,pair),[0,0])
    const [u,g]=pairValue(pair.cut-1e-7,pair)
    close(u,0);close(g,0)
   }
  }
+})
+test('metal, covalent and ionic crystals: cohesive energy, coordination and NVE',()=>{
+ for(const [id,potential,energy,coord] of [['Cu','gupta',-3.54,12],['Ni','gupta',-4.43,12],['Si','sw',-4.3366,4],['NaCl','tf',-4.02,6]]){
+  const p={...defaults('motion',id),potential,ensemble:'NVE'}
+  const s=simulation(p),a=s.frame(),{types,spacing}=s.meta
+  close(a.stats.potential,energy,.01)
+  assert.equal(canExportInput(p,s.meta),false)
+  const contacts=new Int32Array(types.length)
+  visitPairs(a.r,a.L,3,true,1.1*spacing,(i,j)=>{
+   contacts[i]++;contacts[j]++
+   if(id==='NaCl')assert.notEqual(types[i],types[j])
+  })
+  assert.ok(contacts.every(n=>n===coord))
+  s.advance(100)
+  close(s.frame().stats.total,a.stats.total,5e-5)
+ }
+ const p=defaults('motion','NaCl')
+ const s=simulation({...p,count:218})
+ assert.equal(s.meta.types.filter(t=>t===1).length,109)
+ assert.throws(()=>simulation({...p,count:219}),/偶数/)
+ assert.throws(()=>simulation({...p,dim:2}))
+ assert.throws(()=>simulation({...defaults('motion','Si'),potential:'lj'}))
+})
+test('orthogonal NaCl import retains order, masses and element names in dump',()=>{
+ const {motion}=viewerInput('NaCl\n1\n5.64 0 0\n0 5.64 0\n0 0 5.64\nCl Na\n4 4\nDirect\n0 0 0\n.5 .5 0\n0 .5 .5\n.5 0 .5\n.5 0 0\n0 .5 0\n.5 .5 .5\n0 0 .5')
+ const s=simulation(motion)
+ assert.equal(s.meta.masses[0],35.45)
+ assert.equal(s.meta.masses[4],22.98977)
+ assert.match(dump(s.meta,[s.frame()]),/Cl 35.45/)
+ assert.match(xyz(motion,s.meta,[s.frame()]),/Na /)
+})
+test('DPA uses the same integrator including MC volume trials and never falls back to LJ',async()=>{
+ const p={...defaults('motion','Cu'),ensemble:'NPT'}
+ const ml={...p,potential:'dpa'}
+ assert.throws(()=>simulation(ml),/DeePMD/)
+ assert.throws(()=>validate({...ml,dim:2}))
+ assert.throws(()=>validate({...ml,material:'KA'}))
+ const a=simulation(p)
+ const evaluator=forces(p,a.meta.types,true)
+ let calls=0
+ const b=simulation(ml,async (r,L)=>{calls++;return evaluator.compute(r,L)})
+ await b.advance(0)
+ assert.deepEqual(b.frame(),a.frame())
+ a.advance(20);await b.advance(20)
+ assert.equal(calls,23)
+ assert.deepEqual(b.frame(),a.frame())
+})
+test('DPA validates the response and posts actual chemical elements to loopback',async t=>{
+ const p=defaults('motion','NaCl')
+ const ev=dpaEvaluator(p),r=[0,0,0,2.82,0,0],L=[5.64,5.64,5.64],types=[1,0]
+ const response={model,force:r,atomEnergy:[-3,-5],potential:-8,virial:1}
+ t.mock.method(globalThis,'fetch',async (url,{body})=>{
+  assert.equal(url,'http://127.0.0.1:8765/forces')
+  assert.deepEqual(JSON.parse(body),{model,r,L,elements:['Cl','Na']})
+  return Response.json(response)
+ })
+ assert.equal((await ev(r,L,types)).potential,-8)
+ response.force=[1]
+ await assert.rejects(ev(r,L,types),/不正/)
 })
 test('NVE starts at the prescribed temperature, conserves momentum and total energy',()=>{
  for(const material of ['Ar','Cu','KA']){

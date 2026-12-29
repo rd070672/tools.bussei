@@ -14,6 +14,7 @@ export const materials={
 export const potentials={lj:'Lennard-Jones',binary:'二成分 Lennard-Jones',morse:'Morse（モデル）',sc:'Sutton–Chen（多体）',
  gupta:'Gupta（金属）',sw:'Stillinger–Weber（共有結合）',tf:'Tosi–Fumi（イオン結合）',dpa:'DPA-4.1-Max-OAM-PFT（汎用ML）'}
 export const adjustable=key=>['lj','binary','morse'].includes(key)
+export const countFloor=p=>p.potential==='dpa'?(materials[p.material].structure?8:4):limits.count[1]
 export function choices(material,mode='motion',dim=3){
  const m=materials[material]
  const local=m.a?['sc','gupta','morse']:material==='Si'?['sw']:material==='NaCl'?['tf']:m.frac?['binary','morse']:['lj','morse']
@@ -116,7 +117,7 @@ export function validate(p){
  for(const k of controls(p)){
   const contact=k==='gap'&&p.mode==='friction'
   const [label,lo,max,step]=limits[k],v=contact?contactGap(p):p[k]
-  const min=contact?minimumGap(p.dim):lo
+  const min=contact?minimumGap(p.dim):k==='count'?countFloor(p):lo
   if(options[k]?(!Object.hasOwn(options[k],v)||k==='dim'&&!Number.isInteger(v)):
     !Number.isFinite(v)||v<min||v>max||step===1&&!Number.isInteger(v))throw Error(label+(options[k]?'':' ('+min+' – '+max+')'))
  }

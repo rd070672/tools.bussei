@@ -78,7 +78,7 @@ export function simulation(p,evaluate){
  const {n,types,masses,groups,r,L,periodic,spacing}=sys,{dim,mode,ensemble,dt}=p
  const side=mode==='crack'?Uint8Array.from(types,(_,i)=>Number(r[i*3+1]>sys.midplane)):null
  const remote=p.potential==='dpa'
- const potential=remote&&evaluate?{cutoff:0,compute:(coords,box)=>evaluate(coords,box,types)}:forces(p,types,periodic,side,groups)
+ const potential=remote&&evaluate?{cutoff:6,compute:(coords,box)=>evaluate(coords,box,types)}:forces(p,types,periodic,side,groups)
  const v=new Float64Array(r.length)
  const friction=mode==='friction',split=Math.ceil(n/2)
  const driftX=i=>friction&&i>=split?p.slide*1e-5:0
@@ -165,7 +165,7 @@ export function simulation(p,evaluate){
   trials++
   const oldV=volume(),change=(2*random()-1)*increment
   const scale=(1+change/oldV)**(1/dim)
-  if(L.slice(0,dim).some(x=>x*scale<=2*potential.cutoff))return
+  if(L.slice(0,dim).some(x=>x*scale<=(remote?3:2*potential.cutoff)))return
   const box2=L.map((x,k)=>k<dim?x*scale:x),trial=r.map(x=>x*scale)
   const proposal=yield potential.compute(trial,box2)
   const delta=proposal.potential-state.potential+p.pressure/units*change

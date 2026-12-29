@@ -130,7 +130,7 @@ export function forces(p,types,periodic,side=null,groups=null){
     add(i,j,x,y,z,-factor*g/dist)
    }else{
     // Both metal models use a square-root embedding and a smooth cutoff.
-    const width=metal?.15*metal.r0:.25*m.a
+    const width=metal ? .15*metal.r0 : .25*m.a
     const t=Math.max(0,1+(dist-pair.cut)/width),s=1-t*t*(3-2*t),ds=6*t*(t-1)/width
     let rho,rep,repSlope,rhoSlope
     if(metal){

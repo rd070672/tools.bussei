@@ -1,4 +1,4 @@
-import {materials,cycle} from './presets.mjs'
+import {materials,cycle,adjustable} from './presets.mjs'
 import {pairParameters} from './forces.mjs'
 
 export function inspection(p,meta,frames,pos){
@@ -22,7 +22,7 @@ export function xyz(p,meta,frames){
 }
 export function dump(meta,frames,material=meta.material){
  const species=materials[material]?.species
- const real=species?.length===1
+ const real=species&&!materials[material].frac
  return frames.map(({step,L,r})=>{
   const lines=['ITEM: TIMESTEP',step,'ITEM: NUMBER OF ATOMS',meta.types.length,'ITEM: BOX BOUNDS pp pp pp',...L.map(x=>'0 '+x),'ITEM: ATOMS id type xu yu zu'+(real?' element':'')+' mass']
   meta.types.forEach((t,i)=>lines.push([i+1,t+1,...r.slice(3*i,3*i+3),...(real?[species[t]]:[]),meta.masses[i]].join(' ')))
@@ -30,7 +30,7 @@ export function dump(meta,frames,material=meta.material){
  }).join('\n')+'\n'
 }
 export function canExportInput(p,meta){
- return p.dim===3&&meta.periodic&&p.potential!=='sc'&&p.ensemble!=='NPT'&&!cycle(p)
+ return p.dim===3&&meta.periodic&&adjustable(p.potential)&&p.ensemble!=='NPT'&&!cycle(p)
 }
 export function lammps(p,meta,first){
  if(!canExportInput(p,meta))throw Error('Incompatible settings')

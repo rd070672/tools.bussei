@@ -1,4 +1,4 @@
-import {materials,isBulk,conversion,limits,layerSpacing,contactGap} from './presets.mjs'
+import {materials,isBulk,conversion,limits,layerSpacing,contactGap,countFloor} from './presets.mjs'
 
 import {pairParameters,referenceDistance} from './forces.mjs'
 
@@ -19,7 +19,7 @@ function grids(p){
   [[...Array(3).fill(Math.SQRT2),[[0,0,0],[0,.5,.5],[.5,0,.5],[.5,.5,0]]],
    [1,1,Math.SQRT2,[[0,0,0],[.5,.5,.5]]]]
  const d=p.spacing*referenceDistance(p)
- const span=2*Math.max(...pairParameters(p).map(a=>a.cut))/d
+ const span=(p.potential==='dpa'?3:2*Math.max(...pairParameters(p).map(a=>a.cut)))/d
  return cells.map(([a,b,c,basis])=>{
   const nx=Math.floor(span/a)+1,ny=Math.floor(span/b)+1,nz=planar?1:Math.floor(span/c)+1
   return {a,b,c,basis,nx,ny,nz}
@@ -27,7 +27,7 @@ function grids(p){
 }
 export function minimumCount(p){
  if(!isBulk(p.mode))return limits.count[1]
- return Math.max(limits.count[1],Math.min(...grids(p).map(({nx,ny,nz,basis})=>nx*ny*nz*basis.length)))
+ return Math.max(countFloor(p),Math.min(...grids(p).map(({nx,ny,nz,basis})=>nx*ny*nz*basis.length)))
 }
 function periodicGrid(p,d){
  const planar=p.dim===2
@@ -48,7 +48,7 @@ function periodicGrid(p,d){
  const {x,y,z,a,b,c,basis}=best,sites=[]
  for(let i=0;i<x;i++)for(let j=0;j<y;j++)for(let k=0;k<z;k++)
   for(const [u,v,w] of basis){
-   const offset=materials[p.material].structure?.125:.25
+   const offset=materials[p.material].structure ? .125 : .25
    sites.push([(i+u+offset)*a*d,(j+v+offset)*b*d,planar?0:(k+w+offset)*c*d])
   }
  return {sites,L:[x*a*d,y*b*d,z*c*d]}

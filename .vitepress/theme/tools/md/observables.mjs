@@ -34,8 +34,9 @@ export function speedDistribution(frame,p,meta){
 }
 export function potentialCurve(p,which){
  const pair=pairParameters(p)[which]
+ const start=(p.potential==='tf' ? .76 : .96)*pair.sigma
  return Array.from({length:90},(_,i)=>{
-  const r=pair.sigma*(.96+i*(2.5-.96)/89)
+  const r=start+i*(pair.cut-start)/89
   return [r,pairValue(r,pair)[0]]
  })
 }

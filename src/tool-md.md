@@ -94,11 +94,11 @@ U_{ij}^{\rm int}=\lambda U_{ij},\qquad
 \Delta a(t)=x_{\rm front}(t)-x_{\rm front}(0)
 $
 
-Morse と Lennard-Jones では初期中央面をまたぐ原子対の相互作用を λ 倍します。初期値 0.45 は弱い界面のモデルです。1 に戻すと均質な結晶になり、すべりで応力が緩和する場合があります。Sutton–Chen にはこの補正を加えません。
+Morse と Lennard-Jones では初期中央面をまたぐ原子対の相互作用を λ 倍します。初期値 0.45 は弱い界面のモデルです。1 に戻すと均質な結晶になり、すべりで応力が緩和する場合があります。Sutton–Chen と Gupta にはこの補正を加えません。
 
 自由原子の初速度には高さに比例する引張速度を加えます。Langevin 熱浴は、引張方向については初期原子層ごとの平均速度を保ち、速度の揺らぎにだけ作用します。温度の計算からもこの平均運動と対応する自由度を除きます。
 
-つかみ部の倍率は、上下の拘束原子と自由原子の間の対ポテンシャルと力に掛けます。標準の 1 倍で確認し、端から剥がれるときはステップ数を増やして負荷速度を下げます。必要に応じて倍率を上げ、中央のき裂進展と上下端の最近接対残存率を比較します。倍率を上げると端の剛性も変わります。Sutton–Chen では結合倍率を変更できません。
+つかみ部の倍率は、上下の拘束原子と自由原子の間の対ポテンシャルと力に掛けます。標準の 1 倍で確認し、端から剥がれるときはステップ数を増やして負荷速度を下げます。必要に応じて倍率を上げ、中央のき裂進展と上下端の最近接対残存率を比較します。倍率を上げると端の剛性も変わります。Sutton–Chen と Gupta では結合倍率を変更できません。
 
 中央面をまたぐ初期最近接対のうち、距離が初期原子間隔の 1.5 倍以内に残る最も左の対を先端とします。位置は変形前の座標で測ります。面外へ逸れたき裂や塑性変形は正確に追えないため、配置も確認してください。破壊靱性を求める計算ではありません。
 
@@ -183,7 +183,7 @@ $
 
 ### 原子間力と時間積分
 
-位置エネルギーの勾配から各原子の力を求め、速度 Verlet 法で時間を進めます。周期系は最小像を使い、表面を含む系では外側に周期像を置きません。
+位置エネルギーの勾配から各原子の力を求め、速度 Verlet 法で時間を進めます。古典ポテンシャルの周期系では最小像を使います。DPA では DeePMD-kit が周期像を生成します。
 
 $$
 m_i\ddot{\mathbf r}_i=-\nabla_i U
@@ -207,7 +207,7 @@ $$
 平衡距離は σ の 2 の 6 乗根倍に設定しています。α が大きいほど井戸が狭くなります。
 
 </div>
-<div v-show="p.potential!=='sc'">
+<div v-show="['lj','binary','morse'].includes(p.potential)">
 
 各対の σ の 2.5 倍で力とエネルギーが連続的に 0 になるよう線形補正しています。
 
@@ -225,6 +225,50 @@ Sutton–Chen 型では周囲の原子からの密度寄与を合計して多体
 
 </div>
 
+<div v-show="p.potential==='gupta'">
+
+### 金属の多体凝集力
+
+$$
+U_i=\sum_j s_{ij}A e^{-p x_{ij}}-\sqrt{\sum_j s_{ij}\xi^2 e^{-2q x_{ij}}},\quad x_{ij}=r_{ij}/r_0-1
+$$
+
+Cu と Ni に [Cleri–Rosato の係数（表1の組2）](https://doi.org/10.2320/matertrans.46.1127) を使います。最近接距離の 2.25 倍から 2.4 倍まで滑らかに減衰させた Gupta 型モデルです。配位数が減る表面と内部の原子で位置エネルギーを比べてください。
+
+</div>
+<div v-show="p.potential==='sw'">
+
+### Si の共有結合と結合角
+
+$$
+U=\sum_{i<j} V_2(r_{ij})+\sum_i\sum_{j<k\,;\,j,k\ne i} f(r_{ij},r_{ik})\left(\cos\theta_{jik}+\frac13\right)^2
+$$
+
+[Stillinger–Weber](https://doi.org/10.1103/PhysRevB.31.5262) の [Si 用係数](https://github.com/lammps/lammps/blob/develop/potentials/Si.sw) を使います。三体項は四面体角で最小になります。初期格子は格子定数 5.431 Å のダイヤモンド構造です。
+
+</div>
+<div v-show="p.potential==='tf'">
+
+### NaCl の静電相互作用
+
+$$
+U_{ij}=A_{ij} e^{-r/\rho}-C_{ij}/r^6-D_{ij}/r^8+
+\frac{q_i q_j}{4\pi\varepsilon_0}\frac{\mathrm{erfc}(\alpha r)}r
+$$
+
+岩塩構造（格子定数 5.64 Å）に [Tosi–Fumi の係数（表5.2）](https://repository.lib.ncsu.edu/server/api/core/bitstreams/c161c51e-9581-4979-887f-9f573865fecf/content#page=74) を使います。Na と Cl の電荷はそれぞれ +e と −e です。上式を 7.8 Å でエネルギーと力がゼロになるようにシフトし、自己エネルギーを補正します。静電項は [DSF 近似](https://doi.org/10.1063/1.2206581)（α = 0.33 Å⁻¹）です。長距離の電場や分極を精密に扱う用途には適しません。
+
+</div>
+<div v-show="p.potential==='dpa'">
+
+### 汎用機械学習ポテンシャル
+
+[DPA-4.1-Max-OAM-PFT](https://arxiv.org/abs/2606.02419) の学習済み重みを使い、各ステップでエネルギー・力・ビリアルを計算します。[Matbench Discovery の評価](https://github.com/janosh/matbench-discovery/blob/main/matbench_discovery/models/deepmd/dpa-4.1-max-oam-pft.yml) は材料ごとの精度を保証しません。異なるモデル間ではエネルギーの基準が異なるため、同じ初期配置からの変化量や動径分布を比較してください。
+
+[uv](https://docs.astral.sh/uv/getting-started/installation/) を導入し、保存したスクリプトを起動してください。初回に [DeePMD-kit](https://github.com/deepmodeling/deepmd-kit) と [Li らの重み](https://ndownloader.figshare.com/files/70836393)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）を取得します。終了時は Python 側で Ctrl+C を押します。少数原子の短い計算は接続の確認用です。
+
+</div>
+
 ### 温度・圧力と計算の限界
 
 NVE では熱浴を使いません。外部から仕事がないとき、全エネルギーの変化は時間刻みの妥当性を判断する目安です。NVT と NPT は Langevin 熱浴を使います。
@@ -238,7 +282,7 @@ P&=\frac{2K+\sum_{i<j}\mathbf r_{ij}\cdot\mathbf F_{ij}}{dV}\\
 \end{aligned}
 $$
 
-目標圧力を P₀ とし、体積変化をモンテカルロ法で採択します。2D では V は面積で、圧力は単位長さあたりの力です。セルの最短辺が打ち切り距離の2倍以下になる試行は棄却します。
+目標圧力を P₀ とし、体積変化をモンテカルロ法で採択します。2D では V は面積で、圧力は単位長さあたりの力です。古典ポテンシャルでは最短辺が打ち切り距離の2倍以下、DPA では 3 Å 以下になる試行を棄却します。
 
 </div>
 
