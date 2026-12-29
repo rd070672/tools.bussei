@@ -3,8 +3,9 @@
 export const boundaryDefaults=()=>({rho:7500,cp:700,k:30,latent:250,tm:1800,wall:1600,length:10,time:.5,n:128})
 export function solidFront({rho,cp,k,latent,tm,wall,length,time,n}){
  const L=length/1000,H=latent*1000
- if(![rho,cp,k,H,L,time,tm,wall].every(x=>Number.isFinite(x)&&x>0)||wall>=tm||!Number.isInteger(n)||n<16||n>512)
+ if(![rho,cp,k,H,L,time,tm,wall].every(x=>Number.isFinite(x)&&x>0)||wall>=tm)
   throw Error('物性値を正の数で指定し、冷却面温度を融点より低くしてください。')
+ if(!Number.isInteger(n)||n<16||n>512)throw Error('分割数は 16〜512 の整数にしてください。')
  const alpha=k/(rho*cp),ste=cp*(tm-wall)/H
  // sqrt(pi) lambda exp(lambda²) erf(lambda) = Ste.
  // Positive-term expansion of 2 lambda exp(lambda²) integral(exp(-u²)).

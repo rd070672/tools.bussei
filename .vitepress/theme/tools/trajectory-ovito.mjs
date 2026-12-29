@@ -21,6 +21,7 @@ particles=data.create_particles(count=len(pos))
 particles.create_property("Position",data=pos)
 modifier=PTM(rmsd_cutoff=cfg["limit"],output_rmsd=True,output_orientation=True,
              output_interatomic_distance=True)
+modifier.structures[PTM.Type.SC].enabled=True
 data.apply(modifier)
 p=data.particles
 types=p["Structure Type"]
