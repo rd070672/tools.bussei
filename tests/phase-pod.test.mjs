@@ -51,3 +51,19 @@ test('independent spinodal evolution has correct prescribed mean and low field e
  assert.throws(()=>plan(p,key,1,.9,4,0))
  assert.throws(()=>plan(p,'seed',0,1,4,0))
 })
+test('unseen initial fields match the requested notch, concentration and temperature',()=>{
+ for(const [mode,key,lo,hi,index] of [
+  ['crack','notch',.1,.6,0],['precip','kappa',.4,1,0],['precip','matrix',-1,-.6,0],
+  ['spinodal','mean',.3,.7,0],['solid','under',4,15,2]
+ ]){
+  const p={...(mode==='solid'?parameters():defaults(mode)),steps:24,n:64}
+  const values=plan(p,key,lo,hi,4,index),x=(lo+hi)/2,size=p.n**2
+  const model=fitPOD(values.map(z=>trajectory({...p,[key]:z},index).data),values,.99)
+  const {data,drift}=reconstruct(model,x,p,index,key)
+  const initial=trajectory({...p,[key]:x},index).data.slice(0,size)
+  assert.deepEqual(data.slice(0,size),initial)
+  if(mode==='precip')for(let i=0;i<data.length;i+=size)
+   assert.ok(Math.abs(average(data.subarray(i,i+size))-average(initial))<=drift+1e-12)
+  if(mode==='crack')for(let i=size;i<data.length;i++)assert.ok(data[i]>=data[i-size])
+ }
+})

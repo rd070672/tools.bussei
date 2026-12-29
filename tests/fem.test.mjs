@@ -4,10 +4,22 @@ import {defaults} from '../.vitepress/theme/tools/fem/model.mjs'
 import {mesh} from '../.vitepress/theme/tools/fem/mesh.mjs'
 import {solve} from '../.vitepress/theme/tools/fem/solve.mjs'
 import {update} from '../.vitepress/theme/tools/fem/mechanics.mjs'
-import {table,centroids,section} from '../.vitepress/theme/tools/fem/view.mjs'
+import {table,centroids,section,draw} from '../.vitepress/theme/tools/fem/view.mjs'
 
 const sample=(mode,params={},kind)=>({...defaults(mode,kind),n:8,...params})
 const close=(a,b,tol=1e-7)=>assert.ok(Math.abs(a-b)<=tol*Math.max(1,Math.abs(b)),a+' vs '+b)
+
+test('変形図でき裂先端の印とき裂線の終点が一致する',()=>{
+ const p=sample('crack'),g=mesh(p),{values,metrics}=solve(p).at(-1)
+ let end,tip
+ const ctx=new Proxy({
+  lineTo(x,y){end=[x,y]},
+  arc(x,y){tip=[x,y]}
+ },{get:(o,k)=>o[k]??(()=>{})})
+ draw({width:960,height:640,getContext:()=>ctx},p,g,{values,amplify:10,crack:metrics.crack})
+ assert.ok(tip.every(Number.isFinite))
+ assert.deepEqual(tip,end)
+})
 
 test('一様引張で平面応力、ポアソン収縮、反力を再現する',()=>{
  const p=sample('elastic',{neck:0}),g=mesh(p),frames=solve(p)

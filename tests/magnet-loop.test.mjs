@@ -34,6 +34,29 @@ test('uncertain, repeated or absent crossings do not give coercivity',()=>{
  assert.equal(pred.aligned,0)
  assert.ok(pred.mx.every(v=>v===0))
 })
+test('decimal knots are training points even after rounding in manual input',()=>{
+ const values=sampleValues(demo.base,'alpha',.1,.4,4)
+ const knots=demo.train.map((k,i)=>({...k,value:values[i]}))
+ for(const x of [.3,.3+Number.EPSILON]){
+  const pred=predictLoop(knots,x)
+  assert.equal(pred.anchor,true)
+  assert.equal(pred.mx,knots[2].mx)
+ }
+ assert.equal(predictLoop(knots,.3+1e-8).anchor,false)
+ assert.equal(predictLoop(knots,.4+Number.EPSILON),null)
+ assert.throws(()=>sampleValues(demo.base,'alpha',.1,.1+1e-15,4))
+})
+test('an unsupported branch cannot contribute a spurious switching field',()=>{
+ const mx=demo.train[0].mx
+ for(const [i,left] of [mx.map(()=>1),mx.map((v,j)=>j>200?-1:v)].entries()){
+  const pred=predictLoop([{value:0,mx:left},{value:1,mx}],.75)
+  assert.ok(loopStats(demo.base,pred.mx).hc>0)
+  const stats=loopStats(demo.base,pred.mx,pred.supported)
+  assert.equal(stats.hc,null)
+  assert.equal(stats.hu,null)
+  assert.equal(stats.hd==null,i===0)
+ }
+})
 test('full solver runs through second positive peak for every structure and both drives',()=>{
  for(const mode of ['single','layers','grains','nano']){
   const p={...preset(mode),waveform:mode==='single'?'sine':'triangle',frequencyGHz:200,dt:.0125,n:12}

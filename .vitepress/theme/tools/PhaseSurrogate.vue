@@ -27,9 +27,11 @@ function resetRange(){
  lo.value=fmt(Math.max(a,v-d));hi.value=fmt(Math.min(b,v+d))
 }
 watch(()=>props.p,()=>{
- clear();key.value=options.value[0]||'';index.value=fields.value[0][0];resetRange()
+ clear()
+ if(!options.value.includes(key.value))key.value=options.value[0]||''
+ if(!fields.value.some(([i])=>i===index.value))index.value=fields.value[0][0]
 },{deep:true,immediate:true})
-watch(key,resetRange)
+watch([key,()=>props.p[key.value]],resetRange,{immediate:true})
 watch([key,index,lo,hi,count,retain],clear)
 onBeforeUnmount(stop)
 function run(check){
@@ -109,8 +111,8 @@ function save(grid){
  ['step','time','mean_prediction',...(checked.value?['mean_reference','RMSE','max_abs','R2']:[])]
  const rows=grid?Array.from({length:size.value},(_,i)=>[stats.value.step,i%n,n-1-Math.floor(i/n),...images.value.map(im=>im.y[i])]):
  history.value.map(r=>[r.step,r.time,r.mean,...(checked.value?[r.exact,r.rmse,r.max,r.r2]:[])])
- const params=[props.p.mode,index.value,key.value,x.value,lo.value,hi.value,count.value,model.value.basis.length,props.p.seed]
- download('phase-pod-'+(grid?'grid':'history')+'.csv',csvBlob([[...header,'mode','field_index','variable','value','min','max','count','rank','seed'],...rows.map(r=>[...r,...params])]))
+ const params=[props.p.mode,index.value,key.value,x.value,lo.value,hi.value,count.value,model.value.basis.length,props.p.seed,Number(anchor.value)]
+ download('phase-pod-'+(grid?'grid':'history')+'.csv',csvBlob([[...header,'mode','field_index','variable','value','min','max','count','rank','seed','is_training_point'],...rows.map(r=>[...r,...params])]))
 }
 async function saveMap(i){download('phase-pod-'+stats.value.step+'-'+i+'.png',await canvasPng(canvases[i]))}
 </script>
@@ -121,7 +123,7 @@ async function saveMap(i){download('phase-pod-'+stats.value.step+'-'+i+'.png',aw
    <div>
     <p>下の計算条件と同じ初期シードで、1変数を変えた組織の時系列を学習します。範囲中央の通常計算を検証専用に確保します。</p>
     <fieldset :disabled="job">
-     <label>予測する変数<select name="podKey" v-model="key"><option v-for="k in options" :key="k" :value="k">{{variable(k)[0]}}</option></select></label>
+     <label>予測する変数<select name="podKey" v-model="key"><option v-for="k in options" :key="k" :value="k">{{variable(k,p)[0]}}</option></select></label>
      <label>予測する分布<select name="podField" v-model="index"><option v-for="[i,name] in fields" :key="i" :value="i">{{name}}</option></select></label>
      <label>下限<input name="podLo" type="number" v-model.number="lo" step="any"></label>
      <label>上限<input name="podHi" type="number" v-model.number="hi" step="any"></label>
@@ -135,10 +137,10 @@ async function saveMap(i){download('phase-pod-'+stats.value.step+'-'+i+'.png',aw
     <template v-if="model">
      <p><b>POD</b>　{{model.basis.length}} <span>モード</span> · {{model.retained>.99999&&model.retained<1?'> 99.999':fmt(model.retained*100)}} %<br><span>学習</span> {{fmt(fitMs)}} ms <template v-if="prediction">· <span>予測</span> {{fmt(prediction.ms)}} ms</template></p>
      <p><b>学習点</b>　{{cfg.map(fmt).join(' / ')}}</p>
-     <label><b>予測条件</b>　{{variable(key)[0]}}
+     <label><b>予測条件</b>　{{variable(key,p)[0]}}
       <input type="number" name="podValue" :disabled="job" v-model.number="x" :min="lo" :max="hi" step="any">
      </label>
-     <input type="range" :disabled="job" v-model.number="x" :min="lo" :max="hi" :step="(hi-lo)/240" :aria-label="variable(key)[0]">
+     <input type="range" :disabled="job" v-model.number="x" :min="lo" :max="hi" :step="(hi-lo)/240" :aria-label="variable(key,p)[0]">
      <p v-if="!prediction" class="notice">学習範囲内の数値を指定してください。</p>
      <p v-else-if="anchor">学習点での再構成です。点の間で予測できます。</p>
      <div v-else-if="!checked&&!job" class="samples">

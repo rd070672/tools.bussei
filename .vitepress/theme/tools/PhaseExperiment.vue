@@ -112,7 +112,7 @@ const files=computed(()=>{
   ...keys.map((k,i)=>file([mode,k,step].join('-')+'.png','',()=>canvasPng(canvases[i]))),
   file(mode+'-'+step+'.csv','分布をCSVで保存',()=>[['x_cell','y_cell',...keys,'step'],
    ...Array.from(grids[0],(_,i)=>[i%n,n-1-Math.floor(i/n),...keys.map((_,j)=>grids[j][i]),step])]),
-  file(mode+'-history.csv','時系列をCSVで保存',()=>[['step','scaled_time',...stats,...params],
+  file(mode+'-history.csv','時系列をCSVで保存',()=>[['step','scaled_time',...stats,...params.map(k=>stats.includes(k)?'input_'+k:k)],
    ...frames.value.map(f=>[f.step,f.time,...stats.map(k=>f.metrics[k]),...params.map(k=>p.value[k])])]),
   plotFile('history.png','時間変化 PNG',()=>timePlot.value.svg,timePlot.value?.label,timePlot.value?.legend),
   jsonFile('conditions.json','条件 JSON',()=>({settings:p.value,step,limits:limits.value,metric:timePlot.value?.metric}))

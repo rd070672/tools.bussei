@@ -29,13 +29,15 @@ export function loopRun(p,warm=0,progress=()=>{}){
  return {mx,dt,steps}
 }
 
+// A decimal entered by hand can differ from a computed knot by a few ulps.
+const sameValue=(x,y)=>Math.abs(x-y)<=8*Number.EPSILON*Math.max(1,Math.abs(x),Math.abs(y))
 export function sampleValues(p,key,lo,hi,count){
  const bounds=loopFields[key]
  if(!loopKeys(p).includes(key)||![4,6,10].includes(count)||!Number.isFinite(lo)||!Number.isFinite(hi)||
    lo<bounds[0]||hi>bounds[1]||lo>=hi||(key==='t'&&hi>Math.min(p.lx,p.ly)/2))
   throw Error('予測範囲の下限と上限を確認してください。')
  const values=Array.from({length:count},(_,i)=>i===count-1?hi:lo+(hi-lo)*i/(count-1))
- if(values.some((x,i)=>i&&x<=values[i-1]))throw Error('予測範囲を広げてください。')
+ if(values.some((x,i)=>i&&sameValue(x,(x+values[i-1])/2)))throw Error('予測範囲を広げてください。')
  return values
 }
 
@@ -61,8 +63,9 @@ function read(y,i){
  const k=Math.floor(i)
  return k>=N?y[N]:mix(y[k],y[k+1],i-k)
 }
-export function loopStats(p,m){
- const down=crossing(m,0,1),up=crossing(m,N/2,-1)
+export function loopStats(p,m,supported=[true,true]){
+ // Fixed-phase mixing can create a zero even when one input never switches.
+ const down=supported[0]?crossing(m,0,1):null,up=supported[1]?crossing(m,N/2,-1):null
  const h=i=>i===null?null:mix(fieldAt(p,Math.floor(i)),fieldAt(p,Math.ceil(i)),i%1)
  const hd=h(down),hu=h(up)
  return {down,up,hd,hu,hc:hd===null||hu===null?null:Math.abs(hu-hd)/2,
@@ -73,23 +76,25 @@ export function loopStats(p,m){
 // Both ends of each branch stay fixed, including any non-closure.
 export function predictLoop(knots,x){
  if(!Number.isFinite(x)||x<knots[0].value||x>knots.at(-1).value)return null
+ const anchor=knots.find(k=>sameValue(k.value,x))
+ if(anchor)return {mx:anchor.mx,anchor:true,aligned:0}
  const j=knots.findIndex(k=>k.value>=x)
  const b=knots[j]
- if(b.value===x)return {mx:b.mx,anchor:true,aligned:0}
  const a=knots[j-1],w=(x-a.value)/(b.value-a.value)
- const mx=[]
+ const mx=[],supported=[]
  let aligned=0
  for(const start of [0,N/2]){
   const end=start+N/2,dir=start?-1:1
   const l=crossing(a.mx,start,dir),r=crossing(b.mx,start,dir)
   const mid=l===null||r===null?null:mix(l,r,w)
+  supported.push(mid!==null)
   if(mid!==null)aligned++
   for(let i=start?start+1:0;i<=end;i++){
    const phase=z=>mid===null?i:i<mid?mix(start,z,(i-start)/(mid-start)):mix(z,end,(i-mid)/(end-mid))
    mx.push(mix(read(a.mx,phase(l)),read(b.mx,phase(r)),w))
   }
  }
- return {mx,anchor:false,aligned}
+ return {mx,anchor:false,aligned,supported}
 }
 export function loopError(m,ref){
  const diff=m.map((v,i)=>Math.abs(v-ref[i]))

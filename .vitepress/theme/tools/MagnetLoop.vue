@@ -16,7 +16,7 @@ const knots=computed(()=>demo.value?demoData.train:learned.value)
 const pred=computed(()=>knots.value&&predictLoop(knots.value,x.value))
 const query=computed(()=>({...base.value,[key.value]:x.value}))
 const refMx=computed(()=>pred.value&&!pred.value.anchor&&(refs.value[x.value]||(demo.value&&demoData.test[x.value])))
-const metrics=computed(()=>pred.value&&loopStats(query.value,pred.value.mx))
+const metrics=computed(()=>pred.value&&loopStats(query.value,pred.value.mx,pred.value.supported))
 const exact=computed(()=>refMx.value&&loopStats(query.value,refMx.value))
 const scores=computed(()=>refMx.value&&loopError(pred.value.mx,refMx.value))
 const fmt=v=>v==null?'—':Number(v.toPrecision(5))
@@ -42,8 +42,13 @@ function reset(){
  warm.value=0;count.value=4;key.value='hx';range()
 }
 watch(demo,reset)
-watch(()=>props.p,()=>{if(!demo.value)reset()},{deep:true})
-watch(key,range)
+watch(()=>props.p,(p,previous)=>{
+ if(demo.value)return
+ if(p!==previous)return reset()
+ clear()
+ if(!loopKeys(p).includes(key.value))key.value='hx'
+},{deep:true})
+watch([key,()=>base.value[key.value]],()=>{if(!demo.value)range()})
 watch([lo,hi,count,drive,freq,warm,key],clear)
 onBeforeUnmount(stop)
 function run(check){

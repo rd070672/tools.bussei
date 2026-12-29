@@ -69,7 +69,8 @@ export function draw(canvas,p,g,{samples,range,selected,profile,mesh,values,ampl
    const [x,y]=points[i*g.step];ctx.lineTo(X(x),Y(y))
   }
   ctx.strokeStyle='#d22760';ctx.lineWidth=6;ctx.stroke()
-  ctx.fillStyle='#d22760';ctx.beginPath();ctx.arc(X(tip*p.length/g.nx),Y(0),9,0,2*Math.PI);ctx.fill()
+  const [x,y]=points[tip*g.step]
+  ctx.fillStyle='#d22760';ctx.beginPath();ctx.arc(X(x),Y(y),9,0,2*Math.PI);ctx.fill()
  }
  if(samples){
   ctx.beginPath()

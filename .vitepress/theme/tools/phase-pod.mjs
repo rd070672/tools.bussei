@@ -11,7 +11,7 @@ export function variables(p){
  // Use only continuous controls that leave the time discretization fixed.
  return ['mobility','load','kappa','gamma','width','stored','drive','diffusion','a','quad','mean','matrix','shear','notch'].filter(k=>active.includes(k))
 }
-export const variable=k=>solidVariables[k]||controls[k]
+export const variable=(k,p)=>solidVariables[k]||controls[p?.mode==='oxidation'&&k==='diffusion'?'oxygenD':k]
 export function targets(p){
  if(p.mode==='solid')return [[0,'フェーズフィールド φ'],[1,'溶質濃度 (%)'],[2,'温度 (K)']]
  const ids=p.layout?[1]:p.mode==='corrosion'?[0,1]:[0]
@@ -128,9 +128,21 @@ export function reconstruct(model,x,p,index,key){
  // Corrosion has an open boundary at y=max. Its solute can leave the domain.
  const conserved=['spinodal','precip'].includes(p.mode)||index===1&&p.mode==='solid'
  const bounded=!!p.layout||index===0&&['solid','oxidation','crack','corrosion'].includes(p.mode)
+ // When the parameter changes the initial field, use the solver's initializer
+ // at the requested value. Interpolate changes from that state, not the
+ // initial notch, inclusion profile or imposed composition itself.
+ const variesInitially=p.mode==='crack'&&key==='notch'||
+  p.mode==='precip'&&['matrix','kappa'].includes(key)||
+  p.mode==='spinodal'&&key==='mean'||p.mode==='solid'&&key==='under'&&index===2
+ const initial=variesInitially?(p.mode==='solid'?simulation:createModel)({...p,[key]:x}).frame().fields[index]:null
+ const adjust=initial&&new Float64Array(size)
  for(let i=0;i<data.length;i++){
   let v=mean[i]
   for(let k=0;k<weights.length;k++)v+=basis[k][i]*weights[k]
+  if(initial){
+   if(i<size){adjust[i]=initial[i]-v;data[i]=initial[i];continue}
+   v+=adjust[i%size]
+  }
   if(bounded)v=Math.min(1,Math.max(0,v))
   if(p.mode==='crack'&&i>=size)v=Math.max(data[i-size],v)
   data[i]=v
@@ -142,7 +154,7 @@ export function reconstruct(model,x,p,index,key){
   drift=0
   for(let i=0;i<data.length;i+=size){
    const y=data.subarray(i,i+size),offset=target-average(y)
-   for(let k=0;k<size;k++)y[k]+=offset
+   if(i||!initial)for(let k=0;k<size;k++)y[k]+=offset
    drift=Math.max(drift,Math.abs(average(y)-target))
   }
  }

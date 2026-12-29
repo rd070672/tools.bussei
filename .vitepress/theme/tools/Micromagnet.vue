@@ -519,7 +519,7 @@ import {wallCenter} from './magnetics.mjs'
      <div><span>LLG 計算時間</span>　{{fmt(report.ms)}} ms</div>
      <p v-if="!report.predicted" class="warn">予測を使える時点がなく、全て通常計算で評価しました。</p>
      <template v-if="report.samples">
-      <div><span>通常計算</span>　{{fmt(report.referenceMs)}} ms　<template v-if="report.ms>0"><span>速度比</span> <b>{{fmt(report.referenceMs/report.ms)}}×</b></template></div>
+      <div><span>通常計算</span>　{{fmt(report.referenceMs)}} ms　<template v-if="report.ms>0&&report.predicted>0"><span>速度比</span> <b>{{fmt(report.referenceMs/report.ms)}}×</b></template></div>
       <div><span>平均磁化の最大ベクトル誤差</span>　{{fmt(report.maxMag)}}</div>
       <p class="warn" v-if="report.maxMag>0.01">平均磁化の差が 0.01 を超えました。反転時刻や最終状態は通常計算で確認してください。</p>
       <button class="sample" @click="showAccuracy">誤差グラフと計算原理を見る</button>
