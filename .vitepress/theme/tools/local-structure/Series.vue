@@ -1,6 +1,6 @@
 <script setup>
 import {computed,ref,shallowRef,onMounted,onBeforeUnmount,watch,watchPostEffect,nextTick} from 'vue'
-import {materials,folder,decode,shell} from './series.mjs'
+import {materials,folder,decode,shell,selectionFromQuery} from './series.mjs'
 import {draw,geometry,colors} from '../trajectory-scene.mjs'
 import {openTrajectory} from '../trajectory-transfer.mjs'
 import {csv} from '../path-export.mjs'
@@ -11,6 +11,8 @@ import PathPlot from '../PathPlot.vue'
 // shared across different elements.
 const props=defineProps({material:String})
 const key=props.material,m=materials[key],initial={Al:1,Fe:0,Si:16}[key]
+// Keep the existing CSV code, but distinguish coordination from a molecular formula in the figure.
+const displayLabel=label=>label==='Si₄'?'四面体型 Si':label
 const frames=shallowRef([]),rows=shallowRef([]),scene=ref(),cluster=ref()
 const t=ref(0),center=ref(initial),cut=ref(m.cut),threshold=ref(.85),pair=ref(false)
 const local=ref(false),az=ref(23),el=ref(18),playing=ref(false),failed=ref(false),transferError=ref(false)
@@ -26,10 +28,8 @@ onMounted(async()=>{
   if(!response.ok)throw Error()
   const data=decode(await response.text(),key)
   if(abort.signal.aborted)return
-  const id=Number(query.get('atom'))-1,k=Number(query.get('frame'))
-  if(data[0].atoms[id])center.value=id
-  if(data[k])t.value=k
-  pair.value=query.get('pair')==='1'
+  const saved=selectionFromQuery(query,data,0,initial)
+  center.value=saved.center;t.value=saved.t;pair.value=saved.pair
   frames.value=data
  }catch{if(!abort.signal.aborted)failed.value=true}
 })
@@ -40,14 +40,21 @@ watch([frames,cut,threshold],()=>{
  worker?.terminate()
  busy.value=true
  failed.value=false
- worker=new Worker(new URL('./series.worker.mjs',import.meta.url),{type:'module'})
- worker.onmessage=({data})=>{
+ const current=new Worker(new URL('./series.worker.mjs',import.meta.url),{type:'module'})
+ worker=current
+ current.onmessage=({data})=>{
+  if(current!==worker||abort.signal.aborted)return
+  const first=!rows.value.length
   if(data.rows)rows.value=data.rows
   else failed.value=true
   busy.value=false
-  worker.terminate()
+  current.terminate()
+  if(first&&location.hash==='#local')nextTick(()=>scene.value?.closest('#local')?.scrollIntoView())
  }
- worker.onerror=()=>{failed.value=true;busy.value=false;worker.terminate()}
+ current.onerror=()=>{
+  if(current===worker){failed.value=true;busy.value=false}
+  current.terminate()
+ }
  worker.postMessage({frames:frames.value,key,cut:cut.value,threshold:threshold.value})
 })
 onBeforeUnmount(()=>{stop();abort.abort();worker?.terminate()})
@@ -137,11 +144,11 @@ async function transfer(){
      <label v-if="key==='Si'">q ≥<select v-model="threshold"><option v-for="v in [.65,.7,.75,.8,.85,.9,.95,.99]" :key="v" :value="v">{{v}}</option></select></label>
     </div>
     <template v-if="!busy&&!failed">
-     <div class="strip">{{key}} #{{center+1}} · {{row.labels[center]}}<br>
+     <div class="strip">{{key}} #{{center+1}} · {{displayLabel(row.labels[center])}}<br>
       配位数　{{row.coord[center]}} <span v-if="row.q"> · q = {{row.q[center]?.toFixed(4)??'—'}}</span><br>
       平均配位数　{{row.mean.toFixed(2)}}
      </div>
-     <p v-if="key==='Si'">Si₄ は4配位で四面体秩序度 q がしきい値以上の原子です。非晶質にも存在するため、割合は結晶化率を表しません。</p>
+     <p v-if="key==='Si'">4配位で四面体秩序度 q がしきい値以上の Si を数えます。非晶質にも現れるため、この割合を結晶化率とはみなせません。</p>
      <p v-else>固定カットオフの共通近接原子解析（CNA）で局所構造を判定します。熱振動や距離の設定で判定が変わります。</p>
      <details><summary>近接原子と距離 (Å)</summary>
       <div class="row"><button v-for="a in near" :key="a.i" class="action" @click="center=a.i">#{{a.id}} · {{a.d.toFixed(3)}}</button></div>
@@ -160,7 +167,7 @@ async function transfer(){
      <button class="action" :aria-pressed="local" @click="local=true">原子の近傍</button>
     </div>
     <canvas ref="scene" width="1440" height="952" @pointerdown="start" @pointermove="rotate" @pointerup="pick" @lostpointercapture="drag=null" :aria-label="m.label"></canvas>
-    <div class="row"><b :style="{color:colors.FCC}">●</b>{{m.target}}　{{row.count}} / {{m.count}} ({{(100*row.count/m.count).toFixed(1)}} %)
+    <div class="row"><b :style="{color:colors.FCC}">●</b>{{displayLabel(m.target)}}　{{row.count}} / {{m.count}} ({{(100*row.count/m.count).toFixed(1)}} %)
      <b :style="{color:colors.Other}">●</b> その他　{{m.count-row.count}}</div>
     <div class="row">
      <button class="action run" @click="play">{{playing?'停止':'再生'}}</button>

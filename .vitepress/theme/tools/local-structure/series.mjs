@@ -6,6 +6,14 @@ export const materials={
  Si:{label:'Si · 四面体',model:'Si.sw',hot:3200,cold:1100,cut:2.85,target:'Si₄',count:360}
 }
 export const folder='/tools/structure-samples/'
+// Public links use zero-based frame numbers and one-based atom IDs.
+// Missing parameters must not turn into a selection of frame zero.
+export function selectionFromQuery(query,frames,defaultFrame,defaultCenter){
+ const number=name=>/^\d+$/.test(query.get(name))?Number(query.get(name)):NaN
+ const frame=number('frame'),center=number('atom')-1
+ const t=frames[frame]?frame:defaultFrame
+ return {t,center:frames[t].atoms[center]?center:defaultCenter,pair:query.get('pair')==='1'}
+}
 export function decode(text,key){
  const rows=parse(text)
  if(rows.length!==61||rows.some((f,t)=>f.step!==400*t||!f.L||f.atoms.length!==materials[key].count||

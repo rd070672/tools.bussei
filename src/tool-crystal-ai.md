@@ -31,6 +31,8 @@ import CrystalAI from '../.vitepress/theme/tools/crystal-ai/CrystalAI.vue'
 
 許容距離の初期値は 0.10 Å です。歪んだ未緩和構造では許容距離を小さくすると低い対称性が得られる場合があります。同じ空間群でも原子配置やセル体積が同じとは限りません。
 
+### HfO₂ の参照構造と出典 {#hfo2-references}
+
 HfO₂ で式数 Z を 1 にすると 3 原子のセルを生成します。単斜晶 P2₁/c や斜方晶 Pca2₁ の 12 原子の構造も調べるには Z を 4 にして比較してください。生成される相は保証されません。
 
 HfO₂ の参照構造には、立方晶と正方晶は [Musfeldt らの補足資料](https://www.physics.rutgers.edu/~dhv/pubs/supp/ss_hfop/supp.pdf#page=5)、単斜晶は [Zhao・Vanderbilt の表 I](https://doi.org/10.1103/PhysRevB.65.233106)、斜方晶は [NIMS の mp-685097](https://mdr.nims.go.jp/datasets/2a7adb0e-fbb2-4c58-9a88-1a1208d84044?locale=en) を使います。

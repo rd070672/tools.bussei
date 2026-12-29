@@ -1,4 +1,8 @@
 {
+  "物性値の検索、単位換算、構造解析から材料シミュレーションまで、ブラウザで利用できる研究・教育用ツールをまとめています。": "Browser-based tools for materials research and teaching, covering property lookup, unit conversion, structural analysis and simulation.",
+  "磁性・電磁気、分光、結晶構造・回折、構造モデリング・データ解析、薄膜・界面、元素・組成・熱力学の分野別ツールと、材料シミュレーションの一覧です。": "Browse tools for magnetism and electromagnetism, spectroscopy, crystallography and diffraction, structural modeling and data analysis, films and interfaces, elements and thermodynamics, and materials simulations.",
+  "HfO₂ の参照構造と出典": "HfO₂ reference structures and sources",
+  "HfO₂ の参照構造と出典 {#hfo2-references}": "HfO₂ reference structures and sources {#hfo2-references}",
   "四面体秩序度": "Tetrahedral order parameter",
   "Ge2Sb2Te5 GST225 Al Fe Si アルミニウム 鉄 シリコン 四面体 FCC BCC 結晶化 局所秩序 環構造 GAP MD CNA Te6 配位 空孔 4員環 6員環 前駆 核生成 相変化メモリ": "Ge2Sb2Te5 GST225 Al Fe Si aluminum iron silicon tetrahedral FCC BCC crystallization local order rings GAP MD CNA Te6 coordination vacancies four-membered rings six-membered rings precursors nucleation phase-change memory",
   "GST225・Al・Fe・Si の MD 軌跡から、結晶化に伴う配位数と局所秩序の変化を追跡します。": "Track changes in coordination and local order during crystallization using MD trajectories for GST225, Al, Fe and Si.",
@@ -8,7 +12,6 @@
   "全フレームを解析中": "Analyzing all frames",
   "結晶の一部を固定して加熱し、固定を解除して急冷した時点を 0 ps とします。": "A crystalline seed was held fixed during heating. At 0 ps the seed was released and the system quenched.",
   "カットオフ (Å)": "Cutoff (Å)",
-  "Si₄ は4配位で四面体秩序度 q がしきい値以上の原子です。非晶質にも存在するため、割合は結晶化率を表しません。": "Si₄ denotes fourfold sites with tetrahedral order q at or above the threshold. These also occur in amorphous Si, so their fraction does not measure crystallinity.",
   "固定カットオフの共通近接原子解析（CNA）で局所構造を判定します。熱振動や距離の設定で判定が変わります。": "Fixed-cutoff common neighbor analysis (CNA) identifies local structures. Thermal motion and the cutoff affect the classification.",
   "近接原子と距離 (Å)": "Neighbors and distances (Å)",
   "軌跡を転送できません。dump ファイルを保存し、軌跡解析で読み込んでください。": "Transfer failed. Save the dump file and load it in trajectory analysis.",
@@ -3546,5 +3549,7 @@
   "二元素の原子数を同じにしてください。": "Use equal numbers of both species.",
   "鉄の原子間距離が Finnis–Sinclair の適用範囲を外れました。": "An Fe–Fe distance is outside the range of the Finnis–Sinclair potential.",
   "小さい周期セルのため、周期像を含めて初期の基準距離の 1.5 倍まで集計します。": "For this small cell, periodic images are included up to 1.5 times the initial reference distance.",
-  "DPA の応答が 180 秒を超えました。原子数を減らしてください。": "DPA did not respond within 180 seconds. Reduce the atom count."
+  "DPA の応答が 180 秒を超えました。原子数を減らしてください。": "DPA did not respond within 180 seconds. Reduce the atom count.",
+  "四面体型 Si": "Tetrahedral Si",
+  "4配位で四面体秩序度 q がしきい値以上の Si を数えます。非晶質にも現れるため、この割合を結晶化率とはみなせません。": "Count fourfold Si sites with tetrahedral order q at or above the threshold. These sites also occur in amorphous Si, so this fraction does not measure crystallinity."
 }

@@ -1,9 +1,28 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted, onUnmounted } from 'vue'
 import { useData, withBase } from 'vitepress'
 import { groups } from './menu.mjs'
 
 const { frontmatter } = useData()
+// VitePress のページ内遷移では、スクロール前に参照先の解説を開く。
+function revealArticle() {
+  if (!location.hash) return
+  let id
+  try { id = decodeURIComponent(location.hash.slice(1)) } catch { return }
+  const target = document.getElementById(id)
+  const notes = target?.closest('details.notes')
+  if (!notes) return
+  for (let node = target; node; node = node.parentElement) {
+    if (node.tagName === 'DETAILS') node.open = true
+    if (node === notes) break
+  }
+}
+onMounted(() => {
+  revealArticle()
+  window.addEventListener('hashchange', revealArticle)
+})
+onUnmounted(() => window.removeEventListener('hashchange', revealArticle))
+
 const refs = computed(() => frontmatter.value.toolReferences || [])
 const related=computed(()=>{
  const id=frontmatter.value.tool||frontmatter.value.toolPath?.split('/').filter(Boolean).at(-1)
@@ -16,7 +35,7 @@ const related=computed(()=>{
   ['skin-depth','electromagnetics','fdtd'],['xray','xafs-thickness','feff','xps','elements'],['feff','crystal','md','dft','xrd'],['xps','mean-free-path','clebsch-gordan'],
   ['crystal','xrd','rietveld','tem'],['alloy-order','crystal-ai','crystal','dft'],['brillouin','pole-figure','crystal','dft'],
   ['interface','film-stress','crystal','dft'],['elements','composition','mixing','ellingham'],
-  ['kinetics','nucleation-growth','phase-field','monte-carlo'],['md','trajectory','alloy-order','monte-carlo'],['local-structure','trajectory','md','alloy-order'],['reaction-path','dft','monte-carlo'],['plasma','electromagnetics','mean-free-path']
+  ['kinetics','nucleation-growth','phase-field','monte-carlo'],['md','trajectory','alloy-order','monte-carlo'],['local-structure','trajectory','md','alloy-order'],['plasma','electromagnetics','mean-free-path']
  ]
  const tools=groups.flatMap(g=>g.items)
  return [...new Set(paths.filter(p=>p.includes(id)).flat())].filter(k=>k!==id).slice(0,5)
@@ -49,7 +68,7 @@ const others = computed(() => {
     </ol>
   </section>
   <footer class="tool-footer">
-    <h2 id="物性計算ツール"><a :href="withBase('/tools/')">物性計算ツール</a></h2>
+    <h2 id="物性計算ツール"><a :href="withBase('/#catalog')">物性計算ツール</a></h2>
     <details><summary>すべての分野を表示</summary>
     <section v-for="group in others" :key="group.text">
       <h3>{{ group.text }}</h3>

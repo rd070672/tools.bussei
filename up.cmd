@@ -29,9 +29,9 @@ for /f "delims=" %%F in ('git ls-files --deleted -- scripts/*.py') do (
   git add -u -- "%%F" || exit /b 1
 )
 if "%BUSSEI_JA_ONLY%"=="1" (
-  git add -- src .vitepress/theme .vitepress/config.mts .vitepress/digest.mjs .vitepress/math-cache.mjs .vitepress/phase-equations.mjs tests package.json package-lock.json README.md up.cmd test.cmd .github/workflows/deploy.yml ":(exclude).vitepress/theme/english" || exit /b 1
+  git add -- src .vitepress/theme .vitepress/old-addresses.mjs .vitepress/config.mts .vitepress/digest.mjs .vitepress/math-cache.mjs .vitepress/phase-equations.mjs tests package.json package-lock.json README.md up.cmd test.cmd .github/workflows/deploy.yml ":(exclude).vitepress/theme/english" || exit /b 1
 ) else (
-  git add -- src .vitepress/theme .vitepress/config.mts .vitepress/digest.mjs .vitepress/math-cache.mjs .vitepress/phase-equations.mjs tests package.json package-lock.json README.md up.cmd test.cmd .github/workflows/deploy.yml || exit /b 1
+  git add -- src .vitepress/theme .vitepress/old-addresses.mjs .vitepress/config.mts .vitepress/digest.mjs .vitepress/math-cache.mjs .vitepress/phase-equations.mjs tests package.json package-lock.json README.md up.cmd test.cmd .github/workflows/deploy.yml || exit /b 1
 )
 git -c core.whitespace=cr-at-eol diff --cached --check || exit /b 1
 git diff --cached --quiet

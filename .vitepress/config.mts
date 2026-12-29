@@ -30,7 +30,7 @@ export default defineConfig(withEnglish({
   lastUpdated: true,
   sitemap: {
     hostname: siteOrigin,
-    transformItems: items => items.filter(item => !/^\/?(?:tools\/layered|tool-layered)(?:\.html|\/)?$/.test(item.url))
+    transformItems: items => items.filter(item => !/^\/?(?:tools\/(?:index)?|tool-index|(?:tools\/|tool-)(?:layered|feff-guide))(?:\.html|\/)?$/.test(item.url))
   },
   srcDir: 'src',
   // VitePress clears the build directory. Keep local checks separate from Pages.
@@ -50,7 +50,8 @@ export default defineConfig(withEnglish({
   transformHead({ page, pageData }) {
     if (page === '404.md') return []
     const path = page === 'index.md' ? '/' : '/' + page.replace(/\/index\.md$/, '/').replace(/\.md$/, '')
-    const url = new URL(path, siteOrigin).href
+    // The legacy /tools/ listing and the homepage use the same catalog.
+    const url = new URL(path === '/tools/' ? '/' : path, siteOrigin).href
     return [
       ['link', { rel: 'canonical', href: url }],
       ['meta', { property: 'og:url', content: url }],

@@ -45,6 +45,6 @@ import Rietveld from '../.vitepress/theme/tools/Rietveld.vue'
 
 公開実測例は [GSAS-II](https://advancedphotonsource.github.io/GSAS-II-tutorials/CWInstDemo/FindProfParamCW.html)、[AutoFP](https://github.com/xpclove/autofp/tree/a81888f834ca62f1c71cb5763b7542864da8877d/example)、[Zenodo](https://doi.org/10.5281/zenodo.3959348) の原本と照合します。手元の測定ファイルは外部に送信しません。
 
-HfO₂ の参照構造には、立方晶と正方晶は [Musfeldt らの補足資料](https://www.physics.rutgers.edu/~dhv/pubs/supp/ss_hfop/supp.pdf#page=5)、単斜晶は [Zhao・Vanderbilt の表 I](https://doi.org/10.1103/PhysRevB.65.233106)、斜方晶は [NIMS の mp-685097](https://mdr.nims.go.jp/datasets/2a7adb0e-fbb2-4c58-9a88-1a1208d84044?locale=en) を使います。
+HfO₂ の候補を比較するときは、[結晶構造予測に使った4相の参照構造と出典](/tools/crystal-ai#hfo2-references)を確認し、どの反射で候補を区別できるか調べてください。
 
 </Rietveld>

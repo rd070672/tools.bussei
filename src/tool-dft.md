@@ -390,6 +390,6 @@ $$
 
 ## 計算法とデータの出典
 
-[GTH 擬ポテンシャル](https://doi.org/10.1103/PhysRevB.54.1703)の数値パラメータは [CP2K の GTH_POTENTIALS](https://github.com/cp2k/cp2k/blob/3204c26a83ab3e7c466e478049d53a63bf2e7866/data/GTH_POTENTIALS)から抽出しました。交換相関には [PW92](https://doi.org/10.1103/PhysRevB.45.13244) と [PBE](https://doi.org/10.1103/PhysRevLett.77.3865) の式を使います。計算は WebAssembly で端末内に限定し、外部の計算サーバーには送信しません。
+擬ポテンシャルの関数形は [GTH の原論文](https://doi.org/10.1103/PhysRevB.54.1703)、一様電子ガスの相関エネルギーは [PW92](https://doi.org/10.1103/PhysRevB.45.13244)、一般化勾配近似は [PBE](https://doi.org/10.1103/PhysRevLett.77.3865) を参照してください。
 
 </DftLab>

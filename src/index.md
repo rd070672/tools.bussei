@@ -16,7 +16,7 @@ sidebar: false
 aside: false
 title: Bussei Tools
 titleTemplate: false
-description: 磁性・電磁気、X線分光・光電子分光、結晶構造・回折、薄膜・界面、元素・組成・熱力学、材料シミュレーションの6分野で、データ検索、単位換算、計算と可視化ができるツールを公開しています。
+description: 物性値の検索、単位換算、構造解析から材料シミュレーションまで、ブラウザで利用できる研究・教育用ツールをまとめています。
 ---
 
 <script setup>

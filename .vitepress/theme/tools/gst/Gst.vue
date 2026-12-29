@@ -16,7 +16,7 @@ import Reference from './Reference.vue'
 import Temperature from './Temperature.vue'
 import LocalCluster from '../LocalCluster.vue'
 import Series from '../local-structure/Series.vue'
-import {materials} from '../local-structure/series.mjs'
+import {materials,selectionFromQuery} from '../local-structure/series.mjs'
 
 const material=ref('GST225'),extra=ref()
 const {frontmatter}=useData()
@@ -51,12 +51,14 @@ function run(){
  scan.value=null;progress.value=0;failed.value=false
  if(event.value)select(4)
  if(!frames.value.length||material.value!=='GST225')return
- worker=new Worker(new URL('./scan.worker.mjs',import.meta.url),{type:'module'})
- worker.onmessage=({data})=>{
-  if(data.data){scan.value=data;worker.terminate()}
+ const current=new Worker(new URL('./scan.worker.mjs',import.meta.url),{type:'module'})
+ worker=current
+ current.onmessage=({data})=>{
+  if(disposed||current!==worker)return
+  if(data.data){scan.value=data;current.terminate()}
   else progress.value=data.progress
  }
- worker.onerror=()=>{failed.value=true}
+ current.onerror=()=>{if(current===worker)failed.value=true;current.terminate()}
  worker.postMessage({frames:frames.value,cut:cut.value,tol:tol.value,teCut:teCut.value})
 }
 watch([cut,tol,teCut],run)
@@ -68,16 +70,17 @@ async function loadOriginal(){
   frames.value=await loadGST()
   if(disposed||material.value!=='GST225')return
   const query=new URLSearchParams(location.search)
-  pair.value=query.get('pair')==='1'
-  const id=Number(query.get('atom'))-1,k=Number(query.get('frame'))
-  if(Number.isInteger(id)&&Number.isInteger(k)&&frames.value[k]?.atoms[id]){q.value=id;t.value=k}
+  const initial=selectionFromQuery(query,frames.value,240,58)
+  pair.value=initial.pair;q.value=initial.center;t.value=initial.t
   run()
+  if(location.hash==='#local')nextTick(()=>scene.value?.closest('#local')?.scrollIntoView())
  }catch{failed.value=true}finally{loading=false}
 }
 function changeMaterial(key){
  if(key===material.value)return
  stop()
  worker?.terminate()
+ worker=null
  material.value=key
  const url=new URL(location.href)
  url.hash=''
@@ -234,8 +237,6 @@ function save(kind){
    <div class="row links">
     <a :href="'/tools/trajectory?gstFrame='+t+'&atom='+(focus+1)">軌跡解析で開く · F{{t}} #{{focus+1}}</a>
     <a href="/tools/dft?mode=gst">結晶のフォノン（MACE）</a>
-    <a href="/tools/reaction-path">NEB / CI-NEB</a>
-    <a href="/tools/kinetics">結晶化速度の解析</a>
     <a href="/tools/gst225.txt">GAP-MD · CC BY-SA 4.0</a>
    </div>
    <Temperature/>

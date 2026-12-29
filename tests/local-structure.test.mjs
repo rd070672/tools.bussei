@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
-import {decode,folder,materials,inspectFrame,shell,tetrahedral} from '../.vitepress/theme/tools/local-structure/series.mjs'
+import {decode,folder,materials,inspectFrame,shell,tetrahedral,selectionFromQuery} from '../.vitepress/theme/tools/local-structure/series.mjs'
 import {recordedTimes} from '../.vitepress/theme/tools/local-cluster.mjs'
 
 test('tetrahedral order requires four neighbors and evaluates all six angles',()=>{
@@ -28,3 +28,15 @@ for(const [key,m] of Object.entries(materials)){
   if(key==='Si')assert.ok(inspectFrame(last,key,m.cut,.99).count<end.count)
  })
 }
+
+test('partial and invalid bookmarks retain the material defaults for unspecified fields',()=>{
+ const atoms=Array(315).fill({})
+ const frames=Array(241).fill({atoms})
+ const read=s=>selectionFromQuery(new URLSearchParams(s),frames,240,58)
+ assert.deepEqual(read('frame=0'),{t:0,center:58,pair:false})
+ assert.deepEqual(read('atom=167'),{t:240,center:166,pair:false})
+ assert.deepEqual(read('frame=179&atom=167&pair=1'),{t:179,center:166,pair:true})
+ for(const s of ['','frame=&atom=','frame=241&atom=316','frame=-1&atom=0','frame=2.5&atom=3e1']){
+  assert.deepEqual(read(s),{t:240,center:58,pair:false})
+ }
+})

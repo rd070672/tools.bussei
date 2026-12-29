@@ -50,3 +50,9 @@ test('old tool bookmarks preserve language, example, atom, frame and section',t=
   assert.ok(page.includes('https://tools.bussei.jp/'+base+'/'+current+'"'))
  }
 })
+
+test('both update modes include the redirect generator needed by the postbuild step',()=>{
+ const lines=fs.readFileSync('up.cmd','utf8').split(/\r?\n/).filter(l=>/^\s*git add -- src /.test(l))
+ assert.equal(lines.length,2)
+ for(const line of lines)assert.ok(line.split(/\s+/).includes('.vitepress/old-addresses.mjs'))
+})
