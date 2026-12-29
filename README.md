@@ -2,6 +2,11 @@
 
 公開先 https://tools.bussei.jp/
 
+## 有限要素法（FEM）
+
+- `/tools/fem` は三角形一次要素による平面応力の引張、等方硬化塑性、開口型き裂の直線進展、定常・非定常伝熱、静電場・静磁場を扱います。結果を保存すると、節点と要素の CSV、分布・断面の PNG、条件の JSON、増分計算では全ステップの履歴も取得できます。
+- 解説は `src/tool-fem.md`、画面・ワーカー・計算は `.vitepress/theme/tools/fem/` にあります。`node --test tests/fem.test.mjs` で一様引張、塑性履歴、き裂の進展判定、伝熱・電磁場の既知解を確認します。
+
 リポジトリ rd070672/tools.bussei
 
 ## 磁性薄膜の計算

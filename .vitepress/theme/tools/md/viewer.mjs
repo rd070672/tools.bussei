@@ -11,10 +11,12 @@ export function viewerInput(text,parameters){
   const lengths=base.map(v=>norm(v))
   const orthogonal=base.every((v,i)=>base.slice(0,i).every((u,j)=>
     Math.abs(u.reduce((s,x,k)=>s+x*v[k],0))<1e-7*lengths[i]*lengths[j]))
-  const element=atoms[0].s
-  const salt=atoms.every(a=>a.s==='Na'||a.s==='Cl')&&atoms.filter(a=>a.s==='Na').length*2===atoms.length
-  const single=['Cu','Ni','Ar','Kr','Si'].includes(element)&&atoms.every(a=>a.s===element)
-  const p=orthogonal&&(salt||single)?defaults('motion',salt?'NaCl':element):null
+  const material=Object.keys(materials).find(key=>{
+    const {species,frac}=materials[key]
+    return !frac&&atoms.every(a=>species.includes(a.s))&&
+      (species.length===1||atoms.filter(a=>a.s===species[0]).length*2===atoms.length)
+  })
+  const p=orthogonal&&material?defaults('motion',material):null
   const span=p?2*Math.max(...pairParameters(p).map(a=>a.cut)):0
   const repeats=lengths.map(x=>Math.floor(span/x)+1)
   const size=()=>repeats.reduce((s,x)=>s*x,atoms.length)
@@ -39,7 +41,7 @@ export function viewerInput(text,parameters){
   }
   if(run){
     const viewerCell={L,repeats,sites:sites.map(a=>a.r)}
-    if(salt)viewerCell.types=sites.map(a=>materials.NaCl.species.indexOf(a.el))
+    if(materials[material].massB)viewerCell.types=sites.map(a=>materials[material].species.indexOf(a.el))
     return {motion:{...p,count:sites.length,viewerCell}}
   }
   return {cut:L?Math.min(3.1,.49*Math.min(...L)):3.1,frames:[{step:0,atoms:sites,L,origin:[0,0,0],unwrapped:false}],source:'Crystal · '+atoms.length+' × ('+repeats.join(' × ')+')'}

@@ -12,7 +12,8 @@ export function dpaEvaluator(p){
     method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',redirect:'error',
     body:JSON.stringify({model,elements,r:Array.from(r),L}),signal:AbortSignal.timeout(180000)
    })
-  }catch{
+  }catch(e){
+   if(e.name==='TimeoutError')throw Error('DPA の応答が 180 秒を超えました。原子数を減らしてください。')
    throw Error('DPA に接続できません。md_dpa.py を起動し、ブラウザのローカル接続を許可してください。')
   }
   if(!response.ok)throw Error('DPA の計算に失敗しました。Python の出力と原子配置を確認してください。')

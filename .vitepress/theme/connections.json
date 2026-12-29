@@ -1,4 +1,9 @@
 {
+  "/tools/fem": [
+    ["Notes", "有限要素法（FEM）の原理", "https://notes.bussei.jp/calc/fem"],
+    ["Notes", "弾塑性構成モデルの基本方程式", "https://notes.bussei.jp/calc/elasto-plasticity"],
+    ["Notes", "破壊力学：亀裂の力学から構造健全性評価まで", "https://notes.bussei.jp/data/fracture-mechanics"]
+  ],
   "/tools/magnetic-units": [
     [
       "Notes",

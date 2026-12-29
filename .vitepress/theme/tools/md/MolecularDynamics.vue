@@ -9,11 +9,11 @@ import XYZCell from '../XYZCell.vue'
 import Atoms from './Atoms.vue'
 import FilmRelax from './FilmRelax.vue'
 import Plot from './Plot.vue'
-import {modes,materials,potentials,defaults,collisionExample,choices,ensembles,limits,options,controls,cycle,isBulk,layerSpacing,contactGap,minimumGap,snapshotStride,adjustable,validate} from './presets.mjs'
+import {modes,materials,potentials,defaults,collisionExample,choices,ensembles,limits,options,controls,cycle,isBulk,layerSpacing,contactGap,minimumGap,snapshotStride,adjustable,ionic,validate} from './presets.mjs'
 import {minimumCount} from './structure.mjs'
 import {model as dpaModel} from './dpa.mjs'
 import {simulation} from './engine.mjs'
-import {name,potentialCurve,radial,speedDistribution} from './observables.mjs'
+import {name,potentialCurve,radial,speedDistribution,extendedRdf} from './observables.mjs'
 import {inspection,xyz,dump,canExportInput,lammps} from './outputs.mjs'
 import SimulationFiles from '../SimulationFiles.vue'
 import {file,jsonFile,canvasPng,plotFile} from '../simulation-files.mjs'
@@ -30,12 +30,28 @@ const interfaceGap=computed({
 })
 const countMin=computed(()=>minimumCount(draft.value))
 const ml=computed(()=>draft.value.potential==='dpa')
-const hasCurve=computed(()=>adjustable(p.value.potential)||p.value.potential==='tf')
-const pairNames=computed(()=>p.value.potential==='tf'?['Na–Na','Na–Cl','Cl–Cl']:mat.value.frac?['AA','AB','BB']:[])
+const hasCurve=computed(()=>adjustable(p.value.potential)||ionic(p.value.potential))
+const pairNames=computed(()=>{
+ const [a,b]=mat.value.species
+ if(ionic(p.value.potential))return [a+'–'+a,a+'–'+b,b+'–'+b]
+ return mat.value.frac?['AA','AB','BB']:[]
+})
 function setPotential(key){
  const a=draft.value,wasML=ml.value
  a.potential=key
  if(wasML&&!a.viewerCell&&a.count<minimumCount(a))a.count=defaults(a.mode,a.material).count
+}
+const examples=[
+ {ids:['Si','C','Ge'],model:'tersoff',task:'同じ結合モデルで、動径分布の第1ピークの位置を比較してください。'},
+ {ids:['SiC','SiGe'],task:'初期構造を元素別に表示し、規則配置とランダム配置の違いを確認してください。'},
+ {ids:['Cu','Fe'],task:'初期構造を軌跡解析に渡し、第1近接の配位数を比較してください。'},
+ {ids:['NaCl','KCl'],task:'異種イオン対を選び、ポテンシャルが最小になる距離と結晶中の最近接距離を比べてください。'},
+ {ids:['MgO'],task:'形式電荷と部分電荷の設定で、初期圧力と500ステップ後の圧力を比較してください。'}
+]
+function example(id,model){
+ stop();cancelFile();incoming.value=''
+ const next=defaults('motion',id)
+ draft.value={...next,potential:model??next.potential,steps:500,dt:.5,tau:20}
 }
 function shortRun(){
  const a=draft.value
@@ -301,9 +317,17 @@ const files=computed(()=>{
       <fieldset class="editor" :disabled="incoming==='loading'">
        <div class="bar"><h2>{{modes[draft.mode][0]}}</h2><button class="link" @click="reset">初期値に戻す</button></div>
        <p class="intro">{{hints[draft.mode]}}</p>
+       <details v-if="active==='motion'" class="examples">
+        <summary>材料を比較する例題</summary>
+        <p class="hint">材料を選ぶと 300 K、NVT、0.5 fs、500 ステップの条件を設定します。</p>
+        <div v-for="item in examples" :key="item.ids[0]">
+         <button v-for="id in item.ids" :key="id" :disabled="loading||busy" @click="example(id,item.model)">{{id}}</button>
+         <p class="hint">{{item.task}}</p>
+        </div>
+       </details>
        <details v-if="active==='motion'" class="structure-reader" :open="!!readError">
         <summary id="structure-file-label">入力ファイルを選ぶ<span class="file-formats">（CIF / POSCAR / CONTCAR / XYZ など）</span></summary>
-        <p class="hint">Cu・Ni・Si・Ar・Kr の単元素と NaCl（1対1）の直交セルで運動を計算できます。その他の結晶は座標を解析します。</p>
+        <p class="hint">材料欄の実元素系は直交セルで計算できます。二元素系は原子数比 1 対 1 に対応します。その他の結晶は座標を解析します。</p>
         <input type="file" aria-labelledby="structure-file-label" :disabled="busy||loading" @change="chooseFile">
         <XYZCell v-if="pendingXYZ" :file="pendingXYZ" @apply="readStructure"/>
         <p v-if="readError" class="problem" role="alert">{{readError}} <button class="link" @click="cancelFile">前の構造に戻す</button></p>
@@ -320,14 +344,17 @@ const files=computed(()=>{
        </div>
        <p v-if="draft.potential==='gupta'" class="hint">周囲の金属原子の数と距離によって凝集エネルギーが変わります。</p>
        <p v-if="draft.potential==='sw'" class="hint">Si の四面体配位を安定化する三体項を含みます。結合角の基準は約 109.47° です。</p>
-       <p v-if="draft.potential==='tf'" class="hint">Na⁺ と Cl⁻ を同数配置します。静電相互作用は減衰シフト力法（DSF）で近似します。</p>
+       <p v-if="draft.potential==='fs'" class="hint">体心立方の鉄を想定した多体モデルです。スピンや磁気転移は扱いません。</p>
+       <p v-if="draft.potential==='tersoff'" class="hint">周囲の原子数と結合角に応じて結合の強さが変わります。</p>
+       <p v-if="draft.material==='SiGe'&&!draft.viewerCell" class="hint">ダイヤモンド格子の半数を Ge に置換します。乱数シードで配置を変えられます。</p>
+       <p v-if="ionic(draft.potential)" class="hint">陽イオンと陰イオンを同数配置します。静電相互作用は減衰シフト力法（DSF）で近似します。</p>
        <div v-if="ml" class="ml hint">
         <b>DPA-4.1-Max-OAM-PFT · 3D</b>
         <p><a href="/tools/md_dpa.py" download>md_dpa.py を保存</a>し、保存先で <code>uv run md_dpa.py</code> を実行します。初回は環境と重み（約396 MB）を取得します。</p>
         <p>ready 表示後に計算を開始し、ローカル接続を許可してください。各ステップで元素・座標・セルを同じPCの 127.0.0.1 に渡します。GPUを推奨します。</p>
         <button class="link" @click="shortRun">動作確認用の短い計算に設定（5ステップ）</button>
        </div>
-       <p v-else-if="draft.mode==='motion'" class="hint">3D の実元素系では汎用MLも選べます。Si と NaCl は3D専用です。</p>
+       <p v-else-if="draft.mode==='motion'&&!materials[draft.material].frac" class="hint">3D の実元素系では汎用MLも選べます。</p>
        <div v-if="draft.mode==='friction'" class="contact">
         <b>接触面の形状</b>
         <div data-share-switch role="group" aria-label="接触面の形状">
@@ -345,7 +372,7 @@ const files=computed(()=>{
             <option v-for="(s,v) in options[k]" :key="v" :value="k==='dim'?Number(v):v" :disabled="v==='bcc'&&draft.dim===2">{{s}}</option>
            </select>
            <input v-else-if="k==='gap'&&draft.mode==='friction'" name="gap" type="number" v-model.number="interfaceGap" :min="minimumGap(draft.dim)" :max="limits.gap[2]" step="any">
-           <input v-else :name="k" type="number" :min="k==='count'?countMin:limits[k][1]" :max="limits[k][2]" :step="k==='count'&&draft.material==='NaCl'?2:limits[k][3]" v-model.number="draft[k]">
+           <input v-else :name="k" type="number" :min="k==='count'?countMin:limits[k][1]" :max="limits[k][2]" :step="k==='count'&&materials[draft.material].massB?2:limits[k][3]" v-model.number="draft[k]">
           </label>
          </div>
         </component>
@@ -448,6 +475,7 @@ const files=computed(()=>{
     <section v-else v-show="view==='pair'">
       <h3>{{bulk?'動径分布関数 g(r)':'距離別の原子対数'}}</h3>
       <Plot v-if="meta.types.length<=2000||view==='pair'||saveOpen" ref="pairPlot" :points="rdf" axis="r (Å)"/>
+      <small v-if="extendedRdf(frame,meta,p)">小さい周期セルのため、周期像を含めて初期の基準距離の 1.5 倍まで集計します。</small>
      </section>
      <section v-show="view==='speed'" v-if="bulk">
       <h3>速さの分布 (%)</h3>
@@ -495,6 +523,9 @@ const files=computed(()=>{
 .structure-reader input[type=file]{max-width:100%;padding:6px}
 .hidden{display:none}
 fieldset.editor{margin:0;border:0;min-width:0}
+.examples{margin:10px 0}.examples>div{padding:8px 0;border-top:1px solid var(--vp-c-divider)}
+.examples button{padding:4px 12px;margin-right:6px;color:var(--vp-c-brand-1);border:1px solid var(--vp-c-divider);border-radius:6px}
+.examples .hint{margin:6px 0}
 .ml{border-left:3px solid var(--vp-c-brand-1);padding:4px 12px;margin:12px 0;overflow-wrap:anywhere}
 .ml p{margin:6px 0}.ml code{user-select:all}.ml a{text-decoration:underline}
 .tabs,.modes,.buttons,.timing{display:flex;align-items:stretch;flex-wrap:wrap;gap:7px;margin:10px 0}

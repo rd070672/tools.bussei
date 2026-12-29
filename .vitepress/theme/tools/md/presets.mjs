@@ -5,25 +5,35 @@ export const materials={
  Kr:{name:'Kr（クリプトン）',species:['Kr'],mass:83.798,sigma:3.59,epsilon:173*kb,T:95,hot:290,dt:5},
  Cu:{name:'Cu（銅）',species:['Cu'],mass:63.546,a:3.61,e:.012382,T:300,hot:2200,dt:2},
  Ni:{name:'Ni（ニッケル）',species:['Ni'],mass:58.6934,a:3.52,e:.015707,T:400,hot:2600,dt:2},
- Si:{name:'Si（共有結合・ダイヤモンド構造）',species:['Si'],mass:28.085,nn:5.431*Math.sqrt(3)/4,structure:'diamond',T:300,hot:2200,dt:1},
- NaCl:{name:'NaCl（イオン結合・岩塩構造）',species:['Na','Cl'],mass:22.98977,massB:35.45,nn:2.82,structure:'rocksalt',T:300,hot:1400,dt:1},
+ Fe:{name:'α-Fe（鉄・体心立方）',species:['Fe'],mass:55.845,nn:2.866*Math.sqrt(3)/2,structure:'bcc',models:['fs'],count:250,T:300,hot:2600,dt:1},
+ Si:{name:'Si（共有結合・ダイヤモンド構造）',species:['Si'],mass:28.085,nn:5.431*Math.sqrt(3)/4,structure:'diamond',models:['sw','tersoff'],T:300,hot:2200,dt:1},
+ C:{name:'C（ダイヤモンド）',species:['C'],mass:12.011,nn:3.567*Math.sqrt(3)/4,structure:'diamond',models:['tersoff'],T:300,hot:3500,dt:.5},
+ Ge:{name:'Ge（ゲルマニウム）',species:['Ge'],mass:72.63,nn:5.658*Math.sqrt(3)/4,structure:'diamond',models:['tersoff'],T:300,hot:1800,dt:1},
+ SiC:{name:'3C-SiC（炭化ケイ素・閃亜鉛鉱型）',species:['Si','C'],mass:28.085,massB:12.011,nn:4.32106*Math.sqrt(3)/4,structure:'zincblende',models:['tersoff'],T:300,hot:3200,dt:.5},
+ SiGe:{name:'SiGe（等原子比・ランダム固溶体）',species:['Si','Ge'],mass:28.085,massB:72.63,nn:5.5445*Math.sqrt(3)/4,structure:'diamond',randomAlloy:true,models:['tersoff'],T:300,hot:2000,dt:1},
+ NaCl:{name:'NaCl（イオン結合・岩塩構造）',species:['Na','Cl'],mass:22.98977,massB:35.45,nn:2.82,structure:'rocksalt',models:['tf'],T:300,hot:1400,dt:1},
+ KCl:{name:'KCl（塩化カリウム）',species:['K','Cl'],mass:39.0983,massB:35.45,nn:3.146,structure:'rocksalt',models:['tf'],T:300,hot:1400,dt:1},
+ MgO:{name:'MgO（酸化マグネシウム）',species:['Mg','O'],mass:24.305,massB:15.999,nn:2.106,structure:'rocksalt',models:['buck','buck17'],count:512,T:300,hot:3500,dt:.5},
  KA:{name:'A–B（Kob–Andersen 型）',species:['A','B'],mass:39.948,sigma:3.405,epsilon:119.8*kb,T:40,hot:230,dt:5,frac:20,ab:1.5,bb:.5,sab:.8,sbb:.88},
  mix:{name:'A–B（等径・弱い異種結合）',species:['A','B'],mass:39.948,sigma:3.405,epsilon:119.8*kb,T:80,hot:190,dt:5,frac:50,ab:.3,bb:1,sab:1,sbb:1},
  size:{name:'A–B（原子サイズ差）',species:['A','B'],mass:39.948,sigma:3.405,epsilon:119.8*kb,T:65,hot:190,dt:5,frac:35,ab:1.1,bb:.9,sab:.91,sbb:.82}
 }
 export const potentials={lj:'Lennard-Jones',binary:'二成分 Lennard-Jones',morse:'Morse（モデル）',sc:'Sutton–Chen（多体）',
- gupta:'Gupta（金属）',sw:'Stillinger–Weber（共有結合）',tf:'Tosi–Fumi（イオン結合）',dpa:'DPA-4.1-Max-OAM-PFT（汎用ML）'}
+ gupta:'Gupta（金属）',fs:'Finnis–Sinclair（鉄）',sw:'Stillinger–Weber（共有結合）',tersoff:'Tersoff（結合次数）',
+ tf:'Tosi–Fumi（イオン結合）',buck:'Buckingham（形式電荷 ±2e）',buck17:'Buckingham（部分電荷 ±1.7e）',dpa:'DPA-4.1-Max-OAM-PFT（汎用ML）'}
 export const adjustable=key=>['lj','binary','morse'].includes(key)
+export const ionic=key=>['tf','buck','buck17'].includes(key)
 export const countFloor=p=>p.potential==='dpa'?(materials[p.material].structure?8:4):limits.count[1]
 export function choices(material,mode='motion',dim=3){
  const m=materials[material]
- const local=m.a?['sc','gupta','morse']:material==='Si'?['sw']:material==='NaCl'?['tf']:m.frac?['binary','morse']:['lj','morse']
- if(mode==='motion'&&dim===3&&!m.frac)local.push('dpa')
+ const local=m.models?[...m.models]:m.a?['sc','gupta','morse']:m.frac?['binary','morse']:['lj','morse']
+ // Shared URLs encode option indices. Si previously offered SW then DPA.
+ if(mode==='motion'&&dim===3&&!m.frac)local.splice(material==='Si'?1:local.length,0,'dpa')
  return local
 }
 const simple=['Ar','Kr','Cu','Ni'],metals=['Cu','Ni','Ar','Kr'],binary=['KA','size','mix']
 export const modes={
- motion:['原子の運動',[...simple,'Si','NaCl',...binary]],
+ motion:['原子の運動',[...simple,'Si','NaCl',...binary,'Fe','C','Ge','SiC','SiGe','KCl','MgO']],
  strain:['引張・圧縮',metals],
  crack:['き裂進展',metals],
  boundary:['粒界',metals],
@@ -37,8 +47,8 @@ export const ensembles=mode=>isBulk(mode)?['NVT','NPT','NVE']:['NVT','NVE']
 export function defaults(mode='motion',material=modes[mode][1][0]){
  const m=materials[material],crack=mode==='crack',temp=crack?10:m.T
  return {mode,material,potential:crack?'morse':choices(material)[0],ensemble:'NVT',
-  dim:isBulk(mode)?3:2,count:m.structure?216:crack?480:isBulk(mode)?256:192,incident:48,
-  steps:mode==='film'||crack?5000:3000,dt:m.dt,seed:42,
+  dim:isBulk(mode)?3:2,count:m.count??(m.structure?216:crack?480:isBulk(mode)?256:192),incident:48,
+  steps:mode==='film'||crack?5000:material==='MgO'?500:3000,dt:m.dt,seed:42,
   initial:temp,target:temp,hot:m.hot,pressure:.0001,tau:40*m.dt,schedule:'constant',
   structure:m.structure??'close',spacing:material==='KA'?.97:1,
   frac:m.frac??0,ab:m.ab??1,bb:m.bb??1,sab:m.sab??1,sbb:m.sbb??1,massRatio:1,
@@ -113,7 +123,7 @@ export function validate(p){
  if(!modes[p.mode]?.[1].includes(p.material)||!choices(p.material,p.mode,p.dim).includes(p.potential)||!ensembles(p.mode).includes(p.ensemble))throw Error('材料と計算条件の組み合わせを確認してください。')
  const fixed=materials[p.material].structure
  if(fixed&&(p.dim!==3||p.structure!==fixed))throw Error('材料に対応する3次元の初期格子を選んでください。')
- if(p.material==='NaCl'&&p.count%2)throw Error('電荷を中性に保つため、NaCl の原子数は偶数にしてください。')
+ if(materials[p.material].massB&&p.count%2)throw Error('組成比を 1 対 1 に保つため、原子数は偶数にしてください。')
  for(const k of controls(p)){
   const contact=k==='gap'&&p.mode==='friction'
   const [label,lo,max,step]=limits[k],v=contact?contactGap(p):p[k]

@@ -4,7 +4,8 @@ import {pairParameters} from './forces.mjs'
 export function inspection(p,meta,frames,pos){
  const {species}=materials[p.material]
  const span=Math.min(...frames.flatMap(f=>Array.from(f.L).slice(0,p.dim)))
- const cut=meta.periodic?Math.min(1.2*meta.spacing,span*.48):1.2*meta.spacing
+ const firstShell=(p.structure==='bcc'?1.075:1.2)*meta.spacing
+ const cut=meta.periodic?Math.min(firstShell,span*.48):firstShell
  return {source:'MD · '+p.material+' · '+p.ensemble,dim:p.dim,cut,position:pos,fromMD:true,frames:frames.map(({step,time,L,r})=>({
   step,time,L:meta.periodic?Array.from(L):null,unwrapped:true,
   atoms:Array.from(meta.types,(t,i)=>({key:i+1,el:species[t],mass:meta.masses[i],fixed:[1,2].includes(meta.groups[i]),r:Array.from(r.slice(3*i,3*i+3))}))

@@ -1,5 +1,5 @@
 import {visitPairs} from './neighbors.mjs'
-import {kb,conversion} from './presets.mjs'
+import {kb,conversion,ionic} from './presets.mjs'
 import {pairParameters,pairValue} from './forces.mjs'
 export const names={
  temperature:'温度 (K)',target:'目標温度 (K)',substrate:'基板温度 (K)',
@@ -34,21 +34,38 @@ export function speedDistribution(frame,p,meta){
 }
 export function potentialCurve(p,which){
  const pair=pairParameters(p)[which]
- const start=(p.potential==='tf' ? .76 : .96)*pair.sigma
+ const start=(ionic(p.potential) ? .76 : .96)*pair.sigma
  return Array.from({length:90},(_,i)=>{
   const r=start+i*(pair.cut-start)/89
   return [r,pairValue(r,pair)[0]]
  })
 }
+export const extendedRdf=(frame,meta,p)=>p.potential==='dpa'&&Math.min(...frame.L)<3*meta.spacing
 export function radial(frame,meta,p){
  const n=meta.types.length,{L,r}=frame,d=p.dim,bins=54
- const limit=meta.periodic?Math.min(...L.slice(0,d))/2:meta.spacing*3
+ const images=extendedRdf(frame,meta,p)
+ const limit=images?1.5*meta.spacing:meta.periodic?Math.min(...L.slice(0,d))/2:meta.spacing*3
  const dr=limit/bins,count=Array(bins).fill(0)
  function record(d2){
   const b=Math.floor(Math.sqrt(d2)/dr)
   if(b<bins)count[b]++
  }
- if(meta.periodic){
+ if(images){
+  // For tiny periodic DPA cells the first shell can lie beyond half
+  // the shortest side. Count all images, omitting only the atom itself.
+  const [a,b,c]=L
+  const wrapped=r.map((x,i)=>x%L[i%3])
+  for(let i=0;i<r.length;i+=3)for(let j=0;j<=i;j+=3){
+   const dx=wrapped[i]-wrapped[j],dy=wrapped[i+1]-wrapped[j+1],dz=wrapped[i+2]-wrapped[j+2]
+   for(let u=Math.ceil((dx-limit)/a);u<=(dx+limit)/a;u++)
+    for(let v=Math.ceil((dy-limit)/b);v<=(dy+limit)/b;v++)
+     for(let w=Math.ceil((dz-limit)/c);w<=(dz+limit)/c;w++){
+      if(i===j&&!u&&!v&&!w)continue
+      const k=Math.floor(Math.hypot(dx-u*a,dy-v*b,dz-w*c)/dr)
+      if(k<bins)count[k]+=i===j ? .5 : 1
+     }
+  }
+ }else if(meta.periodic){
   // The RDF extends to half the box. Wrap once instead of dividing
   // coordinates by the box length for each of the N(N-1)/2 pairs.
   const pos=r.map((x,i)=>i%3<d?x-L[i%3]*Math.floor(x/L[i%3]):0)
@@ -63,5 +80,6 @@ export function radial(frame,meta,p){
   }
  }else visitPairs(r,L,d,false,limit,(i,j,sq)=>record(sq))
  const vol=L.slice(0,d).reduce((s,x)=>s*x,1),c=d===2?Math.PI:4*Math.PI/3
- return count.map((v,i)=>[(i+.5)*dr,meta.periodic?v*vol/(n*(n-1)/2*c*dr**d*((i+1)**d-i**d)):v])
+ const pairs=n*(images?n:n-1)/2
+ return count.map((v,i)=>[(i+.5)*dr,meta.periodic?v*vol/(pairs*c*dr**d*((i+1)**d-i**d)):v])
 }

@@ -1,6 +1,7 @@
 import {visitPairs} from './neighbors.mjs'
-import {materials,adjustable} from './presets.mjs'
-import {gupta,silicon,siliconBond,siliconAngles,saltPairs,saltRadial,saltSelf} from './bonding.mjs'
+import {materials,adjustable,ionic} from './presets.mjs'
+import {gupta,iron,ironBond,silicon,siliconBond,siliconAngles,saltPairs,saltRadial} from './bonding.mjs'
+import {tersoffPairs,tersoffBond,tersoffEnergy} from './tersoff.mjs'
 
 // U and dU/dr. Morse uses the same reference minimum r0 as unshifted LJ.
 function radial(r,pair,out=[0,0]){
@@ -25,7 +26,9 @@ export function pairParameters(p){
  const m=materials[p.material]
  if(p.potential==='dpa')return [{cut:0}] // DeePMD constructs its own periodic images.
  if(p.potential==='sw')return [silicon]
- if(p.potential==='tf')return saltPairs.map(pair=>{
+ if(p.potential==='tersoff')return tersoffPairs(m)
+ if(p.potential==='fs')return [iron]
+ if(ionic(p.potential))return saltPairs(p,m.nn).map(pair=>{
   const [energy,grad]=radial(pair.cut,pair)
   return {...pair,energy,grad}
  })
@@ -52,11 +55,12 @@ export function pairValue(r,pair){
 export function forces(p,types,periodic,side=null,groups=null){
  if(p.potential==='dpa')throw Error('DPA の計算にはローカルの DeePMD-kit が必要です。')
  const pairs=pairParameters(p),m=materials[p.material],sc=p.potential==='sc'
- const metal=p.potential==='gupta'?gupta[p.material]:null,embedded=sc||!!metal
- const embedding=sc?m.e*39.432:1
+ const fs=p.potential==='fs',tersoff=p.potential==='tersoff'
+ const metal=p.potential==='gupta'?gupta[p.material]:null,embedded=sc||!!metal||fs
+ const embedding=sc?m.e*39.432:fs?iron.embedding:1
  const cutoff=Math.max(...pairs.map(a=>a.cut)),skin=.4*pairs[0].sigma
  const n=types.length,ref=new Float64Array(3*n)
- const radialPair=[0,0],previous=new Float64Array(3)
+ const radialPair=[0,0,0,0],previous=new Float64Array(3)
  let list=new Uint32Array(n*32),length=0,bonds,images=false,shift=new Float64Array(0)
  function nearby(r,L){
   let rebuild=false
@@ -92,8 +96,8 @@ export function forces(p,types,periodic,side=null,groups=null){
   nearby(r,L)
   const force=new Float64Array(3*n),atomEnergy=new Float64Array(n)
   const density=embedded?new Float64Array(n):null
-  const angles=p.potential==='sw'?Array.from(types,()=>[]):null
-  if(p.potential==='tf')atomEnergy.fill(saltSelf)
+  const angles=tersoff||p.potential==='sw'?Array.from(types,()=>[]):null
+  if(pairs[0].charge)atomEnergy.fill(pairs[0].self)
   let used=0
   let virial=0,xx=0,xy=0,like=0,total=0
   function vector(i,j,x,y,z,fx,fy,fz){
@@ -116,7 +120,9 @@ export function forces(p,types,periodic,side=null,groups=null){
    if(dist>=pair.cut)continue
    if(!(dist>pair.sigma*.48))throw Error('原子が接近しすぎました。時間刻みや負荷を小さくしてください。')
    if(dist<1.38*pairs[0].sigma){total++;if(types[i]===types[j])like++}
-   if(angles){
+   if(tersoff){
+    tersoffBond(angles,i,j,x,y,z,dist,pair)
+   }else if(angles){
     siliconBond(angles,i,j,x,y,z,dist,radialPair)
     atomEnergy[i]+=radialPair[0]/2;atomEnergy[j]+=radialPair[0]/2
     add(i,j,x,y,z,-radialPair[1]/dist)
@@ -128,8 +134,15 @@ export function forces(p,types,periodic,side=null,groups=null){
     const factor=central*grip
     const half=factor*u/2;atomEnergy[i]+=half;atomEnergy[j]+=half
     add(i,j,x,y,z,-factor*g/dist)
+   }else if(fs){
+    ironBond(dist,radialPair)
+    if(radialPair[1]<0)throw Error('鉄の原子間距離が Finnis–Sinclair の適用範囲を外れました。')
+    density[i]+=radialPair[1];density[j]+=radialPair[1]
+    atomEnergy[i]+=.5*radialPair[0];atomEnergy[j]+=.5*radialPair[0]
+    bonds[used++]=i;bonds[used++]=j;bonds[used++]=x;bonds[used++]=y;bonds[used++]=z
+    bonds[used++]=radialPair[2]/dist;bonds[used++]=radialPair[3]/dist
    }else{
-    // Both metal models use a square-root embedding and a smooth cutoff.
+    // Sutton–Chen and Gupta use smooth tapers on repulsion and density.
     const width=metal ? .15*metal.r0 : .25*m.a
     const t=Math.max(0,1+(dist-pair.cut)/width),s=1-t*t*(3-2*t),ds=6*t*(t-1)/width
     let rho,rep,repSlope,rhoSlope
@@ -149,7 +162,8 @@ export function forces(p,types,periodic,side=null,groups=null){
     bonds[used++]=rep*(ds-repSlope*s)/dist;bonds[used++]=rho*(ds-rhoSlope*s)/dist
    }
   }
-  if(angles)siliconAngles(angles,atomEnergy,vector)
+  if(tersoff)tersoffEnergy(angles,types,m.species,atomEnergy,vector)
+  else if(angles)siliconAngles(angles,atomEnergy,vector)
   if(embedded){
    for(let i=0;i<n;i++){
     const root=Math.sqrt(density[i])

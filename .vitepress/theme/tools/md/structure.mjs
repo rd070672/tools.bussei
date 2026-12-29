@@ -13,7 +13,7 @@ function cubicBasis(diamond){
 // a two-site basis gives finer control over N than cubic cells alone.
 function grids(p){
  const planar=p.dim===2,simple=p.structure==='simple',bcc=p.structure==='bcc'
- const cells=materials[p.material].structure?cubicBasis(p.structure==='diamond'):
+ const cells=materials[p.material].structure&&!bcc?cubicBasis(p.structure!=='rocksalt'):
   planar?simple?[[1,1,1,[[0,0,0]]]]:[[1,Math.sqrt(3),1,[[0,0,0],[.5,.5,0]]]]:
   simple?[[1,1,1,[[0,0,0]]]]:bcc?[[...Array(3).fill(2/Math.sqrt(3)),[[0,0,0],[.5,.5,.5]]]]:
   [[...Array(3).fill(Math.SQRT2),[[0,0,0],[0,.5,.5],[.5,0,.5],[.5,.5,0]]],
@@ -207,8 +207,8 @@ export function structure(p,random){
   const grid=periodicGrid(p,spacing)
   L=grid.L
   vacancies=grid.sites.length-count
-  if(m.massB){
-   // Preserve the two FCC sublattices and remove equal numbers of each ion.
+  if(m.massB&&!m.randomAlloy){
+   // Preserve the two FCC sublattices and remove equal numbers of each species.
    const sub=[[],[]]
    grid.sites.forEach((r,i)=>sub[Number(i%8>=4)].push(r))
    for(const sites of sub)for(let i=0;i<vacancies/2;i++)sites.splice(Math.floor(random()*sites.length),1)
@@ -341,15 +341,15 @@ export function structure(p,random){
   if(dim===2)L[2]=spacing
  }
  const n=atoms.length,types=new Uint8Array(n),indices=Array.from(types,(_,i)=>i)
- if(m.frac)for(let i=0;i<Math.round(n*p.frac/100);i++){
+ if(m.frac||m.randomAlloy&&!p.viewerCell)for(let i=0;i<(m.randomAlloy?n/2:Math.round(n*p.frac/100));i++){
   const j=i+Math.floor(random()*(n-i))
   ;[indices[i],indices[j]]=[indices[j],indices[i]]
   types[indices[i]]=1
  }
  if(m.massB){
   if(p.viewerCell)types.set(p.viewerCell.types)
-  else types.fill(1,n/2)
-  if(types.filter(t=>t===1).length!==n/2||types.some(t=>t>1))throw Error('Na と Cl を同数にしてください。')
+  else if(!m.randomAlloy)types.fill(1,n/2)
+  if(types.filter(t=>t===1).length!==n/2||types.some(t=>t>1))throw Error('二元素の原子数を同じにしてください。')
  }
  const masses=Float64Array.from(types,t=>t?(m.massB??m.mass*p.massRatio):m.mass)
  return {n,leftShift,minOffsetY,compressed,registered,flightSteps,vacancies,midplane,types,masses,groups:Uint8Array.from(groups),r:Float64Array.from(atoms.flat()),L,spacing,periodic}

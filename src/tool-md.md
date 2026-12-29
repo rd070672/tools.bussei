@@ -236,6 +236,34 @@ $$
 Cu と Ni に [Cleri–Rosato の係数（表1の組2）](https://doi.org/10.2320/matertrans.46.1127) を使います。最近接距離の 2.25 倍から 2.4 倍まで滑らかに減衰させた Gupta 型モデルです。配位数が減る表面と内部の原子で位置エネルギーを比べてください。
 
 </div>
+<div v-show="p.potential==='fs'">
+
+### α-Fe の多体ポテンシャル
+
+$$
+U_i=\frac12\sum_{j\ne i}V(r_{ij})-A\sqrt{\sum_{j\ne i}\phi(r_{ij})}
+$$
+
+[Finnis–Sinclair の鉄用係数（表1）](https://www.jstage.jst.go.jp/article/isijinternational/56/12/56_ISIJINT-2016-408/_html/-char/en) を使います。対相互作用の打ち切り距離は 3.40 Å、密度項は 3.569745 Å です。体心立方格子の第1近接は8個、第2近接は6個です。磁気転移は扱いません。
+
+</div>
+<div v-show="p.potential==='tersoff'">
+
+### Tersoff の結合次数
+
+$$
+\begin{aligned}
+U_i&=\frac12\sum_{j\ne i} f_C(r_{ij})\left[A_{ij}e^{-\lambda_{1,ij}r_{ij}}-b_{ij}B_{ij}e^{-\lambda_{2,ij}r_{ij}}\right]\\
+b_{ij}&=\left[1+(\beta_i\zeta_{ij})^{n_i}\right]^{-1/(2n_i)}\\
+\zeta_{ij}&=\sum_{k\ne i,j}f_C(r_{ik})g_i(\theta_{ijk})
+\end{aligned}
+$$
+
+[Tersoff のモデル](https://doi.org/10.1103/PhysRevB.39.5566) では、原子 i の周囲の配位と結合角が、原子 j との引力を変えます。[Si(D)・C・Ge 用の係数](https://github.com/lammps/lammps/blob/develop/potentials/SiCGe.tersoff) を使います。Si では同じ初期配置で Stillinger–Weber と比較できます。
+
+単体の初期格子はダイヤモンド構造です。3C-SiC はこのモデルで静水圧がほぼゼロになる格子定数 4.32106 Å を使います。等原子比の SiGe は Si と Ge の格子定数の平均を使い、各格子点に原子をランダムに割り当てます。
+
+</div>
 <div v-show="p.potential==='sw'">
 
 ### Si の共有結合と結合角
@@ -247,16 +275,20 @@ $$
 [Stillinger–Weber](https://doi.org/10.1103/PhysRevB.31.5262) の [Si 用係数](https://github.com/lammps/lammps/blob/develop/potentials/Si.sw) を使います。三体項は四面体角で最小になります。初期格子は格子定数 5.431 Å のダイヤモンド構造です。
 
 </div>
-<div v-show="p.potential==='tf'">
+<div v-show="['tf','buck','buck17'].includes(p.potential)">
 
-### NaCl の静電相互作用
+### 岩塩構造の静電相互作用
 
 $$
-U_{ij}=A_{ij} e^{-r/\rho}-C_{ij}/r^6-D_{ij}/r^8+
+U_{ij}=A_{ij} e^{-r/\rho_{ij}}-C_{ij}/r^6-D_{ij}/r^8+
 \frac{q_i q_j}{4\pi\varepsilon_0}\frac{\mathrm{erfc}(\alpha r)}r
 $$
 
-岩塩構造（格子定数 5.64 Å）に [Tosi–Fumi の係数（表5.2）](https://repository.lib.ncsu.edu/server/api/core/bitstreams/c161c51e-9581-4979-887f-9f573865fecf/content#page=74) を使います。Na と Cl の電荷はそれぞれ +e と −e です。上式を 7.8 Å でエネルギーと力がゼロになるようにシフトし、自己エネルギーを補正します。静電項は [DSF 近似](https://doi.org/10.1063/1.2206581)（α = 0.33 Å⁻¹）です。長距離の電場や分極を精密に扱う用途には適しません。
+NaCl と KCl には [Tosi–Fumi の係数（表5.2）](https://repository.lib.ncsu.edu/server/api/core/bitstreams/c161c51e-9581-4979-887f-9f573865fecf/content#page=74) を使います。陽イオンと陰イオンの電荷は +e と −e です。
+
+MgO には [Ball–Grimes の Buckingham 係数（表1）](https://doi.org/10.1103/PhysRevB.72.115437) を使います。形式電荷 ±2e と部分電荷 ±1.7e では、短距離の係数も変わります。どちらも D 項はゼロです。
+
+上式を 7.8 Å でエネルギーと力がゼロになるようにシフトし、自己エネルギーを補正します。静電項は [DSF 近似](https://doi.org/10.1063/1.2206581)（α = 0.33 Å⁻¹）です。長距離の電場や分極を精密に扱う用途には適しません。
 
 </div>
 <div v-show="p.potential==='dpa'">

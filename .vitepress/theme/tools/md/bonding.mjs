@@ -8,9 +8,26 @@ export const gupta={
 // Tosi–Fumi: C in 10^-60 erg cm^6, D in 10^-76 erg cm^8.
 // Both conversion factors to eV Å^n are 1e-19 / e.
 const unit=1/1.602176634,coulomb=14.39964548,alpha=.33
-export const saltPairs=[[1.25,2.34,1.68,.8],[1,2.755,11.2,13.9],[.75,3.17,116,233]]
- .map(([beta,sum,C,D],i)=>({A:beta*.338*unit*Math.exp(sum/.317),C:C*unit,D:D*unit,
-  charge:i===1?-coulomb:coulomb,cut:7.8,sigma:2.82}))
+const rc=7.8
+function tosi(rho,rows){
+ return rows.map(([sum,C,D],i)=>[[1.25,1,.75][i]*.338*unit*Math.exp(sum/rho),rho,C*unit,D*unit])
+}
+const salts={
+ NaCl:tosi(.317,[[2.34,1.68,.8],[2.755,11.2,13.9],[3.17,116,233]]),
+ KCl:tosi(.337,[[2.926,24.3,24],[3.048,48,73],[3.17,124.5,250]])
+}
+// Ball–Grimes rigid-ion parameters (Henkelman et al., PRB 72, Table I).
+// Mg-Mg is purely electrostatic. The short-range fits depend on the charge.
+const oxides={
+ buck:[[0,1,0],[1279.69,.29969,0],[9547.96,.21916,32]],
+ buck17:[[0,1,0],[929.69,.29909,0],[4870,.267,77]]
+}
+export function saltPairs(p,sigma){
+ const z=p.potential==='tf'?1:p.potential==='buck'?2:1.7
+ const rows=oxides[p.potential]??salts[p.material]
+ return rows.map(([A,rho,C,D=0],i)=>({A,rho,C,D,cut:rc,sigma,
+  charge:(i===1?-1:1)*coulomb*z*z,self:saltSelf*z*z}))
+}
 
 // erfc(x) for x >= 0. Differentiate the same approximation for the force.
 function screened(r,out){
@@ -24,15 +41,28 @@ function screened(r,out){
 }
 export function saltRadial(r,pair,out){
  screened(r,out)
- const rep=pair.A*Math.exp(-r/.317),u=pair.C/r**6,v=pair.D/r**8
+ const inv=1/(r*r),rep=pair.A*Math.exp(-r/pair.rho),six=inv*inv*inv
+ const u=pair.C*six,v=pair.D*six*inv
  out[0]=pair.charge*out[0]+rep-u-v
- out[1]=pair.charge*out[1]-rep/.317+(6*u+8*v)/r
+ out[1]=pair.charge*out[1]-rep/pair.rho+(6*u+8*v)/r
  return out
 }
 // DSF self term per singly charged ion, including the linear shift.
-const tail=[0,0],rc=saltPairs[0].cut
+const tail=[0,0]
 screened(rc,tail)
-export const saltSelf=-coulomb*(alpha/Math.sqrt(Math.PI)+(tail[0]-rc*tail[1])/2)
+const saltSelf=-coulomb*(alpha/Math.sqrt(Math.PI)+(tail[0]-rc*tail[1])/2)
+
+// Original Finnis–Sinclair BCC Fe. The pair and density cutoffs differ.
+export const iron={cut:3.569745,sigma:2.48,embedding:1.828905}
+export function ironBond(r,out){
+ const a=Math.min(0,r-3.4),b=r-iron.cut
+ const poly=1.2371147-r*(.3592185+.0385607*r)
+ const w=1.8*b/iron.cut
+ out[0]=a*a*poly
+ out[1]=b*b*(1+w)
+ out[2]=2*a*poly-a*a*(.3592185+.0771214*r)
+ out[3]=b*(2+3*w)
+}
 
 // Stillinger–Weber (1985), Si.sw, metal units. Record directed unit
 // vectors from each centre to its neighbours for the angular term.

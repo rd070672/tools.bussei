@@ -8,6 +8,7 @@ const refs = computed(() => frontmatter.value.toolReferences || [])
 const related=computed(()=>{
  const id=frontmatter.value.tool||frontmatter.value.toolPath?.split('/').filter(Boolean).at(-1)
  const paths=[
+  ['fem','phase-field','film-stress','electromagnetics'],
   ['mae','dft','micromagnetics'],
   ['gst225','trajectory','neb','dft','kinetics'],['neb','md','monte-carlo'],
   ['magnetic-units','demag','domain-wall','micromagnetics'],['magnetostriction','micromagnetics','fmr','film-stress'],

@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {adjustable,choices,collisionExample,defaults,modes,ensembles,thermals,validate} from '../.vitepress/theme/tools/md/presets.mjs'
+import {adjustable,choices,collisionExample,defaults,modes,ensembles,thermals,validate,materials,ionic} from '../.vitepress/theme/tools/md/presets.mjs'
+import {minimumCount,structure} from '../.vitepress/theme/tools/md/structure.mjs'
 import {dpaEvaluator,model} from '../.vitepress/theme/tools/md/dpa.mjs'
 import {viewerInput} from '../.vitepress/theme/tools/md/viewer.mjs'
 import {simulation} from '../.vitepress/theme/tools/md/engine.mjs'
@@ -32,11 +33,11 @@ test('7 MD presets, compatible materials and ensembles',()=>{
  assert.throws(()=>simulation({...defaults(),schedule:'ramp',hold:80,cooling:80}))
 })
 test('force is minus the energy gradient for pair and many-body models',()=>{
- for(const material of ['Ar','KA','Cu','Ni','NaCl','Si'])for(const potential of choices(material)){
+ for(const material of modes.motion[1])for(const potential of choices(material)){
   if(potential==='dpa')continue
   const p={...defaults('motion',material),potential}
-  const s=adjustable(potential)?p.sigma:2.7
-  const types=['KA','NaCl'].includes(material)?[0,1,0]:[0,0,0]
+  const s=adjustable(potential)?p.sigma:materials[material].nn??2.7
+  const types=materials[material].species.length===2?[0,1,0]:[0,0,0]
   const F=forces(p,types,false),r=[0,0,0,s*.97,.36*s,.1*s,1.9*s,-.1*s,.3*s],L=[20,20,20]
   const {force}=F.compute(r,L)
   for(let k=0;k<3;k++)close(force[k]+force[k+3]+force[k+6],0)
@@ -47,12 +48,68 @@ test('force is minus the energy gradient for pair and many-body models',()=>{
   }
   const h=1e-6,scaled=t=>F.compute(r.map(x=>x*t),L).potential
   close(F.compute(r,L).virial,(scaled(1-h)-scaled(1+h))/(2*h),1e-6)
-  if(adjustable(potential)||potential==='tf')for(const pair of pairParameters(p)){
+  if(adjustable(potential)||ionic(potential))for(const pair of pairParameters(p)){
    assert.deepEqual(pairValue(pair.cut,pair),[0,0])
    const [u,g]=pairValue(pair.cut-1e-7,pair)
    close(u,0);close(g,0)
   }
  }
+})
+test('Tersoff cross terms agree with ASE and SiCGe.tersoff for distorted four-atom clusters',()=>{
+ for(const [material,x,energy,virial,expected] of [
+  ['SiC',2.35,-6.53821010478078,4.42708439592153,[.309549924668,-1.707247944612,.102271454850,-2.049771461235,.232403619620,1.754051466306,.230364485006,4.465231429470,-1.848298992479,1.509857051561,-2.990387104478,-.008023928677]],
+  ['SiGe',2.94,.28189879537625,71.956730144634,[-8.123378646767,-4.367223744126,-4.507164176332,6.657678920603,-1.418644343687,-2.960444011435,-1.385440871273,14.487241745950,-12.114656035524,2.851140597437,-8.701373658137,19.582264223290]]
+ ]){
+  const f=forces(defaults('motion',material),[0,1,0,1],false)
+  const r=[0,0,0,x,.11,.07,1.1,2.1,.14,1.35,.77,1.45]
+  const a=f.compute(r,[20,20,20])
+  close(a.potential,energy);close(a.virial,virial)
+  expected.forEach((v,i)=>close(a.force[i],v))
+ }
+})
+test('new example lattices, ordering, charges and conservation',()=>{
+ for(const [id,potential,coord] of [['Fe','fs',8],['C','tersoff',4],['Ge','tersoff',4],['Si','tersoff',4],
+  ['SiC','tersoff',4],['SiGe','tersoff',4],['KCl','tf',6],['MgO','buck',6],['MgO','buck17',6]]){
+  const p={...defaults('motion',id),potential,ensemble:'NVE',dt:.5}
+  const s=simulation(p),a=s.frame(),{types,spacing}=s.meta
+  assert.equal(s.meta.vacancies,0)
+  const contacts=new Int32Array(types.length)
+  let same=0
+  visitPairs(a.r,a.L,3,true,inspection(p,s.meta,[a],0).cut,(i,j)=>{
+   contacts[i]++;contacts[j]++
+   if(types[i]===types[j])same++
+  })
+  assert.ok(contacts.every(n=>n===coord),id)
+  if(materials[id].massB){
+   assert.equal(types.filter(t=>t===1).length,p.count/2)
+   if(id==='SiGe'){
+    assert.ok(same>0&&same<p.count*coord/2)
+    assert.notDeepEqual(types,simulation({...p,seed:23}).meta.types)
+   }else assert.equal(same,0)
+   assert.throws(()=>simulation({...p,count:p.count+1}),/偶数/)
+  }
+  if(id==='SiC')close(simulation({...p,initial:0}).frame().stats.pressure,0,.002)
+  if(id==='Fe')close(a.stats.potential,-4.28,.001)
+  assert.ok(spacing>0&&a.stats.potential<0)
+  s.advance(30)
+  close(s.frame().stats.total,a.stats.total,.0001)
+ }
+})
+test('DPA test cells recover the first coordination shell through periodic images',()=>{
+ for(const [id,coord] of [['Ar',12],['Cu',12],['Ni',12],['NaCl',6],['MgO',6],['Si',4],['SiC',4],['C',4]]){
+  const p={...defaults('motion',id),potential:'dpa'}
+  p.count=minimumCount(p)
+  const sys=structure(p,()=>.4),rows=radial(sys,sys,p)
+  const dr=2*rows[0][0],vol=sys.L.reduce((v,x)=>v*x,1)
+  const neighbors=rows.reduce((sum,[r,g],k)=>sum+(r<1.1*sys.spacing?g*4*Math.PI/3*dr**3*((k+1)**3-k**3)*p.count/vol:0),0)
+  close(neighbors,coord)
+ }
+})
+test('material and potential indices used by existing shared URLs are stable',()=>{
+ assert.deepEqual(modes.motion[1].slice(0,9),['Ar','Kr','Cu','Ni','Si','NaCl','KA','size','mix'])
+ assert.equal(choices('Si')[1],'dpa')
+ assert.ok(choices('Si').includes('tersoff'))
+ assert.throws(()=>simulation({...defaults('motion','KCl'),potential:'tersoff'}))
 })
 test('metal, covalent and ionic crystals: cohesive energy, coordination and NVE',()=>{
  for(const [id,potential,energy,coord] of [['Cu','gupta',-3.54,12],['Ni','gupta',-4.43,12],['Si','sw',-4.3366,4],['NaCl','tf',-4.02,6]]){
