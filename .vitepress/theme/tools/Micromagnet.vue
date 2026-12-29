@@ -5,6 +5,7 @@ import LabPanel from './LabPanel.vue'
 import MagnetTimeline from './MagnetTimeline.vue'
 import MagnetSweep from './MagnetSweep.vue'
 import MagnetAccuracy from './MagnetAccuracy.vue'
+import MagnetLoop from './MagnetLoop.vue'
 import {standard,disk,preset,extraMaterial,materials,integrationPlan,flipStep,isCycle,waveform,frequencies,maxLengthNm,maxDivisions} from './magnetics.mjs'
 import {seriesFor,sweepRows} from './magnet-sweep.mjs'
 import {evaluate} from './analysis.mjs'
@@ -22,6 +23,7 @@ function closeChat(){
 }
 const p=ref({...defaults}),frames=shallowRef([]),idx=ref(0),busy=ref(false),error=ref(''),canvas=ref()
 const fast=computed(()=>p.value.demag&&p.value.demagInterval>1)
+const loopBusy=ref(false)
 const report=computed(()=>frames.value.at(-1)?.report)
 const referenceTime=ref(null),notes=ref(),accuracy=ref()
 async function showAccuracy(){
@@ -317,6 +319,7 @@ import {wallCenter} from './magnetics.mjs'
     </div>
     <p class="hint">計算条件を変更すると前の結果が消えます。必要な結果は先に保存してください。</p>
    </section>
+   <MagnetLoop :p="p" :busy="busy" :invalid="!!grid.error" :worker-url="workerUrl" @running="loopBusy=$event"/>
   </template>
   <template #input>
    <div v-if="p.demag" class="demag-mode">
@@ -499,7 +502,7 @@ import {wallCenter} from './magnetics.mjs'
   </template>
   <template #actions>
     <button class="action run" v-if="busy" @click="stop">停止</button>
-    <button data-bs-run class="action run" v-else @click="run" :disabled="grid.dt>grid.limit">計算開始</button>
+    <button data-bs-run class="action run" v-else @click="run" :disabled="loopBusy||grid.dt>grid.limit">計算開始</button>
   </template>
   <template #summary>
    <div v-if="p.n>64||p.lx>1000||p.ly>1000" class="intro">

@@ -1,6 +1,7 @@
 <script setup>
 import {extended,extensions,extraKeys} from './phase-extensions.mjs'
 import PhaseEnergy from './PhaseEnergy.vue'
+import PhaseSurrogate from './PhaseSurrogate.vue'
 import {activeCoefficients,switches} from './phase-energy.mjs'
 import PhaseHistory from './PhaseHistory.vue'
 import DomainSpectrum from './DomainSpectrum.vue'
@@ -12,6 +13,7 @@ import SimulationFiles from './SimulationFiles.vue'
 import {file,jsonFile,canvasPng,plotFile} from './simulation-files.mjs'
 
 const props=defineProps({mode:String})
+const podBusy=ref(false)
 const formulas=__PHASE_EQUATIONS__
 function Equation({name}){
  const {source,html}=formulas[name]
@@ -150,6 +152,7 @@ const grain=computed(()=>{
 </script>
 
 <template>
+ <PhaseSurrogate :p="p" :invalid="!frame" :busy="busy" @running="podBusy=$event"/>
  <div class="workbench">
   <section class="editor">
    <div class="bar"><h2>{{modes[mode]}}</h2><button class="reset" @click="reset">初期値に戻す</button></div>
@@ -169,7 +172,7 @@ const grain=computed(()=>{
    <p class="hint">格子間隔は 1 です。時間・長さ・エネルギーは無次元量です。</p>
   </section>
   <section class="answers">
-   <div class="bar"><h2>計算結果</h2><button class="action run" v-if="busy" @click="stop">停止</button><button data-bs-run class="action run" v-else :disabled="!frame" @click="run">計算開始</button></div>
+   <div class="bar"><h2>計算結果</h2><button class="action run" v-if="busy" @click="stop">停止</button><button data-bs-run class="action run" v-else :disabled="podBusy||!frame" @click="run">計算開始</button></div>
    <p role="alert" class="problem" v-if="error">{{error}}</p>
    <section v-if="frame" class="results">
     <div class="timing" data-playback>

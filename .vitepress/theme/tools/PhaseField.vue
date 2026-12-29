@@ -8,6 +8,8 @@ import {nextTick,ref,computed,watch,onBeforeUnmount,shallowRef,onMounted} from '
 import ToolGuide from './ToolGuide.vue'
 import ToolFooter from './ToolFooter.vue'
 import PhaseExperiment from './PhaseExperiment.vue'
+import PhaseSurrogate from './PhaseSurrogate.vue'
+const podBusy=ref(false)
 import {modes} from './phase-models.mjs'
 import {alloys,parameters,settings,simulation,solidInputs} from './solidification.mjs'
 import SimulationFiles from './SimulationFiles.vue'
@@ -151,6 +153,7 @@ const files=computed(()=>{
    </section>
    <PhaseExperiment v-if="mode!=='solid'" :key="mode" :mode="mode" ref="experiment"/>
    <template v-else>
+   <PhaseSurrogate :p="p" :invalid="!!config.error" :busy="busy" @running="podBusy=$event"/>
    <ThermalFront/>
    <div class="workbench">
     <section class="editor">
@@ -177,7 +180,7 @@ const files=computed(()=>{
      <p class="hint">合金を選ぶと物性と計算条件が切り替わります。</p>
     </section>
     <section class="answers">
-     <div class="bar"><h2>計算結果</h2><button class="action run" v-if="busy" @click="stop">停止</button><button data-bs-run class="action run" v-else :disabled="!!config.error" @click="run">計算開始</button></div>
+     <div class="bar"><h2>計算結果</h2><button class="action run" v-if="busy" @click="stop">停止</button><button data-bs-run class="action run" v-else :disabled="podBusy||!!config.error" @click="run">計算開始</button></div>
      <p class="problem" role="alert" v-if="err||config.error">{{err||config.error}}</p>
      <section v-if="frame" class="results">
       <div class="timing" data-playback>

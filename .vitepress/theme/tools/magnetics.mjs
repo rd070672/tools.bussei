@@ -347,7 +347,7 @@ export function solver(p,forceFFT=false,probe=null){
   const prev=meanX,oldField=field[0]
   advance(temp,k1,k1)
   step++
-  if(mode)field[0]=amplitude*driveFactor(mode,step/steps)
+  if(mode)field[0]=amplitude*driveFactor(mode,(step>steps&&mode!=='sinc'?step%steps:step)/steps)
   rhs(temp,k2,false);advance(m,k1,k2)
   if(step===flip)field[0]*=-1
   E=rhs(m,k1)
@@ -370,7 +370,7 @@ export function solver(p,forceFFT=false,probe=null){
   return {step,time:step*dt,avg,groups,E,energies,angle,work,loss:E0+work-E,
    maxTorque:sqrt(torque2),mechanical,hx:field[0]*1000,jump,m:m.slice()}
  }
- return {tick,snapshot,demag:surrogate?.stats,cellCount:n}
+ return {tick,snapshot,demag:surrogate?.stats,cellCount:n,get mx(){return meanX/Ms}}
 }
 
 // Unique sign change of the transverse average, interpolated in nm.
