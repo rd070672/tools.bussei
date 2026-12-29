@@ -10,6 +10,14 @@ import {samples,sourceUrl,fetchExample,verifyExample,localModel,initialSettings}
 
 const index=ref(0),unassigned=ref(false),bench=ref(),comparison=ref()
 const imported=shallowRef(null)
+const reading={
+  lab6:['doublet','二重線の間隔','Doublet separation'],
+  y2o3:['yttria','波長と残差の関係','Wavelengths and residuals'],
+  dsmo:['perovskite','33.1° 付近の反射','Reflections near 33.1°'],
+  fe:['iron','Fe と Au の重なり','Fe and Au overlap'],
+  fe4n:['iron','Fe₄N と Au の見分け方','Distinguishing Fe₄N from Au']
+}
+const exampleNote=computed(()=>!imported.value&&!unassigned.value&&!data.value?.file&&reading[sample.value.id])
 const sample=computed(()=>imported.value??(data.value?.file?localModel(samples[index.value]):samples[index.value]))
 function attach(text,settings){
   const model=importedModel(text,settings)
@@ -208,8 +216,12 @@ function useValues(){config.value.params={...result.value.p}}
 watch(signature,()=>{if(!busy.value)problem.value=''})
 onMounted(()=>{
   en.value=document.documentElement.lang==='en'
-  const from=new URLSearchParams(location.search).get('from')
-  if(!['crystal','xrd','tem','crystal-ai'].includes(from)){select(0);return}
+  const query=new URLSearchParams(location.search)
+  if(!['crystal','xrd','tem','crystal-ai'].includes(query.get('from'))){
+    const id=query.get('example')
+    select(Math.max(0,samples.findIndex(s=>s.id===id)))
+    return
+  }
   unassigned.value=true
   try{
     const key='bussei:rietveld:',text=sessionStorage.getItem(key+'input')
@@ -308,6 +320,11 @@ onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
       </div>
       <section class="answers">
         <div class="bar"><h2>回折図と差曲線</h2><span>{{sample.name}} ・ {{sample.group}}</span></div>
+        <nav class="reading" aria-label="Bussei Notes">
+          <a v-if="exampleNote" :href="'https://notes.bussei.jp/exp/xrd-rietveld#'+exampleNote[0]" target="_blank" rel="noopener">Notes｜{{exampleNote[en?2:1]}} ↗</a>
+          <a v-else href="https://notes.bussei.jp/exp/xrd-rietveld#identify" target="_blank" rel="noopener">{{en?'Notes | Phase identification':'Notes｜相同定から精密化へ'}} ↗</a>
+          <a href="https://notes.bussei.jp/exp/xrd-rietveld#difference" target="_blank" rel="noopener">{{en?'Reading the difference curve':'差曲線と残差の読み方'}} ↗</a>
+        </nav>
         <p v-if="message" role="status">{{message}}</p>
 
         <p v-if="!data&&!busy">実測例の再取得、または手元のファイルの読み込みをお試しください。</p>
@@ -396,7 +413,9 @@ onBeforeUnmount(()=>{stop();cache.clear();data.value=result.value=null})
 
 <style scoped src="./tools.css"></style>
 <style scoped>
-.model-input{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:0 0 16px}.model-input p{font-size:14px}.model-input label{cursor:pointer;position:relative}.model-input input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.model-input label:focus-within{outline:2px solid var(--accent)}summary{cursor:pointer;font-weight:600;margin:12px 0}
+.model-input{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:0 0 16px}.reading{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;margin:6px 0 12px}
+.reading a{color:var(--vp-c-brand-1);text-decoration:underline;text-underline-offset:3px}
+.model-input p{font-size:14px}.model-input label{cursor:pointer;position:relative}.model-input input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.model-input label:focus-within{outline:2px solid var(--accent)}summary{cursor:pointer;font-weight:600;margin:12px 0}
 .choices,.metrics,.fields,.peaks{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
 .choices{grid-template-columns:repeat(5,minmax(0,1fr))}
 .choices button{display:grid;text-align:left;border-radius:12px;padding:12px 18px;line-height:1.6;border:1px solid var(--line);background:var(--vp-c-bg);font-size:14px}
