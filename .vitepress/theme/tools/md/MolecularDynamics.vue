@@ -297,7 +297,7 @@ function retain(){
 }
 function sendFeff(){
  stop()
- try{openStructure('feff',xyz(p.value,meta.value,[frame.value]),'md')}
+ try{openStructure('feff',xyz(p.value,meta.value,[frame.value]),'md',{caption:'step '+frame.value.step+' · '+frame.value.time.toFixed(4)+' ps'})}
  catch{error.value='構造を渡せません。1 MB の上限とポップアップの許可を確認してください。'}
 }
 async function inspect(extract=false){

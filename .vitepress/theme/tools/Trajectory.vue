@@ -3,7 +3,7 @@ import {openStructure} from './structure-transfer.mjs'
 function sendFeff(){
  const {atoms}=frame.value,L=box.value
  const note=L?'Lattice="'+[L[0],0,0,0,L[1],0,0,0,L[2]].join(' ')+'"':'finite'
- try{openStructure('feff',[atoms.length,note,...atoms.map(a=>[a.el,...a.r].join(' '))].join('\n'),'trajectory')}
+ try{openStructure('feff',[atoms.length,note,...atoms.map(a=>[a.el,...a.r].join(' '))].join('\n'),'trajectory',{index:f.value.index,caption:'F'+f.value.t+(f.value.avg?' · 時間平均':'')})}
  catch{issue.value='1 MB の上限とポップアップの許可を確認してください。'}
 }
 import {axisViews,angles as viewAngles} from './axis-views.mjs'

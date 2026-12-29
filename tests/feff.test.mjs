@@ -58,6 +58,12 @@ test('No extrapolation of different site grids or nonmonotone input',()=>{
  const out=transform(Array.from({length:241},(_,i)=>[3+i*.05,Math.sin(2*(3+i*.05)*2.4)]),'hann')
  assert.equal(out.reduce((a,b)=>a[1]>b[1]?a:b)[0],2.4)
 })
+test('Fe first path agrees with Larch feffpath using linear interpolation and nonzero corrections',()=>{
+ const {sites}=readZip(readFileSync(new URL('../src/public/tools/feff/fe.zip',import.meta.url)))
+ const p={s02:.86,sigma2:.004,dr:.015,e0:1.5}
+ const expected=[-.02495827,-.05705992,-.01090317]
+ for(const [i,k] of [3,6,10].entries())assert.ok(Math.abs(contribution(sites[0].paths[0],k,p)-expected[i])<1e-8)
+})
 for(const p of presets)test(p.id+' • FEFF 10 SCF, raw chi.dat and independent sum of feffNNNN.dat',()=>{
  const {sites,job}=readZip(readFileSync(new URL('../src/public/tools/feff/'+p.id+'.zip',import.meta.url)))
  assert.deepEqual(job.model,example(p.id))

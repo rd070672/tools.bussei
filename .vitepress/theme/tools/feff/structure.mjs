@@ -52,10 +52,11 @@ export function readModel(text){
  return {base,atoms}
 }
 export function cluster({atoms,base},index,radius){
+ if(!Array.isArray(atoms)||!atoms.length||atoms.length>12000||atoms.some(a=>!symbols.includes(a.s)||!Array.isArray(a.p)||a.p.length!==3||a.p.some(t=>!Number.isFinite(t)||Math.abs(t)>1e8)))throw Error('元素と3次元の座標を確認してください。')
  const center=atoms[index]
  if(!center||!(radius>=2&&radius<=15))throw Error('吸収サイトと半径（2～15 Å）を確認してください。')
  const reach=base?reciprocal(base).map(v=>radius*norm(v)+1e-7):[0,0,0]
- if(reach.some(r=>r>60))throw Error('格子間隔が小さすぎます。')
+ if(reach.some(r=>!Number.isFinite(r)||r>60))throw Error('格子間隔が小さすぎます。')
  const list=[]
  for(const [i,{p,s}] of atoms.entries()){
   const d=sub(p,center.p)

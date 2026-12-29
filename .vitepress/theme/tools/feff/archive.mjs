@@ -26,10 +26,13 @@ export function readZip(bytes){
  const verified=jobFor(job.model,job.sites.map(a=>a.index),job.sites.map(a=>a.weight),job.p,job.name)
  const sites=job.sites.map(({index,weight},i)=>{
   const dir='site'+i+'/',ex=dir+'exafs/',xn=dir+'xanes/'
+  const logs=[]
   for(const mode of ['exafs','xanes']){
    const path=dir+mode+'/'
    if(read(path+'feff.inp').replaceAll('\r','')!==verified.sites[i][mode])throw Error('構造・条件と FEFF 入力が一致しません。')
-   if(!read(path+'feff10.log').includes('Convergence reached'))throw Error('SCF の収束を確認できません。')
+   const log=read(path+'feff10.log'),match=log.match(/Convergence reached in\s+(\d+) iterations?/)
+   if(!match)throw Error('SCF の収束を確認できません。')
+   logs.push(mode.toUpperCase()+' SCF '+match[1]+' 回 · '+[...new Set(log.match(/IEEE_\w+/g)||[])].join(' '))
   }
   // ff2x may omit weak paths even when PRINT produced their feffNNNN.dat.
   const chiText=read(ex+'chi.dat')
@@ -37,7 +40,7 @@ export function readZip(bytes){
   if(!used.size)throw Error('chi.dat に合算経路の一覧がありません。')
   const paths=Object.keys(files).filter(f=>f.startsWith(ex)&&/^feff\d{4}\.dat$/.test(f.slice(ex.length))).sort().map(key=>({...pathData(read(key)),key,index,used:used.has(Number(key.slice(-8,-4)))}))
   if(paths.filter(p=>p.used).length!==used.size)throw Error('散乱経路データがありません。')
-  return {index,weight,paths,near:table(read(xn+'xmu.dat'),6),far:table(read(ex+'xmu.dat'),6),chi:table(chiText,2)}
+  return {index,weight,paths,log:logs.join(' / '),near:table(read(xn+'xmu.dat'),6),far:table(read(ex+'xmu.dat'),6),chi:table(chiText,2)}
  })
  return {job,sites,bytes}
 }

@@ -292,10 +292,10 @@ function start(){
   }catch{fail('wasm')}
 }
 const feffError=ref('')
-function sendFeff(settings){
+function sendFeff(settings,phase){
  feffError.value=''
  try{
-  openStructure('feff',dftXYZ(settings),'dft')
+  openStructure('feff',dftXYZ(settings),'dft',{caption:phase+' · '+settings.material+' · a = '+settings.a+' Å'})
  }catch(e){feffError.value=e.message}
 }
 function structureRows(r){
@@ -569,9 +569,9 @@ function openTheory(){
             :source="fileError?null:source" :only="!!fileError"/>
         </Teleport>
         <div v-if="!reading&&!fileError" class="reuse">
-          <button class="action" @click="sendFeff(input)">入力構造を XAFS へ ↗</button>
-          <button v-if="relaxed" class="action" @click="sendFeff(relaxed.params)">緩和構造を XAFS へ ↗</button>
-          <button v-if="result?.p" class="action" @click="sendFeff(result.p)">表示結果を XAFS へ ↗</button>
+          <button class="action" @click="sendFeff(input,'入力')">入力構造を XAFS へ ↗</button>
+          <button v-if="relaxed" class="action" @click="sendFeff(relaxed.params,'緩和')">緩和構造を XAFS へ ↗</button>
+          <button v-if="result?.p" class="action" @click="sendFeff(result.p,'表示結果')">表示結果を XAFS へ ↗</button>
         </div>
         <p v-if="feffError" role="alert">{{feffError}}</p>
         <p v-if="fileError" class="problem">構造ファイルの入力を確認してください。</p>

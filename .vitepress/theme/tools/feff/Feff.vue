@@ -18,6 +18,7 @@ const raw=ref(false),components=ref(false),derivative=ref(false),compare=shallow
 const upload=ref('energy'),observeError=ref(''),local=ref(null),sampleCount=ref(3)
 const fields=[['cluster','クラスター半径 (Å)'],['scf','SCF 半径 (Å)'],['fms','FMS 半径 (Å)'],['rpath','最大半経路長 (Å)'],['kmax','最大 k (Å⁻¹)']]
 const adjust=[['s02','S₀²',0,2,.01],['sigma2','σ² (Å²)',0,.03,.0001],['dr','ΔR (Å)',-.3,.3,.001],['e0','ΔE₀ (eV)',-15,15,.1]]
+const durations={fe:"Fe 1点 · EXAFS 3分16秒、XANES 15分9秒",fgt:"Fe 1点 · EXAFS 3分34秒～3分40秒、XANES 7分8秒～8分9秒",gst:"Ge 1点 · EXAFS 1分25秒～2分2秒、XANES 3分33秒～4分23秒"}
 const labels={...destinations,'crystal-ai':'結晶構造予測',sqs:'SQS',interface:'界面',trajectory:'軌跡解析','local-md':'局所構造',neb:'反応経路'}
 let serial=0,controller
 const species=computed(()=>[...new Set(model.value.atoms.map(a=>a.s))])
@@ -123,7 +124,9 @@ onMounted(()=>{
  if(!from)return loadExample(presets[0])
  try{
   if(!input)throw Error('転送元で構造を選び直してください。')
-  assign(readModel(input),(labels[from]||'転送構造')+' からの構造')
+  const metadata=JSON.parse(sessionStorage.getItem('bussei:feff:source')||'{}')
+  assign(readModel(input),(labels[from]||'転送構造')+' からの構造'+(metadata.caption?' · '+metadata.caption:''))
+  if(model.value.atoms[metadata.index])choose(metadata.index)
   local.value.open=true
  }catch(e){issue.value=e.message;name.value='転送失敗 · bcc Fe の例';preset.value=null}
 })
@@ -200,6 +203,7 @@ function reset(){if(!busy.value){compare.value=null;raw.value=false;components.v
   <div class="workbench">
    <section class="editor">
     <div class="bar"><h2>構造と吸収サイト</h2></div>
+    <p class="hint">構造例は計算済みです。経路の選択・補正・FT はブラウザだけで実行できます。</p>
     <fieldset :disabled="busy">
      <div class="switch"><button v-for="p in presets" :key="p.id" :aria-pressed="preset?.id===p.id" @click="loadExample(p)">{{p.name}}</button></div>
      <label class="action file">CIF・POSCAR・XYZ・結果 ZIP を開く<input type="file" @change="openFile"></label>
@@ -232,7 +236,8 @@ function reset(){if(!busy.value){compare.value=null;raw.value=false;components.v
     </fieldset>
     <details ref="local" :open="!sites.length&&!preset">
      <summary>この PC の FEFF10 で新規計算</summary>
-     <p>Python 3.9 以降と FEFF10 が必要です。接続中も構造は端末内で処理します。</p>
+     <p>Python 3.9 以降と FEFF10 が必要です。構造は端末内で処理します。新規計算は各サイトについて EXAFS、XANES の順に実行します。</p>
+     <p>収録例の実測時間（6ジョブ並列時）<br>{{durations[preset?.id]||"1点 · EXAFS 約1～4分、XANES 約4～15分"}}。構造、半径、PC により変わります。</p>
      <a download="feff-local.py" href="/tools/feff/feff-local.py">起動用 Python ファイル ↓</a>
      <p>保存先で <code>python feff-local.py</code> を実行し、表示された Local key を入力します。終了は Ctrl+C。</p>
      <label>接続キー<input type="password" autocomplete="off" :disabled="busy" v-model.trim="key"></label>
@@ -254,6 +259,10 @@ function reset(){if(!busy.value){compare.value=null;raw.value=false;components.v
       <div>散乱経路<strong>{{sites.length?paths.length+' 本':'未計算'}}</strong></div></div>
      <div v-if="chosen" class="pathline">{{chosen.vertices.map(t=>t.s).join(' → ')}} → {{element}} · R<sub>eff</sub> = {{chosen.r.toFixed(4)}} Å <button class="action" @click="focus=''">解除</button></div>
      <p v-if="!sites.length" class="info">この条件のスペクトルは未計算です。入力 ZIP を保存するか、この PC の FEFF10 で計算してください。</p>
+     <details v-if="sites.length"><summary>計算ログと収束状況</summary>
+      <p v-for="s in sites" :key="s.index">#{{s.index+1}} · {{s.log}}</p>
+      <p>IEEE フラグは実行中の浮動小数点演算の警告です。出力値の有限性と SCF 収束を確認しています。半径・ポテンシャルに対する収束は別途確認してください。</p>
+     </details>
      <details><summary>周辺の原子と距離</summary><div class="scroll"><table><thead><tr><th>原子</th><th v-for="s in ['x','y','z','距離']" :key="s">{{s}} (Å)</th></tr></thead><tbody>
      <tr v-for="(t,j) in scene" :key="j"><td>{{t.s}} #{{t.i+1}}</td><td v-for="(v,h) in [...t.v,t.r]" :key="h">{{v.toFixed(4)}}</td></tr></tbody></table></div></details>
     </template>
@@ -316,7 +325,7 @@ function reset(){if(!busy.value){compare.value=null;raw.value=false;components.v
 </template>
 <style scoped src="../tools.css"></style>
 <style scoped>
-fieldset{min-width:0;margin:0;padding:0;border:0}
+.editor>.hint{margin-bottom:12px}fieldset{min-width:0;margin:0;padding:0;border:0}
 .panel{background:var(--vp-c-bg);border:1px solid var(--line);border-radius:14px;padding:22px;margin-top:20px}
 .editor,.answers{padding:22px}.row,.metrics{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .metrics{justify-content:space-evenly;background:var(--vp-c-bg);padding:14px 6px;border-radius:12px;text-align:center;font-size:12px;color:var(--muted);margin:16px 0}

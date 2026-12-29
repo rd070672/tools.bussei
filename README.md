@@ -2,6 +2,12 @@
 
 公開先 https://tools.bussei.jp/
 
+## XAFS シミュレーション（FEFF10）
+
+- [FEFF10](/tools/feff) は計算済みのスペクトルと各散乱経路を端末で解析します。新規計算は FEFF10 の逐次実行版と Python 3.9 以降を使います。画面は `.vitepress/theme/tools/feff/`、実行ファイルは `src/public/tools/feff/feff-local.py` です。
+- 計算例は `node scripts/feff-examples.mjs` で `.cache/feff-examples/` に入力を生成します。fe.zip、fgt.zip、gst.zip をそれぞれ `python src/public/tools/feff/feff-local.py .cache/feff-examples/fe.zip` のように実行してください。既存の結果 ZIP は別の場所に保存してから実行します。
+- `node scripts/feff-examples.mjs --collect` で入力条件・SCF 収束を照合して結果を配置し、`node --test tests/feff.test.mjs` で全サイトの経路和を確認します。FEFF の振幅フィルターを通過した経路は chi.dat のヘッダーに記録されています。
+
 ## 有限要素法（FEM）
 
 - `/tools/fem` は三角形一次要素による平面応力の引張、等方硬化塑性、開口型き裂の直線進展、定常・非定常伝熱、静電場・静磁場を扱います。結果を保存すると、節点と要素の CSV、分布・断面の PNG、条件の JSON、増分計算では全ステップの履歴も取得できます。
