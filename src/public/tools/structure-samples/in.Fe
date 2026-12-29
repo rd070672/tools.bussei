@@ -1,0 +1,27 @@
+# LAMMPS 22 Jul 2025 Update 4, single MPI rank. Use bundled potential files.
+# Partial melt with a fixed seed, then free all sites and quench at fixed volume.
+units metal
+atom_style atomic
+boundary p p p
+lattice bcc 2.866
+region box block 0 5 0 5 0 8
+create_box 1 box
+create_atoms 1 box
+mass 1 55.845
+pair_style eam/fs
+pair_coeff * * Fe_mm.eam.fs Fe
+timestep 0.001
+region slab block INF INF INF INF INF 2.6566666666666667 units lattice
+group seed region slab
+group melt subtract all seed
+velocity melt create 3300 55623 mom yes dist gaussian
+fix hot melt nvt temp 3300 3300 0.1
+thermo 1000
+run 6000
+unfix hot
+reset_timestep 0
+velocity all create 900 46291 mom yes dist gaussian
+fix cold all nvt temp 900 900 0.1
+dump coords all custom 400 Fe.dump id element xu yu zu
+dump_modify coords sort id element Fe format float %.7f
+run 24000

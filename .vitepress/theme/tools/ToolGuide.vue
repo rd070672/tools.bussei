@@ -14,7 +14,7 @@ const tips = {
   particles:'粒子モデルを選んで計算を開始してください。同じシードで条件を一つ変え、配置と時系列を比較できます。',
   fem:'モデルと条件を選んで計算します。分布図をタップすると、その要素の値と断面を読み取れます。',
   mae: '物質と経路の点数を選んで計算します。グラフ上の点を選ぶと、結晶上の磁化方向とエネルギーを確認できます。',
-  gst225: '原子を選ぶか、環の変化を選んで前後のフレームを比較します。図をドラッグすると回転します。',
+  'local-structure': '物質と中心原子を選び、フレーム間で局所構造を比較します。図をドラッグすると回転します。',
   neb: '例題を選ぶか、初状態と終状態を入力してください。各点の構造を確認してから計算を開始します。',
   rietveld: '実測図と構造を指定します。相が不明な場合は「相候補を検索」、既知の場合は構造モデルを選びます。',
   'monte-carlo':'モデルを選び、計算後にスライダーで変化を確認します。同じ条件でシードを変え、結果のばらつきを比べてください。',
@@ -59,7 +59,7 @@ const destinations={
  xray:['吸収端・蛍光線','.report'],xps:['検索結果','.panel:nth-of-type(2)'],elements:['物性を比較','.panel'],
  'clebsch-gordan':['係数と遷移','.cg:last-of-type'],ellingham:['反応を選ぶ','.panel:not(.chart)'],
  trajectory:['軌跡・原子配置','.answers'],md:['原子配置','.answers'],nano:['組織像','.answers'],
- 'crystal-ai':['候補と構造','.answers'],gst225:['原子配置','.answers'],sqs:['原子配置','.answers'],
+ 'crystal-ai':['候補と構造','.answers'],'local-structure':['原子配置','.answers'],sqs:['原子配置','.answers'],
  rietveld:['回折図','.answers'],brillouin:['逆格子','.answers'],'pole-figure':['極点図','.answers']
 }
 const target=computed(()=>destinations[id.value]||['結果を見る','.answers'])

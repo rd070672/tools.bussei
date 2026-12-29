@@ -110,7 +110,7 @@ function use(data){
  stop();cancel()
  pt.value=null
  hasTe.value=!!data.te
- f.value={t:data.position??0,dim:d,cut:+cut.toPrecision(5),box:'',index:0,az:d===2?0:24,el:d===2?90:21,zoom:1,radius:1,cell:true,
+ f.value={t:data.position??0,dim:d,cut:+cut.toPrecision(5),box:'',index:first.atoms[data.atomIndex]?data.atomIndex:0,az:d===2?0:24,el:d===2?90:21,zoom:1,radius:1,cell:true,
   near:false,trail:false,bonds:false,color:'元素',teLimit:.12,gray:.28,element:'',ids:'',slice:false,axis:2,position:50,width:35,
   a:'',b:'',ref:0,dt:'',start:0,end:rows.length-1,msdEl:'',drift:!!data.fromMD,affine:!!data.fromMD,moving:!!data.fromMD,origins:false,fps:10,angle:10,min:3,limit:.12,charts:['rdf'],multi:false,compare:true,forward:false,coordEl:'',
   demo:data.demo,panel:'基本表示',format:video.value?'WebM':'GIF',lo:'',hi:'',filter:'',avg:0,adaptive:!first.sample,species:first.sample?'Te':'',cnaCut:first.sample?teCut:'',cnaOpacity:.36,show421:false,
@@ -547,8 +547,8 @@ async function record(){
     <span>XYZ・Extended XYZ・LAMMPS dump をドロップ</span>
     <button class="link" :disabled="recording" @click="reset">GST225 · 結晶化</button>
     <button class="link" v-if="dim===3&&!fromParticles" :disabled="recording" @click="openLocal">局所構造の切り出し · DFT / NEB</button>
-    <a class="link" v-if="hasTe&&!f.avg" :href="'/tools/gst225?frame='+f.t+'&atom='+atom.key">近傍原子と空孔候補を詳しく見る</a>
-    <a class="link" href="/tools/gst225#reference">ガラスと液体の比較</a>
+    <a class="link" v-if="hasTe&&!f.avg" :href="'/tools/local-structure?frame='+f.t+'&atom='+atom.key">近傍原子と空孔候補を詳しく見る</a>
+    <a class="link" href="/tools/local-structure#reference">ガラスと液体の比較</a>
     <button v-for="d in examples" :key="d.id" class="link" :disabled="recording" @click="example(d)">{{d.name}}</button>
    </div>
    <details class="paste"><summary>座標を貼り付ける</summary>

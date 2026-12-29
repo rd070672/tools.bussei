@@ -15,7 +15,10 @@ import {render,colors,groups} from './render.mjs'
 import Reference from './Reference.vue'
 import Temperature from './Temperature.vue'
 import LocalCluster from '../LocalCluster.vue'
+import Series from '../local-structure/Series.vue'
+import {materials} from '../local-structure/series.mjs'
 
+const material=ref('GST225'),extra=ref()
 const {frontmatter}=useData()
 const frames=shallowRef([]),scan=shallowRef(null),progress=ref(0),failed=ref(false)
 const cut=ref(3.5),tol=ref(.5),teCut=ref(5.2),keep=ref(3),mode=ref(0),t=ref(240),q=ref(58)
@@ -47,7 +50,7 @@ function run(){
  worker?.terminate()
  scan.value=null;progress.value=0;failed.value=false
  if(event.value)select(4)
- if(!frames.value.length)return
+ if(!frames.value.length||material.value!=='GST225')return
  worker=new Worker(new URL('./scan.worker.mjs',import.meta.url),{type:'module'})
  worker.onmessage=({data})=>{
   if(data.data){scan.value=data;worker.terminate()}
@@ -57,16 +60,40 @@ function run(){
  worker.postMessage({frames:frames.value,cut:cut.value,tol:tol.value,teCut:teCut.value})
 }
 watch([cut,tol,teCut],run)
-onMounted(async()=>{
+let loading=false
+async function loadOriginal(){
+ if(loading)return
+ loading=true
  try{
   frames.value=await loadGST()
-  if(disposed)return
+  if(disposed||material.value!=='GST225')return
   const query=new URLSearchParams(location.search)
   pair.value=query.get('pair')==='1'
   const id=Number(query.get('atom'))-1,k=Number(query.get('frame'))
   if(Number.isInteger(id)&&Number.isInteger(k)&&frames.value[k]?.atoms[id]){q.value=id;t.value=k}
   run()
- }catch{failed.value=true}
+ }catch{failed.value=true}finally{loading=false}
+}
+function changeMaterial(key){
+ if(key===material.value)return
+ stop()
+ worker?.terminate()
+ material.value=key
+ const url=new URL(location.href)
+ url.hash=''
+ for(const name of ['material','atom','frame','pair'])url.searchParams.delete(name)
+ if(key!=='GST225')url.searchParams.set('material',key)
+ history.replaceState(history.state,'',url)
+ if(key==='GST225'){
+  pair.value=false
+  if(!frames.value.length)loadOriginal()
+  else if(!scan.value)run()
+ }
+}
+onMounted(()=>{
+ const key=new URLSearchParams(location.search).get('material')
+ if(Object.hasOwn(materials,key))material.value=key
+ else loadOriginal()
 })
 onBeforeUnmount(()=>{disposed=true;stop();worker?.terminate()})
 watchPostEffect(()=>{
@@ -85,6 +112,7 @@ function select(m,e=null){
  jump(pivot.value)
 }
 function reset(){
+ if(material.value!=='GST225')return extra.value?.reset()
  cut.value=3.5;tol.value=.5;teCut.value=5.2;keep.value=3;select(0);pair.value=false
  nextTick(()=>cluster.value?.reset())
 }
@@ -115,6 +143,11 @@ function save(kind){
   </div></header>
   <main class="tool-wrap tool-body">
    <ToolGuide @reset="reset"/>
+   <div class="row materials" role="group" aria-label="対象物質">
+    <button v-for="key in ['GST225',...Object.keys(materials)]" :key="key" class="action" :class="{run:material===key}" :aria-pressed="material===key" @click="changeMaterial(key)">{{materials[key]?.label||'Ge₂Sb₂Te₅ · GST225'}}</button>
+   </div>
+   <Series v-if="material!=='GST225'" ref="extra" :key="material" :material="material"/>
+   <template v-else>
    <div class="row links">
     <a href="#local">原子の近傍と環</a>
     <a href="#extract" @click="stop">局所構造の切り出し · DFT / NEB</a>
@@ -207,6 +240,7 @@ function save(kind){
    </div>
    <Temperature/>
    <Reference :cut="cut" :row="row"/>
+   </template>
    <details class="tool-fold notes"><summary>原理・使い方と適用範囲</summary><div class="vp-doc"><slot/></div></details>
    <ToolFooter/>
   </main>
@@ -216,6 +250,7 @@ function save(kind){
 <style scoped src="../path-lab.css"></style>
 <style scoped>
 canvas{touch-action:none;cursor:grab}
+.materials{margin-bottom:18px}
 #local{scroll-margin-top:110px}
 .legend{color:#f5faff;background:#102235;padding:8px 12px;font-size:13px;border-radius:9px;justify-content:space-around}
 </style>

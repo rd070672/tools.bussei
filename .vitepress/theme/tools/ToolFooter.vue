@@ -11,12 +11,12 @@ const related=computed(()=>{
   ['particles','md','trajectory','micromagnetics'],
   ['fem','phase-field','film-stress','electromagnetics'],
   ['mae','dft','micromagnetics'],
-  ['gst225','trajectory','neb','dft','kinetics'],['neb','md','monte-carlo'],
+  ['local-structure','trajectory','neb','dft','kinetics'],['neb','md','monte-carlo'],
   ['magnetic-units','demag','domain-wall','micromagnetics'],['magnetostriction','micromagnetics','fmr','film-stress'],
   ['skin-depth','electromagnetics','fdtd'],['xray','xafs','feff','xps','elements'],['feff','crystal','md','dft','xrd'],['xps','mean-free-path','clebsch-gordan'],
   ['crystal','xrd','rietveld','tem'],['sqs','crystal-ai','crystal','dft'],['brillouin','pole-figure','crystal','dft'],
   ['interface','film-stress','crystal','dft'],['elements','composition','mixing','ellingham'],
-  ['kinetics','nano','phase-field','monte-carlo'],['md','trajectory','sqs','monte-carlo'],['gst225','trajectory','md','sqs'],['neb','dft','monte-carlo'],['plasma','electromagnetics','mean-free-path']
+  ['kinetics','nano','phase-field','monte-carlo'],['md','trajectory','sqs','monte-carlo'],['local-structure','trajectory','md','sqs'],['neb','dft','monte-carlo'],['plasma','electromagnetics','mean-free-path']
  ]
  const tools=groups.flatMap(g=>g.items)
  return [...new Set(paths.filter(p=>p.includes(id)).flat())].filter(k=>k!==id).slice(0,5)

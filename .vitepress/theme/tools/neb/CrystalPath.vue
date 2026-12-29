@@ -492,7 +492,7 @@ const files=computed(()=>{
       <button class="action" v-if="texts.length>2" @click="removeLast">最後の追加状態を削除</button>
      </div>
      <details class="fold"><summary>保存した計算・MD 軌跡から読み込む</summary>
-     <p><a href="/tools/gst225?frame=179&atom=167&pair=1#extract">GST225 から2点を切り出す</a> · <a href="/tools/trajectory#extract">MD 軌跡から選ぶ</a></p>
+     <p><a href="/tools/local-structure?frame=179&atom=167&pair=1#extract">GST225 から2点を切り出す</a> · <a href="/tools/trajectory#extract">MD 軌跡から選ぶ</a></p>
      <label>計算を復元（path.json）<input type="file" accept=".json" @change="restore"></label>
      </details>
      <details class="fold">

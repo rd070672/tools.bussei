@@ -5,6 +5,7 @@ export const groups = [
     items: [
       { text: '磁化・磁場の単位換算', link: '/tools/magnetic-units', keywords: '磁化・磁場単位変換 単位変換 Oe emu', summary: '磁化、磁場、磁束密度の値を SI 単位系と CGS 単位系の間で換算します。' },
       { text: '強磁性共鳴（FMR）の解析', link: '/tools/fmr', keywords: 'FMR・ダンピング定数解析 共鳴条件 線幅', summary: '共鳴磁場や共鳴周波数を計算し、線幅の周波数依存性からダンピング定数 α を求めます。' },
+      { text: '結晶磁気異方性の計算', link: '/tools/mae', keywords: 'MAE 磁気異方性定数 DFT ノンコリニア SOC スピン軌道相互作用 磁化容易軸 Fe Co Ni FeCo Fe50Co50 B2 規則合金 Fe3GeTe2 Fe3GaTe2 YIG', summary: '磁化方向に対する全エネルギーの変化から、結晶磁気異方性エネルギーと異方性定数を求めます。' },
       { text: '磁歪と磁気弾性定数の換算', link: '/tools/magnetostriction', keywords: '磁歪・磁気弾性定数変換 磁気ひずみ', summary: '弾性定数を使って磁歪定数と磁気弾性定数を相互に換算し、磁気弾性エネルギー密度を求めます。' },
       { text: '反磁場係数の計算', link: '/tools/demag', keywords: '反磁界 消磁率 形状異方性 楕円体 直方体', summary: '寸法比から主軸方向の反磁場係数と、一様磁化を仮定した反磁場エネルギーを求めます。' },
       { text: '磁壁幅と交換長の計算', link: '/tools/domain-wall', keywords: '磁壁幅・交換長計算', summary: '交換スティフネス、有効磁気異方性定数、飽和磁化から磁壁幅と交換長を求めます。' },
@@ -34,10 +35,11 @@ export const groups = [
   {
     text: '構造モデリング・データ解析',
     items: [
-      { text: '結晶化過程の局所構造解析', link: '/tools/gst225', keywords: 'Ge2Sb2Te5 GST225 結晶化 局所秩序 環構造 GAP MD CNA Te6 配位 空孔 4員環 6員環 前駆 核生成 相変化メモリ', summary: '相変化材料 Ge₂Sb₂Te₅（GST225）を例に、結晶化に伴う原子の配位、空孔候補、4員環・6員環の変化を追跡します。' },
+      { text: '結晶化過程の局所構造解析', link: '/tools/local-structure', keywords: 'Ge2Sb2Te5 GST225 Al Fe Si アルミニウム 鉄 シリコン 四面体 FCC BCC 結晶化 局所秩序 環構造 GAP MD CNA Te6 配位 空孔 4員環 6員環 前駆 核生成 相変化メモリ', summary: 'GST225・Al・Fe・Si の MD 軌跡から、結晶化に伴う配位数と局所秩序の変化を追跡します。' },
       { text: '合金の原子配列と短距離秩序', link: '/tools/sqs', keywords: '短範囲規則度 合金の原子配置 二元合金 三元合金 不規則合金 ランダム合金 固溶体 SQS SRO α モンテカルロ法 Warren Cowley POSCAR CIF Fe-Si Co-Mn-Al Co2MnAl ホイスラー L21 B2 A2', summary: 'Fe–Si などの二元合金で目標の短範囲規則度に近い配置を生成し、Co₂MnAl の規則・不規則配置も比較できます。' },
       { text: '相同定・リートベルト解析', link: '/tools/rietveld', keywords: '粉末XRD 相同定 精密化 Rietveld bcc Fe Fe4N 窒化鉄 リードベルト X線回折 結晶構造 精密化 格子定数 ペロブスカイト', summary: '実測図と構造モデルを照合し、格子定数やピーク形状を精密化して差曲線を調べます。' },
       { text: '原子構造・軌跡データ解析', link: '/tools/trajectory', keywords: 'MD 軌跡解析 GST225 LAMMPS XYZ CNA RDF MSD PTM CSP 結合角 配位多面体 リング 結晶核 ボロノイ 拡散係数 局所ひずみ 結晶粒 構造因子', summary: '記録済みの原子配置を再生し、局所構造や結晶粒、原子の移動を解析します。' },
+      { text: '反応経路とエネルギー障壁', link: '/tools/neb', keywords: 'NEB CI-NEB String off-lattice オンザフライ KMC 鞍点 拡散 活性化エネルギー DFT GST225 MD 局所構造 CIF POSCAR PZT HfO2 分極反転', summary: '共通の結晶構造と DFT で経路走査、NEB、CI-NEB、オンザフライ KMC、Off-lattice KMC を計算します。' },
     ]
   },
   {
@@ -63,8 +65,6 @@ export const groups = [
     items: [
       { text: '生成AIによる結晶構造予測・探索', link: '/tools/crystal-ai', keywords: 'Chemeleon2 カメレオン 拡散モデル 結晶構造予測 CSP 生成AI VAE LDM Chemeleon-DNG 逆設計 物性 バンドギャップ 化学式 空間群 お気に入り', summary: '空間群、化学式、目標物性から結晶構造を生成し、候補を保存して比較できます。' },
       { text: '第一原理計算（DFT）', link: '/tools/dft', keywords: 'DFT 密度汎関数理論 平面波 バンド構造 状態密度 電子密度 スピン 磁性 擬ポテンシャル GTH PBE LDA DOS SCF', summary: '結晶の電子状態を計算し、バンド構造、状態密度、磁気モーメントや格子定数を調べます。' },
-      { text: '結晶磁気異方性の計算', link: '/tools/mae', keywords: 'MAE 磁気異方性定数 DFT ノンコリニア SOC スピン軌道相互作用 磁化容易軸 Fe Co Ni FeCo Fe50Co50 B2 規則合金 Fe3GeTe2 Fe3GaTe2 YIG', summary: '磁化方向に対する全エネルギーの変化から、結晶磁気異方性エネルギーと異方性定数を求めます。' },
-      { text: '反応経路とエネルギー障壁', link: '/tools/neb', keywords: 'NEB CI-NEB String off-lattice オンザフライ KMC 鞍点 拡散 活性化エネルギー DFT GST225 MD 局所構造 CIF POSCAR PZT HfO2 分極反転', summary: '共通の結晶構造と DFT で経路走査、NEB、CI-NEB、オンザフライ KMC、Off-lattice KMC を計算します。' },
       { text: '分子動力学（MD）シミュレーション', link: '/tools/md', keywords: 'MD 分子動力学 Sutton–Chen EAM LAMMPS XYZ ポテンシャル 融解 凝固 拡散 アモルファス き裂進展 引張 圧縮 粒界 ナノ粒子 薄膜形成 摩擦 摩耗 NVE NVT NPT', summary: '原子間力から原子の運動を計算し、温度や圧力、構造の変化を調べます。' },
       { text: '粗視化・粒子シミュレーション', link: '/tools/particles', keywords: 'CGMD BD DEM 粗視化MD 高分子 Kremer–Grest FENE WCA 無機粒子 コロイド DLVO 磁性流体 粉末 圧粉 焼結 複合材料 電極 導電経路', summary: '高分子鎖、無機粒子の凝集、磁場配向、粉末の充填・焼結と導電経路を計算します。' },
       { text: 'モンテカルロシミュレーション', link: '/tools/monte-carlo', keywords: 'モンテカルロ Ising Potts スピン 規則化 結晶粒 拡散 KMC パーコレーション', summary: '磁気秩序、合金の原子配置、粒成長、拡散、粒子の連結性を確率モデルで比較します。' },

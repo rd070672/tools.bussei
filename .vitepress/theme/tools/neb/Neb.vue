@@ -217,7 +217,7 @@ onMounted(run)
      </details>
     </section>
    </div>
-   <div class="row links"><a href="/tools/gst225">結晶化過程の局所構造解析</a><a href="/tools/dft">DFT</a><a href="/tools/md">MD</a><a href="/tools/monte-carlo">Monte Carlo</a></div>
+   <div class="row links"><a href="/tools/local-structure">結晶化過程の局所構造解析</a><a href="/tools/dft">DFT</a><a href="/tools/md">MD</a><a href="/tools/monte-carlo">Monte Carlo</a></div>
    <details class="notes fold"><summary>モデルケース・計算原理・適用範囲</summary><div class="vp-doc"><slot/></div></details>
    <ToolFooter/>
   </main>
