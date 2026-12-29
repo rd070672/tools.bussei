@@ -417,7 +417,7 @@ test('friction: safe approach checks the actual opposing surfaces and rejects tu
   visitPairs(r,L,dim,false,spacing,(i,j,d)=>{
    if(i>=Math.ceil(count/2)&&j<Math.ceil(count/2))shortest=Math.min(shortest,Math.sqrt(d))
   })
-  close(shortest,.9*spacing)
+  close(shortest,.85*spacing)
  }
  assert.throws(()=>simulation({...defaults('friction'),velocityY:-1000}),/支持層/)
  const rough=simulation({...defaults('friction'),surface:'rough',offsetY:-2})
@@ -439,4 +439,24 @@ test('friction: impact examples finish and load the opposing slab',()=>{
   close(stats.travelY,surface==='flat'?-6:0)
   close(stats.travel,surface==='flat'?0:12)
  }
+})
+
+test('friction: wider vertical range, onset of compression, and half-width registry',()=>{
+ const p=defaults('friction')
+ const min=simulation(p).meta.minOffsetY
+ assert.equal(Math.ceil(100*min),-43)
+ assert.equal(simulation({...p,offsetY:-.28}).meta.compressed,false)
+ const compressed=simulation({...p,offsetY:-.43})
+ assert.equal(compressed.meta.compressed,true)
+ compressed.advance(3000)
+ assert.ok(Number.isFinite(compressed.frame().stats.normalForce))
+ assert.throws(()=>simulation({...p,offsetY:-.44}),/原子が近/)
+ const q={...p,surface:'rough',ridges:1}
+ const m=simulation({...q,offsetY:-4.63})
+ assert.equal(m.meta.leftShift,8)
+ assert.equal(m.meta.minOffsetY,simulation(q).meta.minOffsetY)
+ assert.throws(()=>simulation({...q,offsetY:-4.64}),/原子が近/)
+ const lifted=simulation({...p,offsetY:150})
+ close(lifted.frame().stats.normalForce,0)
+ assert.throws(()=>simulation({...p,offsetY:151}),/150/)
 })

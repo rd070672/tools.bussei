@@ -1,4 +1,10 @@
 export default {
+ "初期の y ずれの範囲": "Initial y offset range",
+ "初期の原子間距離が最近接距離の 90% 未満です。": "The initial separation falls below 90% of the nearest-neighbor distance.",
+ "強い反発による発熱に注意してください。": "Watch for heating from strong repulsion.",
+ "通常は最大3列ずらし、凹凸をかみ合わせる場合は試料幅の半分まで自動調整します。": "The automatic offset is normally at most three columns. For interlocking ridges it can reach half the slab width.",
+ "上下の原子間距離が初期最近接距離の 85% 未満になる配置は除きます。": "Opposing atoms must remain at least 85% of the initial nearest-neighbor distance apart during placement.",
+ "90% 未満では初期反発が強くなるため、温度の急上昇に注意してください。": "Below 90%, stronger initial repulsion may cause a rapid rise in temperature.",
  "初期の y ずれ (Å)": "Initial y offset (Å)",
  "y 方向の駆動速度 (m/s)": "Drive velocity along y (m/s)",
  "基準の層間隔 / 最近接距離": "Reference plane spacing / nearest-neighbor distance",

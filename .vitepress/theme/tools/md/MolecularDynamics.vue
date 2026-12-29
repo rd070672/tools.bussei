@@ -78,11 +78,13 @@ const dirty=computed(()=>Object.keys({...draft.value,...p.value}).some(k=>draft.
 const state=computed(()=>busy.value?'計算中':frames.value.length<2?'初期構造':frames.value.at(-1).step===p.value.steps?'計算完了':'途中結果')
 const saved=ref(),saveOpen=ref(false),progress=ref(0)
 const stride=computed(()=>meta.value?snapshotStride(meta.value.types.length,p.value.steps):1)
+const verticalRange=shallowRef(null)
 function preview(commit=false){
- stop();error.value=''
+ stop();error.value='';verticalRange.value=null
  try{
   const next={...draft.value}
   const model=simulation({...next})
+  if(next.mode==='friction')verticalRange.value={min:Math.ceil(model.meta.minOffsetY*100)/100,compressed:model.meta.compressed}
   if(!commit&&frames.value.length>1)return
   const first=model.frame()
   p.value=next
@@ -313,6 +315,8 @@ const files=computed(()=>{
           <input type="number" :name="k" v-model.number="draft[k]" :min="limits[k][1]" :max="limits[k][2]" :step="limits[k][3]">
          </label>
         </div>
+        <p v-if="verticalRange" class="hint"><span>初期の y ずれの範囲</span>　{{verticalRange.min}} ～ +{{limits.offsetY[2]}} Å</p>
+        <p v-if="verticalRange?.compressed" class="hint" role="status">初期の原子間距離が最近接距離の 90% 未満です。強い反発による発熱に注意してください。</p>
         <p class="hint">＋y は上向き、−y は下向きです。初期のずれを基準の層間隔に加えます。速度を負にすると上側が下がり続けます。</p>
         <p v-if="draft.surface==='rough'" class="hint">基準は上下の山頂の層間隔です。自動では原子が重ならないように左右の位置も調整します。</p>
         <button class="link" @click="loadCollision">{{draft.surface==='rough'?'凹凸を横からぶつける例（Cu・192原子）':'上からぶつける例（Cu・192原子）'}}</button>

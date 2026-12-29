@@ -163,12 +163,12 @@ function offsetLimit(base,upper,flip,top,lo,gap,spacing){
   return map
  }
  const lower=columns(base,1,Math.max),higher=columns(upper,flip,Math.min)
- return shift=>{
+ return (shift,ratio=.85)=>{
   let min=-Infinity
   for(const [key,y] of higher)for(const dx of [-2,0,2])for(const dz of [-2,0,2]){
    const bottom=lower.get(key-4*shift+dx+4096*dz)
    if(bottom===undefined)continue
-   const dy=Math.sqrt(.9**2-(dx*dx+dz*dz)/16)
+   const dy=Math.sqrt(ratio**2-(dx*dx+dz*dz)/16)
    min=Math.max(min,dy-(top-bottom+gap+y-lo))
   }
   return min*spacing
@@ -182,7 +182,7 @@ export function structure(p,random){
  const planarScale=mode==='friction'&&dim===2&&p.potential==='sc' ? .949580080314 : 1
  const spacing=p.spacing*(p.potential==='sc'?planarScale*m.a/Math.SQRT2:p.sigma*2**(1/6))
  const atoms=[],groups=[]
- let L,leftShift=0,minOffsetY=0,registered=true,vacancies=0,midplane,flightSteps=0
+ let L,leftShift=0,minOffsetY=0,compressed=false,registered=true,vacancies=0,midplane,flightSteps=0
  const add=(r,g=0)=>{atoms.push(r);groups.push(g)}
  // 1 = fixed, 2 = driven, 3 = incident. Free specimens use spacing units
  // until the final bounding box is known.
@@ -246,26 +246,35 @@ export function structure(p,random){
    if(p.startX==='auto'){
     leftShift=Math.min(3,Math.floor(width/4))
     while(leftShift>0&&!facesMeet(leftShift))leftShift--
-    // With a negative offset, allow opposing ridges to interlock.
-    if(rough&&p.offsetY<limit(leftShift)){
-     for(let dx=1;dx<=Math.floor(width/4);dx++){
-      if(limit(dx)>limit(leftShift)+1e-10)continue
-      leftShift=dx
-      if(p.offsetY>=limit(dx))break
-     }
-    }
    }else if(p.startX==='manual')leftShift=p.leftShift
    if(leftShift>=width-1)throw Error('初期のずれが大きすぎます。上下の試料が重なるように原子列数を減らしてください。')
    minOffsetY=limit(leftShift)
+   if(rough&&p.startX==='auto'){
+    // Prefer the first registry that keeps 90% spacing. Only use
+    // additional compression if no such alignment fits within half a slab.
+    let fits=p.offsetY>=limit(leftShift,.9)
+    for(let dx=1;dx<=Math.floor(width/2);dx++){
+     const allowed=limit(dx)
+     if(!Number.isFinite(allowed))continue
+     if(!fits&&p.offsetY>=limit(dx,.9)){
+      leftShift=dx
+      fits=true
+     }
+     if(!fits&&allowed<minOffsetY)leftShift=dx
+     minOffsetY=Math.min(minOffsetY,allowed)
+    }
+   }
+   compressed=p.offsetY<limit(leftShift,.9)-1e-9
    if(!Number.isFinite(minOffsetY))throw Error('上下の試料が重なりません。左へのずれを減らしてください。')
    if(p.offsetY<minOffsetY-1e-9)
     throw Error('原子が近すぎます。初期の y ずれの下限 (Å) '+Math.ceil(minOffsetY*100)/100)
    registered=facesMeet(leftShift)
    const driven=lo+mobileDepth(hi-lo)
    const start=top+gap+p.offsetY/spacing
-   const end=start+p.velocityY*1e-5*p.dt*p.steps/spacing
-   if(Math.min(start,end)+driven-lo-fixed<.9)
+   const supportMin=(.9-driven+lo+fixed-top-gap)*spacing-Math.min(0,p.velocityY*1e-5*p.dt*p.steps)
+   if(p.offsetY<supportMin-1e-9)
     throw Error('支持層同士が接近しすぎます。下向きの速度かステップ数を減らしてください。')
+   minOffsetY=Math.max(minOffsetY,supportMin,limits.offsetY[1])
    for(const [x,y,z] of upper)add([flip*x-leftShift,start+(y-lo),flip*z],y>driven?2:0)
   }else{
    const [x0,x1]=bounds(base,0),[z0,z1]=bounds(base,2)
@@ -321,5 +330,5 @@ export function structure(p,random){
   types[indices[i]]=1
  }
  const masses=Float64Array.from(types,t=>m.mass*(t?p.massRatio:1))
- return {n,leftShift,minOffsetY,registered,flightSteps,vacancies,midplane,types,masses,groups:Uint8Array.from(groups),r:Float64Array.from(atoms.flat()),L,spacing,periodic}
+ return {n,leftShift,minOffsetY,compressed,registered,flightSteps,vacancies,midplane,types,masses,groups:Uint8Array.from(groups),r:Float64Array.from(atoms.flat()),L,spacing,periodic}
 }

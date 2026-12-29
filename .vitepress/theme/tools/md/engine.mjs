@@ -252,5 +252,5 @@ export function simulation(p){
   return {step,time:step*dt/1000,stats,r:r.slice(),L:L.slice(),speed,disp,atomEnergy:state.atomEnergy.slice(),velocities:v.slice()}
  }
  return {frame,advance(count){for(let i=0;i<count;i++)tick()},
-  meta:{material:p.material,gripSpeed:crack?1e5*p.strain*gauge/(p.steps*dt):0,leftShift:sys.leftShift,minOffsetY:sys.minOffsetY,registered:sys.registered,flightSteps:sys.flightSteps,vacancies:sys.vacancies,types,groups,masses,spacing,periodic,cutoff:potential.cutoff}}
+  meta:{material:p.material,gripSpeed:crack?1e5*p.strain*gauge/(p.steps*dt):0,leftShift:sys.leftShift,minOffsetY:sys.minOffsetY,compressed:sys.compressed,registered:sys.registered,flightSteps:sys.flightSteps,vacancies:sys.vacancies,types,groups,masses,spacing,periodic,cutoff:potential.cutoff}}
 }
