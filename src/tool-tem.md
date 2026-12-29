@@ -16,7 +16,7 @@ import { data } from '../.vitepress/theme/tools/tem.data.js'
 
 ## 多重散乱を含む HAADF-STEM
 
-「abTEM 用 Python を保存」で欠損後の構造を出力し、Python 3.12 環境で `python -m pip install abtem==1.1.0`、`python stem_multislice.py` の順に実行します。[abTEM の走査・検出器](https://abtem.github.io/doc/user_guide/walkthrough/scan_and_detect.html)と凍結フォノン法を用い、視野の周囲に 5 Å の余白を取ったスラブで多重散乱を計算します。熱振動変位と検出角は測定条件に合わせ、スライス厚さ、走査間隔、熱振動配置数に対する強度の収束を確認してください。ブラウザの原子列像とは計算方法が異なります。
+「abTEM 用 Python を保存」で欠損後の構造と計算条件を書き出します。ブラウザの原子列像と、[abTEM の走査・検出器](https://abtem.github.io/doc/user_guide/walkthrough/scan_and_detect.html)を使う多重散乱計算では、強度の求め方が異なります。[Notes｜abTEM の実行と強度の収束確認](https://notes.bussei.jp/sys/tools-python#abtem)
 
 ## 空孔のある原子列を探す
 
@@ -83,10 +83,6 @@ $$
 
 [電子線動径分布解析の例](https://www.dnp-sci-analysis-ctr.co.jp/documents/m201_900.html) ・ [電子回折の背景補正と規格化（SUePDF）](https://journals.iucr.org/j/issues/2017/01/00/pd5085/index.html) ・ [Simple ePDF の解析手順](https://www.mdpi.com/2079-4991/13/24/3136)
 
-## JARVIS の結晶構造を使う
-
-「構造例」で化学式や JARVIS ID（例 JVASP-54）を検索できます。[Bussei Data & AI の層状物質](https://ai.bussei.jp/#layered-materials) と同じデラフォサイト型104件、MAX相126件、遷移金属ダイカルコゲナイドのバルク118件、Ruddlesden–Popper相75件を収録しました。「JARVIS 全件」または各材料群で絞り込めます。
-
-K. Choudhary, [JARVIS-DFT 3D v11](https://doi.org/10.6084/m9.figshare.6815699.v11)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）の第一原理計算から格子と原子座標を抽出しました。対称操作による重複を避けるため、計算セルの全原子を分率座標で P1 として読み込みます。原資料の空間群番号を併記します。面指数は表示セル基準です。菱面体や体心格子の原始胞では慣用セルの指数と異なる場合があります。
+<!--@include: ../.vitepress/theme/tools/jarvis.md-->
 
 </StructurePanel>

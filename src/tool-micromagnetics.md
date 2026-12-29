@@ -14,6 +14,8 @@ import Micromagnet from '../.vitepress/theme/tools/Micromagnet.vue'
 
 ## 1. 薄膜を小さな磁石に分ける
 
+[Notes｜LLG 方程式とマイクロ磁気計算の原理](https://notes.bussei.jp/calc/llg)
+
 薄膜を格子に分け、各セルに大きさが一定の磁化を置きます。飽和磁化を $M_s$、磁化の向きを単位ベクトル $\mathbf m$ とします。磁区画像の矢印は面内成分、色は選んだ成分です。
 
 $$

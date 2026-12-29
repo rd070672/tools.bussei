@@ -169,7 +169,7 @@ const models={dirac:'反交差の寄与（記事 §5）',soc:'実物質 · SOC +
     <summary>手元の SOC データを読み込む</summary>
     <p class="hint">Python と NumPy を使います。EF は元のフェルミ準位（eV）、a1x から a3z は元の格子ベクトル3本の成分（Å）に置き換えます。変換した JSON を選択してください。</p>
     <a href="/tools/dft/soc.py" download>soc.py ↓</a>
-    <pre>python soc.py seed_hr.dat --material {{material}} --ef EF --cell a1x a1y a1z a2x a2y a2z a3x a3y a3z --mesh 9 15 21</pre>
+    <p><a href="https://notes.bussei.jp/sys/tools-python#soc" target="_blank" rel="noopener">Notes｜変換コマンドと格子ベクトルの入力順 ↗</a></p>
     <label>{{material}}.json · ≤ 16 MB<input type="file" accept=".json" :key="material" @change="readSOC"></label>
     <button v-if="input" class="action" @click="resetSOC">読込データを解除</button>
    </details>

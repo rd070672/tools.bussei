@@ -430,8 +430,9 @@ const files=computed(()=>{
        <p v-if="ionic(draft.potential)" class="hint">静電相互作用は減衰シフト力法（DSF）で近似します。</p>
        <div v-if="ml" class="ml hint">
         <b>DPA-4.1-Max-OAM-PFT · 3D</b>
-        <p><a href="/tools/md_dpa.py" download>md_dpa.py を保存</a>し、保存先で <code>uv run md_dpa.py</code> を実行します。初回は環境と重み（約396 MB）を取得します。</p>
+        <p><a href="/tools/md_dpa.py" download>md_dpa.py を保存</a>し、保存先で <code>uv run --managed-python --python 3.12 md_dpa.py</code> を実行します。初回は環境と重み（約396 MB）を取得します。</p>
         <p>ready 表示後に計算を開始し、ローカル接続を許可してください。各ステップで元素・座標・セルを同じPCの 127.0.0.1 に渡します。GPUを推奨します。</p>
+        <p><a href="https://notes.bussei.jp/sys/tools-python#dpa" target="_blank" rel="noopener">Notes｜DPA の起動と接続確認 ↗</a></p>
         <button class="link" @click="shortRun">動作確認用の短い計算に設定（5ステップ）</button>
        </div>
        <p v-else-if="draft.mode==='motion'&&!materials[draft.material].frac" class="hint">3D の実元素系では汎用MLも選べます。</p>
@@ -533,7 +534,7 @@ const files=computed(()=>{
    <Compare v-if="active==='motion'&&draft.dim===3&&!incoming&&!materials[draft.material].frac" :p="draft" :disabled="busy||loading||fetching"/>
    <details v-if="active==='motion'" class="tool-fold" data-playback>
     <summary>LAMMPS で実行する発展例題</summary>
-    <p>初期構造と計算条件を含む独立した入力を保存します。各例題は専用のフォルダで実行してください。</p>
+    <p>初期構造と計算条件を含む独立した入力を保存します。各例題は専用のフォルダで実行してください。<a href="https://notes.bussei.jp/calc/md-lammps" target="_blank" rel="noopener">Notes｜LAMMPS の入力と出力 ↗</a></p>
     <div class="deck">
      <select aria-label="LAMMPS" v-model="exercise">
       <option v-for="(item,key) in exercises" :key="key" :value="key">{{item[0]}}</option>

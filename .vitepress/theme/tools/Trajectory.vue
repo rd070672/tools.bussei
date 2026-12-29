@@ -662,6 +662,7 @@ async function record(){
       <template v-if="!fromParticles">
        <button class="link" data-bs-export @click="exportPTM">OVITO PTM 用 Python を保存</button>
        <p>表示中の全原子と RMSD 上限を渡します。Python で実行すると、構造、方位、原子間距離を ptm.csv に保存します。セル指定時は三方向周期境界です。</p>
+       <p><a href="https://notes.bussei.jp/sys/tools-python#ovito" target="_blank" rel="noopener">Notes｜OVITO の実行と結果の読み方 ↗</a></p>
       </template>
       <div class="pair">
        <label>RMSD 上限<input type="number" min=".01" max=".3" step=".01" v-model.number="f.limit"></label>

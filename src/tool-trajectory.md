@@ -14,7 +14,7 @@ import Trajectory from '../.vitepress/theme/tools/Trajectory.vue'
 
 ## OVITO で構造と結晶方位を解析する
 
-「PTM・結晶粒」で表示中のフレームを保存し、Python 3.12 環境で `python -m pip install ovito==3.18.1`、`python structure_ptm.py` の順に実行します。[OVITO の PTM](https://ovito.org/docs/current/reference/pipelines/modifiers/polyhedral_template_matching.html) は全原子を対象とします。出力には原子ごとの構造名、RMSD、近接距離と方位の四元数を含みます。Te 副格子のみの集計とは対象原子が異なります。
+「PTM・結晶粒」で表示中の構造を保存します。[OVITO の PTM](https://www.ovito.org/docs/current/reference/pipelines/modifiers/polyhedral_template_matching.html) は全原子を対象とします。Te 副格子だけの集計とは対象が異なります。[Notes｜OVITO の実行と ptm.csv の読み方](https://notes.bussei.jp/sys/tools-python#ovito)
 
 ## 局所構造の切り出し
 

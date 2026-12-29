@@ -1,4 +1,10 @@
 {
+  "Notes｜DPA の起動と接続確認 ↗": "Notes | Starting DPA and checking the connection (Japanese) ↗",
+  "Notes｜LAMMPS の入力と出力 ↗": "Notes | LAMMPS input and output (Japanese) ↗",
+  "Notes｜OVITO の実行と結果の読み方 ↗": "Notes | Running OVITO and interpreting results (Japanese) ↗",
+  "Notes｜変換コマンドと格子ベクトルの入力順 ↗": "Notes | Conversion command and lattice vector order (Japanese) ↗",
+  "Notes｜abTEM の実行と像の確認 ↗": "Notes | Running abTEM and checking images (Japanese) ↗",
+  "Notes｜JARVIS の構造と面指数 ↗": "Notes | JARVIS structures and Miller indices (Japanese) ↗",
   "曲率と応力の関係": "Curvature and stress",
   "相対誤差": "Relative error",
   "二層板理論・円弧曲率": "Bilayer with circular arc curvature",

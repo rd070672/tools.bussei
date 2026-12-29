@@ -162,6 +162,10 @@ onBeforeUnmount(() => {
     </header>
     <main class="tool-wrap tool-body">
       <ToolGuide ref="guide" :confirm-reset="warning" @reset="restore" />
+      <nav v-if="hasLibrary()" class="notes-links" aria-label="Bussei Notes">
+        <template v-if="frontmatter.toolPath==='/tools/tem'"><a href="https://notes.bussei.jp/sys/tools-python#abtem" target="_blank" rel="noopener">Notes｜abTEM の実行と像の確認 ↗</a></template>
+        <a href="https://notes.bussei.jp/exp/xrd#jarvis" target="_blank" rel="noopener">Notes｜JARVIS の構造と面指数 ↗</a>
+      </nav>
       <ElementField v-if="hasLibrary()" ref="picker" :model-value="species" :exclude="blocked" external button-only @update:model-value="chooseSpecies"/>
       <iframe v-if="loaded" :key="generation" ref="panel" :srcdoc="source" :height="height" :title="frontmatter.title"
         sandbox="allow-scripts allow-downloads" @load="startFrame"></iframe>
@@ -173,5 +177,7 @@ onBeforeUnmount(() => {
 
 <style scoped src="./tools.css"></style>
 <style scoped>
+.notes-links { display:flex; flex-wrap:wrap; gap:4px 20px; margin:0 0 12px; font-size:14px; }
+.notes-links a { color:var(--vp-c-brand-1); text-decoration:underline; text-underline-offset:3px; }
 iframe { width:100%; border:0; display:block; }
 </style>
