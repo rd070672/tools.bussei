@@ -1,5 +1,5 @@
 <script setup>
-import {ref,shallowRef,computed,watch,onMounted,onBeforeUnmount} from 'vue'
+import {ref,shallowRef,computed,watch,onMounted,onBeforeUnmount,defineAsyncComponent,nextTick} from 'vue'
 import ToolGuide from '../ToolGuide.vue'
 import ToolFooter from '../ToolFooter.vue'
 import Plot from '../md/Plot.vue'
@@ -26,6 +26,8 @@ function selectSize(s){
  p.value=resize(p.value,s)
 }
 const method=ref('fem'),report=shallowRef()
+const ModelComparison=defineAsyncComponent(()=>import('./ModelComparison.vue'))
+const notesOpen=ref(false),comparison=shallowRef()
 const tensile=computed(()=>['elastic','plastic'].includes(p.value.mode))
 const local=computed(()=>p.value.mode==='plastic'||shaped(p.value))
 const runnable=computed(()=>grid.value&&(method.value==='fem'||local.value||supportsFit(p.value)))
@@ -115,6 +117,7 @@ function setShape(shape){
  if(shape==='custom'&&!a.contours)example('notch')
 }
 watch([p,method],()=>{
+ comparison.value=null
  const a=params.value
  if(busy.value)stop()
  pause();frames.value=null;report.value=null;pos.value=0;issue.value='';grid.value=null;locate=null
@@ -140,6 +143,7 @@ function run(){
    busy.value=false
    if(data.error){stop();issue.value=data.error;return}
    report.value=data.report
+   comparison.value=data.comparison
    field.value=({elastic:'mises',plastic:'plastic',crack:'sy'})[p.value.mode]||Object.keys(data.frames[0].values)[0]
    metric.value=history.value?.[1]
    pos.value=data.frames.length-1
@@ -148,6 +152,11 @@ function run(){
   w.onerror=()=>{if(worker===w){stop();issue.value='計算を開始できません。ページを再読み込みしてください。'}}
   w.postMessage({params:params.value,method:method.value,url:modelUrls[p.value.n]})
  }catch(e){stop();issue.value=e.message}
+}
+async function compareHere(){
+ method.value='compare'
+ await nextTick()
+ run()
 }
 function render(){
  if(!canvas.value||!grid.value)return
@@ -343,8 +352,11 @@ const files=computed(()=>{
      <SimulationFiles :name="'fem-'+p.kind+(report.method==='fem'?'':'-surrogate')" :items="files"/>
     </details>
    </template>
-   <details class="tool-fold notes"><summary>計算原理・適用範囲</summary>
+   <details class="tool-fold notes" @toggle="notesOpen=$event.target.open"><summary>計算原理・適用範囲</summary>
     <div class="vp-doc"><slot :mode="p.mode" :kind="p.kind" :shape="p.shape"/></div>
+    <ModelComparison v-if="notesOpen&&tensile" :mode="p.mode" :shape="p.shape"
+     :comparison="comparison" :busy="busy" :issue="issue" :progress="progress"
+     :available="!!grid&&(local||supportsFit(p))" @compare="compareHere"/>
    </details>
    <ToolFooter/>
   </main>

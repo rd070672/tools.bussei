@@ -203,7 +203,7 @@ onBeforeUnmount(()=>{stop();clearTimeout(previewTimer)})
       <label>解析モデル<select name="model" :value="p.model" @change="change(mode,$event.target.value)">
        <option v-for="(s,k) in menu[mode][1]" :key="k" :value="k">{{s}}</option>
       </select></label>
-      <p v-if="mode==='grain'&&p.imported" class="hint">初期粒番号は読み込んだ配列を使用します。配列は共有リンクに含まれません。</p>
+      <p v-if="mode==='grain'&&p.imported" class="hint">初期粒番号は読み込んだ配列を使用します。</p>
       <template v-for="(group,i) in groups" :key="i">
        <component v-if="group.length" :is="i?'details':'div'" :class="{'condition-fold':i}" >
        <summary v-if="i">計算条件の詳細<small>{{group.slice(0,3).map(item=>item.name).join(' · ')}}</small></summary>

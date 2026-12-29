@@ -2,6 +2,7 @@ import {solve} from './solve.mjs'
 import {predict,compareElastic} from './elastic-fit.mjs'
 import {shaped} from './model.mjs'
 import {buildResponse,covers,predictResponse,historyErrors} from './response.mjs'
+import {comparisonData} from './comparison.mjs'
 
 const models=new Map()
 let response
@@ -34,13 +35,15 @@ self.onmessage=async({data:{params,method,url}})=>{
   const start=performance.now()
   const frames=local?predictResponse(params,response):model?predict(params,model):solve(params,progress)
   report.ms=performance.now()-start
+  let comparison
   if(compare){
    const t=performance.now()
    const reference=solve(params,progress)
    report.femMs=performance.now()-t
+   comparison=comparisonData(reference,frames)
    report.errors=compareElastic(frames,reference)
    if(params.mode==='plastic')Object.assign(report.errors,historyErrors(frames,reference))
   }
-  self.postMessage({frames,report})
+  self.postMessage({frames,report,comparison})
  }catch(error){self.postMessage({error:error.message})}
 }

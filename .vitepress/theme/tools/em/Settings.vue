@@ -53,12 +53,12 @@ async function upload(e,key,size){
  </template>
  <template v-if="p.muModel==='bh'">
   <label>磁化曲線 CSV（H, B）<input type="file" accept=".csv,.txt" @change="upload($event,'bh',2)"></label>
-  <small>{{p.bh.length}} <span>点・原点から昇順、A/m と T。共有リンクには含まれません。</span></small>
+  <small>{{p.bh.length}} <span>点・原点から昇順、A/m と T。</span></small>
   <p role="alert">{{problem}}</p>
  </template>
  <template v-if="p.disp==='measured'">
   <label>CSV · f ({{p.band}}), ε′, ε″, μ′, μ″<input type="file" accept=".csv,.txt" @change="upload($event,'measured',5)"></label>
-  <small>{{p.measured.length}} <span>点・損失は正値。第1層のスペクトルに使用し、共有リンクには含めません。</span></small>
+  <small>{{p.measured.length}} <span>点・損失は正値。第1層のスペクトルに使用します。</span></small>
   <p role="alert">{{problem}}</p>
  </template>
  <div v-if="p.mode==='layers'">
