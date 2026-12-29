@@ -2,7 +2,6 @@
 import { computed, ref } from 'vue'
 import { useData } from 'vitepress'
 import ResetButton from './ResetButton.vue'
-import { methodsFor } from './methods.mjs'
 defineProps({ confirmReset: String, hideSources: Boolean })
 defineEmits(['reset'])
 const button = ref()
@@ -89,7 +88,6 @@ function jump(event){
       <div class="guide-jumps" data-playback>
         <button type="button" @click="go($event,target[1])">{{target[0]}}</button>
         <button type="button" @click="jump">原理・適用範囲</button>
-        <button v-if="methodsFor(id).length" type="button" @click="go($event,'.method-links')">別の手法で比較</button>
         <button type="button" @click="go($event,'.related,.tool-footer')">関連ツール</button>
       </div>
       <details class="guide-more">

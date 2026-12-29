@@ -5,7 +5,8 @@ import LabPanel from './LabPanel.vue'
 import { evaluate,csv } from './analysis.mjs'
 import { initialStress,film,substrate,metals,stress,direction } from './stress.mjs'
 const rev=ref(0)
-const v=ref(initialStress())
+const standard=()=>({...initialStress(),laminate:true})
+const v=ref(standard())
 const r=computed(()=>evaluate(()=>stress(v.value)))
 const bow=computed(()=>v.value.mode==='bow')
 const plate=computed(()=>v.value.shape==='plate')
@@ -19,13 +20,14 @@ function save(){
 </script>
 
 <template>
-  <LabPanel label="基板と薄膜" :result="r" @reset="v=initialStress();rev++">
+  <LabPanel label="基板と薄膜" :result="r" @reset="v=standard();rev++">
     <template #input>
       <div class="switch" role="group" aria-label="計算の種類" data-share-switch>
         <button :aria-pressed="bow" @click="v.mode='bow'">反りから応力</button>
         <button :aria-pressed="!bow" @click="v.mode='stress'">応力から反り</button>
       </div>
       <div class="fields">
+        <label class="wide">曲率と応力の関係<select v-model="v.laminate"><option :value="true">二層板理論・円弧曲率</option><option :value="false">Stoney 薄膜近似</option></select></label>
         <label>基板形状<select v-model="v.shape"><option value="disk">円板</option><option value="plate">長方形・正方形</option></select></label>
         <label>{{ plate?'長辺':'直径' }}（mm）<input type="number" step="any" v-model="v.width"></label>
         <label v-if="plate" class="wide">短辺（mm）<input type="number" step="any" v-model="v.height"></label>

@@ -35,7 +35,7 @@ const preset={
  colloid:[['短い遮蔽長',{screen:.03}],['長い遮蔽長',{screen:.3}]],
  magnet:[['無磁場',{field:0}],['直流磁場',{cycles:0}],['交流磁場',{cycles:2}]],
  powder:[['低充填',{final:.48}],['高充填',{final:.65}]],
- sinter:[['ネック成長のみ',{shrinkage:0}],['収縮を伴う焼結',{shrinkage:.09}]],
+ sinter:[['高粘度',{viscosity:1e7}],['低粘度',{viscosity:1e6}]],
  electrode:[['導電相 15%',{additive:15}],['導電相 45%',{additive:45}]],
  composite:[['引力なし',{affinity:0}],['強い界面引力',{affinity:2.5}]]
 }
@@ -70,6 +70,7 @@ function preview(commit=false){
  try{
   const model=particles(q)
   if(!commit&&modeOf(q)===mode.value&&frames.value.length>1)return true
+  if(q.diameter)nm.value=q.diameter
   const first=model.frame()
   meta.value=model.meta;p.value=q;frames.value=[first];pos.value=0;progress.value=0
   if(!Object.hasOwn(first.stats,metric.value)||!commit)metric.value=metrics(modeOf(q),q)[0]
@@ -129,6 +130,9 @@ const files=computed(()=>{
   plotFile('plot.png','グラフ PNG',()=>plot.value.svg,view.value==='time'?names[metric.value]:'g(r)'),
   jsonFile('particles.json','条件 JSON',()=>({...q,...(cg?kg:{}),timeUnit:unit(mode.value),lengthUnit:distance.value,lastStep:data.at(-1).step,displayStep:frame.value.step,reference:held.value?.params}))
  ]
+ if(data[0].moments)out.push(file('moments.csv','磁気モーメント CSV',()=>[
+  ['step','id','ux','uy','uz'],...data.flatMap(f=>Array.from(m.types,(_,i)=>[f.step,i+1,...f.moments.slice(3*i,3*i+3)]))
+ ]))
  if(overlay.value)out.push(file('reference.csv','比較曲線 CSV',()=>[['x',metric.value],...overlay.value]))
  if(cg)out.push(file('cg.dump','LAMMPS dump',()=>beadDump(q,m,data)))
  else out.push(file('particles.dump','LAMMPS dump',()=>dump(m,data)))
@@ -207,13 +211,15 @@ async function inspect(){
        </label>
       </div>
       <p class="hint">N = {{draft.side**3}} · Δt = {{draft.dt}} {{unit(active)}} · d = 1</p>
+      <p class="hint" v-if="draft.mode==='colloid'">λᴅ = {{fmt(draft.screen*draft.diameter)}} nm · Aʜ = {{fmt(draft.hamaker*1.380649e-23*draft.temperature)}} J</p>
+      <p class="hint" v-if="draft.mode==='magnet'&&draft.coupling>0">μ = {{fmt(Math.sqrt(draft.coupling*1.380649e-16*draft.temperature*(draft.diameter*1e-9)**3))}} A·m²</p>
       <div class="examples">
        <button v-for="[text,values] in preset[active]" :key="text" @click="Object.assign(draft,values)">{{text}}</button>
       </div>
-      <p class="hint" v-if="active==='magnet'">磁化と粒子の配向度は別の量です。交流磁場では両者の時間変化を比較してください。</p>
+      <p class="hint" v-if="active==='magnet'">白線は各粒子の磁気モーメントの向きです。交流磁場で磁化と粒子対の配向度を比較してください。</p>
       <p class="hint" v-else-if="active==='colloid'">遮蔽長を短くすると、電気二重層による反発の到達距離が短くなります。</p>
-      <p class="hint" v-else-if="active==='sinter'">ネック半径とセルの線収縮率が同じように増えるか確認してください。</p>
-      <p class="hint" v-else-if="active==='electrode'">導電相の割合とシードを変え、貫通の有無を比較してください。導電率は計算しません。</p>
+      <p class="hint" v-else-if="active==='sinter'">等温の粘性流動焼結です。二粒子解と接触網の収縮を比較してください。γt / (ηR) ≤ 0.6。</p>
+      <p class="hint" v-else-if="active==='electrode'">接触抵抗と減衰長を指定してください。導電相に一定の電場を加え、電流保存を満たす周期電位から導電率を求めます。</p>
       <p class="hint" v-else>全時間の最初の 75% で圧縮し、残りの期間はセルを固定します。</p>
      </fieldset>
      <section class="answers" data-playback>
@@ -267,10 +273,10 @@ async function inspect(){
     </details>
     <section class="panel" data-playback>
      <h2>軌跡解析</h2>
-     <p class="intro">長さの換算値を指定すると、粒子中心の座標を Å に換算して渡します。実時間への換算は行いません。</p>
+     <p class="intro">粒径または指定した換算長に基づき、座標を Å で渡します。軌跡解析の時間軸はステップです。</p>
      <div class="control">
-      <label>{{distance}} (nm)<input type="number" min="0" max="10000" step="any" v-model.number="nm" name="scale"></label>
-      <button :disabled="busy||sending||!(nm>0&&nm<=10000)" @click="inspect">計算結果を軌跡解析へ →</button>
+      <label>{{distance}} (nm)<input type="number" min="0" max="10000000" :readonly="!!p.diameter" step="any" v-model.number="nm" name="scale"></label>
+      <button :disabled="busy||sending||!(nm>0&&nm<=1e7)" @click="inspect">計算結果を軌跡解析へ →</button>
      </div>
      <p role="alert" class="problem" v-if="transferError">{{transferError}}</p>
     </section>

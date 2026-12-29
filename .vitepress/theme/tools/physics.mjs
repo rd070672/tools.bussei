@@ -15,7 +15,7 @@ export const units = {
   f: { Hz: 1, kHz: 1e3, MHz: 1e6, GHz: 1e9 },
   rho: { 'μΩ·cm': 1e-8, 'nΩ·m': 1e-9, 'Ω·m': 1 },
   sigma: { 'MS/m': 1e6, 'S/m': 1 },
-  mur: { '無次元': 1 }
+  mur: { '無次元': 1 }, er: { '無次元': 1 }
 }
 
 export function numberOf(input, label) {
@@ -57,12 +57,20 @@ export function wall(A, K, Ms) {
   ]
 }
 
-export function skin(f, rho, mur) {
-  const depth = Math.sqrt(positive(rho, '抵抗率') / (Math.PI * mu0 * positive(mur, '比透磁率') * positive(f, '周波数')))
+export function skin(f, rho, mur, er=1) {
+  const good = Math.sqrt(positive(rho, '抵抗率') / (Math.PI * mu0 * positive(mur, '比透磁率') * positive(f, '周波数')))
+  // gamma² = i omega mu (sigma + i omega epsilon). Rationalize the
+  // attenuation coefficient to avoid cancellation in low-loss media.
+  const omega=2*Math.PI*f, mu=mu0*mur, ratio=omega*8.8541878128e-12*positive(er,'比誘電率')*rho
+  const q=Math.sqrt(Math.hypot(1,ratio)+ratio),depth=good*q,beta=q/good,alpha=1/depth
+  const z=omega*mu/(alpha**2+beta**2)
   return [
     ['表皮深さ δ', depth * 1e6, 'μm'],
     ['ミリメートル換算', depth * 1e3, 'mm'],
-    ['ナノメートル換算', depth * 1e9, 'nm']
+    ['ナノメートル換算', depth * 1e9, 'nm'],
+    ['減衰定数 α',alpha,'Np/m'],['位相定数 β',beta,'rad/m'],['媒質内波長',2*Math.PI/beta,'m'],
+    ['波動インピーダンス 実部',z*beta,'Ω'],['波動インピーダンス 虚部',z*alpha,'Ω'],
+    ['変位電流と伝導電流の比',ratio,'—'],['良導体近似の過小評価',100*(q-1)/q,'%']
   ]
 }
 

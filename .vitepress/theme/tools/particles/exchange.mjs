@@ -34,7 +34,7 @@ export function chainSettings(hash){
 // Positions in the analysis tool are in angstrom. Reduced time has no fixed
 // conversion to ps and is deliberately not sent as a physical timestamp.
 export function trajectory(p,meta,rows,position,nm){
- if(!Number.isFinite(nm)||nm<=0||nm>1e4)throw Error('換算長を確認してください。')
+ if(!Number.isFinite(nm)||nm<=0||nm>1e7)throw Error('換算長を確認してください。')
  const mode=modeOf(p),scale=nm*10
  const labels=meta.species??(mode==='composite'?['Bead','Filler']:['A','B'])
  const cut=Math.min(meta.threshold??1.35,...rows.map(f=>Math.min(...f.L)*.49))

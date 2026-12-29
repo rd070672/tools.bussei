@@ -1,5 +1,6 @@
 <script setup>
 import PhaseEnergy from './PhaseEnergy.vue'
+import ThermalFront from './ThermalFront.vue'
 import {readLegacy} from './phase-legacy.mjs'
 import PhaseHistory from './PhaseHistory.vue'
 import DomainSpectrum from './DomainSpectrum.vue'
@@ -150,6 +151,7 @@ const files=computed(()=>{
    </section>
    <PhaseExperiment v-if="mode!=='solid'" :key="mode" :mode="mode" ref="experiment"/>
    <template v-else>
+   <ThermalFront/>
    <div class="workbench">
     <section class="editor">
      <div class="bar"><h2>凝固条件</h2><button class="reset" @click="p=parameters(p.key)">この合金の初期値</button></div>

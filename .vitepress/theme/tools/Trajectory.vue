@@ -1,5 +1,6 @@
 <script setup>
 import {axisViews,angles as viewAngles} from './axis-views.mjs'
+import {ovitoPTM} from './trajectory-ovito.mjs'
 function setAxis(indices){
  const [az,el]=viewAngles(indices.map((v,i)=>v*(box.value?.[i]||1)),true)
  Object.assign(f.value,{az,el})
@@ -468,6 +469,11 @@ function play(){
  }
  timer=setTimeout(tick,1000/f.value.fps)
 }
+function exportPTM(){
+ try{
+  save('structure_ptm.py',new Blob([ovitoPTM(frame.value,box.value,f.value.limit)],{type:'text/plain'}))
+ }catch(e){issue.value=e.message}
+}
 function save(name,blob){
  const a=document.createElement('a')
  a.download=name;a.href=URL.createObjectURL(blob);a.click()
@@ -644,7 +650,11 @@ async function record(){
         </template>
        </div>
        <div v-if="f.panel==='PTM・結晶粒'" class="analysis-card">
-      <p>表示フレームのSC・FCC・HCP・BCCを簡易PTMで判定します。近接距離内の原子を使います。</p>
+      <p>ブラウザでは距離順の近接原子を使い、SC・FCC・HCP・BCC を判定します。</p>
+      <template v-if="!fromParticles">
+       <button class="link" data-bs-export @click="exportPTM">OVITO PTM 用 Python を保存</button>
+       <p>表示中の全原子と RMSD 上限を渡します。Python で実行すると、構造、方位、原子間距離を ptm.csv に保存します。セル指定時は三方向周期境界です。</p>
+      </template>
       <div class="pair">
        <label>RMSD 上限<input type="number" min=".01" max=".3" step=".01" v-model.number="f.limit"></label>
        <label>方位差 (°)<input type="number" min="0" max="90" v-model.number="f.angle"></label>

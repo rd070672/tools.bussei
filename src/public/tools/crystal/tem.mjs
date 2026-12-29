@@ -1,5 +1,6 @@
 import { showPlane, observeCell, zoneView, microscopyExample } from './app.mjs'
 import { indicesOf } from './cell.mjs'
+import { multislice } from './multislice.mjs'
 import { pdfPanel } from './pdf-panel.mjs'
 import { latticeFilter, projection, reflections, phaseImage, field, columnImage, wavelength } from './diffraction.mjs'
 
@@ -335,6 +336,14 @@ function save(name,blob){
   const a=document.createElement('a')
   a.href=URL.createObjectURL(blob);a.download=name;a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),1200)
+}
+$('saveStem').onclick=()=>{
+  $('stemIssue').textContent=''
+  try{
+    const keys=['kv','span','depth','slice','aperture','inner','outer','rms','configs','pixels']
+    const script=multislice(parent,current,z.uvw,Object.fromEntries(keys.map(k=>[k,number(k)])))
+    save('stem_multislice.py',new Blob([script],{type:'text/plain'}))
+  }catch(e){$('stemIssue').textContent=e.message}
 }
 $('csv').onclick=()=>{
   const lines=['u,v,w,kV,camera_mm,h,k,l,gx_A^-1,gy_A^-1,d_A,r_mm,I_before,I_after,delta']

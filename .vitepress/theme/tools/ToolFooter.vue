@@ -2,15 +2,11 @@
 import { computed } from 'vue'
 import { useData, withBase } from 'vitepress'
 import { groups } from './menu.mjs'
-import { methodsFor } from './methods.mjs'
 
 const { frontmatter } = useData()
 const refs = computed(() => frontmatter.value.toolReferences || [])
-const currentId = computed(() => frontmatter.value.tool || frontmatter.value.toolPath?.split('/').filter(Boolean).at(-1))
-const comparisons = computed(() => methodsFor(currentId.value))
 const related=computed(()=>{
- const id=currentId.value
- const linked=new Set(comparisons.value.flatMap(row=>row.links.map(item=>item.id)))
+ const id=frontmatter.value.tool||frontmatter.value.toolPath?.split('/').filter(Boolean).at(-1)
  const paths=[
   ['particles','md','trajectory','micromagnetics'],
   ['fem','phase-field','film-stress','electromagnetics'],
@@ -23,7 +19,7 @@ const related=computed(()=>{
   ['kinetics','nano','phase-field','monte-carlo'],['md','trajectory','sqs','monte-carlo'],['gst225','trajectory','md','sqs'],['neb','dft','monte-carlo'],['plasma','electromagnetics','mean-free-path']
  ]
  const tools=groups.flatMap(g=>g.items)
- return [...new Set(paths.filter(p=>p.includes(id)).flat())].filter(k=>k!==id&&!linked.has(k)).slice(0,5)
+ return [...new Set(paths.filter(p=>p.includes(id)).flat())].filter(k=>k!==id).slice(0,5)
    .map(k=>tools.find(t=>t.link.split('/').filter(Boolean).at(-1)===k)).filter(Boolean)
 })
 const others = computed(() => {
@@ -39,18 +35,6 @@ const others = computed(() => {
 </script>
 
 <template>
-  <section v-if="comparisons.length" class="method-links" aria-labelledby="method-heading">
-    <h2 id="method-heading">別の手法で比較</h2>
-    <p>リンク先は別のタブで開きます。入力値は引き継がれません。寸法・単位・境界条件を確認して比較してください。</p>
-    <div v-for="row in comparisons" :key="row.title" class="method-row">
-      <div><h3>{{row.title}}</h3><p>{{row.note}}</p></div>
-      <div class="destinations">
-        <a v-for="item in row.links" :key="item.link" :href="withBase(item.link)" target="_blank" rel="noopener">
-          <span>{{item.text}}</span><span aria-hidden="true">↗</span>
-        </a>
-      </div>
-    </div>
-  </section>
   <section v-if="related.length" class="related">
     <h2>関連ツール</h2>
     <nav><a v-for="item in related" :key="item.link" :href="withBase(item.link)"><strong>{{item.text}} →</strong><small>{{item.summary}}</small></a></nav>
@@ -80,16 +64,6 @@ const others = computed(() => {
 
 <style scoped src="./tools.css"></style>
 <style scoped>
-.method-links{margin:28px 0;scroll-margin-top:calc(var(--tool-sticky-top,100px) + 76px)}
-.method-links h2{margin-bottom:6px}
-.method-links p{margin:0;color:var(--vp-c-text-2);font-size:14px;line-height:1.7}
-.method-links>p{margin-bottom:14px}
-.method-row{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);align-items:center;gap:8px 24px;border-top:1px solid var(--line);padding:15px 0}
-.method-row h3{margin:0 0 4px;font-size:16px;color:var(--vp-c-text-1)}
-.destinations{display:grid;gap:7px}
-.destinations a{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;color:var(--accent);font-weight:600;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
-.destinations a:hover,.destinations a:focus-visible{border-color:var(--accent);background:var(--vp-c-brand-soft)}
-@media(max-width:720px){.method-row{grid-template-columns:minmax(0,1fr)}}
 .related{margin:28px 0}
 .related nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(275px,100%),1fr));gap:10px}
 .related nav a{display:block;padding:14px;border-radius:10px;border:1px solid var(--line);background:var(--vp-c-bg)}

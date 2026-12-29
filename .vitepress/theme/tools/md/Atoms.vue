@@ -94,10 +94,16 @@ function draw(){
   const fill=values.value?'hsl('+h+' 82% 63%)':meta.groups[i]===1?'#7d8fae':meta.groups[i]===2?'#ff9a5d':meta.groups[i]===3?'#ffe579':p.mode==='friction'&&i>=Math.ceil(meta.types.length/2)?'#f8c37d':tint[t]
   return {x,y,z,i,fill:color.value==='chain'&&!(p.architecture==='composite'&&t)?chainColor(i):fill,radius}
  }).sort((a,b)=>a.z-b.z)
- for(const {x,y,fill,radius:r} of hits){
+ for(const {i,x,y,fill,radius:r} of hits){
   const gradient=ctx.createRadialGradient(x-.32*r,y-.38*r,.05*r,x,y,r)
   gradient.addColorStop(0,'#f5fdff');gradient.addColorStop(.36,fill);gradient.addColorStop(1,'#233653')
   ctx.fillStyle=gradient;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()
+  if(frame.moments){
+   const [a,b]=rotate(frame.moments.slice(3*i,3*i+3),angle,tilt)
+   ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.beginPath()
+   ctx.moveTo(x,y);ctx.lineTo(x+r*a,y+r*b);ctx.stroke()
+   ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x+r*a,y+r*b,2.4,0,2*Math.PI);ctx.fill()
+  }
  }
  if(trail.value){
   ctx.strokeStyle='#ffe278';ctx.lineWidth=3;ctx.beginPath()

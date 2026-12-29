@@ -12,6 +12,10 @@ import Trajectory from '../.vitepress/theme/tools/Trajectory.vue'
 
 <Trajectory>
 
+## OVITO で構造と結晶方位を解析する
+
+「PTM・結晶粒」で表示中のフレームを保存し、Python 3.12 環境で `python -m pip install ovito==3.18.1`、`python structure_ptm.py` の順に実行します。[OVITO の PTM](https://ovito.org/docs/current/reference/pipelines/modifiers/polyhedral_template_matching.html) は全原子を対象とします。出力には原子ごとの構造名、RMSD、近接距離と方位の四元数を含みます。Te 副格子のみの集計とは対象原子が異なります。
+
 ## 局所構造の切り出し
 
 3次元の軌跡で「局所構造の切り出し」を開き、中心原子と半径を指定します。1点は DFT の電子状態計算へ、2点は NEB の初状態・終状態へ送れます。時刻は XYZ の `time_ps` または `time_fs` を使います。時刻がない等間隔の軌跡は F0 を 0 fs として、保存フレーム間の時間を指定してください。指定時刻が記録にない場合、時刻補間は行いません。

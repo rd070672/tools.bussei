@@ -14,7 +14,7 @@ const id = frontmatter.value.tool
 const labels = {
   M: '磁化 M', H: '磁場 H', B: '磁束密度 B', density: '密度 ρ',
   A: '交換スティフネス A', K: '有効異方性定数', Ms: '飽和磁化 Mₛ',
-  f: '周波数 f', rho: '抵抗率 ρ', sigma: '導電率 σ', mur: '比透磁率 μᵣ'
+  f: '周波数 f', rho: '抵抗率 ρ', sigma: '導電率 σ', mur: '比透磁率 μᵣ', er: '比誘電率 εᵣ'
 }
 const modes = {
   'magnetic-units': { M: '磁化 M', H: '磁場 H', B: '磁束密度 B' },
@@ -25,7 +25,7 @@ const mode = ref(modes ? Object.keys(modes)[0] : '')
 const fields = computed(() => ({
   'magnetic-units': mode.value === 'M' ? ['M', 'density'] : [mode.value],
   'domain-wall': ['A', 'K', 'Ms'],
-  'skin-depth': ['f', mode.value, 'mur'],
+  'skin-depth': ['f', mode.value, 'mur','er'],
   composition: []
 })[id])
 const values = ref({})
@@ -65,9 +65,9 @@ function reset() {
   rev.value++
   if (modes) mode.value = Object.keys(modes)[0]
   values.value = { M: '1000', density: '', H: '1000', B: '10000', A: '10', K: '100', Ms: '800',
-    f: '1', rho: '1.724', sigma: '58', mur: '1' }
+    f: '1', rho: '1.724', sigma: '58', mur: '1', er:'1' }
   selected.value = { M: 'emu/cm³', H: 'Oe', B: 'G', density: 'g/cm³',
-    A: 'pJ/m', K: 'kJ/m³', Ms: 'kA/m', f: 'MHz', rho: 'μΩ·cm', sigma: 'MS/m', mur: '無次元' }
+    A: 'pJ/m', K: 'kJ/m³', Ms: 'kA/m', f: 'MHz', rho: 'μΩ·cm', sigma: 'MS/m', mur: '無次元',er:'無次元' }
   rows.value = [{ symbol: 'Fe', amount: '75' }, { symbol: 'Ni', amount: '25' }]
 }
 reset()
@@ -90,7 +90,7 @@ const result = computed(() => {
     if (id === 'domain-wall') data = wall(si('A'), si('K'), si('Ms'))
     if (id === 'skin-depth') {
       if (mode.value === 'sigma' && !(si('sigma') > 0)) throw new Error('導電率は正の値にしてください。')
-      data = skin(si('f'), mode.value === 'rho' ? si('rho') : 1 / si('sigma'), si('mur'))
+      data = skin(si('f'), mode.value === 'rho' ? si('rho') : 1 / si('sigma'), si('mur'),si('er'))
     }
     if (data.some(([, n]) => !Number.isFinite(n))) throw new Error('値が計算範囲を超えています。')
     return { data }

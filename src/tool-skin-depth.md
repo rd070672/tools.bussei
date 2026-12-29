@@ -24,7 +24,14 @@ $$
 
 分母の $\pi$ は角周波数 $\omega=2\pi f$ を代入すると現れる。透磁率は $\mu=\mu_0\mu_{\mathrm{r}}$、真空の透磁率は $\mu_0\simeq4\pi\times10^{-7}\,\mathrm{H/m}$ とする。$1\,\mathrm{\mu\Omega\,cm}=10^{-8}\,\mathrm{\Omega\,m}$ である。入力例の銅では $1\,\mathrm{MHz}$ で約 $66\,\mathrm{\mu m}$、$100\,\mathrm{MHz}$ で約 $6.6\,\mathrm{\mu m}$ となる。 抵抗率と透磁率が一定なら、周波数を100倍にすると表皮深さは $1/\sqrt{100}=1/10$ になる。
 
-均質な厚い導体を仮定し、変位電流と磁気損失を無視している。透磁率が周波数に依存する場合は測定周波数に対応する値を用いる。磁気損失が大きい場合や膜厚が表皮深さと同程度の場合には、複素透磁率や試料形状を考慮した解析が必要である。
+画面では変位電流を含む[損失媒質の伝搬定数](https://hibp.ecse.rpi.edu/~connor/education/Fields/F09/Electromagnetic%20Waves.pdf#page=2)を使う。時間依存性を $e^{i\omega t}$ とし、電場は $e^{-(\alpha+i\beta)z}$ に従う。
+
+$$
+(\alpha+i\beta)^2=i\omega\mu(\sigma+i\omega\epsilon),\quad
+\delta=1/\alpha,\quad Z=i\omega\mu/(\alpha+i\beta)
+$$
+
+変位電流と伝導電流の比 $\omega\epsilon/\sigma$ が十分小さいと良導体近似に一致する。均質な半無限媒質と実数の透磁率・誘電率を仮定する。磁気損失が大きい場合や膜厚が表皮深さと同程度の場合には、複素透磁率や試料形状を考慮した解析が必要である。
 
 [表皮効果の近似式と適用条件](https://link.springer.com/chapter/10.1007/978-3-031-14186-7_10) ・ [銅の抵抗率と表皮深さ（Wiley）](https://catalogimages.wiley.com/images/db/pdf/9781118717790.excerpt.pdf#page=23) ・ [複素透磁率の測定](https://notes.bussei.jp/exp/vna-measurement)
 

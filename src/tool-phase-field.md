@@ -14,6 +14,14 @@ import PhaseField from '../.vitepress/theme/tools/PhaseField.vue'
 
 ## 凝固の原理
 
+「凝固界面の実寸計算」では、純物質の一次元熱伝導を有限体積法で解き、比エンタルピーから固相率と温度を計算します。二次元の合金モデルとは独立した検証問題です。固相の熱拡散率を $\alpha$、融点を $T_m$、壁温を $T_w$、質量あたりの潜熱を $L$ とすると、[一相 Stefan 問題](https://upcommons.upc.edu/server/api/core/bitstreams/30970d48-f98c-4241-9c04-4b8cfe0c4c0c/content#page=4)の界面位置は次式で求まります。
+
+$$
+s(t)=2\lambda\sqrt{\alpha t},\qquad
+\sqrt\pi\,\lambda e^{\lambda^2}\operatorname{erf}(\lambda)
+=c_p(T_m-T_w)/L
+$$
+
 液相線温度より低い融液に結晶核を置くと、核が成長します。界面の前方に溶質と潜熱が蓄積すると局所的な過冷度が小さくなり、成長が遅くなります。初期設定の Ni–5%Cu で、枝先と枝の間の Cu 濃度・温度を比較してください。
 
 - **固液界面**　$\phi=0$ が液相、$\phi=1$ が固相です。中間の値は有限の幅をもつ界面です。

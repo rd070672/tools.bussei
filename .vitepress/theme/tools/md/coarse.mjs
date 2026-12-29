@@ -13,6 +13,7 @@ export const beadLimits={
  steps:['ステップ数',1,50000,1],dt:['時間刻み Δt / τ',.0001,.005,.0001],seed:['乱数シード',0,4294967295,1]
 }
 export const beadNames={
+ shape:'相対形状異方性 κ²',characteristic:'特性比 Cₙ',
  adsorption:'フィラー近傍の鎖ビーズ (%)',
  rg:'慣性半径 Rg / σ',end:'末端間距離 Re / σ',bond:'平均結合長 / σ',maxBond:'最大結合長 / σ',
  unlike:'異種鎖間接触数 / ビーズ',msd:'MSD / σ²',temperature:'温度 T*',target:'目標温度 T*',
@@ -96,21 +97,30 @@ export function bonded(p,r,energies,add){
 }
 export function beadStats(p,r,L,types){
  const {length}=p,n=chainBeads(p),chains=n/length
- let rg=0,end=0,sum=0,maxBond=0
+ let rg=0,end=0,sum=0,maxBond=0,shape=0,bondSq=0
  for(let start=0;start<n;start+=length){
+  const center=[0,0,0]
   for(let k=0;k<3;k++){
    const first=3*start+k
    let mean=0
    for(let j=0;j<length;j++)mean+=r[first+3*j]/length
-   for(let j=0;j<length;j++)rg+=(r[first+3*j]-mean)**2
+   center[k]=mean
    end+=(r[first+3*(length-1)]-r[first])**2
   }
+  let xx=0,yy=0,zz=0,xy=0,xz=0,yz=0
+  for(let j=3*start;j<3*(start+length);j+=3){
+   const x=r[j]-center[0],y=r[j+1]-center[1],z=r[j+2]-center[2]
+   xx+=x*x;yy+=y*y;zz+=z*z;xy+=x*y;xz+=x*z;yz+=y*z
+  }
+  const trace=xx+yy+zz
+  rg+=trace
+  if(trace>0)shape+=1-3*(xx*yy+yy*zz+xx*zz-xy*xy-yz*yz-xz*xz)/trace**2
   for(let j=3*(start+1);j<3*(start+length);j+=3){
    const b=Math.hypot(r[j]-r[j-3],r[j+1]-r[j-2],r[j+2]-r[j-1])
-   sum+=b;maxBond=Math.max(maxBond,b)
+   sum+=b;bondSq+=b*b;maxBond=Math.max(maxBond,b)
   }
  }
- const stats={rg:Math.sqrt(rg/n),end:Math.sqrt(end/chains),bond:sum/(n-chains),maxBond}
+ const stats={rg:Math.sqrt(rg/n),end:Math.sqrt(end/chains),bond:sum/(n-chains),maxBond,shape:shape/chains,characteristic:bondSq?end/bondSq:0}
  if(p.architecture==='composite'){
   const contact=new Set()
   visitPairs(r,L,3,true,1.35,(i,j)=>{if(types[i]!==types[j])contact.add(types[i]?j:i)})

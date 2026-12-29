@@ -14,6 +14,10 @@ import { data } from '../.vitepress/theme/tools/tem.data.js'
 
 <StructurePanel :source="data">
 
+## 多重散乱を含む HAADF-STEM
+
+「abTEM 用 Python を保存」で欠損後の構造を出力し、Python 3.12 環境で `python -m pip install abtem==1.1.0`、`python stem_multislice.py` の順に実行します。[abTEM の走査・検出器](https://abtem.github.io/doc/user_guide/walkthrough/scan_and_detect.html)と凍結フォノン法を用い、視野の周囲に 5 Å の余白を取ったスラブで多重散乱を計算します。熱振動変位と検出角は測定条件に合わせ、スライス厚さ、走査間隔、熱振動配置数に対する強度の収束を確認してください。ブラウザの原子列像とは計算方法が異なります。
+
 ## 空孔のある原子列を探す
 
 初期表示は正方晶 BaTiO₃ の $3\times3\times3$ スーパーセルである。O2 の 54 サイトのうち 3 個を空孔とした。[結晶構造Viewer](/tools/crystal) と同じ方法でファイルや手入力から構造を作り、欠損を導入できる。比較の基準は読み込んだ構造である。すでに空孔を含むファイルから欠損前の原子位置は復元できない。
