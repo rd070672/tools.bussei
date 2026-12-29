@@ -295,7 +295,7 @@ const feffError=ref('')
 function sendFeff(settings,phase){
  feffError.value=''
  try{
-  openStructure('feff',dftXYZ(settings),'dft',{caption:phase+' · '+settings.material+' · a = '+settings.a+' Å'})
+  openStructure('feff',dftXYZ(settings),'dft',{caption:phase+' · '+settings.material+' · a = '+Number(settings.a.toPrecision(7))+' Å'})
  }catch(e){feffError.value=e.message}
 }
 function structureRows(r){

@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import secrets
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -18,6 +19,30 @@ MODULES = "rdinp dmdw atomic pot ldos screen crpa opconsat xsph fms mkgtr path g
 DEFAULT = r"C:\Program Files (x86)\JFEFF_FEFF10\feff10\bin"
 PORT = 18745
 MAX = 8_000_000
+
+
+def default_bin():
+    if os.environ.get("FEFF10_BIN"):
+        return Path(os.environ["FEFF10_BIN"])
+    if os.name == "nt":
+        return Path(DEFAULT)
+    if sys.platform == "darwin":
+        for root in (Path("/Applications"), Path.home()/"Applications", Path.home()):
+            for app in ("jfeff10.app", "jfeff.app"):
+                folder = root/app/"Contents/Resources/JFEFF/feff10/mac"
+                if (folder/"rdinp").is_file():
+                    return folder
+        return Path("/Applications/jfeff10.app/Contents/Resources/JFEFF/feff10/mac")
+    return Path.home()/"JFEFF_FEFF10/feff10/linux"
+
+
+def module_path(folder, name):
+    return folder/(name + (".exe" if os.name == "nt" else ""))
+
+
+def missing_modules(folder):
+    paths = [module_path(folder, name) for name in MODULES]
+    return [p.name for p in paths if not p.is_file() or not os.access(p, os.X_OK)]
 
 
 def check_job(job):
@@ -77,7 +102,7 @@ def calculate(job, bindir, report=print, stop=None):
                 with (folder/"feff10.log").open("wb") as log:
                     for name in MODULES:
                         report(f"{i+1}/{len(job['sites'])}  {mode.upper()}  ·  {name}")
-                        exe = bindir/(name + (".exe" if os.name == "nt" else ""))
+                        exe = module_path(bindir, name)
                         start = time.monotonic()
                         with subprocess.Popen([str(exe)], cwd=folder, stdout=log, stderr=subprocess.STDOUT,
                                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)) as proc:
@@ -146,6 +171,8 @@ class Local(BaseHTTPRequestHandler):
             if not 0 < n <= MAX:
                 raise ValueError("Job size")
             data = json.loads(self.rfile.read(n))
+            if self.path == "/check":
+                return self.reply({"count": len(MODULES), "missing": missing_modules(args.bin)})
             with lock:
                 if self.path == "/start":
                     if current and current.status == "running":
@@ -167,12 +194,17 @@ class Local(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bin", type=Path, default=Path(os.environ.get("FEFF10_BIN", DEFAULT)))
+    parser.add_argument("--bin", type=Path, default=default_bin())
+    parser.add_argument("--check", action="store_true", help="verify module files and exit")
     parser.add_argument("input", nargs="?", type=Path, help="input ZIP from Tools (offline mode)")
     args = parser.parse_args()
-    args.bin = args.bin.resolve()
-    if not (args.bin/("rdinp.exe" if os.name == "nt" else "rdinp")).is_file():
-        parser.error("Use --bin to select the FEFF10 module directory")
+    args.bin = args.bin.expanduser().resolve()
+    missing = missing_modules(args.bin)
+    if missing:
+        parser.error(f"{args.bin} - missing or not executable: {', '.join(missing)}. Set --bin to the FEFF10 module directory.")
+    if args.check:
+        print(f"OK: {len(MODULES)} modules - {args.bin}")
+        sys.exit(0)
     if args.input:
         with ZipFile(args.input) as z:
             if z.getinfo("job.json").file_size > MAX:

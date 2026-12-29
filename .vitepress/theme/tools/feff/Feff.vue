@@ -7,7 +7,7 @@ import {destinations} from '../structure-transfer.mjs'
 import {presets,example,cluster,defaults,readModel} from './structure.mjs'
 import {initial,calculate,table,omitted} from './spectra.mjs'
 import {readZip,jobFor,inputZip,save,exportPlots} from './archive.mjs'
-import {launch} from './local.mjs'
+import {launch,request} from './local.mjs'
 import Scene from './Scene.vue'
 import Plot from './Plot.vue'
 const {frontmatter}=useData()
@@ -107,6 +107,15 @@ async function openFile(e){
 function download(){
  try{save('feff-input.zip',inputZip(job()));issue.value=''}catch(e){issue.value=e.message}
 }
+const connection=ref(''),checking=ref(false)
+async function checkConnection(){
+ checking.value=true
+ try{
+  const result=await request('check',{},key.value)
+  connection.value=result.missing.length?'実行ファイルを確認してください。 '+result.missing.join(', '):'接続成功 · '+result.count+' モジュール確認済み'
+ }catch(e){connection.value=e.message+' 最新の起動用ファイルを使ってください。'}
+ finally{checking.value=false}
+}
 async function start(){
  issue.value='';++serial
  try{
@@ -204,6 +213,8 @@ function reset(){if(!busy.value){compare.value=null;raw.value=false;components.v
    <section class="editor">
     <div class="bar"><h2>構造と吸収サイト</h2></div>
     <p class="hint">構造例は計算済みです。経路の選択・補正・FT はブラウザだけで実行できます。</p>
+    <p class="guide"><a href="/tools/feff-guide" target="_blank" rel="noopener">FEFF10 の導入方法・計算原理 ↗</a><br>
+     <a v-for="[id,os] in [['windows','Windows'],['macos','macOS'],['linux','Linux']]" :key="id" :href="'/tools/feff-guide#'+id" target="_blank" rel="noopener">{{os}}</a></p>
     <fieldset :disabled="busy">
      <div class="switch"><button v-for="p in presets" :key="p.id" :aria-pressed="preset?.id===p.id" @click="loadExample(p)">{{p.name}}</button></div>
      <label class="action file">CIF・POSCAR・XYZ・結果 ZIP を開く<input type="file" @change="openFile"></label>
@@ -238,12 +249,14 @@ function reset(){if(!busy.value){compare.value=null;raw.value=false;components.v
      <summary>この PC の FEFF10 で新規計算</summary>
      <p>Python 3.9 以降と FEFF10 が必要です。構造は端末内で処理します。新規計算は各サイトについて EXAFS、XANES の順に実行します。</p>
      <p>収録例の実測時間（6ジョブ並列時）<br>{{durations[preset?.id]||"1点 · EXAFS 約1～4分、XANES 約4～15分"}}。構造、半径、PC により変わります。</p>
-     <a download="feff-local.py" href="/tools/feff/feff-local.py">起動用 Python ファイル ↓</a>
+     <a href="/tools/feff-guide#connect" target="_blank" rel="noopener">起動・接続の手順 ↗</a> · <a download="feff-local.py" href="/tools/feff/feff-local.py">起動用 Python ファイル ↓</a>
      <p>保存先で <code>python feff-local.py</code> を実行し、表示された Local key を入力します。終了は Ctrl+C。</p>
-     <label>接続キー<input type="password" autocomplete="off" :disabled="busy" v-model.trim="key"></label>
-     <button v-if="!busy" class="action run" :disabled="!key" @click="start">FEFF10 計算開始 · {{spec.indices.length}} 点</button>
+     <label>接続キー<input type="password" autocomplete="off" :disabled="busy||checking" v-model.trim="key" @input="connection=''"></label>
+     <button class="action" :disabled="busy||checking||!key" @click="checkConnection">{{checking?'確認中…':'接続テスト'}}</button>
+     <button v-if="!busy" class="action run" :disabled="!key||checking" @click="start">FEFF10 計算開始 · {{spec.indices.length}} 点</button>
      <button v-else class="action" @click="controller?.abort()">中止</button>
-     <p>オフライン計算は入力 ZIP を保存し、下の解説に従い実行します。</p>
+     <p v-if="connection" role="status">{{connection}}</p>
+     <p>接続できない場合は <a href="/tools/feff-guide#offline" target="_blank" rel="noopener">ZIP 方式 ↗</a> を利用できます。</p>
     </details>
     <div class="row buttons"><button class="action" :disabled="busy" @click="download">入力 ZIP ↓</button>
      <button v-if="data&&same" class="action" @click="save('feff-result.zip',data.bytes)">計算済み全サイト ZIP ↓</button></div>
@@ -271,6 +284,7 @@ function reset(){if(!busy.value){compare.value=null;raw.value=false;components.v
   <template v-if="sites.length">
    <section class="panel">
     <div class="bar"><h2>吸収スペクトル</h2><div class="row">
+     <a href="/tools/feff-guide#theory" class="action" target="_blank" rel="noopener">図の読み方と原理 ↗</a>
      <button class="action" :disabled="!plots.length" @click="freeze">比較用に保持</button>
      <button v-if="compare" class="action" @click="compare=null">比較を解除</button>
      <button class="action" :disabled="!plots.length" @click="savePlots">CSV・条件 ZIP ↓</button>
@@ -325,7 +339,7 @@ function reset(){if(!busy.value){compare.value=null;raw.value=false;components.v
 </template>
 <style scoped src="../tools.css"></style>
 <style scoped>
-.editor>.hint{margin-bottom:12px}fieldset{min-width:0;margin:0;padding:0;border:0}
+.editor>.hint{margin-bottom:6px}.guide{font-size:14px;margin:6px 0 16px;line-height:1.8}.guide a{display:inline-block;margin-right:14px}.guide a:not(:first-child){font-size:13px}fieldset{min-width:0;margin:0;padding:0;border:0}
 .panel{background:var(--vp-c-bg);border:1px solid var(--line);border-radius:14px;padding:22px;margin-top:20px}
 .editor,.answers{padding:22px}.row,.metrics{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .metrics{justify-content:space-evenly;background:var(--vp-c-bg);padding:14px 6px;border-radius:12px;text-align:center;font-size:12px;color:var(--muted);margin:16px 0}
