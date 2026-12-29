@@ -71,13 +71,15 @@ function crackLayers(r,v,moving,masses,groups,L,dim,d){
  return {means,center,retained,extraDof:planes.size-1}
 }
 
-export function simulation(p){
+export function simulation(p,evaluate){
  validate(p)
  const random=stream(p.seed),normal=()=>Math.sqrt(-2*Math.log(1-random()))*Math.cos(2*Math.PI*random())
  const sys=structure(p,random)
  const {n,types,masses,groups,r,L,periodic,spacing}=sys,{dim,mode,ensemble,dt}=p
  const side=mode==='crack'?Uint8Array.from(types,(_,i)=>Number(r[i*3+1]>sys.midplane)):null
- const potential=forces(p,types,periodic,side,groups),v=new Float64Array(r.length)
+ const remote=p.potential==='dpa'
+ const potential=remote&&evaluate?{cutoff:0,compute:(coords,box)=>evaluate(coords,box,types)}:forces(p,types,periodic,side,groups)
+ const v=new Float64Array(r.length)
  const friction=mode==='friction',split=Math.ceil(n/2)
  const driftX=i=>friction&&i>=split?p.slide*1e-5:0
  const driftY=i=>friction&&i>=split?p.velocityY*1e-5:0
@@ -99,7 +101,7 @@ export function simulation(p){
  const initial=r.slice(),box=L.slice(),units=pressureUnits(dim)
  // Track the original opposing faces, including atoms transferred during sliding.
  const face=friction?[split-1,split].map((tip,k)=>moving.filter(i=>(i>=split)===!!k&&r[3*i+1]===r[3*tip+1])):null
- let state=potential.compute(r,L),step=0,accepted=0,trials=0
+ let state,step=0,accepted=0,trials=0
  function removeDrift(){
   for(let k=0;k<dim;k++){
    let momentum=0
@@ -159,13 +161,13 @@ export function simulation(p){
  }
  // Symmetric proposals in volume, not log volume. Momenta are unchanged.
  const increment=volume()*.02
- function barostat(){
+ function* barostat(){
   trials++
   const oldV=volume(),change=(2*random()-1)*increment
   const scale=(1+change/oldV)**(1/dim)
   if(L.slice(0,dim).some(x=>x*scale<=2*potential.cutoff))return
   const box2=L.map((x,k)=>k<dim?x*scale:x),trial=r.map(x=>x*scale)
-  const proposal=potential.compute(trial,box2)
+  const proposal=yield potential.compute(trial,box2)
   const delta=proposal.potential-state.potential+p.pressure/units*change
   const threshold=n*Math.log1p(change/oldV)-delta/(kb*thermals(p,step/p.steps)[0])
   if(Math.log(random())<threshold){
@@ -174,11 +176,25 @@ export function simulation(p){
    state=proposal
   }
  }
- function tick(){
-  step++
-  kick();drift();bath();drift()
-  state=potential.compute(r,L);kick()
-  if(ensemble==='NPT'&&step%10===0)barostat()
+ // Yield only force evaluations so both execution paths use identical
+ // integration, including rejected MC volume moves and the initial state.
+ function* integrate(count){
+  if(!state)state=yield potential.compute(r,L)
+  for(let i=0;i<count;i++){
+   step++
+   kick();drift();bath();drift()
+   state=yield potential.compute(r,L)
+   kick()
+   if(ensemble==='NPT'&&step%10===0)yield* barostat()
+  }
+ }
+ function advance(count){
+  const steps=integrate(count)
+  for(let x=steps.next();!x.done;x=steps.next(x.value)){}
+ }
+ async function advanceAsync(count){
+  const steps=integrate(count)
+  for(let x=steps.next();!x.done;x=steps.next(await x.value)){}
  }
  function frame(){
   const kineticByAtom=Float64Array.from(types,(_,i)=>kinetic(i))
@@ -251,6 +267,7 @@ export function simulation(p){
   if(!Object.values(stats).every(Number.isFinite)||temperature>1e6)throw Error('計算が不安定です。時間刻みを小さくしてください。')
   return {step,time:step*dt/1000,stats,r:r.slice(),L:L.slice(),speed,disp,atomEnergy:state.atomEnergy.slice(),velocities:v.slice()}
  }
- return {frame,advance(count){for(let i=0;i<count;i++)tick()},
+ if(!remote)advance(0)
+ return {frame,advance:remote?advanceAsync:advance,
   meta:{material:p.material,gripSpeed:crack?1e5*p.strain*gauge/(p.steps*dt):0,leftShift:sys.leftShift,minOffsetY:sys.minOffsetY,compressed:sys.compressed,registered:sys.registered,flightSteps:sys.flightSteps,vacancies:sys.vacancies,types,groups,masses,spacing,periodic,cutoff:potential.cutoff}}
 }

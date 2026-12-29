@@ -1,16 +1,24 @@
 import {materials,isBulk,conversion,limits,layerSpacing,contactGap} from './presets.mjs'
 
-import {pairParameters} from './forces.mjs'
+import {pairParameters,referenceDistance} from './forces.mjs'
+
+function cubicBasis(diamond){
+ const fcc=[[0,0,0],[0,.5,.5],[.5,0,.5],[.5,.5,0]]
+ const shift=diamond?[.25,.25,.25]:[.5,0,0]
+ return [[...Array(3).fill(diamond?4/Math.sqrt(3):2),
+  fcc.concat(fcc.map(site=>site.map((x,k)=>(x+shift[k])%1)))]]
+}
 
 // Search for a nearly isotropic periodic cell. A rotated FCC cell with
 // a two-site basis gives finer control over N than cubic cells alone.
 function grids(p){
  const planar=p.dim===2,simple=p.structure==='simple',bcc=p.structure==='bcc'
- const cells=planar?simple?[[1,1,1,[[0,0,0]]]]:[[1,Math.sqrt(3),1,[[0,0,0],[.5,.5,0]]]]:
+ const cells=materials[p.material].structure?cubicBasis(p.structure==='diamond'):
+  planar?simple?[[1,1,1,[[0,0,0]]]]:[[1,Math.sqrt(3),1,[[0,0,0],[.5,.5,0]]]]:
   simple?[[1,1,1,[[0,0,0]]]]:bcc?[[...Array(3).fill(2/Math.sqrt(3)),[[0,0,0],[.5,.5,.5]]]]:
   [[...Array(3).fill(Math.SQRT2),[[0,0,0],[0,.5,.5],[.5,0,.5],[.5,.5,0]]],
    [1,1,Math.SQRT2,[[0,0,0],[.5,.5,.5]]]]
- const d=p.spacing*(p.potential==='sc'?materials[p.material].a/Math.SQRT2:p.sigma*2**(1/6))
+ const d=p.spacing*referenceDistance(p)
  const span=2*Math.max(...pairParameters(p).map(a=>a.cut))/d
  return cells.map(([a,b,c,basis])=>{
   const nx=Math.floor(span/a)+1,ny=Math.floor(span/b)+1,nz=planar?1:Math.floor(span/c)+1
@@ -39,7 +47,10 @@ function periodicGrid(p,d){
  if(p.count<min||!best)throw Error('周期境界に必要な最小原子数'+': '+min)
  const {x,y,z,a,b,c,basis}=best,sites=[]
  for(let i=0;i<x;i++)for(let j=0;j<y;j++)for(let k=0;k<z;k++)
-  for(const [u,v,w] of basis)sites.push([(i+u+.25)*a*d,(j+v+.25)*b*d,planar?0:(k+w+.25)*c*d])
+  for(const [u,v,w] of basis){
+   const offset=materials[p.material].structure?.125:.25
+   sites.push([(i+u+offset)*a*d,(j+v+offset)*b*d,planar?0:(k+w+offset)*c*d])
+  }
  return {sites,L:[x*a*d,y*b*d,z*c*d]}
 }
 
@@ -180,7 +191,7 @@ export function structure(p,random){
  // Zero-virial spacing of the 2D triangular Sutton–Chen lattice in
  // units of the FCC reference distance (verified against forces()).
  const planarScale=mode==='friction'&&dim===2&&p.potential==='sc' ? .949580080314 : 1
- const spacing=p.spacing*(p.potential==='sc'?planarScale*m.a/Math.SQRT2:p.sigma*2**(1/6))
+ const spacing=p.spacing*planarScale*referenceDistance(p)
  const atoms=[],groups=[]
  let L,leftShift=0,minOffsetY=0,compressed=false,registered=true,vacancies=0,midplane,flightSteps=0
  const add=(r,g=0)=>{atoms.push(r);groups.push(g)}
@@ -196,7 +207,13 @@ export function structure(p,random){
   const grid=periodicGrid(p,spacing)
   L=grid.L
   vacancies=grid.sites.length-count
-  for(let i=0;i<vacancies;i++)grid.sites.splice(Math.floor(random()*grid.sites.length),1)
+  if(m.massB){
+   // Preserve the two FCC sublattices and remove equal numbers of each ion.
+   const sub=[[],[]]
+   grid.sites.forEach((r,i)=>sub[Number(i%8>=4)].push(r))
+   for(const sites of sub)for(let i=0;i<vacancies/2;i++)sites.splice(Math.floor(random()*sites.length),1)
+   grid.sites=sub.flat()
+  }else for(let i=0;i<vacancies;i++)grid.sites.splice(Math.floor(random()*grid.sites.length),1)
   for(const r of grid.sites)add(r)
  }else if(mode==='boundary'){
   for(const r of bicrystal(dim,count,p.angle))add(r)
@@ -329,6 +346,11 @@ export function structure(p,random){
   ;[indices[i],indices[j]]=[indices[j],indices[i]]
   types[indices[i]]=1
  }
- const masses=Float64Array.from(types,t=>m.mass*(t?p.massRatio:1))
+ if(m.massB){
+  if(p.viewerCell)types.set(p.viewerCell.types)
+  else types.fill(1,n/2)
+  if(types.filter(t=>t===1).length!==n/2||types.some(t=>t>1))throw Error('Na と Cl を同数にしてください。')
+ }
+ const masses=Float64Array.from(types,t=>t?(m.massB??m.mass*p.massRatio):m.mass)
  return {n,leftShift,minOffsetY,compressed,registered,flightSteps,vacancies,midplane,types,masses,groups:Uint8Array.from(groups),r:Float64Array.from(atoms.flat()),L,spacing,periodic}
 }

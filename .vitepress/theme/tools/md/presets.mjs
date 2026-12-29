@@ -5,18 +5,24 @@ export const materials={
  Kr:{name:'Kr（クリプトン）',species:['Kr'],mass:83.798,sigma:3.59,epsilon:173*kb,T:95,hot:290,dt:5},
  Cu:{name:'Cu（銅）',species:['Cu'],mass:63.546,a:3.61,e:.012382,T:300,hot:2200,dt:2},
  Ni:{name:'Ni（ニッケル）',species:['Ni'],mass:58.6934,a:3.52,e:.015707,T:400,hot:2600,dt:2},
+ Si:{name:'Si（共有結合・ダイヤモンド構造）',species:['Si'],mass:28.085,nn:5.431*Math.sqrt(3)/4,structure:'diamond',T:300,hot:2200,dt:1},
+ NaCl:{name:'NaCl（イオン結合・岩塩構造）',species:['Na','Cl'],mass:22.98977,massB:35.45,nn:2.82,structure:'rocksalt',T:300,hot:1400,dt:1},
  KA:{name:'A–B（Kob–Andersen 型）',species:['A','B'],mass:39.948,sigma:3.405,epsilon:119.8*kb,T:40,hot:230,dt:5,frac:20,ab:1.5,bb:.5,sab:.8,sbb:.88},
  mix:{name:'A–B（等径・弱い異種結合）',species:['A','B'],mass:39.948,sigma:3.405,epsilon:119.8*kb,T:80,hot:190,dt:5,frac:50,ab:.3,bb:1,sab:1,sbb:1},
  size:{name:'A–B（原子サイズ差）',species:['A','B'],mass:39.948,sigma:3.405,epsilon:119.8*kb,T:65,hot:190,dt:5,frac:35,ab:1.1,bb:.9,sab:.91,sbb:.82}
 }
-export const potentials={lj:'Lennard-Jones',binary:'二成分 Lennard-Jones',morse:'Morse（モデル）',sc:'Sutton–Chen（多体）'}
-export function choices(material){
+export const potentials={lj:'Lennard-Jones',binary:'二成分 Lennard-Jones',morse:'Morse（モデル）',sc:'Sutton–Chen（多体）',
+ gupta:'Gupta（金属）',sw:'Stillinger–Weber（共有結合）',tf:'Tosi–Fumi（イオン結合）',dpa:'DPA-4.1-Max-OAM-PFT（汎用ML）'}
+export const adjustable=key=>['lj','binary','morse'].includes(key)
+export function choices(material,mode='motion',dim=3){
  const m=materials[material]
- return m.a?['sc','morse']:m.frac?['binary','morse']:['lj','morse']
+ const local=m.a?['sc','gupta','morse']:material==='Si'?['sw']:material==='NaCl'?['tf']:m.frac?['binary','morse']:['lj','morse']
+ if(mode==='motion'&&dim===3&&!m.frac)local.push('dpa')
+ return local
 }
 const simple=['Ar','Kr','Cu','Ni'],metals=['Cu','Ni','Ar','Kr'],binary=['KA','size','mix']
 export const modes={
- motion:['原子の運動',[...simple,...binary]],
+ motion:['原子の運動',[...simple,'Si','NaCl',...binary]],
  strain:['引張・圧縮',metals],
  crack:['き裂進展',metals],
  boundary:['粒界',metals],
@@ -30,12 +36,12 @@ export const ensembles=mode=>isBulk(mode)?['NVT','NPT','NVE']:['NVT','NVE']
 export function defaults(mode='motion',material=modes[mode][1][0]){
  const m=materials[material],crack=mode==='crack',temp=crack?10:m.T
  return {mode,material,potential:crack?'morse':choices(material)[0],ensemble:'NVT',
-  dim:isBulk(mode)?3:2,count:crack?480:isBulk(mode)?256:192,incident:48,
+  dim:isBulk(mode)?3:2,count:m.structure?216:crack?480:isBulk(mode)?256:192,incident:48,
   steps:mode==='film'||crack?5000:3000,dt:m.dt,seed:42,
   initial:temp,target:temp,hot:m.hot,pressure:.0001,tau:40*m.dt,schedule:'constant',
-  structure:'close',spacing:material==='KA'?.97:1,
+  structure:m.structure??'close',spacing:material==='KA'?.97:1,
   frac:m.frac??0,ab:m.ab??1,bb:m.bb??1,sab:m.sab??1,sbb:m.sbb??1,massRatio:1,
-  sigma:m.sigma??m.a/Math.SQRT2/2**(1/6),epsilon:m.epsilon??(material==='Ni'?.43:.34),
+  sigma:m.sigma??(m.nn??m.a/Math.SQRT2)/2**(1/6),epsilon:m.epsilon??(material==='Ni'?.43:.34),
   alpha:crack?9:6,angle:25,strain:crack?.10:.12,loading:'tension',notch:30,cohesion:.45,gripStrength:1,impact:m.a?.5:.025,
   surface:'flat',offsetY:0,velocityY:0,startX:'auto',leftShift:3,peakLayers:2,ridges:2,slide:200,hold:25,cooling:50,shape:'pair',gap:mode==='friction'?null:1.15}
 }
@@ -93,16 +99,20 @@ export const minimumGap=dim=>.9*layerSpacing(dim)
 // Reserve room for the initial state within the trajectory coordinate budget.
 export const snapshotStride=(n,steps)=>Math.ceil(steps/Math.min(100,Math.floor(300000/n)-1))
 export function controls(p){
- const special={motion:['structure'],strain:['loading','strain'],crack:['notch','strain',...(p.potential==='sc'?[]:['cohesion','gripStrength'])],boundary:['angle'],nano:['shape',...(p.shape==='pair'?['gap']:[])],film:['incident','impact'],friction:['slide','gap','startX',...(p.startX==='manual'?['leftShift']:[]),...(p.surface==='rough'?['peakLayers','ridges']:[])]}
- return ['dim','count','initial',...(p.ensemble==='NVE'?[]:['target',...(isBulk(p.mode)?['schedule']:[]),...(cycle(p)?['hot','hold','cooling']:[])]),
+ const fixed=materials[p.material].structure
+ const special={motion:fixed?[]:['structure'],strain:['loading','strain'],crack:['notch','strain',...(adjustable(p.potential)?['cohesion','gripStrength']:[])],boundary:['angle'],nano:['shape',...(p.shape==='pair'?['gap']:[])],film:['incident','impact'],friction:['slide','gap','startX',...(p.startX==='manual'?['leftShift']:[]),...(p.surface==='rough'?['peakLayers','ridges']:[])]}
+ return [...(fixed||p.potential==='dpa'?[]:['dim']),'count','initial',...(p.ensemble==='NVE'?[]:['target',...(isBulk(p.mode)?['schedule']:[]),...(cycle(p)?['hot','hold','cooling']:[])]),
   ...(p.ensemble==='NPT'?['pressure']:[]),...(special[p.mode]||[]),
   ...(materials[p.material].frac?['frac']:[]),'steps','dt','seed','spacing',
-  ...(p.ensemble==='NVE'?[]:['tau']),...(p.potential==='sc'?[]:['sigma','epsilon']),
+  ...(p.ensemble==='NVE'?[]:['tau']),...(adjustable(p.potential)?['sigma','epsilon']:[]),
   ...(p.potential==='morse'?['alpha']:[]),...(materials[p.material].frac?['ab','bb','sab','sbb','massRatio']:[]),
   ...(p.mode==='friction'?['offsetY','velocityY']:[])]
 }
 export function validate(p){
- if(!modes[p.mode]?.[1].includes(p.material)||!choices(p.material).includes(p.potential)||!ensembles(p.mode).includes(p.ensemble))throw Error('材料と計算条件の組み合わせを確認してください。')
+ if(!modes[p.mode]?.[1].includes(p.material)||!choices(p.material,p.mode,p.dim).includes(p.potential)||!ensembles(p.mode).includes(p.ensemble))throw Error('材料と計算条件の組み合わせを確認してください。')
+ const fixed=materials[p.material].structure
+ if(fixed&&(p.dim!==3||p.structure!==fixed))throw Error('材料に対応する3次元の初期格子を選んでください。')
+ if(p.material==='NaCl'&&p.count%2)throw Error('電荷を中性に保つため、NaCl の原子数は偶数にしてください。')
  for(const k of controls(p)){
   const contact=k==='gap'&&p.mode==='friction'
   const [label,lo,max,step]=limits[k],v=contact?contactGap(p):p[k]

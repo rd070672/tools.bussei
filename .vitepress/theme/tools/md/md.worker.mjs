@@ -1,11 +1,18 @@
 import {snapshotStride} from './presets.mjs'
 import {simulation} from './engine.mjs'
-self.onmessage=({data:p})=>{
+import {dpaEvaluator} from './dpa.mjs'
+self.onmessage=async ({data:p})=>{
  try{
-  const model=simulation(p),stride=snapshotStride(model.meta.types.length,p.steps)
+  const ml=p.potential==='dpa'
+  const model=simulation(p,ml?dpaEvaluator(p):null),stride=snapshotStride(model.meta.types.length,p.steps)
+  if(ml){
+   await model.advance(0)
+   self.postMessage({...model.frame(),meta:model.meta})
+  }
   let updated=performance.now()
   for(let step=1;step<=p.steps;step++){
-   model.advance(1)
+   if(ml)await model.advance(1)
+   else model.advance(1)
    if(step%stride!==0&&step!==p.steps){
     if(performance.now()-updated>300){
      self.postMessage({progress:step})

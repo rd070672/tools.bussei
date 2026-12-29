@@ -1,8 +1,10 @@
 import {visitPairs} from './neighbors.mjs'
-import {materials} from './presets.mjs'
+import {materials,adjustable} from './presets.mjs'
+import {gupta,silicon,siliconBond,siliconAngles,saltPairs,saltRadial,saltSelf} from './bonding.mjs'
 
 // U and dU/dr. Morse uses the same reference minimum r0 as unshifted LJ.
 function radial(r,pair,out=[0,0]){
+ if(pair.charge)return saltRadial(r,pair,out)
  const {sigma,eps,alpha,r0}=pair
  if(alpha){
   const z=Math.exp(-alpha*(r-r0))
@@ -13,8 +15,24 @@ function radial(r,pair,out=[0,0]){
  out[0]=4*eps*t*(t-1);out[1]=24*eps*t*(1-2*t)/r
  return out
 }
+export function referenceDistance(p){
+ const m=materials[p.material]
+ if(adjustable(p.potential))return p.sigma*2**(1/6)
+ if(p.potential==='gupta')return gupta[p.material].r0
+ return m.nn??(m.a?m.a/Math.SQRT2:m.sigma*2**(1/6))
+}
 export function pairParameters(p){
  const m=materials[p.material]
+ if(p.potential==='dpa')return [{cut:0}] // DeePMD constructs its own periodic images.
+ if(p.potential==='sw')return [silicon]
+ if(p.potential==='tf')return saltPairs.map(pair=>{
+  const [energy,grad]=radial(pair.cut,pair)
+  return {...pair,energy,grad}
+ })
+ if(p.potential==='gupta'){
+  const r0=gupta[p.material].r0
+  return [{cut:2.4*r0,sigma:r0/2**(1/6)}]
+ }
  if(p.potential==='sc')return [{cut:1.75*m.a,sigma:m.a/Math.SQRT2/2**(1/6)}]
  return (m.frac?[[1,1],[p.sab,p.ab],[p.sbb,p.bb]]:[[1,1]]).map(([s,e])=>{
   const sigma=p.sigma*s,r0=2**(1/6)*sigma,cut=2.5*sigma
@@ -32,7 +50,10 @@ export function pairValue(r,pair){
 // Verlet neighbor list. Rebuild before any atom moves by half the skin,
 // and on every change of cell. Positions are kept unwrapped throughout.
 export function forces(p,types,periodic,side=null,groups=null){
+ if(p.potential==='dpa')throw Error('DPA の計算にはローカルの DeePMD-kit が必要です。')
  const pairs=pairParameters(p),m=materials[p.material],sc=p.potential==='sc'
+ const metal=p.potential==='gupta'?gupta[p.material]:null,embedded=sc||!!metal
+ const embedding=sc?m.e*39.432:1
  const cutoff=Math.max(...pairs.map(a=>a.cut)),skin=.4*pairs[0].sigma
  const n=types.length,ref=new Float64Array(3*n)
  const radialPair=[0,0],previous=new Float64Array(3)
@@ -64,21 +85,23 @@ export function forces(p,types,periodic,side=null,groups=null){
    }
    list[length++]=i;list[length++]=j
   })
-  if(sc&&(!bonds||bonds.length<length*3.5))bonds=new Float64Array(length*4)
+  if(embedded&&(!bonds||bonds.length<length*3.5))bonds=new Float64Array(length*4)
  }
  function compute(r,L){
   if(periodic&&L.slice(0,p.dim).some(x=>x<=2*cutoff))throw Error('セルが小さすぎます。原子数か原子間隔を増やしてください。')
   nearby(r,L)
   const force=new Float64Array(3*n),atomEnergy=new Float64Array(n)
-  const density=sc?new Float64Array(n):null
+  const density=embedded?new Float64Array(n):null
+  const angles=p.potential==='sw'?Array.from(types,()=>[]):null
+  if(p.potential==='tf')atomEnergy.fill(saltSelf)
   let used=0
   let virial=0,xx=0,xy=0,like=0,total=0
-  function add(i,j,x,y,z,g){
-   const fx=g*x,fy=g*y,fz=g*z
+  function vector(i,j,x,y,z,fx,fy,fz){
    force[i*3]+=fx;force[j*3]-=fx;force[i*3+1]+=fy;force[j*3+1]-=fy
    force[i*3+2]+=fz;force[j*3+2]-=fz
    virial+=x*fx+y*fy+z*fz;xx+=x*fx;xy+=x*fy
   }
+  function add(i,j,x,y,z,g){vector(i,j,x,y,z,g*x,g*y,g*z)}
   for(let t=0;t<length;t+=2){
    const i=list[t],j=list[t+1],pair=pairs[types[i]+types[j]]
    let x=r[i*3]-r[j*3],y=r[i*3+1]-r[j*3+1],z=r[i*3+2]-r[j*3+2]
@@ -93,7 +116,11 @@ export function forces(p,types,periodic,side=null,groups=null){
    if(dist>=pair.cut)continue
    if(!(dist>pair.sigma*.48))throw Error('原子が接近しすぎました。時間刻みや負荷を小さくしてください。')
    if(dist<1.38*pairs[0].sigma){total++;if(types[i]===types[j])like++}
-   if(!sc){
+   if(angles){
+    siliconBond(angles,i,j,x,y,z,dist,radialPair)
+    atomEnergy[i]+=radialPair[0]/2;atomEnergy[j]+=radialPair[0]/2
+    add(i,j,x,y,z,-radialPair[1]/dist)
+   }else if(!embedded){
     radial(dist,pair,radialPair)
     const u=radialPair[0]-pair.energy-(dist-pair.cut)*pair.grad,g=radialPair[1]-pair.grad
     const central=side&&side[i]!==side[j]?p.cohesion:1
@@ -102,20 +129,32 @@ export function forces(p,types,periodic,side=null,groups=null){
     const half=factor*u/2;atomEnergy[i]+=half;atomEnergy[j]+=half
     add(i,j,x,y,z,-factor*g/dist)
    }else{
-    // Sutton–Chen 9-6 with a smooth cutoff on both repulsion and density.
-    const b=m.a/dist,t=Math.max(0,(dist/m.a-1.5)*4),s=1-t*t*(3-2*t),ds=24*t*(t-1)/m.a
-    const b3=b*b*b,rho=b3*b3,rep=m.e*rho*b3
+    // Both metal models use a square-root embedding and a smooth cutoff.
+    const width=metal?.15*metal.r0:.25*m.a
+    const t=Math.max(0,1+(dist-pair.cut)/width),s=1-t*t*(3-2*t),ds=6*t*(t-1)/width
+    let rho,rep,repSlope,rhoSlope
+    if(metal){
+     const u=dist/metal.r0-1
+     rep=2*metal.A*Math.exp(-metal.p*u)
+     rho=metal.xi**2*Math.exp(-2*metal.q*u)
+     repSlope=metal.p/metal.r0;rhoSlope=2*metal.q/metal.r0
+    }else{
+     const b=m.a/dist,b3=b*b*b
+     rho=b3*b3;rep=m.e*rho*b3
+     repSlope=9/dist;rhoSlope=6/dist
+    }
     density[i]+=s*rho;density[j]+=s*rho
     atomEnergy[i]+=.5*s*rep;atomEnergy[j]+=.5*s*rep
     bonds[used++]=i;bonds[used++]=j;bonds[used++]=x;bonds[used++]=y;bonds[used++]=z
-    bonds[used++]=rep*(ds-9*s/dist)/dist;bonds[used++]=rho*(ds-6*s/dist)/dist
+    bonds[used++]=rep*(ds-repSlope*s)/dist;bonds[used++]=rho*(ds-rhoSlope*s)/dist
    }
   }
-  if(sc){
+  if(angles)siliconAngles(angles,atomEnergy,vector)
+  if(embedded){
    for(let i=0;i<n;i++){
     const root=Math.sqrt(density[i])
-    atomEnergy[i]-=m.e*39.432*root
-    density[i]=root?-.5*m.e*39.432/root:0
+    atomEnergy[i]-=embedding*root
+    density[i]=root?-.5*embedding/root:0
    }
    for(let t=0;t<used;t+=7){
     const i=bonds[t],j=bonds[t+1]
