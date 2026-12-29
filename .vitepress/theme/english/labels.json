@@ -1010,6 +1010,7 @@
   "各列を平均0、標準偏差1にそろえました。": "Each feature was scaled to zero mean and unit variance.",
   "データセットを選び直すと、標準の解析対象に切り替わります。": "Reselect the dataset to restore all rows.",
   "計算中": "Calculating",
+  "計算中です。": "Calculating…",
   "光子エネルギー": "Photon energy",
   "K端基準 (eV)": "Reference K-edge (eV)",
   "基準からのエネルギー差": "Relative energy",

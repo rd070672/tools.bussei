@@ -64,6 +64,7 @@ async function load(e){
  <slot/>
 </LabPanel>
 </template>
+<style scoped src="./tools.css"></style>
 <style scoped>
 input[type=file]{display:block;max-width:100%}
 textarea{display:block;width:100%;border:1px solid var(--vp-c-divider);border-radius:8px;padding:10px;font:15px/1.6 monospace;margin:8px 0 16px}
