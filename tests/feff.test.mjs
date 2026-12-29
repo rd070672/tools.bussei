@@ -4,9 +4,11 @@ import {readFileSync} from 'node:fs'
 import {example,presets,cluster,readModel,inputs,defaults} from '../.vitepress/theme/tools/feff/structure.mjs'
 import {dftXYZ} from '../.vitepress/theme/tools/dft/xafs.mjs'
 import {defaults as dft} from '../.vitepress/theme/tools/dft/scf.mjs'
-import {initial,calculate,meanCurve,transform,table,contribution} from '../.vitepress/theme/tools/feff/spectra.mjs'
-import {readZip,jobFor,inputZip} from '../.vitepress/theme/tools/feff/archive.mjs'
-import {unzipSync,strFromU8} from 'fflate'
+import {finiteCluster,extractCluster} from '../.vitepress/theme/tools/local-cluster.mjs'
+import {launch} from '../.vitepress/theme/tools/feff/local.mjs'
+import {measurement,differentiate,omitted,initial,calculate,meanCurve,transform,table,contribution} from '../.vitepress/theme/tools/feff/spectra.mjs'
+import {readZip,jobFor,inputZip,exportPlots} from '../.vitepress/theme/tools/feff/archive.mjs'
+import {unzipSync,strFromU8,zipSync,strToU8} from 'fflate'
 
 test('BCC and tilted hexagonal lattice images, not limited to a 3 by 3 by 3 block',()=>{
  const iron=cluster(example('fe'),0,8)
@@ -53,7 +55,7 @@ test('FEFF input retains absorber and excludes FMS from path expansion',()=>{
  assert.equal(strFromU8(files['site0/xanes/feff.inp']),jobs.xanes)
 })
 test('No extrapolation of different site grids or nonmonotone input',()=>{
- assert.deepEqual(meanCurve([{weight:1,rows:[[0,2],[1,4],[2,6]]},{weight:2,rows:[[.5,0],[2.5,4]]}],1),[[1,2],[2,4]])
+ assert.deepEqual(meanCurve([{weight:1,rows:[[0,2],[1,4],[2,6]]},{weight:2,rows:[[.5,0],[2.5,4]]}],1),[[.5,1],[1,2],[2,4]])
  assert.throws(()=>table('1 2\n1 3',2))
  const out=transform(Array.from({length:241},(_,i)=>[3+i*.05,Math.sin(2*(3+i*.05)*2.4)]),'hann')
  assert.equal(out.reduce((a,b)=>a[1]>b[1]?a:b)[0],2.4)
@@ -89,4 +91,68 @@ for(const p of presets)test(p.id+' • FEFF 10 SCF, raw chi.dat and independent 
  const mean=sites.reduce((v,s)=>v+calculate([s],initial).oscillations[ix][1]*s.weight,0)/sites.reduce((v,s)=>v+s.weight,0)
  assert.ok(Math.abs(r.oscillations[ix][1]-mean)<1e-9)
  if(p.id==='fe')assert.ok(Math.abs(r.ft.reduce((a,b)=>a[1]>b[1]?a:b)[0]-2.24)<.03)
+})
+
+const archive=id=>readFileSync(new URL('../src/public/tools/feff/'+id+'.zip',import.meta.url))
+
+test('Fermi reference uses k=0, averages absolute photon energies and preserves the site shift',()=>{
+ const {sites}=readZip(archive('fgt'))
+ const r=calculate(sites,initial),reverse=calculate([...sites].reverse(),initial)
+ assert.ok(Math.abs(r.ef-(2*7117.4644394037+7118.5066347712)/3)<1e-8)
+ assert.deepEqual(r.near,reverse.near)
+ assert.deepEqual(r.derivative,reverse.derivative)
+ const s=sites[0],one=calculate([s],initial)
+ assert.ok(one.near.some(([x])=>x===0))
+ const shifted=calculate([s],{...initial,axis:'absolute',shift:2})
+ assert.equal(shifted.near[0][0],s.near[0][0]+2)
+ assert.deepEqual(differentiate([[0,0],[1,1],[3,9],[6,36]]),[[1,2],[3,6]])
+})
+test('Preview of an omitted path is weighted and independent of the sum',()=>{
+ const {sites}=readZip(archive('fgt'))
+ const path=sites[1].paths.find(p=>!p.used)
+ const r=calculate(sites,initial,omitted(sites),path.key)
+ assert.deepEqual(r.oscillations,calculate(sites,initial).oscillations)
+ assert.ok(r.selected.some(([,y])=>Math.abs(y)>1e-6))
+ for(const [k,y] of r.selected)assert.ok(Math.abs(y-contribution(path,k,initial)*k*k/3)<1e-10)
+ const invalid=calculate(sites,{...initial,e0:-10,kmax:16})
+ assert.match(invalid.ftError,/有効範囲/)
+ assert.ok(!invalid.ft.length&&invalid.oscillations.length&&invalid.near.length)
+})
+test('Finite XYZ respects boundaries, declared property order and extracted MD center',()=>{
+ const xyz='2\nLattice="5 0 0 0 5 0 0 0 5" pbc="F F F" Properties=id:I:1:species:S:1:pos:R:3\n1 Ge 0 0 0\n2 Te 3 0 0'
+ const model=readModel(xyz)
+ assert.equal(model.base,null)
+ assert.equal(cluster(model,0,8).length,2)
+ assert.throws(()=>readModel(xyz.replace('F F F','F T T').replace(/Lattice="[^"]+"/,'')))
+ assert.throws(()=>cluster(readModel('3\nfinite\nFe 0 0 0\nC 2 0 0\nC 2 0 0'),0,8),/重なる/)
+ const frames=[{atoms:[{key:7,el:'Ge',r:[0,0,0]},{key:9,el:'Te',r:[3,0,0]}]}]
+ const local=extractCluster(frames,[{i:0}],{center:1,gap:5,radius:4})
+ assert.ok(cluster(readModel(local.texts[0]),0,8).length>2)
+ const {text,index}=finiteCluster(local,0)
+ const list=cluster(readModel(text),index,8)
+ assert.equal(list.length,2)
+ assert.equal(list[0].s,'Te')
+ assert.equal(list[1].r,3)
+})
+test('Reject mismatched FEFF files before plotting',()=>{
+ const files=unzipSync(archive('fe'))
+ const key='site0/xanes/xmu.dat'
+ assert.throws(()=>readZip(zipSync({...files,[key]:files['site0/exafs/xmu.dat']})),/対応/)
+ assert.throws(()=>readZip(zipSync({...files,[key]:strToU8(strFromU8(files[key]).replace('Z=26','Z=27'))})),/吸収元素/)
+ assert.throws(()=>readZip(zipSync({...files,'site0/exafs/feff0001.dat':files['site0/exafs/feff0002.dat']})),/経路/)
+})
+test('Measurements do not shift missing CSV columns. Quoted comparison labels stay in a single column',()=>{
+ assert.deepEqual(measurement('# norm\nE,mu\n1,2\n2,4D-1'),[[1,2],[2,.4]])
+ for(const s of ['1,,3\n2,4','1,2,3\n2,4','1,2\n2,','1,2\n2,NaN'])assert.throws(()=>measurement(s))
+ const bytes=exportPlots([{id:'test',x:'E',y:'mu',lines:[{label:'Fe,"1"',rows:[[1,2]]}]}],{})
+ assert.equal(strFromU8(unzipSync(bytes)['test-1.csv']),'E,"Fe,""1"" / mu"\n1,2')
+})
+test('A cancelled local calculation never loads a late result',async t=>{
+ const controller=new AbortController(),requests=[]
+ t.mock.method(globalThis,'fetch',async url=>{
+  requests.push(url.split('/').at(-1))
+  return Response.json({id:'42',status:'running'})
+ })
+ await assert.rejects(launch({},'key',()=>controller.abort(),controller.signal),/中止/)
+ assert.deepEqual(requests,['start','cancel'])
 })

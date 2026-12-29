@@ -1,6 +1,6 @@
 <script setup>
 import {computed,onMounted,ref,watch} from 'vue'
-import {recordedTimes,selectFrames,extractCluster,shellRadii,localEvents,jumps} from './local-cluster.mjs'
+import {recordedTimes,selectFrames,finiteCluster,extractCluster,shellRadii,localEvents,jumps} from './local-cluster.mjs'
 import {openStructure,openEndpoints} from './structure-transfer.mjs'
 import {download} from './path-export.mjs'
 import {interpolate,endpoint,parameters} from './neb/images.mjs'
@@ -115,6 +115,10 @@ function send(target){
   issue.value=''
   try{
     if(target==='neb')openEndpoints(result.value.texts,result.value.metadata)
+    else if(target==='feff'){
+      const {text,index,caption}=finiteCluster(result.value,view.value)
+      openStructure(target,text,'local-md',{index,caption})
+    }
     else openStructure(target,result.value.texts[view.value],'local-md')
   }catch{issue.value='新しいタブを開けません。ポップアップを許可するか POSCAR を保存してください。'}
 }

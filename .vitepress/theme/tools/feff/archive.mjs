@@ -1,9 +1,10 @@
 import {unzipSync,zipSync,strFromU8,strToU8} from 'fflate'
 import {inputs} from './structure.mjs'
-import {table,pathData} from './spectra.mjs'
+import {symbols} from '../../../../src/public/tools/crystal/cell.mjs'
+import {table,pathData,origin} from './spectra.mjs'
 
 export function jobFor(model,indices,weights,p,name){
- if(!indices.length||indices.length>32||new Set(indices).size!==indices.length||indices.some(i=>model.atoms[i]?.s!==model.atoms[indices[0]]?.s)||weights.length!==indices.length||weights.some(w=>!(w>0&&Number.isFinite(w))))throw Error('同一元素の異なる1～32サイトと正の重みを指定してください。')
+ if(indices.some(i=>!Number.isInteger(i)||!model.atoms[i])||!Number.isFinite(weights.reduce((s,w)=>s+w,0))||!indices.length||indices.length>32||new Set(indices).size!==indices.length||indices.some(i=>model.atoms[i]?.s!==model.atoms[indices[0]]?.s)||weights.length!==indices.length||weights.some(w=>!(w>0&&Number.isFinite(w))))throw Error('同一元素の異なる1～32サイトと正の重みを指定してください。')
  return {version:1,name,model,p:{...p},sites:indices.map((index,i)=>({index,weight:weights[i],...inputs(model,index,p)}))}
 }
 export function inputZip(job){
@@ -36,11 +37,31 @@ export function readZip(bytes){
   }
   // ff2x may omit weak paths even when PRINT produced their feffNNNN.dat.
   const chiText=read(ex+'chi.dat')
-  const used=new Set(Array.from(chiText.matchAll(/^#\s+(\d+)\s+[-+\d.]+\s+[-+\d.]+\s+[-+\d.]+\s+\d+\s+/gm),m=>Number(m[1])))
+  const absorber=job.model.atoms[index].s
+  function checkHeader(text){
+   const m=text.match(/Abs\s+Z=\s*(\d+).*?\s(K|L[123])\s+shell/i)
+   if(!m||symbols[Number(m[1])-1]!==absorber||m[2].toUpperCase()!==job.p.edge)throw Error('出力の吸収元素・吸収端が入力と一致しません。')
+  }
+  const nearText=read(xn+'xmu.dat'),farText=read(ex+'xmu.dat')
+  for(const text of [chiText,nearText,farText])checkHeader(text)
+  const near=table(nearText,6),far=table(farText,6),chi=table(chiText,2)
+  if(!/^#\s*FMS\s+rfms=/m.test(nearText)||Math.abs(origin(near)-origin(far))>.002||
+    far.length!==chi.length||chi.some(([k,y],i)=>Math.abs(far[i][2]-k)>.00051||Math.abs(far[i][5]-y)>1e-5*Math.max(1,Math.abs(y))))
+   throw Error('XANES、EXAFS の xmu.dat と chi.dat の対応を確認してください。')
+  const used=new Map(Array.from(chiText.matchAll(/^#\s+(\d+)\s+[-+\d.]+\s+[-+\d.]+\s+([-+\d.]+)\s+(\d+)\s+([\d.]+)/gm),m=>[Number(m[1]),m.slice(2).map(Number)]))
   if(!used.size)throw Error('chi.dat に合算経路の一覧がありません。')
-  const paths=Object.keys(files).filter(f=>f.startsWith(ex)&&/^feff\d{4}\.dat$/.test(f.slice(ex.length))).sort().map(key=>({...pathData(read(key)),key,index,used:used.has(Number(key.slice(-8,-4)))}))
+  const paths=Object.keys(files).filter(f=>f.startsWith(ex)&&/^feff\d{4}\.dat$/.test(f.slice(ex.length))).sort().map(key=>{
+   const text=read(key),id=Number(key.slice(-8,-4)),path=pathData(text)
+   checkHeader(text)
+   const entry=used.get(id)
+   // Path in the header counts written paths. The filename retains FEFF's original index.
+   if(path.vertices[0].s!==absorber||
+     entry&&(Math.abs(entry[0]-path.deg)>.006||entry[1]!==path.legs||Math.abs(entry[2]-path.r)>.00011))
+    throw Error('経路番号・縮重度・脚数・半経路長が一致しません。')
+   return {...path,key,index,used:!!entry}
+  })
   if(paths.filter(p=>p.used).length!==used.size)throw Error('散乱経路データがありません。')
-  return {index,weight,paths,log:logs.join(' / '),near:table(read(xn+'xmu.dat'),6),far:table(read(ex+'xmu.dat'),6),chi:table(chiText,2)}
+  return {index,weight,paths,log:logs.join(' / '),near,far,chi}
  })
  return {job,sites,bytes}
 }
@@ -52,7 +73,8 @@ export function save(name,bytes){
 export function exportPlots(plots,conditions){
  const files={'conditions.json':strToU8(JSON.stringify(conditions,null,2))}
  for(const plot of plots)for(const [i,line] of plot.lines.entries()){
-  files[plot.id+'-'+(i+1)+'.csv']=strToU8([plot.x+','+line.label+' / '+plot.y,...line.rows.map(([x,y])=>x+','+y)].join('\n'))
+  const label='"'+(line.label+' / '+plot.y).replaceAll('"','""')+'"'
+  files[plot.id+'-'+(i+1)+'.csv']=strToU8([plot.x+','+label,...line.rows.map(([x,y])=>x+','+y)].join('\n'))
  }
  return zipSync(files)
 }

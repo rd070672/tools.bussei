@@ -20,7 +20,7 @@ function openInput(target,structure,source,settings){
   try {
     next.opener=null
     next.sessionStorage.setItem('bussei:'+target+':input',structure)
-    if(target==='feff')next.sessionStorage.setItem('bussei:feff:source',JSON.stringify(settings||{}))
+    if(target==='feff')next.sessionStorage.setItem('bussei:feff:source',JSON.stringify({...settings,from:source}))
     if(target==='dft'&&source==='neb')next.sessionStorage.setItem('bussei:dft:settings',JSON.stringify(settings))
     if(target==='rietveld'&&settings)next.sessionStorage.setItem('bussei:rietveld:settings',JSON.stringify(settings))
     const prefix=document.documentElement.lang==='en'?'/en':''

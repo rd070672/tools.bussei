@@ -595,7 +595,7 @@ const files=computed(()=>{
     <FilmRelax ref="relaxation" v-if="p.mode==='film'&&frame&&!busy&&!playing" :p="p" :meta="meta" :frame="frame"/>
    <section class="save"><div class="handoff"><h2>表示中の構造を解析</h2>
 
-     <button class="inspect" v-if="p.dim===3" :disabled="busy" @click="sendFeff">表示ステップを XAFS へ →</button>
+     <button class="inspect" v-if="p.dim===3&&!mat.species.includes('A')" :disabled="busy" @click="sendFeff">表示ステップを XAFS へ →</button>
      <button class="inspect" :disabled="busy" @click="inspect()">計算結果を軌跡解析へ →</button>
      <button v-if="p.dim===3" class="inspect" :disabled="busy" @click="inspect(true)">局所構造を切り出す · DFT / NEB →</button>
    </div></section>

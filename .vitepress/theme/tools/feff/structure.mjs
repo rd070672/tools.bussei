@@ -1,5 +1,5 @@
-import {parse} from '../../../../src/public/tools/crystal/parse.mjs'
-import {cart,reciprocal,norm,sub,element,symbols} from '../../../../src/public/tools/crystal/cell.mjs'
+import {parse,xyz} from '../../../../src/public/tools/crystal/parse.mjs'
+import {cart,reciprocal,norm,sub,symbols} from '../../../../src/public/tools/crystal/cell.mjs'
 
 const diag=(a,b=a,c=a)=>[[a,0,0],[0,b,0],[0,0,c]]
 const site=(s,...p)=>({s,p})
@@ -36,16 +36,10 @@ export function example(id){
 }
 export function readModel(text){
  if(!text||text.length>1000000)throw Error('1 MB 以内の構造ファイルを選んでください。')
- const rows=text.trim().split(/\r?\n/)
- // Finite clusters have no implicit vacuum cell or periodic replicas.
- if(/^\d+$/.test(rows[0])&&!/Lattice\s*=/i.test(rows[1]||'')){
-  if(rows.length!==Number(rows[0])+2||rows.length<3||rows.length>12002||/\bpbc\s*=\s*["']?(t|1)/i.test(rows[1]))throw Error('非周期 XYZ は1フレーム、周期系は Lattice 付きで指定してください。')
-  if(/Properties=/i.test(rows[1])&&!/Properties=["']?species:S:1:pos:R:3/i.test(rows[1]))throw Error('XYZ は元素、x、y、z の順に指定してください。')
-  return {base:null,atoms:rows.slice(2).map(line=>{
-   const [s,...v]=line.trim().split(/\s+/),p=v.slice(0,3).map(Number)
-   if(p.length!==3||!p.every(Number.isFinite))throw Error('XYZ の直交座標を確認してください。')
-   return {s:element(s),p}
-  })}
+ // Numeric POSCAR titles are also valid. Check the atom count line and XYZ layout.
+ if(/^\s*\d+[ \t]*\r?\n(?:[^\n]*(?:Lattice|Properties|pbc)\s*=|[^\n]*\n[ \t]*[a-z])/i.test(text)){
+  const {base,atoms}=xyz(text,'',true)
+  return {base,atoms}
  }
  const {base,atoms}=parse(text)
  if(!atoms.length||atoms.some(a=>!symbols.includes(a.s)||a.occ!=null&&a.occ!==1))throw Error('元素記号と全占有の原子配置が必要です。部分占有は具体的な配置に展開してください。')
@@ -54,10 +48,10 @@ export function readModel(text){
 export function cluster({atoms,base},index,radius){
  if(!Array.isArray(atoms)||!atoms.length||atoms.length>12000||atoms.some(a=>!symbols.includes(a.s)||!Array.isArray(a.p)||a.p.length!==3||a.p.some(t=>!Number.isFinite(t)||Math.abs(t)>1e8)))throw Error('元素と3次元の座標を確認してください。')
  const center=atoms[index]
- if(!center||!(radius>=2&&radius<=15))throw Error('吸収サイトと半径（2～15 Å）を確認してください。')
+ if(!Number.isInteger(index)||!center||!(radius>=2&&radius<=15))throw Error('吸収サイトと半径（2～15 Å）を確認してください。')
  const reach=base?reciprocal(base).map(v=>radius*norm(v)+1e-7):[0,0,0]
  if(reach.some(r=>!Number.isFinite(r)||r>60))throw Error('格子間隔が小さすぎます。')
- const list=[]
+ const list=[],bins=new Map()
  for(const [i,{p,s}] of atoms.entries()){
   const d=sub(p,center.p)
   const lo=reach.map((r,j)=>base?Math.ceil(-r-d[j]):0),hi=reach.map((r,j)=>base?Math.floor(r-d[j]):0)
@@ -65,6 +59,15 @@ export function cluster({atoms,base},index,radius){
    const v=base?cart(base,[d[0]+x,d[1]+y,d[2]+z]):d,r=norm(v)
    if(r>radius+1e-7)continue
    if(r<.35&&(i!==index||x||y||z))throw Error('吸収原子に重なる原子があります。')
+   // Check scatterer pairs too, including images across a cell boundary.
+   const [u,w,h]=v.map(c=>Math.floor(c/.35))
+   for(let a=u-1;a<=u+1;a++)for(let b=w-1;b<=w+1;b++)for(let c=h-1;c<=h+1;c++){
+    const around=bins.get(a+','+b+','+c)
+    if(around?.some(t=>norm(sub(t,v))<.35))throw Error('クラスター内に重なる原子があります。')
+   }
+   const key=u+','+w+','+h
+   if(!bins.has(key))bins.set(key,[])
+   bins.get(key).push(v)
    list.push({s,v,r,i})
    if(list.length>1000)throw Error('クラスターが1,000原子を超えました。半径を小さくしてください。')
   }
@@ -78,8 +81,11 @@ export function inputs(model,index,p){
  if(types.length>12||types.some(s=>!symbols.includes(s)||symbols.indexOf(s)>=98))throw Error('ポテンシャル数または原子番号が上限を超えています。')
  if(!['K','L1','L2','L3'].includes(p.edge)||!['FSR','RPA','NONE'].includes(p.hole))throw Error('吸収端または内殻正孔を確認してください。')
  if(![p.scf,p.fms,p.cluster,p.rpath,p.kmax].every(Number.isFinite)||Math.min(p.scf,p.fms,p.rpath)<1||Math.max(p.scf,p.fms,p.rpath)>p.cluster||p.kmax<5||p.kmax>20)throw Error('各半径は 1 Å 以上、クラスター半径以下。最大 k は 5～20 Å⁻¹ です。')
- const pol=p.polarization.trim().split(/[\s,]+/).map(Number)
- if(p.polarization&&(pol.length!==3||!pol.every(Number.isFinite)||norm(pol)<1e-8))throw Error('偏光は非零の直交3成分で指定してください。')
+ const z=symbols.indexOf(a[0].s)+1
+ if(p.edge!=='K'&&z<(p.edge==='L1'?3:5))throw Error('この元素の吸収端を確認してください。')
+ if(p.rpath<a[1].r-1e-7)throw Error('最大半経路長は最近接距離以上にしてください。')
+ const pol=p.polarization.trim().split(/\s*,\s*|\s+/).map(x=>x?Number(x):NaN)
+ if(p.polarization&&(pol.length!==3||!pol.every(Number.isFinite)||!Number.isFinite(norm(pol))||norm(pol)<1e-8))throw Error('偏光は非零の直交3成分で指定してください。')
  const start=['TITLE Bussei XAFS '+a[0].s+' site '+(index+1),'CONTROL 1 1 1 1 1 1']
  const cards=['EDGE '+p.edge,'COREHOLE '+p.hole,'S02 1.0','SCF '+p.scf+' 0 30 0.2 1']
  if(p.polarization)cards.push('POLARIZATION '+pol.map(x=>(x/norm(pol)).toFixed(8)).join(' '))

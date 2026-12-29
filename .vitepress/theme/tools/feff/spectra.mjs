@@ -1,4 +1,4 @@
-// FEFF 10 xmu.dat: omega, E-EF, k, mu, mu0, chi. Use column 1 for
+// FEFF 10 xmu.dat: omega, e (NOT E-EF), k, mu, mu0, chi. Use column 1 for
 // ensemble averages. Per-site alignment would erase chemical shifts.
 const values=line=>line.trim().replace(/[Dd]([+-]?\d+)/g,'e$1').split(/\s+/).map(Number)
 export function table(text,n){
@@ -12,17 +12,27 @@ export function table(text,n){
  if(rows.length<2)throw Error('データ点が不足しています。')
  return rows
 }
+export function measurement(text){
+ const lines=text.trim().split(/\r?\n/).map(s=>s.trim()).filter(s=>s&&!/^[#!%]/.test(s))
+ if(/^[a-zA-Z]/.test(lines[0]||'')&&!/^(NaN|Infinity)\b/i.test(lines[0]))lines.shift()
+ for(const line of lines){
+  const cols=line.includes(',')?line.split(','):line.split(/\s+/)
+  if(cols.length!==2||cols.some(x=>!x.trim()))throw Error('欠損のない2列のデータを指定してください。')
+ }
+ return table(lines.join('\n').replaceAll(',',' '),2)
+}
 export function pathData(text){
  const lines=text.trim().split(/\r?\n/),i=lines.findIndex(l=>l.includes('nleg, deg, reff'))
  if(i<0)throw Error('経路ヘッダーがありません。')
  const [legs,deg,r]=values(lines[i])
- if(!Number.isInteger(legs)||legs<2||legs>20||!(r>0)||!Number.isFinite(deg))throw Error('散乱経路を確認してください。')
+ if(!Number.isInteger(legs)||legs<2||legs>20||!(r>0&&deg>0)||!Number.isFinite(r+deg))throw Error('散乱経路を確認してください。')
  const vertices=lines.slice(i+2,i+2+legs).map(l=>{
   const a=l.trim().split(/\s+/),v=a.slice(0,3).map(Number)
   if(!a[5]||!v.every(Number.isFinite))throw Error('経路の原子座標を確認してください。')
   return {s:a[5],v}
  })
  const rows=table(lines.slice(i+3+legs).join('\n'),7).map(([k,phc,mag,ph,red,lambda,rep])=>[k,phc+ph,mag*red,lambda,rep])
+ if(rows.some(row=>!(row[3]>0)||!row.every(Number.isFinite)))throw Error('経路の平均自由行程と振幅を確認してください。')
  return {legs,deg,r,vertices,rows}
 }
 function bracket(rows,x){
@@ -40,12 +50,26 @@ function interp(rows,x,col){
 export function meanCurve(sets,column){
  const total=sets.reduce((s,a)=>s+a.weight,0)
  const out=[]
- for(const [x] of sets[0].rows){
+ // Use the union within the common interval so no site's edge is undersampled.
+ const mesh=[...new Set(sets.flatMap(a=>a.rows.map(row=>row[0])))].sort((a,b)=>a-b)
+ for(const x of mesh){
   const y=sets.reduce((s,a)=>s+a.weight*interp(a.rows,x,column),0)/total
   if(Number.isFinite(y))out.push([x,y])
  }
  if(out.length<2)throw Error('共通のエネルギー範囲がありません。')
  return out
+}
+// Second-order centered difference for the uneven mesh in xmu.dat.
+export function differentiate(rows){
+ return rows.slice(1,-1).map(([x,y],i)=>{
+  const [a,u]=rows[i],[b,v]=rows[i+2],h=x-a,j=b-x
+  return [x,(j*(y-u)/h+h*(v-y)/j)/(h+j)]
+ })
+}
+export function origin(rows){
+ const zero=rows.find(row=>Math.abs(row[2])<1e-7)
+ if(!zero)throw Error('xmu.dat に k = 0 の基準点がありません。')
+ return zero[0]
 }
 export const initial={s02:1,sigma2:0,dr:0,e0:0,power:2,kmin:3,kmax:15,window:'hann',shift:0,axis:'relative'}
 export function contribution(path,k,{s02,sigma2,dr,e0}){
@@ -77,30 +101,36 @@ export function calculate(sites,p,excluded=omitted(sites),focus=''){
  if(!sites.length)throw Error('サイトを選択してください。')
  if(![p.e0,p.dr,p.s02,p.sigma2,p.shift,p.kmin,p.kmax,p.power].every(Number.isFinite)||p.sigma2<0||p.sigma2>.1||p.s02<0||p.s02>2||Math.abs(p.dr)>.5||Math.abs(p.e0)>30||!(p.kmin>=1&&p.kmax>p.kmin))throw Error('補正値または FT 範囲を確認してください。')
  const sum=sites.reduce((s,a)=>s+a.weight,0)
- const paths=sites.flatMap(a=>a.paths.filter(path=>!excluded.has(path.key)).map(path=>[path,a.weight/sum]))
+ const all=sites.flatMap(a=>a.paths.map(path=>[path,a.weight/sum]))
+ const paths=all.filter(([path])=>!excluded.has(path.key))
+ const focused=all.find(([path])=>path.key===focus)
  const curve=(name,col)=>meanCurve(sites.map(a=>({weight:a.weight,rows:a[name]})),col)
- const near=curve('near',3),far=curve('far',3),ref=curve('near',1)
- const ef=ref[0][0]-ref[0][1],offset=p.axis==='relative'?-ef:p.shift
+ const near=curve('near',3),far=curve('far',3)
+ const ef=sites.reduce((s,a)=>s+a.weight*origin(a.near),0)/sum,offset=p.axis==='relative'?-ef:p.shift
  const energy=rows=>rows.map(([x,y])=>[x+offset,y])
  const raw=curve('chi',1)
  const oscillations=[],selected=[],ftRows=[]
  for(const [k] of raw){
   if(k<1)continue
-  let y=0,one=0
+  let y=0
   for(const [path,w] of paths){
-   const v=contribution(path,k,p)*w
-   y+=v
-   if(path.key===focus)one=v
+   y+=contribution(path,k,p)*w
   }
   if(!Number.isFinite(y))continue
   const weighted=y*k**p.power
   oscillations.push([k,weighted,y])
-  selected.push([k,one*k**p.power])
+  if(focused){
+   const one=contribution(focused[0],k,p)*focused[1]
+   if(Number.isFinite(one))selected.push([k,one*k**p.power])
+  }
   if(k>=p.kmin&&k<=p.kmax)ftRows.push([k,weighted])
  }
- if(!ftRows.length||ftRows[0][0]-p.kmin>.051||p.kmax-ftRows.at(-1)[0]>.051)throw Error('補正後の有効な k 範囲内で FT の上下限を指定してください。')
- const derivative=near.slice(1,-1).map(([x],i)=>[x+offset,(near[i+2][1]-near[i][1])/(near[i+2][0]-near[i][0])])
+ const bounds=oscillations.length?[oscillations[0][0],oscillations.at(-1)[0]]:null
+ const ftError=!bounds||p.kmin<bounds[0]||p.kmax>bounds[1]
+  ?'FT の上下限を補正後の有効範囲'+(bounds?'（'+bounds.join('～')+' Å⁻¹）':'')+'内で指定してください。'
+  :ftRows.length<3?'FT 範囲を広げてください。':''
+ const derivative=energy(meanCurve(sites.map(a=>({weight:a.weight,rows:differentiate(a.near.map(row=>[row[0],row[3]]))})),1))
  const start=Math.max(...sites.map(s=>s.far.find(row=>row[2]>=3)?.[0]??Infinity))
  return {ef,near:energy(near),far:energy(far.filter(([x])=>x>=start)),derivative,oscillations,selected,
-  raw:raw.filter(([k])=>k>=1).map(([k,y])=>[k,y*k**p.power]),ft:transform(ftRows,p.window),count:paths.length}
+  raw:raw.filter(([k])=>k>=1).map(([k,y])=>[k,y*k**p.power]),ftError,ft:ftError?[]:transform(ftRows,p.window),count:paths.length}
 }

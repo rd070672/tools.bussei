@@ -106,6 +106,14 @@ export function localEvents(frames,center,cut,manual){
   })
   return events
 }
+// The vacuum box in the DFT export must never contribute periodic FEFF images.
+export function finiteCluster(result,view){
+  const {members,positions,metadata,labels,texts}=result
+  const index=members.findIndex(a=>a.key===metadata.center)
+  const lines=members.map(({el},j)=>[el,...positions[view][j]].join(' '))
+  return {text:[members.length,texts[view].split('\n')[0],...lines].join('\n'),index,caption:labels[view]}
+}
+
 export function extractCluster(frames,selection,{center,radius,gap,limit,manual,region='initial',include=[],exclude=[],active=null}){
   const first=selection[0].i,last=selection.at(-1).i
   const frame=frames[first],atom=frame.atoms[center],L=frame.L||manual

@@ -7,14 +7,26 @@ export async function request(endpoint,data,key){
  return endpoint==='result'?new Uint8Array(await response.arrayBuffer()):response.json()
 }
 export async function launch(job,key,notify,signal){
+ const cancelled=()=>Error('計算を中止しました。')
+ if(signal.aborted)throw cancelled()
  let state=await request('start',job,key)
  const {id}=state
  while(state.status==='running'){
-  if(signal.aborted){await request('cancel',{id},key);throw Error('計算を中止しました。')}
-  notify(state.step||'起動中')
-  await new Promise(r=>setTimeout(r,1500))
+  if(!signal.aborted){
+   notify(state.step||'起動中')
+   await new Promise(resolve=>{
+    function finish(){clearTimeout(timer);signal.removeEventListener('abort',finish);resolve()}
+    const timer=setTimeout(finish,1500)
+    if(signal.aborted)finish()
+    else signal.addEventListener('abort',finish,{once:true})
+   })
+  }
+  if(signal.aborted){await request('cancel',{id},key);throw cancelled()}
   state=await request('status',{id},key)
  }
+ if(signal.aborted)throw cancelled()
  if(state.status!=='done')throw Error(state.step)
- return request('result',{id},key)
+ const bytes=await request('result',{id},key)
+ if(signal.aborted)throw cancelled()
+ return bytes
 }

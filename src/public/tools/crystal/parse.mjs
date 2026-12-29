@@ -143,7 +143,7 @@ export function poscar(text) {
   return result
 }
 // XYZ positions are Cartesian (Å). Never infer a periodic box from their extrema.
-export function xyz(text,parameters=''){
+export function xyz(text,parameters='',allowFinite=false){
   const [count,comment='',...rows]=text.trim().split(/\r?\n/)
   const n=Number(count)
   if(!Number.isInteger(n)||n<1||n>limit)throw Error('XYZ は1～12,000原子の構造を指定してください。')
@@ -153,10 +153,11 @@ export function xyz(text,parameters=''){
   for(const m of comment.matchAll(/(?:^|\s)(Lattice|pbc|Properties)\s*=\s*(?:"([^"]*)"|'([^']*)'|(\S+))/gi))
     fields.set(m[1].toLowerCase(),m[2]??m[3]??m[4])
   const lattice=fields.get('lattice')??null,pbc=fields.get('pbc')??null,properties=fields.get('properties')??null
-  if(pbc!==null&&!/^(?:T|true|1)(?:\s+(?:T|true|1)\s+(?:T|true|1))?$/i.test(pbc.trim()))
+  const finite=allowFinite&&(pbc===null?lattice===null:/^(?:F|false|0)(?:\s+(?:F|false|0)\s+(?:F|false|0))?$/i.test(pbc.trim()))
+  if(!finite&&pbc!==null&&!/^(?:T|true|1)(?:\s+(?:T|true|1)\s+(?:T|true|1))?$/i.test(pbc.trim()))
     throw Error('周期結晶には3方向の周期境界が必要です。非周期 XYZ は MD の軌跡ファイル解析で開けます。')
   let base
-  if(lattice!==null){
+  if(!finite&&lattice!==null){
     const v=lattice.trim().split(/\s+/).map(numeric)
     if(v.length!==9)throw Error('拡張 XYZ の Lattice に格子ベクトルの9成分を指定してください。')
     base=[v.slice(0,3),v.slice(3,6),v.slice(6)]
@@ -183,6 +184,7 @@ export function xyz(text,parameters=''){
     const p=[0,1,2].map(i=>numeric(v[pos+i]))
     return {s:element(v[species]??''),p:base?fraction(base,p):p}
   })
+  if(finite)return {base:null,atoms:sites}
   if(!base)throw Object.assign(Error('XYZ に格子情報がありません。周期セルの格子定数を入力してください。'),{code:'xyz-cell'})
   const model=cell(base,sites,null,'XYZ','XYZ の直交座標（Å）を分率座標に変換。')
   if(model.atoms.length!==n)throw Error('XYZ の原子が周期的に重なります。格子定数を確認してください。')
