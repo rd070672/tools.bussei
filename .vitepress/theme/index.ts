@@ -39,6 +39,9 @@ export default {
       'layout-top': () => h(Bussei, {area:'top'}),
       'not-found': () => h(Bussei, {area:'404'}),
       'doc-before': () => h(Bussei, {area:'trail'}),
+      'page-top': () => h(Bussei, {area:'trail'}),
+      'home-hero-after': () => useRoute().path.replace(/^\/en\//, '/').startsWith('/tools/')
+        ? h(Bussei, {area:'trail'}) : null,
       'doc-after': () => h(Bussei, {area:'related'}),
       'page-bottom': () => h(Bussei, {area:'related'}),
   })

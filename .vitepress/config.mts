@@ -47,6 +47,14 @@ export default defineConfig(withEnglish({
     math.markdown.config?.(md)
     toolCitations(md)
   } },
+  transformPageData({relativePath, frontmatter}) {
+    const path = '/' + relativePath.replace(/^tool-/, 'tools/').replace(/\.md$/, '')
+    const group = [...toolGroups, simulations, multiscale].find(g => g.items.some(item => item.link === path))
+    if (!group) return
+    const anchor = group === simulations ? 'simulations' : group === multiscale ? 'multiscale' : 'catalog'
+    const text = anchor === 'catalog' ? '分野別ツール' : group.text
+    frontmatter.parents = [{ text, link: '/#' + anchor }]
+  },
   transformHead({ page, pageData }) {
     if (page === '404.md') return []
     const path = page === 'index.md' ? '/' : '/' + page.replace(/\/index\.md$/, '/').replace(/\.md$/, '')
