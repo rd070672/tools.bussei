@@ -1,4 +1,5 @@
 <script setup>
+import Reading from '../Reading.vue'
 import Milestones from '../Milestones.vue'
 import {ref,computed,watch,shallowRef,onMounted,onUnmounted,toRaw} from 'vue'
 import {withBase} from 'vitepress'
@@ -120,6 +121,7 @@ onUnmounted(()=>{token++;stop()})
    <p class="tool-desc">電子励起に伴う光学振動と、Al の空孔移動を選べます。どちらも特定の変位に沿った DFT の力で多原子 MD を補正します。</p>
  </div></header>
  <main class="tool-wrap tool-body">
+  <Reading :id="hop?'vacancy':'dft-md'"/>
   <div class="row tabs modes">
    <button id="optic-mode" :disabled="busy" :aria-pressed="!hop" @click="mode(false);if(!rows.length)open()">電子励起と結合振動</button>
    <button id="vacancy-mode" :disabled="busy" :aria-pressed="hop" @click="mode(true)">空孔移動</button>

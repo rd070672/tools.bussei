@@ -12,8 +12,8 @@ import {savedSteps,loading} from '../.vitepress/theme/tools/coupling/transform/t
 import {defaults as phase} from '../.vitepress/theme/tools/coupling/transform/settings.mjs'
 import {crossing} from '../.vitepress/theme/tools/coupling/domains/solve.mjs'
 
-test('All nine overview titles agree with the calculators',()=>{
- assert.equal(models.length,9)
+test('All eleven overview titles agree with the calculators',()=>{
+ assert.equal(models.length,11)
  for(const m of models)assert.equal(m.title,studies[m.id].title,m.id)
 })
 test('DFT–MD: finite observation window, Hann amplitude and crossing periods',()=>{

@@ -14,7 +14,7 @@ const mean=a=>a.reduce((s,v)=>s+v,0)/a.length
 const close=(a,b,eps=1e-10)=>assert.ok(Math.abs(a-b)<eps,a+' vs '+b)
 
 test('All legacy coupled routes have an experiment, documentation and a working iteration',()=>{
-  assert.deepEqual(Object.keys(experiments).sort(),models.filter(m=>m.id!=='md-mc').map(m=>m.id).sort())
+  assert.deepEqual(Object.keys(experiments).sort(),models.filter(m=>!m.id.split('-').includes('mc')).map(m=>m.id).sort())
   for(const id of Object.keys(experiments)){
     const exp=experiments[id], source=readFileSync('src/tool-'+id+'.md','utf8')
     assert.ok(source.includes('toolPath: /tools/'+id))

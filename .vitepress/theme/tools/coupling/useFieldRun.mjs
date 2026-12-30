@@ -69,10 +69,11 @@ function run(){
  busy.value=true;start=performance.now();elapsed.value=0
  const key=version
  clock=setInterval(()=>elapsed.value=(performance.now()-start)/1000,200)
- worker=createWorker()
- worker.onerror=()=>{if(version===key){stop();error.value=errors.step}}
+ try{
+ const job=worker=createWorker()
+ worker.onerror=()=>{if(version===key&&worker===job){stop();error.value=errors.step}}
  worker.onmessage=({data})=>{
-   if(key!==version)return
+   if(key!==version||worker!==job)return
    if(receive?.(data))return
    if(data.row){
      const last=index.value>=rows.value.length-1
@@ -84,7 +85,8 @@ function run(){
      else origin.value='done'
    }
  }
- worker.postMessage(payload?payload(toRaw(p.value)):toRaw(p.value))
+ job.postMessage(payload?payload(toRaw(p.value)):toRaw(p.value))
+ }catch{stop();error.value=errors.step}
 }
 function pause(){
  paused.value=!paused.value

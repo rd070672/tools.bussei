@@ -1,4 +1,5 @@
 <script setup>
+import Reading from '../Reading.vue'
 import AutoProperties from '../AutoProperties.vue'
 import Milestones from '../Milestones.vue'
 import {ref,computed,shallowRef,watch,onMounted,onUnmounted,toRaw} from 'vue'
@@ -201,6 +202,7 @@ onUnmounted(()=>{token++;stop()})
       <p class="tool-desc">界面温度を原子セルに渡し、結晶秩序から求めた移動速度を凝固組織に戻します。</p>
     </div></header>
     <main class="tool-wrap tool-body">
+  <Reading id="md-pf"/>
       <section class="setup">
         <div class="bar">
           <h2>計算条件</h2>

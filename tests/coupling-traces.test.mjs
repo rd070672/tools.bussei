@@ -46,3 +46,11 @@ test('Nonuniform frames, non-jumping vacancy and missing samples',()=>{
  delete r[1].stats.progress
  assert.equal(milestones('vacancy',r,{}),null)
 })
+
+test('PF–FEM response and selected load component agree in both readouts',()=>{
+ const s={sx:10,sy:20,tau:5,phase:.2}
+ for(const [bc,component,value] of [['x','σxx',10],['y','σyy',20],['shear','τxy',5]]){
+   const line=transfer('pf-fem',{bc},s)[0]
+   assert.equal(line.numbers[0],component+' = '+value+' MPa')
+ }
+})

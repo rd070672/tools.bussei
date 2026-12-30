@@ -1,4 +1,5 @@
 <script setup>
+import Reading from '../Reading.vue'
 import {ref,shallowRef,computed,onMounted,onUnmounted} from 'vue'
 import {withBase} from 'vitepress'
 import {defaults,fields,shapes,initial,plan} from './config.mjs'
@@ -63,8 +64,10 @@ function run(){
   busy.value=true
   try{
     worker=new Worker(new URL('./worker.mjs',import.meta.url),{type:'module'})
-    worker.onerror=fail
+    const current=worker
+    worker.onerror=e=>{if(worker===current)fail(e)}
     worker.onmessage=({data})=>{
+      if(worker!==current)return
       if(data.error)return fail(data.error)
       frames.value=[...frames.value,data.frame]
       index.value=data.frame.index
@@ -107,6 +110,7 @@ function save(ext){
     <p class="tool-desc">自由なナノ粒子の熱振動と原子種交換を交互に計算し、表面と内部の Cu 濃度を追跡します。</p>
   </div></header>
   <main class="tool-wrap tool-body">
+  <Reading id="md-mc"/>
     <form class="setup" @submit.prevent="run">
       <fieldset :disabled="busy">
         <div class="quick">

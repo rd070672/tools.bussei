@@ -54,7 +54,9 @@ export function gradientCoefficient(p,model){
  if(!(k>0&&Number.isFinite(k)))throw Error('gradientFit')
  return k
 }
-export function domain(p){
+// A tabulated equation of state can replace the analytic alloy model.
+const regular={free,chemical,curvature}
+export function domain(p,{free,chemical,curvature}=regular){
  const {n,length,temperature,mobility}=p,h=length/n,m=n*n,kT=temperature*kb
  const row=plan(n,1),col=plan(n,n)
  const fft=(a,b,inv=false)=>{
@@ -120,7 +122,7 @@ export function domain(p){
  }
  // Semi-implicit finite-difference CH in a periodic FFT basis. Test each
  // candidate against the same free-energy functional, never clip composition.
- function advance(c,model){
+ function advance(c,model,observe){
    const kappa=gradientCoefficient(p,model)
    let steps=0,halvings=0
    const r=new Float64Array(m),b=r.slice(),u=r.slice(),v=r.slice()
@@ -139,7 +141,7 @@ export function domain(p){
      }
      fft(r,b,true)
      const e=energy(r,model)
-     if(e<=last+1e-13){last=e;steps++;maxS=Math.max(maxS,stab);return r.slice()}
+     if(e<=last+1e-13){observe?.(r);last=e;steps++;maxS=Math.max(maxS,stab);return r.slice()}
      if((p.renorm||scale)&&extra<5)return integrate(old,dt,depth,extra+1)
      if(depth>=p.halves||++halvings>2048)throw Error('timestep')
      return integrate(integrate(old,dt/2,depth+1),dt/2,depth+1)

@@ -89,7 +89,7 @@ export function milestones(id,rows,p) {
    const stress=p.bc==='shear'?'tau':p.bc==='y'?'sy':'sx'
    metric('phase','%','変態相の面積率',100)
    metric(stress,'MPa','平均応力 '+({sx:'σxx',sy:'σyy',tau:'τxy'})[stress])
-   mark(s.findIndex(t=>t.phase>=.5),'変態相 50% 到達')
+   mark(s.findIndex((t,i)=>i&&s[i-1].phase<.5&&t.phase>=.5),'変態相 50% 到達')
    crossings(stress,'応力反転')
    note='変態ひずみが応力分布を変え、弾性エネルギーが次の変態を左右します。'
    break
@@ -159,7 +159,7 @@ export function transfer(id,p,s,calc){
    add(p.source==='input'?'減衰定数と交換係数':'磁化の減衰定数',value('α',p.alpha),...p.source==='input'?[value('A',p.stiff,'pJ/m')]:[])
    break
  case 'pf-fem':
-   add('応力場と変態相の分率',value('σxx',s.sx,'MPa'),value('f',100*s.phase,'%'))
+   add('応力場と変態相の分率',p.bc==='y'?value('σyy',s.sy,'MPa'):p.bc==='shear'?value('τxy',s.tau,'MPa'):value('σxx',s.sx,'MPa'),value('f',100*s.phase,'%'))
    add('各相の弾性率と変態ひずみ',value('E₀',p.parent,'GPa'),value('E₁',p.product,'GPa'),value('ε₁',p.long,'%'),value('ε₂',p.short,'%'))
    break
  case 'pf-llg':

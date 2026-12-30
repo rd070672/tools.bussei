@@ -1,4 +1,5 @@
 <script setup>
+import Reading from '../Reading.vue'
 import AutoProperties from '../AutoProperties.vue'
 import Milestones from '../Milestones.vue'
 import {ref,computed,watch,shallowRef,onMounted,onUnmounted,toRaw} from 'vue'
@@ -133,6 +134,7 @@ onUnmounted(()=>{token++;stop()})
    <p class="tool-desc">組成分布から代表セルを選び、混合エネルギーを更新して相分離と均一化を追跡します。</p>
  </div></header>
  <main class="tool-wrap tool-body">
+  <Reading id="dft-pf"/>
   <section class="setup">
    <div class="bar">
      <h2>計算条件</h2>

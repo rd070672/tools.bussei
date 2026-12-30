@@ -29,7 +29,11 @@ const cells = mesh.flatMap((line, i) => line.slice(1).flatMap((p, j) => {
 <template>
   <svg viewBox="0 0 168 100" aria-hidden="true" class="micro">
     <rect width="168" height="100" fill="#101e38"/>
-    <g v-if="model === 'md-mc'" transform="translate(84 50)">
+    <g v-if="method === 'MC' && model !== 'md-mc'">
+      <rect v-for="k in 153" :key="k" :x="8+(k-1)%17*9" :y="10+Math.floor((k-1)/17)*9" width="8" height="8" rx="1.4"
+       :fill="Math.sin(k*.67)+Math.cos(Math.floor(k/17)*.97)>.05?'#f49a60':'#28b6b4'"/>
+    </g>
+    <g v-else-if="model === 'md-mc'" transform="translate(84 50)">
       <g v-for="k in 5" :key="k">
         <circle v-for="i in (k===1?1:6*(k-1))" :key="i" :transform="'rotate('+(60*i/(k-1||1))+')'" :cy="(k-1)*10" r="4.6"
           :fill="(method==='MD'?(k+i)%3===0:k===5)?'#f79959':'#48c9c5'"/>

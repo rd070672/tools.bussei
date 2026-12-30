@@ -1,4 +1,5 @@
 <script setup>
+import Reading from '../Reading.vue'
 import Milestones from '../Milestones.vue'
 import {useFieldRun} from '../useFieldRun.mjs'
 import {withBase} from 'vitepress'
@@ -55,6 +56,7 @@ function visible(k){
   <p class="tool-desc">{{studies['dft-llg'].description}}</p>
  </div></header>
  <main class="tool-wrap tool-body">
+  <Reading id="dft-llg"/>
   <section class="setup">
    <div class="bar">
     <h2>計算条件</h2>
