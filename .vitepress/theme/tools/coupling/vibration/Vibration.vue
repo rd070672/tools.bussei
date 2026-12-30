@@ -7,6 +7,15 @@ import {restore} from './archive.mjs'
 import {save} from '../front/io.mjs'
 import {fmt} from '../front/labels.mjs'
 import Results from './Results.vue'
+import Hop from './Hop.vue'
+const hop=ref(false)
+function mode(v){
+ end()
+ hop.value=v
+ const url=new URL(location.href)
+ url.hash=v?'vacancy':''
+ history.replaceState(history.state,'',url)
+}
 import Guide from './Guide.vue'
 const p=ref(defaults()),busy=ref(false),paused=ref(false),loading=ref(false),config=ref(-1)
 const rows=shallowRef([]),bank=shallowRef({}),index=ref(0),playing=ref(false),error=ref(''),origin=ref('')
@@ -99,17 +108,23 @@ async function open(file){
  }catch{if(now===token)error.value=file?errors.input:errors.load}
  finally{if(now===token)loading.value=false}
 }
-onMounted(()=>open())
+onMounted(()=>{hop.value=location.hash==='#vacancy';if(!hop.value)open()})
 onUnmounted(()=>{token++;stop()})
 </script>
 <template>
 <div class="physics-tool">
  <header class="tool-hero"><div class="tool-wrap">
    <a class="tool-label" :href="withBase('/tools/multiscale#dft-md')">← <span>マルチスケール計算</span></a>
-   <h1>第一原理MD · 電子励起と結合振動</h1>
-   <p class="tool-desc">電子占有の変化が結合の復元力をどう変え、熱振動する結晶の光学モードにどう現れるかを追跡します。</p>
+   <h1>第一原理MD · 結合振動と空孔移動</h1>
+   <p class="tool-desc">電子励起に伴う光学振動と、Al の空孔移動を選べます。どちらも特定の変位に沿った DFT の力で多原子 MD を補正します。</p>
  </div></header>
  <main class="tool-wrap tool-body">
+  <div class="row tabs modes">
+   <button id="optic-mode" :disabled="busy" :aria-pressed="!hop" @click="mode(false);if(!rows.length)open()">電子励起と結合振動</button>
+   <button id="vacancy-mode" :disabled="busy" :aria-pressed="hop" @click="mode(true)">空孔移動</button>
+  </div>
+  <Hop v-if="hop"/>
+  <template v-else>
   <section class="setup">
    <div class="bar">
      <h2>計算条件</h2>
@@ -179,13 +194,17 @@ onUnmounted(()=>{token++;stop()})
    <Results :p="p" :bank="bank" :rows="rows" :row="row" @pick="nearest"/>
   </template>
   <p class="note" v-else>{{loading?'計算例の読込中':busy?'未計算の変位では 2 つの電子温度で SCF を解きます。':'初回の SCF 計算には時間がかかります。パルスや MD 条件を変えた場合、同じ変位の電子状態を再利用できます。'}}</p>
-  <Guide/><ToolFooter/>
+  <Guide/>
+  </template>
+  <ToolFooter/>
  </main>
 </div>
 </template>
 <style scoped src="../../tools.css"></style>
 <style scoped src="../workbench.css"></style>
 <style scoped>
+.modes{margin:0 0 16px}
+.modes button[aria-pressed=true]{background:var(--vp-c-brand-3);color:white}
 .reuse{display:flex;align-items:center;gap:6px;margin:0 0 0 auto}.reuse input{height:16px;width:16px;padding:0;appearance:auto}
 .note{color:var(--muted);font-size:13px;margin-top:10px}
 </style>

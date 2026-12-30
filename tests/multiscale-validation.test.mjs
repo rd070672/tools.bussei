@@ -77,3 +77,61 @@ test('PF–LLG: touching zero or starting demagnetized is not a reversal',()=>{
  assert.equal(crossing(branch([.5,0,-.1])),50)
  assert.equal(crossing(branch([.1,-.1])),75)
 })
+
+import {config} from '../.vitepress/theme/tools/coupling/fracture/cells.mjs'
+import {defaults} from '../.vitepress/theme/tools/coupling/fracture/settings.mjs'
+import {initial,run,geometry,correction} from '../.vitepress/theme/tools/coupling/vibration/hop.mjs'
+import {transform} from '../.vitepress/theme/tools/dft/crystal.mjs'
+import {readFileSync} from 'node:fs'
+import {engine} from '../.vitepress/theme/tools/nep/nep.mjs'
+
+test('Si and Ge fractional sites remain fixed under affine strain',()=>{
+ for(const material of ['Si','Ge']){
+  const p={...defaults('dft'),material}
+  const {A,sites}=config(p,[.02,-.01,.03,.04]).structure
+  assert.deepEqual(sites[0][1],[.125,.125,.125])
+  const a=transform(A,sites[0][1])
+  for(const [i,v] of [1.06,1.03,1.03].entries())assert.ok(Math.abs(a[i]-.125*v)<1e-12)
+ }
+})
+test('The vacancy endpoints differ by a nearest-neighbor vector for both FCC cells',()=>{
+ for(const size of [3,7]){
+  const {A,sites}=geometry({size},1)
+  assert.equal(sites.length,size)
+  assert.deepEqual(transform(A,sites[0][1]),[.5,.5,0])
+ }
+})
+const read=name=>readFileSync('src/public/tools/eam/'+name,'utf8')
+test('Al single vacancy: guided exchange, free trajectory, work and force consistency',async()=>{
+ for(const spring of [14,0]){
+  const p={...initial(),spring}
+  let last
+  for await(const {row,path} of run(p,{read})){
+   if(path){
+    const h=path[1].q
+    assert.ok(path.every(v=>v.cached&&v.res<1e-5))
+    assert.ok(path[p.parts].energy>0)
+    const knots=path.map(v=>({energy:v.energy-v.base,force:v.force-v.f}))
+    for(const x of [-.05,.2,.8,1.44,2.96]){
+     const energy=t=>correction(knots,t,h).energy
+     assert.ok(Math.abs((energy(x-1e-6)-energy(x+1e-6))/2e-6-correction(knots,x,h).force)<1e-7)
+    }
+   }
+   if(row){
+    last=row.stats
+    assert.ok(Math.abs(last.drift)<.01)
+   }
+  }
+  assert.equal(last.next,spring?1:0)
+  assert.equal(last.old,spring?0:1)
+  if(!spring)assert.equal(last.work,0)
+ }
+})
+test('NEP89 path correction produces finite MD forces and trajectory',async()=>{
+ const bytes=path=>Uint8Array.from(readFileSync(path)).buffer
+ const nep=engine(new WebAssembly.Module(bytes('.vitepress/theme/tools/nep/nep.wasm')),new Float64Array(bytes('src/public/tools/nep89-5.bin')))
+ let last
+ for await(const {row} of run({...initial(),method:'nep',steps:100,spring:0},{nep}))if(row)last=row.stats
+ assert.equal(last.step,100)
+ assert.ok(Number.isFinite(last.correction)&&Number.isFinite(last.raw))
+})

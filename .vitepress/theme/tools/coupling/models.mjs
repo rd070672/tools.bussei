@@ -50,16 +50,16 @@ const models={
   check:'平均組成の保存、混合エネルギーの近似誤差、組成分布と構造因子を確認します。'
  },
  'dft-md':{
-  title:'電子励起と結合振動',
-  description:'光学モードの変位から電子状態と力を計算し、NEP89 または Tersoff による熱振動と結び付けます。',
+  title:'結合振動と空孔移動',
+  description:'光学振動や空孔への原子移動に沿った DFT のエネルギーと力で、多原子 MD を補正します。',
   preset:mat,options:['Si','Ge','SiGe'],shape:'初期相対変位 (Å)',shapes:['−0.08','0','+0.08'],control:'初期相対速度 (km/s)',range:[-3,3,1,.1],unit:'fs',
-  exchange:['二つの電子温度での自由エネルギーと力','副格子間の相対変位'],metrics:[force,gap,'エネルギー変動 (meV)'],
+  exchange:['経路に沿う力の補正','集団変位・原子変位'],metrics:[force,gap,'エネルギー変動 (meV)'],
   columns:['force_eV_A','displacement_A','drift_meV'],audit:['速度 (Å/fs)','電子自由エネルギー (eV)',scf],meta:['speed_A_fs','free_eV','scf_calls'],
   resolution:['30 Ry · 2³ k · 2 fs','60 Ry · 3³ k · 1 fs'],
-  limit:'[111] 光学モードだけを有限電子温度の DFT で補正し、未計算の変位区間で SCF を追加します。',
+  limit:'光学振動は [111] の集団変位、空孔移動は FCC Al の [110] 経路を補正します。誘導したジャンプから拡散係数は求まりません。',
   theory:'多原子 MD の副格子間変位を [111] に射影し、二原子基本胞で電子温度の異なる二つの状態を計算します。',
   feedback:'一様な光学振動に対する基礎ポテンシャルの寄与を差し引き、補間した DFT の力で補正します。全原子の力を毎ステップ DFT で解く方式ではありません。',
-  check:'励起による仕事を除いたエネルギー収支と、変位標本間隔・時間刻みに対する振動周期の変化を確認します。'
+  check:'外部仕事を除いたエネルギー収支を確認し、光学振動では周期、空孔移動では両サイトの占有と固定経路の障壁を調べます。'
  },
  'dft-fem':{
   defaultSteps:16,defaultLevel:2,grids:[16,16,24],solverLevels:[0,1,0],

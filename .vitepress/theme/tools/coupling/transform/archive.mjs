@@ -1,7 +1,10 @@
 import {issue} from './settings.mjs'
 import {stride,loading,savedSteps} from './transform.mjs'
 export function pack(p,rows){
- const info=new TextEncoder().encode(JSON.stringify({format:'PF-FEM/2',p,stats:rows.map(r=>r.stats)}))
+ const steps=savedSteps(p)
+ // A legacy recording can lack the turning point. Preserve its sampling on export.
+ const format=rows.every((r,i)=>r.stats.step===steps[i])?'PF-FEM/2':'PF-FEM/1'
+ const info=new TextEncoder().encode(JSON.stringify({format,p,stats:rows.map(r=>r.stats)}))
  const data=new ArrayBuffer(4+Math.ceil(info.length/4)*4+rows.length*(4*p.n*p.n+3)*4)
  new DataView(data).setUint32(0,info.length,true)
  new Uint8Array(data,4,info.length).set(info)
