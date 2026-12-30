@@ -2,7 +2,7 @@
 export const methods = {
   md: { code: 'MD', name: '分子動力学' },
   pf: { code: 'PF', name: 'フェーズフィールド' },
-  dft: { code: 'DFT', name: '第一原理計算' },
+  dft: { code: 'DFT', name: '格子密度汎関数模型' },
   fem: { code: 'FEM', name: '有限要素法' },
   llg: { code: 'LLG', name: 'マイクロ磁気' }
 }
@@ -21,7 +21,7 @@ export const models = [
   },
   {
     id: 'dft-pf',
-    topic: '析出・相分離',
+    topic: '組成・相分離',
     title: '整合ひずみと析出物の形態',
     example: 'Al–Cu ／ 単一析出物・複数の方位バリアント',
     outgoing: '化学エネルギー・格子定数',
@@ -32,7 +32,7 @@ export const models = [
   },
   {
     id: 'dft-md',
-    topic: '結合・原子拡散',
+    topic: '結合振動',
     title: '局所電子状態と原子の移動経路',
     example: 'Al・Si ／ 単空孔・粒界近傍',
     outgoing: 'エネルギー・原子間力',
@@ -43,7 +43,7 @@ export const models = [
   },
   {
     id: 'dft-fem',
-    topic: '異方性弾性',
+    topic: '非線形弾性',
     title: '結晶方位と円孔周辺の応力集中',
     example: 'Si・Al・ダイヤモンド ／ 円孔付き平板・ダンベル試験片',
     outgoing: '応力・接線剛性',
@@ -54,7 +54,7 @@ export const models = [
   },
   {
     id: 'md-fem',
-    topic: 'き裂・粒界破壊',
+    topic: '界面剥離',
     title: 'き裂先端の原子配列と界面剥離',
     example: 'Cu・Ni ／ 双結晶・片側切欠き試験片',
     outgoing: '界面反力・損傷履歴',

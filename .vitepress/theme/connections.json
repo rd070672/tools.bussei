@@ -1,4 +1,40 @@
 {
+  "/tools/md-pf": [
+    ["Notes", "分子動力学法の原理と数値積分", "https://notes.bussei.jp/calc/md"],
+    ["Notes", "フェーズフィールド法の原理と数値解法", "https://notes.bussei.jp/calc/pf"]
+  ],
+  "/tools/dft-pf": [
+    ["Notes", "密度汎関数理論（DFT）と固有値問題", "https://notes.bussei.jp/calc/dft"],
+    ["Notes", "フェーズフィールド法の原理と数値解法", "https://notes.bussei.jp/calc/pf"]
+  ],
+  "/tools/dft-md": [
+    ["Notes", "密度汎関数理論（DFT）と固有値問題", "https://notes.bussei.jp/calc/dft"],
+    ["Notes", "分子動力学法の原理と数値積分", "https://notes.bussei.jp/calc/md"]
+  ],
+  "/tools/dft-fem": [
+    ["Notes", "密度汎関数理論（DFT）と固有値問題", "https://notes.bussei.jp/calc/dft"],
+    ["Notes", "有限要素法（FEM）の原理と数値解法", "https://notes.bussei.jp/calc/fem"]
+  ],
+  "/tools/md-fem": [
+    ["Notes", "分子動力学法の原理と数値積分", "https://notes.bussei.jp/calc/md"],
+    ["Notes", "有限要素法（FEM）の原理と数値解法", "https://notes.bussei.jp/calc/fem"]
+  ],
+  "/tools/pf-fem": [
+    ["Notes", "フェーズフィールド法の原理と数値解法", "https://notes.bussei.jp/calc/pf"],
+    ["Notes", "有限要素法（FEM）の原理と数値解法", "https://notes.bussei.jp/calc/fem"]
+  ],
+  "/tools/pf-llg": [
+    ["Notes", "フェーズフィールド法の原理と数値解法", "https://notes.bussei.jp/calc/pf"],
+    ["Notes", "LLG方程式と磁性薄膜の磁化反転", "https://notes.bussei.jp/calc/llg"]
+  ],
+  "/tools/dft-llg": [
+    ["Notes", "密度汎関数理論（DFT）と固有値問題", "https://notes.bussei.jp/calc/dft"],
+    ["Notes", "LLG方程式と磁性薄膜の磁化反転", "https://notes.bussei.jp/calc/llg"]
+  ],
+  "/tools/llg-fem": [
+    ["Notes", "LLG方程式と磁性薄膜の磁化反転", "https://notes.bussei.jp/calc/llg"],
+    ["Notes", "有限要素法（FEM）の原理と数値解法", "https://notes.bussei.jp/calc/fem"]
+  ],
   "/tools/multiscale": [
     ["Notes", "分子動力学法の原理と数値積分", "https://notes.bussei.jp/calc/md"],
     ["Notes", "フェーズフィールド法の原理と数値解法", "https://notes.bussei.jp/calc/pf"],

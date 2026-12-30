@@ -3,7 +3,7 @@ layout: page
 sidebar: false
 aside: false
 title: マルチスケール計算
-description: 電子・原子・組織・構造体を結ぶ連成計算の構想を、対象現象と受け渡す物理量から選べます。
+description: 電子・原子・組織・構造体を結ぶ九つの連成計算を、対象現象から選んで実行できます。
 toolPath: /tools/multiscale
 ---
 <script setup>

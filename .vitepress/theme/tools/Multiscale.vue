@@ -1,13 +1,15 @@
 <script setup>
 import { computed, onMounted, onUnmounted, shallowRef } from 'vue'
 import { withBase } from 'vitepress'
-import { tools } from './menu.mjs'
+import { experiments } from './experiments.mjs'
 import { models, modelForHash, simulatorFor } from './multiscale.mjs'
 import ScaleIllustration from './ScaleIllustration.vue'
 import ToolFooter from './ToolFooter.vue'
 
 const current = shallowRef(models[0])
-const simulator = computed(() => simulatorFor(current.value, tools))
+const catalog = Object.keys(experiments).map(id => ({link:'/tools/' + id}))
+const simulator = computed(() => simulatorFor(current.value, catalog))
+const experiment = computed(() => experiments[current.value.id])
 function restore() { current.value = modelForHash(location.hash) }
 function select(id) {
   location.hash = id
@@ -47,8 +49,16 @@ onUnmounted(() => window.removeEventListener('hashchange', restore))
             <a v-if="simulator" :href="withBase(simulator)">連成計算を開く →</a>
             <span v-else>構想段階</span>
           </div>
-          <h2>{{ current.title }}</h2>
-          <p class="example">{{ current.example }}</p>
+          <h2>{{ experiment?.title || current.title }}</h2>
+          <p v-if="experiment" class="example">{{ experiment.description }}</p>
+          <details class="proposal" v-if="experiment"><summary>発展モデルの構想</summary><strong>{{ current.title }}</strong><p>{{ current.example }}</p>
+            <div class="steps">
+              <div><h3>局所計算</h3><p>{{ current.sample }}</p></div>
+              <div><h3>反復と収束</h3><p>{{ current.update }}</p></div>
+              <div><h3>検証方法</h3><p>{{ current.check }}</p></div>
+            </div>
+          </details>
+          <p v-else class="example">{{ current.example }}</p>
           <div class="circuit">
             <div class="solver">
               <ScaleIllustration :model="current.id" :method="current.left.code"/>
@@ -56,8 +66,8 @@ onUnmounted(() => window.removeEventListener('hashchange', restore))
               <span>{{ current.left.name }}</span>
             </div>
             <div class="exchange">
-              <div>{{ current.outgoing }}<i>→</i></div>
-              <div><i>←</i>{{ current.incoming }}</div>
+              <div>{{ experiment ? experiment.exchange[0] : current.outgoing }}<i>→</i></div>
+              <div><i>←</i>{{ experiment ? experiment.exchange[1] : current.incoming }}</div>
             </div>
             <div class="solver">
               <ScaleIllustration :model="current.id" :method="current.right.code"/>
@@ -65,16 +75,15 @@ onUnmounted(() => window.removeEventListener('hashchange', restore))
               <span>{{ current.right.name }}</span>
             </div>
           </div>
-          <div class="steps">
-            <div><h3>局所計算</h3><p>{{ current.sample }}</p></div>
-            <div><h3>反復と収束</h3><p>{{ current.update }}</p></div>
-            <div><h3>検証方法</h3><p>{{ current.check }}</p></div>
+          <div v-if="experiment" class="steps">
+            <div><h3>縮約モデル</h3><p>{{ experiment.theory }}</p></div>
+            <div><h3>検証方法</h3><p>{{ experiment.check }}</p></div>
           </div>
         </section>
       </div>
       <section class="basis">
         <h2>双方向連成の原理</h2>
-        <p>一つの計算の中で、全体の状態を仮に進め、局所の応答を求めて全体を解き直します。図は交換する物理量の模式図です。構想段階のモデルでは計算を実行できません。</p>
+        <p>一つの計算の中で、全体の状態を仮に進め、局所の応答を求めて全体を解き直します。図は交換する物理量の模式図です。各ツールは無次元の縮約モデルです。発展モデルの構想と区別してご利用ください。</p>
         <ol>
           <li><h3>代表点の選択</h3><p>界面やき裂先端など、状態の変化が大きい場所を抽出します。局所計算には温度、方位、境界条件や履歴も渡します。</p></li>
           <li><h3>局所応答の反映</h3><p>各手法に適した時間刻みで計算します。原子の揺らぎは時間平均し、力やエネルギーは単位と基準体積をそろえて全体に戻します。</p></li>
@@ -90,7 +99,7 @@ onUnmounted(() => window.removeEventListener('hashchange', restore))
           <li><a href="https://doi.org/10.1016/j.ijmecsci.2009.09.035">Toda et al. (2010)</a><span>第一原理計算に基づくダイヤモンドの押込み解析</span></li>
           <li><a href="https://doi.org/10.1103/PhysRevB.60.2391">Broughton et al. (1999)</a><span>原子領域と連続体領域の接続によるき裂解析</span></li>
         </ul>
-        <p>各論文は連成の一部または基礎手法を扱っています。上の反復手順は本サイトでの設計案です。</p>
+        <p>各論文は連成の一部または基礎手法を扱っています。各ツールの近似と参考文献は計算画面の下に示します。</p>
       </details>
       <ToolFooter />
     </main>
@@ -99,6 +108,7 @@ onUnmounted(() => window.removeEventListener('hashchange', restore))
 
 <style scoped src="./tools.css"></style>
 <style scoped>
+.proposal {margin:14px 0;font-size:14px} .proposal summary {cursor:pointer;font-weight:600;color:var(--accent);margin-bottom:8px}
 .workbench { grid-template-columns: minmax(315px, 32%) minmax(0,1fr); }
 .index { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); }
 .choices { display: grid; gap: 4px; }
