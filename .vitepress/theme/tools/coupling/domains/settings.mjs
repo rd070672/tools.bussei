@@ -42,7 +42,7 @@ export const sweep=[
  ['peak','最大磁場','mT',1,4000,500],
  ['angle','掃引方位','°',-360,360,10],
  ['points','片道の区間数','',4,100,16],
- ['hold','各磁場の LLG ステップ数','',1,300,30]]
+ ['hold','各磁場の LLG ステップ数','',1,300,60]]
 export const grids=[32,64,128]
 export const inputs=[...controls,...groups.flatMap(g=>g[1])]
 export const integers=['count','seed','steps','inner','points','hold']

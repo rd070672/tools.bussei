@@ -2,7 +2,7 @@ import {ref,shallowRef,watch,computed,onMounted,onUnmounted,toRaw} from 'vue'
 import {withBase} from 'vitepress'
 import {save} from './front/io.mjs'
 
-export function useFieldRun({defaults,issue,inputs,errors,pack,unpack,example,filename,createWorker}){
+export function useFieldRun({defaults,issue,inputs,errors,pack,unpack,example,filename,createWorker,payload,receive,restore,limit=48000000}){
 const p=ref(defaults()),config=ref(-1),origin=ref(''),error=ref(''),loading=ref(false)
 const busy=ref(false),paused=ref(false),elapsed=ref(0),rows=shallowRef([]),index=ref(0),playing=ref(false),instance=ref(0)
 const problem=computed(()=>issue(p.value)),bad=computed(()=>inputs.find(f=>f[0]===problem.value))
@@ -34,7 +34,7 @@ async function open(file){
  loading.value=true;error.value=''
  try{
    if(file?.name.endsWith('.json')){
-     if(file.size>40000)throw Error('input')
+     if(file.size>120000)throw Error('input')
      const data=JSON.parse(await file.text())
      if(issue(data))throw Error('input')
      if(key===version)p.value=data
@@ -47,12 +47,13 @@ async function open(file){
    for(;;){
      const {value,done}=await reader.read()
      if(done)break
-     if((n+=value.length)>48000000||version!==key){await reader.cancel();throw Error('input')}
+     if((n+=value.length)>limit||version!==key){await reader.cancel();throw Error('input')}
      chunks.push(value)
    }
    const data=unpack(await new Blob(chunks).arrayBuffer())
    if(key!==version)return
    p.value=data.p
+   restore?.(data)
    rows.value=data.rows;index.value=data.rows.length-1
    origin.value=file?'file':'sample'
  }catch{if(key===version)error.value=errors.input}
@@ -72,6 +73,7 @@ function run(){
  worker.onerror=()=>{if(version===key){stop();error.value=errors.step}}
  worker.onmessage=({data})=>{
    if(key!==version)return
+   if(receive?.(data))return
    if(data.row){
      const last=index.value>=rows.value.length-1
      rows.value=[...rows.value,data.row]
@@ -82,7 +84,7 @@ function run(){
      else origin.value='done'
    }
  }
- worker.postMessage(toRaw(p.value))
+ worker.postMessage(payload?payload(toRaw(p.value)):toRaw(p.value))
 }
 function pause(){
  paused.value=!paused.value

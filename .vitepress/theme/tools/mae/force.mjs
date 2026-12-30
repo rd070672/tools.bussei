@@ -18,7 +18,7 @@ export function settings(raw,{cut,mesh,moment,xc,smear,gaQ3=false}){
 
 // Form <i|ξ L|j> once, preserving complex site amplitudes and cross-spin
 // overlaps. The common spherical-wave phase cancels for equal l.
-function matrices({c,n,nb,jobs,levels,states},cut,soc){
+export function matrices({c,n,nb,jobs,levels,states},cut,soc){
   const local=projector(c,cut),blocks=[],size=2*nb
   for(let off=0;off<jobs.length;off+=2){
     const radial=[]
@@ -49,7 +49,7 @@ function matrices({c,n,nb,jobs,levels,states},cut,soc){
   }
   return blocks
 }
-function diagonalize({L,es,w},axes){
+export function diagonalize({L,es,w},axes){
   const n=es.length,nb=n/2,re=new Float64Array(n*n),im=new Float64Array(n*n)
   const [x,y,z]=axes
   for(let i=0;i<n;i++){

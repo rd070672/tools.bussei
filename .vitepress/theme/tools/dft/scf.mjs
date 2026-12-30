@@ -299,7 +299,17 @@ export function calculate(wasm,p,emit=()=>{},fixed=null,retainBelow=Infinity,wit
     return result
   }
   if(onStates){
-    if(converged)onStates({c,n,nb,jobs,levels,states:b=>view(b.states,parts*b.size*nb)})
+    if(converged)onStates({c,n,nb,jobs,levels,states:b=>view(b.states,parts*b.size*nb),
+      spinDensity:()=>view(output,m*spin).map(v=>v/bohr**3),
+      // At the last diagonalization the local potential stays fixed. The
+      // correction functional is linear in its density argument. A test
+      // density (+w,-w) therefore integrates V_up - V_down (Hartree cancels).
+      spinIntegral:weights=>{
+        if(spin!==2||weights.length!==m)throw Error('input')
+        const a=view(input,2*m),prev=a.slice()
+        for(let i=0;i<m;i++){a[i]=weights[i];a[m+i]=-weights[i]}
+        try{return w.correction()*ha*m/c.volume}finally{a.set(prev)}
+      }})
     return {step,converged}
   }
   // Only coordinate-search trials that can replace the best structure need

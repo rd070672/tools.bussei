@@ -35,7 +35,7 @@ export function sphereRadius(c){
   return .48*nearest
 }
 
-function radialGrid(radius,cut){
+export function radialGrid(radius,cut){
   const n=Math.max(14,Math.ceil(radius*Math.sqrt(cut))+7)
   const grid=[]
   for(let i=0;i<n;i++){
@@ -88,7 +88,7 @@ function maps(c,ops){
 export function projector(c,cut,ops,maxRadius=Infinity){
   const radius=Math.min(maxRadius,sphereRadius(c)), grid=radialGrid(radius,cut), rotations=maps(c,ops)
   const components=ops?13:9
-  function project(k,indices,n,states,nb,amplitude){
+  function project(k,indices,n,states,nb,amplitude,partial){
     const size=indices.length
     const radial=Array.from({length:grid.length},()=>new Float64Array(components*size))
     const sites=c.atoms.map(({p})=>({p,re:new Float64Array(size),im:new Float64Array(size),complex:false}))
@@ -126,6 +126,7 @@ export function projector(c,cut,ops,maxRadius=Infinity){
             const at=m*size
             for(let j=0;j<size;j++)a+=f[at+j]*re[j]
             if(c.complex||s.complex)for(let j=0;j<size;j++)b+=f[at+j]*im[j]
+            if(partial&&m<9)partial(band,i,t,m,Math.sqrt(scale)*a,Math.sqrt(scale)*b)
             if(amplitude&&m>=4&&m<=8)amplitude(band,i,t,m-4,Math.sqrt(scale)*a,Math.sqrt(scale)*b)
             norm[m]+=scale*(a*a+b*b)
           }
