@@ -1,4 +1,5 @@
 <script setup>
+import {downloadResult} from '../measure.mjs'
 import { onMounted, onBeforeUnmount, ref, watch, computed } from 'vue'
 import { useData } from 'vitepress'
 const props=defineProps({result:Object, title:String})
@@ -135,7 +136,7 @@ function png(){
   const a=document.createElement('a')
   a.href=canvas.value.toDataURL('image/png')
   a.download='rietveld-'+props.title+'.png'
-  a.click()
+  downloadResult(a)
 }
 onMounted(()=>{observer=new ResizeObserver(paint);observer.observe(canvas.value);paint()})
 onBeforeUnmount(()=>observer?.disconnect())

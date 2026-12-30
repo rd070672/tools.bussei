@@ -1,3 +1,4 @@
+import {downloadResult} from '../../../measure.mjs'
 import {pack,unpack} from './archive.mjs'
 import {measured} from './labels.mjs'
 import {plan} from './settings.mjs'
@@ -8,7 +9,7 @@ export function save(name,data,type='application/octet-stream') {
   const a=document.createElement('a')
   a.href=url
   a.download=name
-  a.click()
+  downloadResult(a)
   setTimeout(()=>URL.revokeObjectURL(url),1500)
 }
 export async function loadArchive(input){

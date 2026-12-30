@@ -1,4 +1,7 @@
 <script setup>
+import {downloadResult} from '../../measure.mjs'
+import {runMeter,measure} from '../../measure.mjs'
+const meter=runMeter()
 import Archive from './Archive.vue'
 import {computed,ref,shallowRef,watch,onBeforeUnmount,onMounted} from 'vue'
 import {datasets,units,dielectric,routes} from './phonons.mjs'
@@ -77,7 +80,7 @@ function titleFor(k,q){
   return material.value+' · '+label
 }
 let worker
-function stop(){
+function stop(){meter.end();
   worker?.terminate();worker=null;busy.value=false
 }
 function clear(){stop();result.value=null;error.value=''}
@@ -93,7 +96,7 @@ function reset(){
 function calculate(){
   if(!valid.value||(!gst.value&&!meshValid.value)||busy.value)return
   clear();busy.value=true
-  const fail=reason=>{
+  const fail=reason=>{meter.end('error');
     stop()
     error.value=reason==='unstable'?'虚振動数を含むため熱物性を計算できません。':'フォノン計算に失敗しました。設定を確認してください。'
   }
@@ -104,12 +107,13 @@ function calculate(){
     w.onmessage=({data})=>{
       if(w!==worker)return
       if(data.error)return fail(data.error)
+      meter.end('complete');
       stop()
       temperature.value=Math.min(hi.value,Math.max(lo.value,300))
       result.value=data.result
       kind.value='phonon'
     }
-    w.postMessage({relaxedA:relaxedA.value,material:material.value,speciesMass:large.value?Object.fromEntries(data.value.symbols.map((el,i)=>[el,mass.value[i]])):null,mass:[...mass.value],nac:nac.value,steps:steps.value,n:n.value,lo:gst.value?0:lo.value,hi:gst.value?1500:hi.value,step:gst.value?10:step.value})
+    meter.start();w.postMessage({relaxedA:relaxedA.value,material:material.value,speciesMass:large.value?Object.fromEntries(data.value.symbols.map((el,i)=>[el,mass.value[i]])):null,mass:[...mass.value],nac:nac.value,steps:steps.value,n:n.value,lo:gst.value?0:lo.value,hi:gst.value?1500:hi.value,step:gst.value?10:step.value})
   }catch{fail()}
 }
 onMounted(()=>window.addEventListener('pagehide',stop))
@@ -117,7 +121,7 @@ onBeforeUnmount(()=>{stop();window.removeEventListener('pagehide',stop)})
 function saveRows(name,rows){
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([rows.map(row=>row.join(',')).join('\n')],{type:'text/csv;charset=utf-8'}))
-  a.download=material.value+'-'+name+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+  a.download=material.value+'-'+name+'.csv';downloadResult(a);setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
 function saveThermal(density,output=saveRows){
   const head=['material','a_A',...massKeys(),'NAC','q_divisions']

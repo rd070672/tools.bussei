@@ -1,4 +1,5 @@
 <script setup>
+import {downloadResult} from '../../measure.mjs'
 import {computed,ref,toRefs,watch,onMounted,onBeforeUnmount} from 'vue'
 import {cell} from './crystal.mjs'
 import {extent,plane,interpolator,wedge,boundary,contours,planeCSV} from './fermi.mjs'
@@ -113,12 +114,12 @@ function draw(){
 function save(){
   if(!grid.value)return
   const a=document.createElement('a')
-  a.download=props.r.p.material+'-kz-'+kz.value+'.png';a.href=canvas.value.toDataURL();a.click()
+  a.download=props.r.p.material+'-kz-'+kz.value+'.png';a.href=canvas.value.toDataURL();downloadResult(a)
 }
 function download(){
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([planeCSV(grid.value,props.r.nb)],{type:'text/csv'}))
-  a.download=props.r.p.material+'-kz-'+kz.value+'.csv';a.click()
+  a.download=props.r.p.material+'-kz-'+kz.value+'.csv';downloadResult(a)
   setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
 onMounted(()=>{

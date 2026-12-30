@@ -1,4 +1,5 @@
 <script setup>
+import {downloadResult} from '../../measure.mjs'
 import {axisViews,angles} from '../axis-views.mjs'
 function setAxis(indices){
  const [a,e]=angles(indices)
@@ -128,7 +129,7 @@ function play(){
 }
 function png(){
  const a=document.createElement('a')
- a.href=scene.value.toDataURL();a.download='GST225-F'+t.value+'.png';a.click()
+ a.href=scene.value.toDataURL();a.download='GST225-F'+t.value+'.png';downloadResult(a)
 }
 function save(kind){
  const data=scan.value.data,fmt=x=>Number(x.toFixed(5))

@@ -1,3 +1,4 @@
+import {downloadResult} from '../measure.mjs'
 const safe=value=>{
  const s=String(value??'')
  return /[",\n\r]/.test(s)?'"'+s.replaceAll('"','""')+'"':s
@@ -14,7 +15,7 @@ export function download(name,blob){
  const a=document.createElement('a')
  a.download=name
  a.href=URL.createObjectURL(blob)
- a.click()
+ downloadResult(a)
  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
 export function csvBlob(rows){

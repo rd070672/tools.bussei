@@ -1,4 +1,5 @@
 <script setup>
+import {downloadResult} from '../../measure.mjs'
 import {computed,toRefs,onMounted,onBeforeUnmount,ref,watch} from 'vue'
 import {axisViews,axisVector,angles} from '../axis-views.mjs'
 import {geometry} from './geometry.mjs'
@@ -107,7 +108,7 @@ function draw(){
 function save(){
   const a=document.createElement('a')
   a.download=props.p.material+'-'+props.p.a.toFixed(4)+'-structure.png'
-  a.href=canvas.value.toDataURL();a.click()
+  a.href=canvas.value.toDataURL();downloadResult(a)
 }
 onMounted(()=>{
   resize=new ResizeObserver(draw);resize.observe(canvas.value.parentElement)

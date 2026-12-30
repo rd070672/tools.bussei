@@ -1,4 +1,7 @@
 <script setup>
+import {downloadResult} from '../../measure.mjs'
+import {runMeter,measure} from '../../measure.mjs'
+const meter=runMeter()
 import {reactive,shallowReactive,defineAsyncComponent, ref, computed, shallowRef, onBeforeUnmount, onMounted} from 'vue'
 import {openStructure,viewerSources} from '../structure-transfer.mjs'
 import ToolGuide from '../ToolGuide.vue'
@@ -198,7 +201,7 @@ function potentials(p){
   return [...new Set(cell(p).atoms.map(x=>x.symbol+' '+x.name))].join(' · ')
 }
 let worker
-function stop(){
+function stop(){meter.end();
   worker?.terminate()
   worker=null
   if(running.value)status.value='計算を停止しました。'
@@ -260,7 +263,7 @@ function start(){
   if(p.value.task==='volume')relaxed.value=null
   status.value='計算を準備中'
   running.value=true
-  const fail=code=>{stop();status.value='';error.value=errors[code]||errors.wasm}
+  const fail=code=>{meter.end('error');stop();status.value='';error.value=errors[code]||errors.wasm}
   try{
     const w=new Worker(new URL('./dft.worker.mjs',import.meta.url),{type:'module'})
     worker=w
@@ -284,6 +287,7 @@ function start(){
         kind.value=tabs.value.includes('relax')?'relax':tabs.value.includes('alloy')?'alloy':tabs.value.includes('volume')?'volume':d.result.converged?'dos':'total'
       }
       if(d.stage==='end'){
+        meter.end(!report.value?.reason&&rows.value.length&&rows.value.every(x=>x.converged)?'complete':'unconverged')
         if(report.value&&!report.value.reason){
           relaxed.value={params:rawRows.value[0].p,name:filename.value}
         }else if(fit.value&&Number.isFinite(fit.value.a)){
@@ -293,7 +297,7 @@ function start(){
         status.value=report.value?.reason?'緩和条件を確認してください。':rows.value.every(x=>x.converged)?'計算完了':'未収束の条件があります。'
       }
     }
-    w.postMessage(JSON.parse(JSON.stringify(p.value)))
+    meter.start();w.postMessage(JSON.parse(JSON.stringify(p.value)))
   }catch{fail('wasm')}
 }
 const feffError=ref('')
@@ -366,7 +370,7 @@ function save(key){
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([content],{type:key==='json'?'application/json':'text/csv;charset=utf-8'}))
   a.download=['DFT',spec.value?r.p.material+'-'+fraction(r.p):r.p.material,r.p.xc,fmt(r.p.a),r.converged?'SCF':'unconverged',key].join('-')+(key==='json'?'.json':'.csv')
-  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+  downloadResult(a);setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
 onMounted(async()=>{
   screenQuery=window.matchMedia('(max-width:767px)')

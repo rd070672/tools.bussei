@@ -1,4 +1,5 @@
 <script setup>
+import {downloadResult} from '../../../measure.mjs'
 import {computed,ref,reactive,watch,onMounted} from 'vue'
 import {plan} from './settings.mjs'
 import {lattice,derived} from './phase.mjs'
@@ -89,7 +90,7 @@ function image(){
   const a=document.createElement('a')
   a.download=props.p.metal+'-'+channel.value+'-'+props.row.stats.index+'.png'
   a.href=canvas.value.toDataURL()
-  a.click()
+  downloadResult(a)
 }
 </script>
 

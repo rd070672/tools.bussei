@@ -1,3 +1,4 @@
+import {downloadResult} from '../../measure.mjs'
 import {materials,cycle,adjustable} from './presets.mjs'
 import {pairParameters} from './forces.mjs'
 import {tables} from './eam.mjs'
@@ -70,6 +71,6 @@ export function download(name,text){
  const a=document.createElement('a')
  a.download=name
  a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}))
- a.click()
+ downloadResult(a)
  setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }

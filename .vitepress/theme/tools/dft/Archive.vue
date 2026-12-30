@@ -1,4 +1,5 @@
 <script setup>
+import {downloadResult} from '../../measure.mjs'
 import {ref,onBeforeUnmount} from 'vue'
 const props=defineProps({prepare:Function,hint:String,collect:Function,name:String,disabled:Boolean})
 const busy=ref(false),progress=ref(''),error=ref(false)
@@ -19,7 +20,7 @@ async function save(){
   const a=document.createElement('a')
   a.href=URL.createObjectURL(blob)
   a.download=name+'.zip'
-  a.click()
+  downloadResult(a)
   setTimeout(()=>URL.revokeObjectURL(a.href),30000)
  }catch(e){
   if(!signal.aborted){error.value=true;console.error(e)}

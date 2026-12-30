@@ -1,4 +1,5 @@
 <script setup>
+import {downloadResult} from '../../measure.mjs'
 import {axisViews,angles} from '../axis-views.mjs'
 function setAxis(indices){
  const [a,e]=angles(indices.map((v,i)=>v*props.frame.L[i]),true)
@@ -143,7 +144,7 @@ function end(e){
 }
 function save(){
  const a=document.createElement('a')
- a.download='md-'+props.p.mode+'-'+props.frame.step+'.png';a.href=canvas.value.toDataURL();a.click()
+ a.download='md-'+props.p.mode+'-'+props.frame.step+'.png';a.href=canvas.value.toDataURL();downloadResult(a)
 }
 defineExpose({save,canvas})
 </script>

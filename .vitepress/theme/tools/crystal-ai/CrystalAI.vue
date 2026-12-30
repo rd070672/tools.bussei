@@ -1,4 +1,7 @@
 <script setup>
+import {downloadResult} from '../../measure.mjs'
+import {runMeter,measure} from '../../measure.mjs'
+const meter=runMeter()
 import {axisViews,axisVector} from '../axis-views.mjs'
 import SimulationFiles from '../SimulationFiles.vue'
 import {file,jsonFile,plotFile,canvasPng} from '../simulation-files.mjs'
@@ -195,14 +198,14 @@ function saveFavorite(){
     return
   }
   try{
-    saved.value=updateFavorites(window.localStorage,snapshotOf(selected.value))
+    saved.value=updateFavorites(window.localStorage,snapshotOf(selected.value));measure('favorite_add')
     storageError.value=''
   }catch{storageError.value='保存できませんでした。ブラウザの保存設定と空き容量を確認してください。'}
 }
 function removeFavorite(){
   if(!window.confirm('選択した構造をお気に入りから削除しますか？'))return
   try{
-    saved.value=updateFavorites(window.localStorage,selected.value.record,true)
+    saved.value=updateFavorites(window.localStorage,selected.value.record,true);measure('favorite_remove')
     storageError.value=''
     if(!saved.value.length)material.value='TiO2'
     choose(0)
@@ -241,7 +244,7 @@ function switchMode(key){
   message.value=''
   choose(0)
 }
-function terminate(){
+function terminate(){meter.end();
   worker?.terminate()
   worker=null
   snapshot.value=null
@@ -326,7 +329,7 @@ function run(){
     else runs.value={...runs.value,[kind]:results.slice()}
   }
   saveRows()
-  const fail=()=>{
+  const fail=()=>{meter.end('error');
     terminate()
     message.value=''
     error.value='モデルを実行できませんでした。通信環境と WebAssembly SIMD 対応を確認してください。収録例はそのまま使えます。'
@@ -337,13 +340,13 @@ function run(){
       :new Worker('/chemeleon2/'+script+'.worker.mjs',{type:'module'})
     worker.onerror=fail
     worker.onmessage=({data})=>{
-      if(data.error==='multiplicity'){
+      if(data.error==='multiplicity'){meter.end('error');
         busy.value=false;message.value=''
         choices.value=data.choices
         error.value=choices.value.length?'指定した式数ではワイコフ位置の多重度が合いません。':'20 原子以内で組成を満たす配置がありません。空間群または化学式を変更してください。'
         return
       }
-      if(data.error==='pool'){
+      if(data.error==='pool'){meter.end('error');
         busy.value=false;message.value=''
         error.value='条件を満たす組成がありません。使用元素や原子数を見直してください。'
         return
@@ -381,7 +384,7 @@ function run(){
         results.push(row)
         saveRows()
         if(results.length===1)choose(0)
-      }else if(data.done){
+      }else if(data.done){meter.end(results.length?'complete':'unconverged');
         snapshot.value=null
         busy.value=false
         if(job.targets&&results.length){
@@ -400,7 +403,7 @@ function run(){
         if(!results.length)error.value=script==='joint'?'組成・指定空間群・原子間距離を同時に満たす構造がありません。式数やシードを変更してください。':'表示できる候補がありません。シードを変えてください。'
       }
     }
-    worker.postMessage(job)
+    meter.start();worker.postMessage(job)
   }catch{fail()}
 }
 function transfer(target){
@@ -437,7 +440,7 @@ function save(type){
   const data=type==='csv'?candidatesCSV():type==='cif'?exportCIF(model,selected.value.group?standard[selected.value.group-1]:undefined):exportPOSCAR(model)
   link.download=type==='csv'?'candidates.csv':formula(model)+'-'+(id??index.value+1)+'.'+type
   link.href=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}))
-  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)
+  downloadResult(link);setTimeout(()=>URL.revokeObjectURL(link.href),2000)
 }
 const xrdPlot=ref(null)
 const files=computed(()=>{

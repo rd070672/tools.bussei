@@ -1,4 +1,6 @@
 <script setup>
+import {runMeter,measure} from '../measure.mjs'
+const meter=runMeter()
 import {ref,shallowRef,computed,toRaw,watch,onBeforeUnmount} from 'vue'
 import {waveform,frequencies} from './magnetics.mjs'
 import {loopKeys,loopFields,sampleValues,fieldAt,loopStats,predictLoop,loopError,loopRows} from './magnet-loop.mjs'
@@ -27,7 +29,7 @@ const values=computed(()=>{
  catch{return null}
 })
 let worker
-function stop(){worker?.terminate();worker=null;job.value=false;emit('running',false)}
+function stop(){meter.end();worker?.terminate();worker=null;job.value=false;emit('running',false)}
 function clear(){stop();learned.value=null;refs.value={};error.value=''}
 function range(){
  const [a,b]=loopFields[key.value],v=Number(base.value[key.value])
@@ -56,7 +58,7 @@ function run(check){
  if(!list||job.value||props.busy)return
  if(!check){learned.value=null;refs.value={};x.value=(lo.value+hi.value)/2}
  progress.value=0;error.value='';job.value=true;emit('running',true)
- function fail(message){error.value=message;stop()}
+ function fail(message){meter.end('error');error.value=message;stop()}
  try{
   const w=new Worker(props.workerUrl,{type:'module'})
   worker=w
@@ -67,9 +69,9 @@ function run(check){
    if(!data.knots){progress.value=Math.floor((data.index+data.percent/100)*100/list.length);return}
    if(check)refs.value={...refs.value,[list[0]]:data.knots[0].mx}
    else learned.value=data.knots
-   stop()
+   meter.end('complete');stop()
   }
-  w.postMessage({task:'hysteresis',base:demo.value?demoData.base:{...toRaw(props.p),waveform:drive.value,frequencyGHz:freq.value,zeeman:true,hx:base.value.hx},key:key.value,values:list,warm:warm.value})
+  meter.start();w.postMessage({task:'hysteresis',base:demo.value?demoData.base:{...toRaw(props.p),waveform:drive.value,frequencyGHz:freq.value,zeeman:true,hx:base.value.hx},key:key.value,values:list,warm:warm.value})
  }catch(e){fail(e.message)}
 }
 function csv(){

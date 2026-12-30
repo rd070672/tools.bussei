@@ -1,4 +1,6 @@
 <script setup>
+import {runMeter,measure} from '../measure.mjs'
+const meter=runMeter()
 import {openStructure} from './structure-transfer.mjs'
 import {poscar} from './sqs.mjs'
 const feffError=ref('')
@@ -39,7 +41,7 @@ const pct=n=>Number((100*n).toFixed(3))
 const meaning=v=>Math.abs(v)<.01?'ランダム合金のペア頻度に近い':v<0?'異種原子が隣り合いやすい（規則化傾向）':'同種原子が隣り合いやすい（集合傾向）'
 let worker,drag
 function endDrag(){drag=null}
-function stop(){worker?.terminate();worker=null;busy.value=false}
+function stop(){meter.end();worker?.terminate();worker=null;busy.value=false}
 function clear(){stop();result.value=null;error.value='';index.value=0}
 watch([p,mode,target],clear,{deep:true,flush:'sync'})
 onBeforeUnmount(stop)
@@ -68,13 +70,13 @@ function run(){
   worker=w;busy.value=true
   w.onmessage=({data})=>{
    if(w!==worker)return
-   if(data.failure)error.value=data.failure
+   meter.end(data.failure?'error':'complete');if(data.failure)error.value=data.failure
    else result.value=data
    stop()
   }
-  w.onerror=()=>{if(w===worker){error.value='探索処理を読み込めません。ページを再読み込みしてください。';stop()}}
-  w.postMessage({input:{...p.value},target:target.value})
- }catch(e){stop();error.value=e.message}
+  w.onerror=()=>{if(w===worker){meter.end('error');error.value='探索処理を読み込めません。ページを再読み込みしてください。';stop()}}
+  meter.start();w.postMessage({input:{...p.value},target:target.value})
+ }catch(e){meter.end('error');stop();error.value=e.message}
 }
 function start(e){
  e.currentTarget.setPointerCapture(e.pointerId)

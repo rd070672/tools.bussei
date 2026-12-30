@@ -1,4 +1,5 @@
 <script setup>
+import {downloadResult} from '../measure.mjs'
 import {computed, onMounted, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import {importedModel,refinedCIF} from './imported-model.mjs'
 import {openStructure} from './structure-transfer.mjs'
@@ -209,7 +210,7 @@ function download(kind){
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([body],{type:kind==='json'?'application/json':'text/csv'}))
   a.download='rietveld-'+s.id+(kind==='hkl'?'-hkl.csv':'.'+kind)
-  a.click()
+  downloadResult(a)
   setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
 function useValues(){config.value.params={...result.value.p}}

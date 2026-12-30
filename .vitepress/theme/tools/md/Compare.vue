@@ -1,4 +1,6 @@
 <script setup>
+import {runMeter,measure} from '../../measure.mjs'
+const meter=runMeter()
 import {computed,ref,watch,onBeforeUnmount,toRaw} from 'vue'
 import Plot from './Plot.vue'
 import {potentials} from './presets.mjs'
@@ -15,7 +17,7 @@ function curve(i){
 }
 const columns={a:'a₀ (Å)',v0:'V₀ (Å³/atom)',B:'B (GPa)',coh:'E₍coh₎ (eV)',vac:'Eᵥ (eV)',surface:'γₓ (J/m²)',ms:'ms',drift:'ΔE (meV/atom)'}
 let worker
-function stop(){
+function stop(){meter.end();
  worker?.terminate()
  worker=null;busy.value=false
 }
@@ -32,10 +34,10 @@ function run(){
   if(worker!==w)return
   if(data.row)rows.value.push(data.row)
   if(data.error)error.value=data.error
-  if(data.done||data.error)stop()
+  if(data.done||data.error){meter.end(data.error?'error':'complete');stop()}
  }
- w.onerror=()=>{if(worker===w){error.value='計算できません。ページを再読み込みしてください。';stop()}}
- w.postMessage({p:toRaw(props.p),ml:ml.value,nve:nve.value})
+ w.onerror=()=>{if(worker===w){meter.end('error');error.value='計算できません。ページを再読み込みしてください。';stop()}}
+ meter.start();w.postMessage({p:toRaw(props.p),ml:ml.value,nve:nve.value})
 }
 function save(){
  const {material,count,seed,initial,dt}=props.p

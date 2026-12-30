@@ -1,4 +1,5 @@
 <script setup>
+import {downloadResult} from '../../measure.mjs'
 import {ref,computed,watch,toRefs} from 'vue'
 import {transport,kuboDC} from './response.mjs'
 import Plot from './Plot.vue'
@@ -36,7 +37,7 @@ function download(){
   const a=document.createElement('a')
   a.download=props.r.p.material+'-'+(kg.value?'kubo-greenwood':props.kind)+'.csv'
   a.href=URL.createObjectURL(new Blob([table()],{type:'text/csv'}))
-  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+  downloadResult(a);setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
 defineExpose({save:()=>figure.value.save(),download,ready,table,imageCanvas:()=>figure.value?.imageCanvas()})
 </script>

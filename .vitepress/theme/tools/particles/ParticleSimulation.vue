@@ -1,4 +1,6 @@
 <script setup>
+import {runMeter,measure} from '../../measure.mjs'
+const meter=runMeter()
 import {computed,onBeforeUnmount,onMounted,ref,shallowRef,watch} from 'vue'
 import ToolGuide from '../ToolGuide.vue'
 import ToolFooter from '../ToolFooter.vue'
@@ -41,7 +43,7 @@ const preset={
 }
 let worker,timer
 function pause(){clearInterval(timer);playing.value=false}
-function stop(){
+function stop(){meter.end();
  pause();worker?.terminate();worker=null;busy.value=false
 }
 function seek(i){pause();pos.value=Number(i)}
@@ -110,14 +112,14 @@ function run(){
  worker=w;busy.value=true
  w.onmessage=({data})=>{
   if(w!==worker)return
-  if(data.error){error.value=data.error;stop();return}
+  if(data.error){meter.end('error');error.value=data.error;stop();return}
   progress.value=data.progress??data.step
   if(data.progress!=null)return
   frames.value=[...frames.value,data];pos.value=frames.value.length-1
-  if(data.step===p.value.steps)stop()
+  if(data.step===p.value.steps){meter.end('complete');stop()}
  }
- w.onerror=()=>{if(worker===w){stop();error.value='計算できません。ページを再読み込みしてください。'}}
- w.postMessage(p.value)
+ w.onerror=()=>{if(worker===w){meter.end('error');stop();error.value='計算できません。ページを再読み込みしてください。'}}
+ meter.start();w.postMessage(p.value)
 }
 function retain(){
  const q=p.value

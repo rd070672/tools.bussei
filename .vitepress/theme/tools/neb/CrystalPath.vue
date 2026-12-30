@@ -1,4 +1,6 @@
 <script setup>
+import {runMeter,measure} from '../../measure.mjs'
+const meter=runMeter()
 import {computed,ref,reactive,shallowRef,watch,onMounted,onBeforeUnmount} from 'vue'
 import SimulationFiles from '../SimulationFiles.vue'
 import {file,jsonFile,plotFile,canvasPng} from '../simulation-files.mjs'
@@ -295,12 +297,12 @@ async function read(e,i){
     if(requests[i]===id){texts.value[i]='';issues.value[i]=message(e.message==='size'?'size':'file')}
   }finally{if(requests[i]===id)loading.value[i]=false}
 }
-function stop(status='stop'){
+function stop(status='stop'){meter.end();
   worker?.terminate();worker=null;running.value=false;emit('busy',false);if(!comparing.value)reason.value=status
   comparing.value=false;progress.value=null
 }
-onBeforeUnmount(()=>worker?.terminate())
-function fail(code){stop('');error.value=message(code)}
+onBeforeUnmount(()=>{meter.end();worker?.terminate()})
+function fail(code){meter.end('error');stop('');error.value=message(code)}
 async function restore(e){
   const file=e.target.files[0]
   e.target.value=''
@@ -386,7 +388,7 @@ function start(endsOnly=false,compare=false){
       else if(d.stage==='residual')curve.value.push(d)
       else if(d.stage==='error')fail(d.code)
       else if(d.stage==='end'){
-        stop(d.reason)
+        meter.end(['scan','relaxed','kinetic','converged'].includes(d.reason)?'complete':['relax','limit','scf','start'].includes(d.reason)?'unconverged':'error');stop(d.reason)
         if(!kinetic.value&&complete.value&&['scan','converged'].includes(d.reason))rememberProfile()
         if(!rows.value.length)return
         if(complete.value)index.value=peak.value
@@ -398,7 +400,7 @@ function start(endsOnly=false,compare=false){
       w.postMessage({images:images.value,options:parameters.value,indices,site:site.value})
       return
     }
-    w.postMessage({images:path.value.images,options:{...parameters.value,endsOnly},extra:path.value.extra,
+    meter.start();w.postMessage({images:path.value.images,options:{...parameters.value,endsOnly},extra:path.value.extra,
       entries:kinetic.value?null:[...cache]})
   }catch{fail('wasm')}
 }

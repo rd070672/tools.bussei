@@ -1,4 +1,6 @@
 <script setup>
+import {runMeter,measure} from '../../measure.mjs'
+const meter=runMeter()
 import {ref,shallowRef,computed,watch,onBeforeUnmount,toRaw} from 'vue'
 import {download,xyz} from './outputs.mjs'
 import {filmTolerance} from './relax.mjs'
@@ -9,7 +11,7 @@ const result=shallowRef(null),error=ref(''),busy=ref(false)
 defineExpose({result})
 const first=computed(()=>result.value.trace[0]),last=computed(()=>result.value.trace.at(-1))
 let worker
-function stop(){
+function stop(){meter.end();
  worker?.terminate()
  worker=null;busy.value=false
 }
@@ -21,12 +23,12 @@ function run(){
  worker=w;busy.value=true
  w.onmessage=({data})=>{
   if(w!==worker)return
-  if(data.error)error.value=data.error
+  meter.end(data.error?'error':'complete');if(data.error)error.value=data.error
   else result.value=data
   stop()
  }
- w.onerror=()=>{if(w===worker){error.value='計算できません。ページを再読み込みしてください。';stop()}}
- w.postMessage({p:toRaw(props.p),meta:toRaw(props.meta),frame:toRaw(props.frame)})
+ w.onerror=()=>{if(w===worker){meter.end('error');error.value='計算できません。ページを再読み込みしてください。';stop()}}
+ meter.start();w.postMessage({p:toRaw(props.p),meta:toRaw(props.meta),frame:toRaw(props.frame)})
 }
 function saveTrace(){
  download('film-relax-'+props.frame.step+'.csv',['iteration,potential_eV,max_force_eV_per_A',...result.value.trace.map(r=>r.join(','))].join('\n'))

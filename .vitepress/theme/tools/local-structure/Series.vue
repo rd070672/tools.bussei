@@ -1,4 +1,5 @@
 <script setup>
+import {downloadResult} from '../../measure.mjs'
 import {computed,ref,shallowRef,onMounted,onBeforeUnmount,watch,watchPostEffect,nextTick} from 'vue'
 import {materials,folder,decode,shell,selectionFromQuery} from './series.mjs'
 import {draw,geometry,colors} from '../trajectory-scene.mjs'
@@ -110,7 +111,7 @@ function pick(e){
 }
 function png(){
  const a=document.createElement('a')
- a.href=scene.value.toDataURL();a.download=key+'-F'+t.value+'.png';a.click()
+ a.href=scene.value.toDataURL();a.download=key+'-F'+t.value+'.png';downloadResult(a)
 }
 function save(){
  const i=center.value

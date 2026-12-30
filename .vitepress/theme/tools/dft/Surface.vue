@@ -1,4 +1,5 @@
 <script setup>
+import {downloadResult} from '../../measure.mjs'
 import {computed,ref,watch,onMounted,onBeforeUnmount} from 'vue'
 import {toRefs} from 'vue'
 import {frame,fold} from './zone.mjs'
@@ -101,7 +102,7 @@ function save(csv=false){
     a.href=URL.createObjectURL(new Blob([table()],{type:'text/csv'}))
     setTimeout(()=>URL.revokeObjectURL(a.href),3000)
   }else a.href=canvas.value.toDataURL()
-  a.click()
+  downloadResult(a)
 }
 watch(()=>props.r.levels,()=>{band.value=-1})
 watch(offset,()=>{if(!active.value.some(t=>t.b===band.value))band.value=-1})

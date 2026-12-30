@@ -1,4 +1,5 @@
 <script setup>
+import {downloadResult} from '../measure.mjs'
 import {lookup} from './element-input.mjs'
 import ElementField from './ElementField.vue'
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
@@ -83,7 +84,7 @@ function download() {
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob(['\uFEFF',csv(reactions.value,basis.value,temperature.value)],{type:'text/csv;charset=utf-8'}))
   a.download='ellingham-'+basis.value+'.csv'
-  a.click()
+  downloadResult(a)
   setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
 </script>

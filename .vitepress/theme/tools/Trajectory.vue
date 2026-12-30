@@ -1,4 +1,7 @@
 <script setup>
+import {downloadResult} from '../measure.mjs'
+import {runMeter,measure} from '../measure.mjs'
+const meter=runMeter()
 import {openStructure} from './structure-transfer.mjs'
 function sendFeff(){
  const {atoms}=frame.value,L=box.value
@@ -102,7 +105,7 @@ function stop(){
  exportId++
  recording.value=false
 }
-function cancel(){worker?.terminate();worker=null;pending.value=''}
+function cancel(){meter.end();worker?.terminate();worker=null;pending.value=''}
 function use(data){
  const rows=data.frames,first=rows[0],d=data.dim||first.dim||3
  let cut=data.cut||(first.sample?3.5:3.1)
@@ -150,7 +153,7 @@ function read(file){
  if(!file)return
  load(async()=>{
   if(file.size>32*1024*1024)throw Error('ファイルは32 MB以内にしてください。')
-  return {frames:parse(await file.text()),source:file.name}
+  const frames=parse(await file.text());measure('file_upload');return {frames,source:file.name}
  })
 }
 onMounted(()=>{
@@ -358,15 +361,15 @@ function calculate(kind){
  worker=w;pending.value=kind
  w.onmessage=({data})=>{
   if(worker!==w)return
-  if(data.error)issue.value=data.error
+  meter.end(data.error?'error':'complete');if(data.error)issue.value=data.error
   else if(kind==='cells'){cells.value=data;f.value.color='ボロノイ体積'}
   else if(kind==='clusters'){tracks.value=data;f.value.color='クラスター'}
   else if(kind==='ptm'){pt.value=data;f.value.color='PTM'}
   cancel()
  }
- w.onerror=()=>{issue.value='解析に失敗しました。';cancel()}
+ w.onerror=()=>{if(worker!==w)return;meter.end('error');issue.value='解析に失敗しました。';cancel()}
  const {cut,limit,min,angle}=f.value
- if(kind==='cells')return w.postMessage({kind,atoms:frame.value.atoms,L:box.value})
+ meter.start();if(kind==='cells')return w.postMessage({kind,atoms:frame.value.atoms,L:box.value})
  if(kind==='clusters')return w.postMessage({kind,frames:frames.value,L:box.value,cut:hasTe.value?teCut:cut,min:f.value.clusterMin,teLabels:history.value?.data.map(r=>r.labels)})
  w.postMessage({atoms:frame.value.atoms,L:box.value,adj:stats.value.adj,limit,min,angle})
 }
@@ -483,7 +486,7 @@ function exportPTM(){
 }
 function save(name,blob){
  const a=document.createElement('a')
- a.download=name;a.href=URL.createObjectURL(blob);a.click()
+ a.download=name;a.href=URL.createObjectURL(blob);downloadResult(a)
  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
 function csv(name,rows){

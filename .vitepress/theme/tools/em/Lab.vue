@@ -1,4 +1,6 @@
 <script setup>
+import {runMeter,measure} from '../../measure.mjs'
+const meter=runMeter()
 import ResultViews from '../ResultViews.vue'
 import {ref,shallowRef,computed,watch,onMounted,onBeforeUnmount,nextTick} from 'vue'
 import ToolGuide from '../ToolGuide.vue'
@@ -72,7 +74,7 @@ const peak=computed(()=>r.value&&high?Math.min(r.value.metrics.peak,1e10):0)
 const placing=ref(-1)
 let worker,timer,mounted=false
 function pause(){clearInterval(timer);playing.value=false}
-function stop(){pause();worker?.terminate();worker=null;busy.value=false}
+function stop(){meter.end();pause();worker?.terminate();worker=null;busy.value=false}
 function play(){
  if(playing.value)return pause()
  if(!high){repr.value='instant';if(!phaseable.value)field.value='By'}
@@ -108,7 +110,7 @@ function calculate(sweep=null){
  w.onmessage=({data})=>{
   if(worker!==w)return
   if(data.progress!=null){progress.value=data.progress;return}
-  stop()
+  meter.end(data.error?'error':'complete');stop()
   if(data.error){issue.value=data.error;return}
   if(data.sweep){scan.value=data.sweep;return}
   const result=data.result
@@ -125,8 +127,8 @@ function calculate(sweep=null){
   r.value=result
   field.value=high?(te.value?'Hz':'Ez'):p.value.mode==='current'?'J':p.value.mode==='electro'?'V':p.value.mode==='ac'&&result.metrics.power>0?'J':'B'
  }
- w.onerror=()=>{issue.value='計算を開始できません。ページを再読み込みしてください。';stop()}
- w.postMessage({p:JSON.parse(JSON.stringify(p.value)),sweep})
+ w.onerror=()=>{if(worker!==w)return;meter.end('error');issue.value='計算を開始できません。ページを再読み込みしてください。';stop()}
+ meter.start();w.postMessage({p:JSON.parse(JSON.stringify(p.value)),sweep})
 }
 function draw(){
  const g=grid.value,d=values.value

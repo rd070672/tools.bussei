@@ -1,10 +1,12 @@
 <script setup>
+import {runMeter,measure} from '../../measure.mjs'
+const meter=runMeter()
 import {onBeforeUnmount,onMounted,ref} from 'vue'
 const props=defineProps({r:Object})
 const emit=defineEmits(['ready'])
 const segments=ref(props.r.p.segments),progress=ref(''),error=ref(false)
 let worker
-function stop(){
+function stop(){meter.end();
   worker?.terminate()
   worker=null
   progress.value=''
@@ -13,7 +15,7 @@ function run(){
   stop()
   error.value=false
   const r=props.r,p={...r.p,segments:segments.value}
-  const fail=()=>{stop();error.value=true}
+  const fail=()=>{meter.end('error');stop();error.value=true}
   progress.value='…'
   try{
     const w=worker=new Worker(new URL('./dft.worker.mjs',import.meta.url),{type:'module'})
@@ -21,13 +23,13 @@ function run(){
       if(w!==worker)return
       if(d.stage==='error')return fail()
       if(d.stage==='band')progress.value=d.index+' / '+d.count
-      if(d.stage==='plane'){
+      if(d.stage==='plane'){meter.end('complete');
         stop()
         if(r===props.r)emit('ready',{...r,p,...d.result})
       }
     }
     w.onerror=()=>{if(w===worker)fail()}
-    w.postMessage({p,fixed:{density:r.density,band:true}})
+    meter.start();w.postMessage({p,fixed:{density:r.density,band:true}})
   }catch{fail()}
 }
 onMounted(()=>{

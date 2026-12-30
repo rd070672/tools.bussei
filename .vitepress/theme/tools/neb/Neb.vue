@@ -1,4 +1,6 @@
 <script setup>
+import {runMeter,measure} from '../../measure.mjs'
+const meter=runMeter()
 import {ref,computed,reactive,shallowRef,onMounted,watch} from 'vue'
 import {defaults,solvePath,saddle,arc,walk} from './path.mjs'
 import {discover} from './discover.mjs'
@@ -51,7 +53,8 @@ function changeTab(i){
  run()
 }
 function select(i){which.value=i;index.value=chosen.value.history.length-1}
-function run(){
+function run(manual=false){
+ if(manual===true&&tab.value<3)meter.start()
  error.value='';results.value=[];events.value=[];index.value=0
  try{
   applied.value={...p}
@@ -63,7 +66,8 @@ function run(){
    if(seed<0||seed>4294967295)throw Error('range')
    events.value=tab.value===1?walk(applied.value,temperature,steps,seed):discover(temperature,steps,seed,trials)
   }
- }catch(e){error.value=e.message}
+  meter.end(results.value.some(x=>!x.converged)?'unconverged':'complete')
+ }catch(e){meter.end('error');error.value=e.message}
 }
 function reset(){
  Object.assign(p,defaults);Object.assign(km,{temperature:600,steps:60,seed:225,trials:80})
@@ -164,7 +168,7 @@ onMounted(run)
        <p class="minor">5 ≤ N ≤ 31 · 0.1 ≤ H ≤ 2 · |Δ| ≤ H · |b| ≤ 1<br>0.2 ≤ k ≤ 6 · 10⁻⁵ ≤ F ≤ 0.1 · 1–6000</p>
        </details>
       </template>
-      <button data-bs-run class="action run" @click="run">{{tab?'遷移を計算':'3手法を計算'}}</button>
+      <button data-bs-run class="action run" @click="run(true)">{{tab?'遷移を計算':'3手法を計算'}}</button>
       <p v-if="error" class="problem">{{error==='range'?'入力範囲を確認してください。鎖では 0.8 H 以上の山を使い、H と Δ に余裕が必要です。':'探索数または反復上限を増やすか、条件を見直してください。'}}</p>
       <p class="minor">教育用ポテンシャルを用いたモデル計算です。GST225 の物性値は含みません。</p>
       <template v-if="chosen">

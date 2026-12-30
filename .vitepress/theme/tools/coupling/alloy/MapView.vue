@@ -1,4 +1,5 @@
 <script setup>
+import {downloadResult} from '../../../measure.mjs'
 import {computed,ref,onMounted,watch} from 'vue'
 import {colors,draw} from './view.mjs'
 import {fmt} from '../front/labels.mjs'
@@ -36,7 +37,7 @@ watch([color,vertical,()=>props.overlay,()=>props.probe,()=>props.caption,()=>pr
 onMounted(paint)
 function png(){
  const a=document.createElement('a')
- a.href=canvas.value.toDataURL();a.download=(props.prefix||'SiGe')+'-'+props.channel+'-'+props.step+'.png';a.click()
+ a.href=canvas.value.toDataURL();a.download=(props.prefix||'SiGe')+'-'+props.channel+'-'+props.step+'.png';downloadResult(a)
 }
 </script>
 <template>

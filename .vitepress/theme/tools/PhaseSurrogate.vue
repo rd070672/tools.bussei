@@ -1,4 +1,6 @@
 <script setup>
+import {runMeter,measure} from '../measure.mjs'
+const meter=runMeter()
 import {ref,shallowRef,computed,onBeforeUnmount,watch,nextTick} from 'vue'
 import {variables,variable,targets,plan,reconstruct,compare,average} from './phase-pod.mjs'
 import {paint,ramp} from './phase-display.mjs'
@@ -19,7 +21,7 @@ const cfg=computed(()=>{
 })
 let worker,timer
 function pause(){clearInterval(timer);animation.value=false}
-function stop(){worker?.terminate();worker=null;job.value=false;emit('running',false);pause()}
+function stop(){meter.end();worker?.terminate();worker=null;job.value=false;emit('running',false);pause()}
 function clear(){stop();model.value=null;reference.value=null;err.value=''}
 function resetRange(){
  if(!key.value)return
@@ -38,7 +40,7 @@ function run(check){
  if(job.value||props.busy||!cfg.value)return
  if(!check)clear()
  pause();job.value=true;emit('running',true);err.value='';progress.value=0
- function fail(message){err.value=message;stop()}
+ function fail(message){meter.end('error');err.value=message;stop()}
  try{
   const w=new Worker(new URL('./phase-pod.worker.mjs',import.meta.url),{type:'module'})
   worker=w
@@ -52,9 +54,9 @@ function run(check){
     x.value=data.x;pos.value=data.ref.steps.length-1
    }
    reference.value={...data.ref,x:data.x};refMs.value=data.refMs
-   stop()
+   meter.end('complete');stop()
   }
-  w.postMessage({p:{...props.p},key:key.value,index:index.value,lo:lo.value,hi:hi.value,
+  meter.start();w.postMessage({p:{...props.p},key:key.value,index:index.value,lo:lo.value,hi:hi.value,
    count:count.value,retain:retain.value,value:check?x.value:null})
  }catch(e){fail(e.message)}
 }

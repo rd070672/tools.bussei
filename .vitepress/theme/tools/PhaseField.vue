@@ -1,4 +1,7 @@
 <script setup>
+import {downloadResult} from '../measure.mjs'
+import {runMeter,measure} from '../measure.mjs'
+const meter=runMeter()
 import PhaseEnergy from './PhaseEnergy.vue'
 import ThermalFront from './ThermalFront.vue'
 import {readLegacy} from './phase-legacy.mjs'
@@ -57,7 +60,7 @@ const main=[['c0','初期濃度 (%)',.1],['under','過冷度 (K)',.5],['anis','�
 const extra=[['tm','溶媒の融点 (K)',1],['slope','液相線の傾き (K/%)',.1],['D','液相拡散係数 (10⁻⁹ m²/s)',.1],['diff','熱拡散係数（無次元）',.1],['heat','有効な潜熱昇温量 (K)',.5],['noise','界面の揺らぎ',.01],['seed','シード値',1]]
 const fmt=v=>Number(v.toFixed(4))
 let worker,timer
-function stop(){
+function stop(){meter.end();
  worker?.terminate();worker=null;busy.value=false
  clearInterval(timer);play.value=false
 }
@@ -76,13 +79,13 @@ function run(){
  worker=w
  w.onmessage=({data})=>{
   if(w!==worker)return
-  if(data.error){err.value=data.error;stop();return}
+  if(data.error){meter.end('error');err.value=data.error;stop();return}
   frames.value=[...frames.value,data]
   pos.value=frames.value.length-1
-  if(data.step===p.value.steps)stop()
+  if(data.step===p.value.steps){meter.end('complete');stop()}
  }
- w.onerror=()=>{if(w===worker){err.value='計算できません。ページを再読み込みしてください。';stop()}}
- w.postMessage({...p.value})
+ w.onerror=()=>{if(w===worker){meter.end('error');err.value='計算できません。ページを再読み込みしてください。';stop()}}
+ meter.start();w.postMessage({...p.value})
 }
 function replay(){
  if(play.value)return stop()
@@ -121,7 +124,7 @@ function saveMap(i){
  const a=document.createElement('a')
  a.download=p.value.key+'-'+['phi','concentration','temperature'][i]+'-'+frame.value.step+'.png'
  a.href=maps[i].toDataURL()
- a.click()
+ downloadResult(a)
 }
 const timePlot=ref(null)
 const solidLabels=computed(()=>({solid:'固相率 (%)',mean:'平均'+alloy.value.solute+'濃度 (%)',temp:'平均温度 (K)',...(p.value.advanced?{removed:'累積抜熱量の温度換算 (K)'}:{})}))

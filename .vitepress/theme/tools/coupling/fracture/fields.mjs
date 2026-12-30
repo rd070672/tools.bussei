@@ -1,3 +1,4 @@
+import {downloadResult} from '../../../measure.mjs'
 export const common={vm:['ミーゼス応力','GPa'],sx:['σₓ','GPa'],sy:['σᵧ','GPa'],tau:['τₓᵧ','GPa'],ex:['εₓ','%'],ey:['εᵧ','%'],gamma:['γₓᵧ','%'],energy:['弾性エネルギー密度','MJ/m³']}
 export const crystal={rss:['最大分解せん断応力','GPa'],plane:['111 面群の最大引張応力','GPa'],
  pressure:['静水圧応力（引張正）','GPa'],stiff:['接線剛性 Cₓₓ','GPa'],ez:['εz','%'],
@@ -13,7 +14,7 @@ export const metrics={
 }
 export function png(canvas,name){
  const a=document.createElement('a')
- a.href=canvas.toDataURL();a.download=name+'.png';a.click()
+ a.href=canvas.toDataURL();a.download=name+'.png';downloadResult(a)
 }
 export function strainAt(f,i){
  const mean=(f.ex[i]+f.ey[i])/200

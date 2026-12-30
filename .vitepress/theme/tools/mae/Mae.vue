@@ -1,4 +1,6 @@
 <script setup>
+import {runMeter,measure} from '../../measure.mjs'
+const meter=runMeter()
 import {computed,ref,shallowRef,reactive,watch,onMounted,onBeforeUnmount} from 'vue'
 import ToolGuide from '../ToolGuide.vue'
 import ToolFooter from '../ToolFooter.vue'
@@ -53,7 +55,7 @@ function message(code){
   return code.startsWith('element:')?'GTH 未対応元素　'+code.slice(8):issues[code]||code
 }
 let worker
-function stop(){
+function stop(){meter.end();
   worker?.terminate();worker=null;busy.value=false;status.value=''
 }
 function clear(){
@@ -121,15 +123,15 @@ function run(){
   if(!path.value.length)return
   busy.value=true;status.value='計算中…'
   worker=new Worker(new URL('./scan.worker.mjs',import.meta.url),{type:'module'})
-  worker.onerror=()=>{stop();error.value='計算を開始できません。再読み込みしてください。'}
+  worker.onerror=()=>{meter.end('error');stop();error.value='計算を開始できません。再読み込みしてください。'}
   worker.onmessage=({data})=>{
     if(data.stage==='iteration'){live.value.push(data.step);status.value='SCF '+data.step.it+' / 100　残差 '+data.step.residual.toExponential(2);return}
     if(data.stage==='soc'){index.value=data.index-1;status.value='SOC '+data.index+' / '+count.value;return}
-    stop()
+    meter.end(data.error?(data.error==='scf'?'unconverged':'error'):'complete');stop()
     if(data.error)error.value=message(data.error)
     else{index.value=0;energies.value=data.energies;step.value=data.step}
   }
-  worker.postMessage(JSON.parse(JSON.stringify({raw:raw.value,path:path.value,yig:key.value==='YIG',mode:mode.value,options,soc:soc.value})))
+  meter.start();worker.postMessage(JSON.parse(JSON.stringify({raw:raw.value,path:path.value,yig:key.value==='YIG',mode:mode.value,options,soc:soc.value})))
 }
 onMounted(()=>{refresh();window.addEventListener('storage',refresh)})
 onBeforeUnmount(()=>{stop();window.removeEventListener('storage',refresh)})

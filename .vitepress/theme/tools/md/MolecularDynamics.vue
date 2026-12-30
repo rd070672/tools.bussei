@@ -1,4 +1,6 @@
 <script setup>
+import {runMeter,measure} from '../../measure.mjs'
+const meter=runMeter()
 import ResultViews from '../ResultViews.vue'
 import {computed,ref,markRaw,shallowRef,watch,onMounted,onBeforeUnmount} from 'vue'
 import {openStructure,viewerSources} from '../structure-transfer.mjs'
@@ -137,7 +139,7 @@ function lattice(){
 }
 const urlMode=()=>new URL(location.href).searchParams.get('mode')
 let worker,timer
-function stop(){
+function stop(){meter.end();
  clearInterval(timer);playing.value=false
  worker?.terminate();worker=null;busy.value=false
 }
@@ -278,15 +280,15 @@ function run(){
  worker=w;progress.value=0;busy.value=true
  w.onmessage=({data})=>{
   if(worker!==w)return
-  if(data.error){error.value=data.error;stop();return}
+  if(data.error){meter.end('error');error.value=data.error;stop();return}
   if(data.meta){meta.value=data.meta;delete data.meta}
   progress.value=data.progress??data.step
   if(data.progress!=null)return
   frames.value=[...frames.value,data];pos.value=frames.value.length-1
-  if(data.step===p.value.steps)stop()
+  if(data.step===p.value.steps){meter.end('complete');stop()}
  }
- w.onerror=()=>{if(worker===w){error.value='計算できません。ページを再読み込みしてください。';stop()}}
- w.postMessage({...p.value})
+ w.onerror=()=>{if(worker===w){meter.end('error');error.value='計算できません。ページを再読み込みしてください。';stop()}}
+ meter.start();w.postMessage({...p.value})
 }
 function replay(){
  if(playing.value)return stop()

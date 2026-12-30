@@ -1,3 +1,4 @@
+import {downloadResult} from '../../measure.mjs'
 import {unzipSync,zipSync,strFromU8,strToU8} from 'fflate'
 import {inputs} from './structure.mjs'
 import {symbols} from '../../../../src/public/tools/crystal/cell.mjs'
@@ -79,7 +80,7 @@ export function readZip(bytes){
 }
 export function save(name,bytes){
  const a=document.createElement('a')
- a.download=name;a.href=URL.createObjectURL(new Blob([bytes]));a.click()
+ a.download=name;a.href=URL.createObjectURL(new Blob([bytes]));downloadResult(a)
  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
 export function exportPlots(plots,conditions){

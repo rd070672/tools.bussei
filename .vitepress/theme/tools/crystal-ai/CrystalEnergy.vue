@@ -1,4 +1,6 @@
 <script setup>
+import {runMeter,measure} from '../../measure.mjs'
+const meter=runMeter()
 import {computed,onBeforeUnmount,ref,shallowRef,watch} from 'vue'
 import {singlePointSettings,energyResult,hullDistance,phaseKey} from './energy.mjs'
 
@@ -27,13 +29,13 @@ async function loadPhases(open){
   finally{loading.value=false}
 }
 let worker,job=0
-function stop(){
+function stop(){meter.end();
   job++
   worker?.terminate()
   worker=null
   running.value=false
 }
-function fail(code){
+function fail(code){meter.end(code==='scf'?'unconverged':'error');
   failure.value=code
   stop()
 }
@@ -69,11 +71,11 @@ async function run(){
       if(data.stage==='result'){
         const value=energyResult(data.result,props.model.atoms.length)
         if(!value)return fail('scf')
-        props.results.set(props.model,value)
+        props.results.set(props.model,value);meter.end('complete');
         stop()
       }
     }
-    worker.postMessage({energyOnly:true,p})
+    meter.start();worker.postMessage({energyOnly:true,p})
   }catch{if(id===job)fail('limits')}
 }
 </script>

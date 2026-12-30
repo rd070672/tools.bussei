@@ -1,4 +1,6 @@
 <script setup>
+import {runMeter,measure} from '../../measure.mjs'
+const meter=runMeter()
 import ResultViews from '../ResultViews.vue'
 import {computed,ref,shallowRef,onMounted,onBeforeUnmount,watch,nextTick} from 'vue'
 import ToolGuide from '../ToolGuide.vue'
@@ -64,7 +66,7 @@ const coordinate=computed(()=>{
 const pendingMap=shallowRef(null),loadIssue=ref(''),loading=ref(false)
 let worker,timer,mounted=false,previewTimer
 function pause(){clearInterval(timer);playing.value=false}
-function stop(){pause();worker?.terminate();worker=null;busy.value=false;paused.value=false;live.value=null}
+function stop(){meter.end();pause();worker?.terminate();worker=null;busy.value=false;paused.value=false;live.value=null}
 function play(){
  if(playing.value)return pause()
  playing.value=true
@@ -109,7 +111,7 @@ function run(sweep=null,extend=false){
  w.onmessage=({data})=>{
   if(worker!==w)return
   if(data.progress!=null){progress.value=data.progress;if(data.frame)live.value=data.frame;return}
-  stop()
+  meter.end(data.error?'error':'complete');stop()
   if(data.error){error.value=data.error;return}
   if(data.scan){scan.value=data.scan;return}
   r.value=data.result;restart.value=null
@@ -118,8 +120,8 @@ function run(sweep=null,extend=false){
   key.value=quantities.value.includes(main)?main:quantities.value[0]
   secondary.value=other.value[0]
  }
- w.onerror=()=>{stop();error.value='計算に失敗しました。設定と格子数を確認してください。'}
- w.postMessage({p:JSON.parse(JSON.stringify(p.value)),checkpoint,plasma,scan:sweep})
+ w.onerror=()=>{if(worker!==w)return;meter.end('error');stop();error.value='計算に失敗しました。設定と格子数を確認してください。'}
+ meter.start();w.postMessage({p:JSON.parse(JSON.stringify(p.value)),checkpoint,plasma,scan:sweep})
 }
 function draw(){
  if(!canvas.value)return

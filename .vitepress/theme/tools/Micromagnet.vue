@@ -1,4 +1,6 @@
 <script setup>
+import {runMeter,measure} from '../measure.mjs'
+const meter=runMeter()
 import {toRaw,ref,computed,shallowRef,watch,onBeforeUnmount,onMounted,defineAsyncComponent,nextTick} from 'vue'
 import {frameIndex} from './plot-position.mjs'
 import LabPanel from './LabPanel.vue'
@@ -173,7 +175,7 @@ function play(){
   if(idx.value===frames.value.length-1)pause()
  },75)
 }
-function stop(){worker?.terminate();worker=null;busy.value=false;referenceTime.value=null}
+function stop(){meter.end();worker?.terminate();worker=null;busy.value=false;referenceTime.value=null}
 function clear(){view.value='magnetization';pause();stop();idx.value=0;frames.value=[];error.value='';previousRun.value=null;revision.value++}
 watch(p,clear,{deep:true,flush:'sync'})
 // 条件全体を一度だけ置換する。入力後に手動変更または計算開始があれば復元候補を破棄する。
@@ -200,15 +202,15 @@ function run(){
  if(fast.value&&p.value.checkDemag)referenceTime.value=0
  w.onmessage=({data})=>{
   if(w!==worker)return
-  if(data.error){error.value=data.error;stop();return}
+  if(data.error){meter.end('error');error.value=data.error;stop();return}
   if(data.referenceTime!=null){referenceTime.value=data.referenceTime;return}
   referenceTime.value=null
   frames.value=[...frames.value,data];idx.value=frames.value.length-1
-  if(data.step===grid.value.steps)stop()
+  if(data.step===grid.value.steps){meter.end('complete');stop()}
  }
- w.onerror=()=>{if(worker===w){error.value='計算を開始できません。再読み込みしてください。';stop()}}
- try{w.postMessage(parameters())}
- catch(e){stop();error.value=e.message}
+ w.onerror=()=>{if(worker===w){meter.end('error');error.value='計算を開始できません。再読み込みしてください。';stop()}}
+ try{meter.start();w.postMessage(parameters())}
+ catch(e){meter.end('error');stop();error.value=e.message}
 }
 function draw(){paint(canvas.value,map.value)}
 function paint(c,display){

@@ -1,3 +1,4 @@
+import {downloadResult} from '../measure.mjs'
 export function number(value, name, min=-Infinity, max=Infinity) {
   const n=Number(value)
   if (value == null || String(value).trim()==='' || !Number.isFinite(n) || n<min || n>max)
@@ -21,6 +22,6 @@ export function csv(name,rows) {
   const a=document.createElement('a')
   a.download=name+'.csv'
   a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.join(',')).join('\r\n')],{type:'text/csv'}))
-  a.click()
+  downloadResult(a)
   setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }

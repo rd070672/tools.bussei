@@ -1,4 +1,5 @@
 <script setup>
+import {downloadResult} from '../../measure.mjs'
 import {computed,ref} from 'vue'
 import {sameGroup,recordLink} from './sun.mjs'
 import {spaceSymbol} from '../../../../src/public/tools/crystal/space-symbol.mjs'
@@ -23,7 +24,7 @@ function download(){
   const link=document.createElement('a')
   link.href=URL.createObjectURL(new Blob([JSON.stringify(comparison.value,null,2)],{type:'application/json'}))
   link.download='sun-mp20.json'
-  link.click()
+  downloadResult(link)
   setTimeout(()=>URL.revokeObjectURL(link.href),2000)
 }
 

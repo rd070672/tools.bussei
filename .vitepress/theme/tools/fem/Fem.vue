@@ -1,4 +1,6 @@
 <script setup>
+import {runMeter,measure} from '../../measure.mjs'
+const meter=runMeter()
 import {ref,shallowRef,computed,watch,onMounted,onBeforeUnmount,defineAsyncComponent,nextTick} from 'vue'
 import ToolGuide from '../ToolGuide.vue'
 import ToolFooter from '../ToolFooter.vue'
@@ -74,7 +76,7 @@ const hints={
 }
 let worker,timer,locate
 function pause(){clearInterval(timer);playing.value=false}
-function stop(){pause();worker?.terminate();worker=null;busy.value=false}
+function stop(){meter.end();pause();worker?.terminate();worker=null;busy.value=false}
 function play(){
  if(playing.value)return pause()
  if(pos.value===last.value)pos.value=0
@@ -138,17 +140,17 @@ function run(){
    if(worker!==w)return
    if(data.progress!=null){progress.value=data.progress;return}
    busy.value=false
-   if(data.error){stop();issue.value=data.error;return}
+   if(data.error){meter.end('error');stop();issue.value=data.error;return}
    report.value=data.report
    comparison.value=data.comparison
    field.value=({elastic:'mises',plastic:'plastic',crack:'sy'})[p.value.mode]||Object.keys(data.frames[0].values)[0]
    metric.value=history.value?.[1]
    pos.value=data.frames.length-1
-   frames.value=data.frames
+   frames.value=data.frames;meter.end('complete');
   }
-  w.onerror=()=>{if(worker===w){stop();issue.value='計算を開始できません。ページを再読み込みしてください。'}}
-  w.postMessage({params:params.value,method:method.value,url:modelUrls[p.value.n]})
- }catch(e){stop();issue.value=e.message}
+  w.onerror=()=>{if(worker===w){meter.end('error');stop();issue.value='計算を開始できません。ページを再読み込みしてください。'}}
+  meter.start();w.postMessage({params:params.value,method:method.value,url:modelUrls[p.value.n]})
+ }catch(e){meter.end('error');stop();issue.value=e.message}
 }
 async function compareHere(){
  method.value='compare'

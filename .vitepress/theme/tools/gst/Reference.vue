@@ -1,4 +1,6 @@
 <script setup>
+import {runMeter,measure} from '../../measure.mjs'
+const meter=runMeter()
 import {computed,ref,shallowRef,watch,onBeforeUnmount} from 'vue'
 import {runs,stats,mean} from './reference.mjs'
 import PathPlot from '../PathPlot.vue'
@@ -6,18 +8,18 @@ import {csv} from '../path-export.mjs'
 const props=defineProps({cut:Number,row:Object})
 const data=shallowRef(),periodic=ref(true),index=ref(0),run=ref(runs[0]),busy=ref(false),error=ref(false)
 let worker,id=0
-function calculate(){
+function calculate(manual=false){meter.end();if(manual===true)meter.start();
  busy.value=true;error.value=false;data.value=null
  worker??=new Worker(new URL('./reference.worker.mjs',import.meta.url),{type:'module'})
  worker.onmessage=({data:d})=>{
   if(d.id!==id)return
-  busy.value=false;data.value=d.counts;error.value=d.error
+  meter.end(d.error?'error':'complete');busy.value=false;data.value=d.counts;error.value=d.error
  }
- worker.onerror=()=>{busy.value=false;error.value=true;worker.terminate();worker=null}
+ worker.onerror=()=>{meter.end('error');busy.value=false;error.value=true;worker.terminate();worker=null}
  worker.postMessage({id:++id,periodic:periodic.value,cut:props.cut})
 }
 watch([periodic,()=>props.cut],()=>{if(worker)calculate()})
-onBeforeUnmount(()=>worker?.terminate())
+onBeforeUnmount(()=>{meter.end();worker?.terminate()})
 const summary=computed(()=>[0,5].map((lo,i)=>{
  const traces=data.value.slice(lo,lo+5).map(r=>r.map(v=>v[index.value]))
  const points=traces[0].map((_,k)=>[k*50,mean(traces.map(r=>r[k]))])
@@ -36,7 +38,7 @@ function save(){
     <label>境界条件<select v-model="periodic"><option :value="true">周期境界</option><option :value="false">非周期</option></select></label>
     <label>環の種類<select v-model="index"><option :value="0">4員環</option><option :value="1">6員環</option></select></label>
    </div>
-   <button data-bs-run class="action run" :disabled="busy" @click="calculate">10系列を比較 · {{cut}} Å</button>
+   <button data-bs-run class="action run" :disabled="busy" @click="calculate(true)">10系列を比較 · {{cut}} Å</button>
    <p v-if="error" class="problem">比較データを読み込めませんでした。</p>
    <p>各系列を軌跡解析で開くと、周期境界で配位数や原子対数を調べられます。</p>
    <label>比較する系列<select v-model="run"><option v-for="id in runs" :key="id">{{id}}</option></select></label>

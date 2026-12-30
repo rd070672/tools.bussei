@@ -1,4 +1,5 @@
 <script setup>
+import {downloadResult} from '../measure.mjs'
 import {ref,computed,shallowRef} from 'vue'
 import {norm} from './polytope.mjs'
 import {poscar} from './sqs.mjs'
@@ -51,7 +52,7 @@ async function save(){
   const a=document.createElement('a')
   a.download=mode==='cif'?'Bussei-supercell.cif':'POSCAR'
   a.href=URL.createObjectURL(new Blob([body],{type:'text/plain'}))
-  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+  downloadResult(a);setTimeout(()=>URL.revokeObjectURL(a.href),1000)
  }catch(e){error.value=e.message}finally{busy.value=false}
 }
 </script>

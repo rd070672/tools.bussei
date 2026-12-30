@@ -1,4 +1,5 @@
 <script setup>
+import {downloadResult} from '../../../measure.mjs'
 import Reading from '../Reading.vue'
 import {ref,shallowRef,computed,onMounted,onUnmounted} from 'vue'
 import {withBase,useData} from 'vitepress'
@@ -98,7 +99,7 @@ function save(ext){
   const a=document.createElement('a')
   a.download='CuNi-'+active.value.seed+'.'+ext
   a.href=URL.createObjectURL(new Blob(Array.isArray(content)?content:[content],{type:'text/plain'}))
-  a.click()
+  downloadResult(a)
   setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
 const {frontmatter}=useData()

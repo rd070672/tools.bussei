@@ -1,4 +1,5 @@
 <script setup>
+import {downloadResult} from '../../measure.mjs'
 import {ref, onMounted, onBeforeUnmount, watch} from 'vue'
 import {colors} from './spectra.mjs'
 
@@ -263,7 +264,7 @@ function save(){
     if(!blob)return
     const a=document.createElement('a')
     a.href=URL.createObjectURL(blob);a.download='dft-'+props.r.p.material+'-'+props.r.p.xc+'-'+props.kind+'.png'
-    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+    downloadResult(a);setTimeout(()=>URL.revokeObjectURL(a.href),3000)
   })
 }
 onMounted(()=>{

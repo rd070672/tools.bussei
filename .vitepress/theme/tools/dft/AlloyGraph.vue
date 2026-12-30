@@ -1,4 +1,5 @@
 <script setup>
+import {downloadResult} from '../../measure.mjs'
 import {computed,ref} from 'vue'
 import Plot from './Plot.vue'
 import {overlayDOS,overlayCSV,propertyGraph} from './alloy.mjs'
@@ -27,7 +28,7 @@ function download(){
   const rows=overlayCSV(source.value,props.sigma)
   a.href=URL.createObjectURL(new Blob(['\uFEFF',rows.map(r=>r.join(',')).join('\n')],{type:'text/csv;charset=utf-8'}))
   a.download=current.value.p.material+'-DOS-'+props.channel+'-sigma'+props.sigma+'.csv'
-  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+  downloadResult(a);setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
 defineExpose({save:()=>figure.value?.save(),download,ready,imageCanvas:()=>figure.value?.imageCanvas(),table:()=>overlayCSV(source.value,props.sigma)})
 </script>

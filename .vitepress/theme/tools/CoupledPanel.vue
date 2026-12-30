@@ -1,4 +1,5 @@
 <script setup>
+import {downloadResult} from '../measure.mjs'
 import { computed, ref, shallowRef, onMounted, onUnmounted, watch } from 'vue'
 import { withBase } from 'vitepress'
 import { models } from './multiscale.mjs'
@@ -142,7 +143,7 @@ function download(mode='history') {
   const a=document.createElement('a')
   a.href=URL.createObjectURL(blob)
   a.download=id+(mode==='history'?'':'-'+mode)+'.csv'
-  a.click()
+  downloadResult(a)
   setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
 </script>

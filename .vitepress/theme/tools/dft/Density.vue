@@ -1,4 +1,5 @@
 <script setup>
+import {downloadResult} from '../../measure.mjs'
 import {axisViews,axisVector,angles} from '../axis-views.mjs'
 function setAxis(indices){
  const [az,el]=angles(axisVector(indices,field.value.axes))
@@ -143,7 +144,7 @@ function move(e){
 }
 function save(){
  const a=document.createElement('a')
- a.href=canvas.value.toDataURL();a.download=props.r.p.material+'-density-'+state.mode+'.png';a.click()
+ a.href=canvas.value.toDataURL();a.download=props.r.p.material+'-density-'+state.mode+'.png';downloadResult(a)
 }
 watch([state,()=>props.title],draw,{deep:true,flush:'post'})
 onMounted(()=>{

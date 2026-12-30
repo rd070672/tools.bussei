@@ -1,4 +1,7 @@
 <script setup>
+import {downloadResult} from '../../measure.mjs'
+import {runMeter,measure} from '../../measure.mjs'
+const meter=runMeter()
 import Archive from './Archive.vue'
 import {ref,computed,shallowRef,watch,onBeforeUnmount,onMounted} from 'vue'
 import Plot from './Plot.vue'
@@ -49,7 +52,7 @@ function graphFor(i){return {
  xlabel:'Δμ (eV)',ylabel:labels.value[i-1]+(i<=2?' (S/cm)':' (A/m K)'),reference:0,vertical:true
 }}
 let worker,request,serial=0
-function stop(){serial++;request?.abort();request=null;worker?.terminate();worker=null;busy.value=false}
+function stop(){meter.end();serial++;request?.abort();request=null;worker?.terminate();worker=null;busy.value=false}
 function invalidate(){stop();result.value=null;error.value='';progress.value=0}
 watch(params,invalidate)
 watch(mode,()=>{resetSOC();column.value=2;file.value=null;fe.value=[];pick.value=0})
@@ -98,13 +101,13 @@ async function run(){
   w.onmessage=({data})=>{
    if(w!==worker)return
    if(data.progress){progress.value=data.progress;return}
-   if(data.values)result.value=data
+   meter.end(data.values?'complete':'error');if(data.values)result.value=data
    else error.value=data.error||'format'
    stop()
   }
-  w.onerror=()=>{if(w===worker){error.value='format';stop()}}
-  w.postMessage(data)
- }catch{if(id===serial){error.value=mode.value==='soc'?'soc':'format';stop()}}
+  w.onerror=()=>{if(w===worker){meter.end('error');error.value='format';stop()}}
+  meter.start();w.postMessage(data)
+ }catch{if(id===serial){meter.end('error');error.value=mode.value==='soc'?'soc':'format';stop()}}
 }
 function table(){
  const h=literature.value?['delta_mu_eV','abs_sigma_xy_S_cm','source']:['delta_mu_eV','sigma0_S_cm','sigma_S_cm','alpha_A_mK',...(mode.value==='model'?['alpha_Mott_A_mK']:[]),'component','T_K','source','EF_eV','grid','delta_meV','spacing_A']
@@ -127,7 +130,7 @@ function save(){
  const a=document.createElement('a')
  a.href=URL.createObjectURL(new Blob([table().map(r=>r.join(',')).join('\n')],{type:'text/csv'}))
  a.download=literature.value?'Fe3GeTe2-fig6.csv':'AHC-'+(mode.value==='soc'?material.value+'-SOC':mode.value)+'-'+component.value+'.csv'
- a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+ downloadResult(a);setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
 const models={dirac:'反交差の寄与（記事 §5）',soc:'実物質 · SOC + Wannier90',tb:'Wannier90 · *_tb.dat',fe:'bcc Fe · Tutorial 18',model:'熱電ホール応答（記事 §8）'}
 </script>

@@ -1,4 +1,7 @@
 <script setup>
+import {downloadResult} from '../measure.mjs'
+import {runMeter,measure} from '../measure.mjs'
+const meter=runMeter()
 import {extended,extensions,extraKeys} from './phase-extensions.mjs'
 import PhaseEnergy from './PhaseEnergy.vue'
 import PhaseSurrogate from './PhaseSurrogate.vue'
@@ -43,7 +46,7 @@ const groups=computed(()=>{
 })
 const fmt=x=>Math.abs(x)>0&&Math.abs(x)<.0001?x.toExponential(2):Number(x.toFixed(5))
 let worker,timer
-function stop(){
+function stop(){meter.end();
  worker?.terminate();worker=null;busy.value=false
  clearInterval(timer);playing.value=false
 }
@@ -65,13 +68,13 @@ function run(){
  worker=w;busy.value=true
  w.onmessage=({data})=>{
   if(w!==worker)return
-  if(data.error){error.value=data.error;stop();return}
+  if(data.error){meter.end('error');error.value=data.error;stop();return}
   frames.value=[...frames.value,data]
   pos.value=frames.value.length-1
-  if(data.step===p.value.steps)stop()
+  if(data.step===p.value.steps){meter.end('complete');stop()}
  }
- w.onerror=()=>{if(w===worker){error.value='計算できません。ページを再読み込みしてください。';stop()}}
- w.postMessage({...p.value})
+ w.onerror=()=>{if(w===worker){meter.end('error');error.value='計算できません。ページを再読み込みしてください。';stop()}}
+ meter.start();w.postMessage({...p.value})
 }
 function replay(){
  if(playing.value)return stop()
@@ -100,7 +103,7 @@ function read(e){
 function save(i){
  const a=document.createElement('a')
  a.download=[props.mode,names.value[i][0],frame.value.step].join('-')+'.png'
- a.href=canvases[i].toDataURL();a.click()
+ a.href=canvases[i].toDataURL();downloadResult(a)
 }
 const timePlot=ref(null),potentialPlot=ref(null)
 const potentialTitle=computed(()=>props.mode==='martensite'&&extended(p.value)?'化学自由エネルギーと外力の仕事（弾性項を除く）':'化学自由エネルギー密度（弾性項を除く）')

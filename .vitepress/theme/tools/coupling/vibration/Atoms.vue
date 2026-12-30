@@ -1,4 +1,5 @@
 <script setup>
+import {downloadResult} from '../../../measure.mjs'
 import {computed,ref,reactive,onMounted,watch} from 'vue'
 import {crystal} from './atoms.mjs'
 import {drawAtoms} from '../front/draw.mjs'
@@ -59,7 +60,7 @@ function up(e){
 
 function png(){
  const a=document.createElement('a')
- a.href=canvas.value.toDataURL();a.download=p.material+'-'+props.row.stats.step+'.png';a.click()
+ a.href=canvas.value.toDataURL();a.download=p.material+'-'+props.row.stats.step+'.png';downloadResult(a)
 }
 </script>
 <template>
