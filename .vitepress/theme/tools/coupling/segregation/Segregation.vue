@@ -23,6 +23,7 @@ const radius=computed(()=>{
 })
 const history=computed(()=>Object.fromEntries(['index','surface','core','energy','temp','alpha','rate','mdCu','mcCu','du']
   .map(key=>[key,frames.value.map(f=>f[key])])))
+const english=ref(false)
 let worker,timer,waiting=false
 function select(i){
   clearInterval(timer)
@@ -75,6 +76,7 @@ function run(){
   }catch(e){fail(e)}
 }
 onMounted(async()=>{
+  english.value=document.documentElement.lang.startsWith('en')||location.pathname.startsWith('/en/')
   try{
     const response=await fetch(withBase('/tools/md-mc.bin'))
     if(!response.ok)throw Error('archive')
@@ -167,9 +169,14 @@ function save(ext){
               <div>内部 Cu<b>{{fmt(frame.core)}} %</b><small>CN &gt; {{active.maxCN}} · {{info.cu-frame.cs}} / {{info.n-frame.ns}}</small></div>
               <div>表面濃縮率<b>{{fmt(frame.surface===null?null:frame.surface*info.n/(100*info.cu))}} ×</b><small>r &lt; {{active.cut}} Å</small></div>
             </div>
+            <div v-if="frame.ns" class="caption capacity">
+              <span>{{english?'Surface Cu limit from atom counts':'原子数から決まる表面 Cu 濃度の上限'}}</span>
+              <b>{{fmt(Math.min(100,100*info.cu/frame.ns))}} at.%</b>
+              <span> · min(1, {{info.cu}} / {{frame.ns}})</span>
+            </div>
             <Plot :x="history.index" :y="history.core" :other="history.surface" :selected="index" title="Cu 濃度 · 表面（破線）／内部" axis="Block" unit="at.%" :bounds="[0,100]" @pick="!busy&&select($event)"/>
             <div class="row"><span>球殻の幅</span><select v-model.number="width" aria-label="球殻の幅"><option v-for="w in [.5,1,1.5,2,2.5,3]" :value="w">{{w}} Å</option></select></div>
-            <Plot :x="data.shells.map(b=>(b.k+.5)*width)" :y="data.shells.map(b=>b.x)" :selected="data.shells.length-1" title="球殻別の組成分布" axis="r (Å)" unit="at.%" :bounds="[0,100]" color="#d3792d"/>
+            <Plot :x="data.shells.map(b=>(b.k+.5)*width)" :y="data.shells.map(b=>b.x)" :selected="data.shells.length-1" :title="english?'Radial Cu fraction':'球殻別の組成分布'" axis="r (Å)" unit="at.%" :bounds="[0,100]" color="#d3792d"/>
           </div>
         </div>
         <p class="caption">表面は配位数で定義します。球殻は幾何中心からの距離で分け、空の区間は省きます。グラフでブロックを選択できます。</p>
@@ -259,5 +266,7 @@ h2{font-size:20px;margin-bottom:18px}
 table{min-width:310px}
 .pairing>*{min-width:0}
 .caption{margin:14px 0}
+.caption.capacity{margin:0}
+.capacity b{color:var(--vp-c-text-1);margin-left:6px}
 @media(max-width:740px){.numbers>div{padding:6px;font-size:12px}.numbers small{font-size:11px}}
 </style>

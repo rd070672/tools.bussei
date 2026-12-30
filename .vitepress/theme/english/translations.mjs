@@ -1,4 +1,5 @@
 export default {
+ "原子数から決まる表面 Cu 濃度の上限": "Surface Cu limit from atom counts",
  "全体の Cu 組成 at.%": "Overall Cu fraction (at.%)",
  "設定温度 K": "Target temperature (K)",
  "初期格子定数 Å": "Initial lattice constant (Å)",
