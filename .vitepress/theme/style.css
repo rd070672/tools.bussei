@@ -247,6 +247,21 @@
   }
 }
 
+/* 英語版でも手法と現象名を一行で表示する。 */
+@media (min-width: 768px) {
+  .VPNavBarMenu .VPMenu:has(a[href$="/tools/pf-fem"]) {
+    width: max-content;
+    max-width: min(90vw, 360px);
+    max-height: calc(100dvh - var(--vp-layout-top-height) - var(--vp-nav-height));
+  }
+  .VPNavBarMenu .VPMenu a[href$="/tools/multiscale"] {
+    margin-top: 6px;
+    border-top: 1px solid var(--vp-c-divider);
+    border-radius: 0;
+    padding-top: 6px;
+  }
+}
+
 /* PCでは末尾の「その他」を三点で示し、読み上げとモバイルには項目名を残す。 */
 .VPNavBarMenu .VPNavBarMenuGroup:last-child .button .text {
   font-size: 0;

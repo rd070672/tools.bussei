@@ -6,7 +6,7 @@ import { defineConfig } from 'vitepress'
 import { mathRendering } from './math-cache.mjs'
 import { phaseEquations } from './phase-equations.mjs'
 import { toolCitations } from './tool-citations.mjs'
-import { fields as toolGroups, simulations } from './theme/tools/menu.mjs'
+import { fields as toolGroups, simulations, multiscale } from './theme/tools/menu.mjs'
 
 const siteName = 'Tools | Bussei.jp'
 const siteOrigin = 'https://tools.bussei.jp'
@@ -101,6 +101,7 @@ export default defineConfig(withEnglish({
       { text: 'ホーム', link: '/' },
       { text: '分野別ツール', items: toolGroups.map(({text, items}) => ({text, items: items.map(({text,link}) => ({text,link}))})) },
       { text: 'シミュレーション', items: simulations.items.map(({text,link}) => ({text,link})) },
+      { text: multiscale.text, items: multiscale.items.map(({text,link}) => ({text,link})) },
       { text: 'その他', items: [{ text: 'LLM のよくある質問', link: 'https://llm.bussei.jp/faq/' },{text:'このサイトについて',link:'/about'},{text:'プライバシーポリシー',link:'/privacy'},{text:'お問い合わせ',link:'https://bussei.jp/contact'}] }
     ],
     busseiLinks: [

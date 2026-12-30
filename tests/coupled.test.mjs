@@ -18,7 +18,7 @@ test('All coupled routes have an experiment, documentation and a working iterati
   for(const {id} of models){
     const exp=experiments[id], source=readFileSync('src/tool-'+id+'.md','utf8')
     assert.ok(source.includes('toolPath: /tools/'+id))
-    assert.ok(id.endsWith("-fem") && ["dft-fem","md-fem"].includes(id) ? source.includes('<Workbench kind="'+id.split('-')[0]+'" />') : id==="md-pf" ? source.includes("<Front />") : id==="dft-md" ? source.includes("<Vibration />") : id==="dft-pf" ? source.includes("<Alloy />") : source.includes('<Coupled id="'+id+'"'))
+    assert.ok(id==="pf-fem" ? source.includes("<Transform />") : id.endsWith("-fem") && ["dft-fem","md-fem"].includes(id) ? source.includes('<Workbench kind="'+id.split('-')[0]+'" />') : id==="md-pf" ? source.includes("<Front />") : id==="dft-md" ? source.includes("<Vibration />") : id==="dft-pf" ? source.includes("<Alloy />") : source.includes('<Coupled id="'+id+'"'))
     assert.ok(exp.theory && exp.feedback && exp.check && exp.papers[0][1].startsWith('https://'))
     const frames=run(id,{steps:4,shape:1})
     assert.equal(frames.length,4)

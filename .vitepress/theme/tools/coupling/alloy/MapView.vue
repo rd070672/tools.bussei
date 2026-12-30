@@ -4,11 +4,11 @@ import {colors,draw} from './view.mjs'
 import {fmt} from '../front/labels.mjs'
 import Plot from '../front/Plot.vue'
 const props=defineProps({values:{required:true},channel:String,caption:String,scale:Number,unit:String,title:String,
-  probe:Number,electronic:Boolean,step:Number,autoScale:Boolean,prefix:String})
+  method:String,heading:String,range:Number,probe:Number,electronic:Boolean,step:Number,autoScale:Boolean,prefix:String})
 const emit=defineEmits(['pick','expand'])
 const canvas=ref(),vertical=ref(false),fixed=ref(!props.autoScale)
 const n=computed(()=>Math.sqrt(props.values.length))
-const color=computed(()=>colors(props.values,props.channel,props.electronic&&fixed.value ? .09 : 0))
+const color=computed(()=>colors(props.values,props.channel,props.range||(props.electronic&&fixed.value ? .09 : 0)))
 const signed=computed(()=>['contrast','change'].includes(props.channel))
 const lengthUnit=props.electronic?'a':'nm'
 const coordinates=computed(()=>Array.from({length:n.value},(_,i)=>((i+.5)/n.value-(props.electronic ? .5 : 0))*props.scale))
@@ -40,7 +40,7 @@ function png(){
 </script>
 <template>
  <section class="panel">
-   <header><strong>{{electronic?'DFT':'PF'}}</strong><h2>{{electronic?'価電子密度':'相分離組織'}}</h2>
+   <header><strong>{{method||(electronic?'DFT':'PF')}}</strong><h2>{{heading||(electronic?'価電子密度':'相分離組織')}}</h2>
      <button @click="png">PNG ↓</button><button @click="emit('expand')">⤢ <span>拡大・復帰</span></button></header>
    <slot/>
    <canvas ref="canvas" width="820" height="820" :aria-label="title" @pointerdown="point" @pointermove="e=>{if(e.buttons===1)point(e)}"></canvas>

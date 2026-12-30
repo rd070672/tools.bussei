@@ -12,6 +12,9 @@ hero:
     - theme: alt
       text: シミュレーション
       link: "#simulations"
+    - theme: alt
+      text: マルチスケール計算
+      link: "#multiscale"
 sidebar: false
 aside: false
 title: Bussei Tools

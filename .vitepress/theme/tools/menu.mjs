@@ -1,3 +1,6 @@
+import { models } from './multiscale.mjs'
+import { studies } from './coupling/models.mjs'
+
 // ヘッダー、トップ、ツールページで同じ並びと説明を使う。
 export const groups = [
   {
@@ -65,7 +68,6 @@ export const groups = [
     items: [
       { text: '生成AIによる結晶構造予測・探索', link: '/tools/crystal-ai', keywords: 'Chemeleon2 カメレオン 拡散モデル 結晶構造予測 CSP 生成AI VAE LDM Chemeleon-DNG 逆設計 物性 バンドギャップ 化学式 空間群 お気に入り', summary: '空間群、化学式、目標物性から結晶構造を生成し、候補を保存して比較できます。' },
       { text: '第一原理計算（DFT）', link: '/tools/dft', keywords: 'DFT 密度汎関数理論 平面波 バンド構造 状態密度 電子密度 スピン 磁性 擬ポテンシャル GTH PBE LDA DOS SCF', summary: '結晶の電子状態を計算し、バンド構造、状態密度、磁気モーメントや格子定数を調べます。' },
-      { text: 'マルチスケール計算', link: '/tools/multiscale', keywords: '双方向連成 マルチフィジックス MD-PF DFT-PF DFT-MD DFT-FEM MD-FEM PF-FEM PF-LLG DFT-LLG LLG-FEM 凝固 析出 界面 破壊 磁歪', summary: '電子・原子・組織・構造体を結ぶ九つの連成計算を、対象現象から選んで実行できます。' },
       { text: '分子動力学（MD）シミュレーション', link: '/tools/md', keywords: 'MD 分子動力学 Sutton–Chen EAM LAMMPS XYZ ポテンシャル 融解 凝固 拡散 アモルファス き裂進展 引張 圧縮 粒界 ナノ粒子 薄膜形成 摩擦 摩耗 NVE NVT NPT', summary: '原子間力から原子の運動を計算し、温度や圧力、構造の変化を調べます。' },
       { text: '粗視化・粒子シミュレーション', link: '/tools/particles', keywords: 'CGMD BD DEM 粗視化MD 高分子 Kremer–Grest FENE WCA 無機粒子 コロイド DLVO 磁性流体 粉末 圧粉 焼結 複合材料 電極 導電経路', summary: '高分子鎖、無機粒子の凝集、磁場配向、粉末の充填・焼結と導電経路を計算します。' },
       { text: 'モンテカルロシミュレーション', link: '/tools/monte-carlo', keywords: 'モンテカルロ Ising Potts スピン 規則化 結晶粒 拡散 KMC パーコレーション', summary: '磁気秩序、合金の原子配置、粒成長、拡散、粒子の連結性を確率モデルで比較します。' },
@@ -77,6 +79,16 @@ export const groups = [
       { text: 'プラズマシミュレーション', link: '/tools/plasma', keywords: '荷電粒子 サイクロトロン ドリフト デバイ長 PIC プラズマ振動 シース イオン 衝突', summary: '荷電粒子の運動、電子の集団振動、電極シース、基板へのイオン入射を計算します。' },
       { text: '電磁界シミュレーション', link: '/tools/electromagnetics', keywords: '静磁場 電磁誘導 磁束線 磁石 コイル 渦電流 静電場 電流分布 FEM', summary: '磁石やコイル、電極、導体の形状と物性を選び、磁束密度・電位・電流分布を調べます。' },
     ]
+  },
+  {
+    text: 'マルチスケール計算',
+    items: [
+      ...models.map(({id,pair,topic}) => ({
+        text: pair + ' · ' + topic, link: '/tools/' + id,
+        keywords: id.toUpperCase() + ' ' + studies[id].title, summary: studies[id].description
+      })),
+      { text: '連成計算の概要', link: '/tools/multiscale', keywords: '双方向連成 マルチフィジックス MD-PF DFT-PF DFT-MD DFT-FEM MD-FEM PF-FEM PF-LLG DFT-LLG LLG-FEM 凝固 析出 界面 破壊 磁歪', summary: '電子・原子・組織・構造体を結ぶ九つの連成計算を、対象現象から選んで実行できます。' },
+    ]
   }
 ].map(({ text, items }) => ({
   text, items: items.map(item => ({ ...item, category: text }))
@@ -84,4 +96,5 @@ export const groups = [
 
 export const tools = groups.flatMap(group => group.items)
 export const simulations = groups.find(group => group.text === '材料シミュレーション')
-export const fields = groups.filter(group => group !== simulations)
+export const multiscale = groups.find(group => group.text === 'マルチスケール計算')
+export const fields = groups.filter(group => group !== simulations && group !== multiscale)

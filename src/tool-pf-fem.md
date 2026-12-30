@@ -7,7 +7,7 @@ description: 二相の剛性差と固有ひずみを有限要素に投影し、�
 toolPath: /tools/pf-fem
 ---
 <script setup>
-import Coupled from '../.vitepress/theme/tools/Coupled.vue'
+import Transform from '../.vitepress/theme/tools/coupling/transform/Transform.vue'
 </script>
 
-<Coupled id="pf-fem" />
+<Transform />

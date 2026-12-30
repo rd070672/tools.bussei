@@ -17,7 +17,7 @@ const close=(x,y,tol=1e-8)=>assert.ok(Math.abs(x-y)<=tol,String(x)+' vs '+y)
 test('Tools の順序と分野',()=>{
   assert.equal(tools[1].link,'/tools/fmr')
   assert.deepEqual(groups.flatMap(g=>g.items),tools)
-  assert.deepEqual(groups.map(g=>g.text),['磁性・電磁気','X線分光・光電子分光','結晶構造・回折','構造モデリング・データ解析','薄膜・界面','元素・組成・熱力学','材料シミュレーション'])
+  assert.deepEqual(groups.map(g=>g.text),['磁性・電磁気','X線分光・光電子分光','結晶構造・回折','構造モデリング・データ解析','薄膜・界面','元素・組成・熱力学','材料シミュレーション','マルチスケール計算'])
   assert.deepEqual(groups.map(g=>g.items.map(t=>t.link.slice(7))),[
     ['magnetic-units','fmr','mae','magnetostriction','demag','domain-wall','skin-depth'],
     ['xray','xafs-thickness','feff','xps','clebsch-gordan'],
@@ -25,9 +25,10 @@ test('Tools の順序と分野',()=>{
     ['local-structure','alloy-order','rietveld','trajectory','reaction-path'],
     ['interface','film-stress','mean-free-path'],
     ['elements','composition','mixing','kinetics','ellingham'],
-    ['crystal-ai','dft','multiscale','md','particles','monte-carlo','nucleation-growth','micromagnetics','phase-field','fem','fdtd','plasma','electromagnetics']
+    ['crystal-ai','dft','md','particles','monte-carlo','nucleation-growth','micromagnetics','phase-field','fem','fdtd','plasma','electromagnetics'],
+    ['md-pf','dft-pf','dft-md','dft-fem','md-fem','pf-fem','pf-llg','dft-llg','llg-fem','multiscale']
   ])
-  assert.equal(new Set(tools.map(t=>t.link)).size,43)
+  assert.equal(new Set(tools.map(t=>t.link)).size,52)
 })
 
 test('磁場掃引の FWHM、微分幅、半幅、Oe で同じ α',()=>{

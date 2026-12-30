@@ -77,7 +77,7 @@ const models={
  'pf-fem':{
   defaultSteps:56,defaultLevel:2,grids:[16,24,32],
   title:'変態ひずみと組織発展',
-  description:'二相の剛性差と固有ひずみを有限要素に投影し、弾性エネルギーの変化を相変態の駆動力に戻します。',
+  description:'応力と温度によるバリアント選択を計算し、局所の変態ひずみと応力再分配を追跡します。',
   preset:'第二相のヤング率 (GPa)',options:['150','215','270'],shapes:seeds,control:strain,range:[-.4,.4,.15,.01],unit:'s',
   exchange:['変態ひずみ','弾性駆動力'],
   metrics:['平均秩序変数',peak,'自由エネルギー密度 (MJ/m³)'],maps:['秩序変数',vm],
