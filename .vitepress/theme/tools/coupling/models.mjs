@@ -119,3 +119,12 @@ export const studies=Object.fromEntries(Object.entries(models).map(([id,p])=>[id
   defaultSteps:8,defaultLevel:0,...p,shape:p.shape??initial,defaultMaterial:['dft-pf','dft-llg','pf-fem','pf-llg'].includes(id)?1:0,
   resolution:p.resolution??p.grids.map(n=>n+' × '+n), papers:experiments[id].papers
 }]))
+
+// The atomistic MD–MC worker has its own parameters and trajectory format.
+export const catalog={...studies,'md-mc':{
+  title:'Cu–Niナノ粒子の表面偏析',
+  description:'自由なナノ粒子の熱振動と原子種交換を交互に計算し、表面と内部の Cu 濃度を追跡します。',
+  exchange:['緩和後の原子座標','交換後の元素配置'],
+  limit:'清浄な孤立粒子の古典 EAM 計算です。交換回数から実時間の拡散速度は求まりません。',
+  check:'元素数の保存と交換エネルギーの収支を確認し、表面組成の初期配置依存性を調べます。'
+}}

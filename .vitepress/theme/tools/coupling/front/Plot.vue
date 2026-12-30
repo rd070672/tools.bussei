@@ -2,10 +2,11 @@
 import {computed,ref} from 'vue'
 import {fmt} from './labels.mjs'
 
-const props=defineProps({x:Array,y:{required:true},unit:String,axis:String,selected:Number,title:String,color:String,other:Array,points:Array})
+const props=defineProps({x:Array,y:{required:true},unit:String,axis:String,selected:Number,title:String,color:String,other:Array,points:Array,bounds:Array})
 const emit=defineEmits(['pick'])
 const hover=ref(null)
 const limits=computed(()=>{
+  if(props.bounds)return props.bounds
   const valid=Array.from(props.y).concat(props.other??[],props.points?.map(pt=>pt[1])??[]).filter(Number.isFinite)
   if(!valid.length)return [0,1]
   const a=Math.min(...valid),b=Math.max(...valid),margin=a===b?(Math.abs(a)*.05||.001):.08*(b-a)
@@ -38,7 +39,7 @@ function read(event){
         <path :d="'M88 '+(145-122*k)+'H540'" stroke="var(--vp-c-divider)" />
         <text x="80" :y="150-122*k" text-anchor="end">{{fmt(limits[0]+k*(limits[1]-limits[0]))}}</text>
       </g>
-      <polyline v-if="other" :points="x.map((v,i)=>project(v,other[i]).join(',')).join(' ')" fill="none" stroke="#dc842f" stroke-width="2.3" stroke-dasharray="5 3"/>
+      <path v-if="other" :d="x.map((v,i)=>Number.isFinite(other[i])?((i&&Number.isFinite(other[i-1])?'L':'M')+project(v,other[i]).join(',')):'').join(' ')" fill="none" stroke="#dc842f" stroke-width="2.3" stroke-dasharray="5 3"/>
       <circle v-for="([u,v],k) in points" :key="'dot'+k" :cx="project(u,v)[0]" :cy="project(u,v)[1]" r="3.5" fill="#dc842f"/>
       <path :d="path" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2.5"/>
       <line v-if="point" :x1="point[0]" :x2="point[0]" y1="15" y2="145" stroke="currentColor" stroke-dasharray="4 4"/>

@@ -1,5 +1,6 @@
 // Direction convention: the first solver sends outgoing, the second returns incoming.
 export const methods = {
+  mc: { code: 'MC', name: 'モンテカルロ法' },
   md: { code: 'MD', name: '分子動力学' },
   pf: { code: 'PF', name: 'フェーズフィールド' },
   dft: { code: 'DFT', name: '平面波密度汎関数法' },
@@ -95,6 +96,17 @@ export const models = [
     sample: '磁化を固定し、磁気自由エネルギーの組成微分を含む化学ポテンシャルで組成を更新します。',
     update: '新しい組成で磁気定数を更新し、磁化を有限時間緩和します。拡散と磁化には独立の時間刻みを用います。',
     check: '平均組成と磁化長の保存、自由エネルギーの低下、磁場掃引時の残留トルクを確認します。'
+  },
+  {
+    id: 'md-mc', name: 'MD×MC',
+    topic: '表面偏析',
+    title: 'Cu–Niナノ粒子の表面偏析',
+    example: 'Cu–Ni ／ 立方八面体・正八面体・球状粒子',
+    outgoing: '緩和後の原子座標',
+    incoming: '交換後の元素配置',
+    sample: '自由表面を持つ FCC 粒子を作り、熱浴に接続して原子座標を緩和します。',
+    update: '異種原子対の交換を多体エネルギー差で判定し、新しい元素配置で力を再計算します。',
+    check: '元素数の保存と交換エネルギーの収支を確認し、表面組成の初期配置依存性を調べます。'
   }
 ].map(model => {
   const [left, right] = model.id.split('-').map(key => methods[key])

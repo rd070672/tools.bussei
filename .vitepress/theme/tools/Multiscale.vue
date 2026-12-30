@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, shallowRef } from 'vue'
 import { withBase } from 'vitepress'
-import { studies as experiments } from './coupling/models.mjs'
+import { catalog as experiments } from './coupling/models.mjs'
 import { models, modelForHash, simulatorFor } from './multiscale.mjs'
 import ScaleIllustration from './ScaleIllustration.vue'
 import ToolFooter from './ToolFooter.vue'

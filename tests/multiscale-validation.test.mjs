@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {models} from '../.vitepress/theme/tools/multiscale.mjs'
-import {studies} from '../.vitepress/theme/tools/coupling/models.mjs'
+import {catalog as studies} from '../.vitepress/theme/tools/coupling/models.mjs'
 import {oscillation} from '../.vitepress/theme/tools/coupling/vibration/analysis.mjs'
 import {domain} from '../.vitepress/theme/tools/coupling/alloy/phase.mjs'
 import {defaults as alloy} from '../.vitepress/theme/tools/coupling/alloy/settings.mjs'
@@ -12,8 +12,8 @@ import {savedSteps,loading} from '../.vitepress/theme/tools/coupling/transform/t
 import {defaults as phase} from '../.vitepress/theme/tools/coupling/transform/settings.mjs'
 import {crossing} from '../.vitepress/theme/tools/coupling/domains/solve.mjs'
 
-test('All eight overview titles agree with the calculators',()=>{
- assert.equal(models.length,8)
+test('All nine overview titles agree with the calculators',()=>{
+ assert.equal(models.length,9)
  for(const m of models)assert.equal(m.title,studies[m.id].title,m.id)
 })
 test('DFT–MD: finite observation window, Hann amplitude and crossing periods',()=>{
