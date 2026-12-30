@@ -21,7 +21,7 @@ export function events(p,frames,hold){
      last[j]=i;state[j]=next;count[j]=0
    }
    const prev=frames[Math.max(0,i-1)].stats
-   const latent=p.latent*(s.solid-prev.solid)
+   const latent=(s.thermalK??p.latent)*(s.solid-prev.solid)
    return {gain,loss,list,U:gain?du/gain:null,cn:gain?dc/gain:null,
     speed:i?50*box[2]*(gain-loss)/N/(s.mdTime-prev.mdTime):0,
     latent,external:s.exchange-prev.exchange,change:s.meanT-prev.meanT,

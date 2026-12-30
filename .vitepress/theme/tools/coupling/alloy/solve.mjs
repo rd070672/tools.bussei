@@ -1,5 +1,5 @@
 import {issue} from './settings.mjs'
-import {initial,range,fit,domain} from './phase.mjs'
+import {initial,range,fit,domain,gradientCoefficient} from './phase.mjs'
 import {sample,bracket,blend,at,lattice} from './electronic.mjs'
 
 import {thermal,displacements} from './thermal.mjs'
@@ -44,7 +44,7 @@ export function* solve(p,{wasm,nep,offsets,lookup,notify=()=>{}}={}){
      if(trials>=p.retries)throw Error('retry')
    }
    const {poor,rich}=bounds
-   const stats={index,time:index*p.interval,...bounds,...d.stats(c,model),
+   const stats={...(p.autoGradient?{gradientK:gradientCoefficient(p,model)}:{}),index,time:index*p.interval,...bounds,...d.stats(c,model),
      ...electronic(poor,'Lo'),...electronic(rich,'Hi'),L0:model.L0,L1:model.L1,rms:model.rms,
      maxS:result?.maxS??p.stabilizer,drop:result?.drop??0,sub:result?.steps??0,halves:result?.halvings??0,trials,calls}
    if(Math.abs(stats.drift)>1e-8||!Object.values(stats).every(Number.isFinite))throw Error('numeric')

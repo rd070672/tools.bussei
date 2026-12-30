@@ -81,6 +81,7 @@ test('Transitions require the same atom and consecutive observations',()=>{
 
 test('Integrated Ni transport and relaxation reproduce the saved area change',()=>{
  const {p,rows}=frontArchive(read('eam/md-pf-ni'))
+ if(p.autoHeat)p.latent=rows[0].stats.thermalK
  let field=initialField(p),g=lattice(p)
  for(let i=1;i<rows.length;i++){
    const s=rows[i].stats

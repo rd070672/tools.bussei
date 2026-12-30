@@ -5,7 +5,7 @@ self.onmessage=async ({data})=>{
   if(data==='pause'){resume=()=>{};return}
   try{
     const progress=(phase,step,iter,sub)=>self.postMessage({phase,step,iter,sub})
-    for await(const row of simulate(data,{progress})){
+    for await(const row of simulate(data.p,{progress,cache:data.cache})){
       const s=row.snapshot
       const arrays=s?[s.phi,s.T,s.change,s.rdf,...s.profile,...Object.values(s.atoms)]:[]
       self.postMessage({row},arrays.map(a=>a.buffer))

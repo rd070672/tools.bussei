@@ -45,8 +45,17 @@ export function free(x,{L0,L1},kT){
 }
 export const chemical=(x,{L0,L1},kT)=>(1-2*x)*(L0+L1*(2*x-1))+2*L1*x*(1-x)+kT*Math.log(x/(1-x))
 export const curvature=(x,{L0,L1},kT)=>-2*L0+6*L1*(1-2*x)+kT/(x*(1-x))
+// Diamond nearest-neighbour regular-solution approximation. For symmetric
+// mixing Ω c(1−c), the isotropic second moment yields κ=Ω r_nn²/3.
+export function gradientCoefficient(p,model){
+ if(!p.autoGradient)return p.kappa
+ const a=(p.si+(p.ge-p.si)*p.mean)*(1+p.strain/100)/10
+ const k=model.L0*a*a/16
+ if(!(k>0&&Number.isFinite(k)))throw Error('gradientFit')
+ return k
+}
 export function domain(p){
- const {n,length,kappa,temperature,mobility}=p,h=length/n,m=n*n,kT=temperature*kb
+ const {n,length,temperature,mobility}=p,h=length/n,m=n*n,kT=temperature*kb
  const row=plan(n,1),col=plan(n,n)
  const fft=(a,b,inv=false)=>{
    for(let j=0;j<n;j++)row(a,b,j*n,inv)
@@ -74,6 +83,7 @@ export function domain(p){
    return a
  }
  function energy(c,model,l=penalty(c)){
+   const kappa=gradientCoefficient(p,model)
    let total=0
    for(let i=0;i<m;i++){
      const v=c[i]
@@ -83,6 +93,7 @@ export function domain(p){
    return total/m
  }
  function fields(c,model){
+   const kappa=gradientCoefficient(p,model)
    const l=penalty(c)
    const boundary=c.map((_,i)=>kappa*(l?l[i]:-lap(c,i)))
    const mu=c.map((v,i)=>chemical(v,model,kT)+boundary[i])
@@ -110,6 +121,7 @@ export function domain(p){
  // Semi-implicit finite-difference CH in a periodic FFT basis. Test each
  // candidate against the same free-energy functional, never clip composition.
  function advance(c,model){
+   const kappa=gradientCoefficient(p,model)
    let steps=0,halvings=0
    const r=new Float64Array(m),b=r.slice(),u=r.slice(),v=r.slice()
    const start=energy(c,model),S=p.stabilizer
@@ -136,6 +148,7 @@ export function domain(p){
    return {c,steps,halvings,maxS,drop:start-last}
  }
  function stats(c,model){
+   const kappa=gradientCoefficient(p,model)
    const mean=c.reduce((a,v)=>a+v,0)/m
    const l=penalty(c)
    let spread=0,unstable=0,gradient=0,muMax=-Infinity,muMin=Infinity

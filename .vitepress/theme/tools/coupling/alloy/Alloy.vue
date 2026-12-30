@@ -1,4 +1,5 @@
 <script setup>
+import AutoProperties from '../AutoProperties.vue'
 import Milestones from '../Milestones.vue'
 import {ref,computed,watch,shallowRef,onMounted,onUnmounted,toRaw} from 'vue'
 import {withBase} from 'vitepress'
@@ -15,7 +16,7 @@ import MapView from './MapView.vue'
 const p=ref(defaults()),busy=ref(false),paused=ref(false),loading=ref(false),config=ref(-1)
 const rows=shallowRef([]),bank=shallowRef({}),index=ref(0),playing=ref(false),error=ref(''),origin=ref('')
 const elapsed=ref(0),progress=shallowRef(null),previewProbe=ref(0)
-const cache=shallowRef(null),reuse=ref(false),used=ref(0)
+const cache=shallowRef(null),reuse=ref(true),used=ref(0)
 const signature=q=>JSON.stringify([q.parts,q.xc,...groups[1][1].map(([k])=>q[k])])
 const compatible=computed(()=>p.value.method==='dft'&&cache.value?.signature===signature(p.value))
 const ml=computed(()=>p.value.method==='nep')
@@ -161,6 +162,7 @@ onUnmounted(()=>{token++;stop()})
     </div>
     <p class="note" v-if="p.renorm">3 種のセルで変位の重みを求め、混合自由エネルギーとその曲率を更新します。PF 面上の点を選ぶと、その場所の拡散駆動力を分解できます。</p>
     <p v-if="ml" class="note">NEP89 はエネルギーと力を予測します。表示は格子・圧力・エネルギーに切り替わります。標準条件の切替時は温度・連成間隔・安定化係数も変更します。</p>
+    <AutoProperties kind="alloy" :p="p" :s="row?.stats" @change="p=$event"/>
     <div class="row tabs">
      <button v-for="([name],i) in groups" :key="i" :aria-expanded="config===i" @click="config=config===i?-1:i">
       <span>{{ml&&i===1?'格子とポテンシャル':name}}</span> {{config===i?'−':'＋'}}
@@ -176,7 +178,7 @@ onUnmounted(()=>{token++;stop()})
        <label v-if="config===1&&!ml">交換相関汎関数<select v-model="p.xc"><option>PBE</option><option>LDA</option></select></label>
        <label v-if="config===2">PF 一辺の格子数<select id="n" v-model="p.n"><option v-for="v in sizes" :key="v" :value="v">{{v}}</option></select></label>
        <template v-for="([key,title,unit,min,max,,kind],i) in groups[config][1]" :key="key">
-        <label v-if="key!=='mean'&&key!=='temperature'&&enabled(p,kind)&&!(ml&&config===1&&i>=3)">
+        <label v-if="key!=='mean'&&key!=='temperature'&&!(key==='kappa'&&p.autoGradient)&&enabled(p,kind)&&!(ml&&config===1&&i>=3)">
          <span>{{title}}</span> <small>{{unit}}</small><input type="number" v-model.number="p[key]" :id="key" :min="min" :max="max" :step="integers.has(key)?1:'any'" :aria-invalid="problem===key">
         </label>
        </template>

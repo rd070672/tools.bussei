@@ -4,6 +4,8 @@ import {all,plan,issue} from './settings.mjs'
 const keys=['metal','boundary','shape',...all.map(a=>a[0])]
 export function clean(source){
   const p=Object.fromEntries(keys.map(k=>[k,source[k]]))
+  p.autoHeat=source.autoHeat===true
+  if(source.outer!=null)p.outer=source.outer
   if(source.nep===true)p.nep=true
   if(source.eam&&!p.nep) {
     if(typeof source.eam.text!=='string'||typeof source.eam.name!=='string')throw Error('file')
@@ -48,6 +50,7 @@ export function unpack(buffer){
   if(!Array.isArray(rows)||!rows[0]?.snapshot||rows.length>p.steps+1)throw Error('file')
   for(const [i,row] of rows.entries()){
     if(row.stats.index!==i||!Object.values(row.stats).every(Number.isFinite)||!Array.isArray(row.trials))throw Error('file')
+    if(p.autoHeat&&!(row.stats.thermalK>0&&row.stats.thermalK===rows[0].stats.thermalK&&row.stats.qCrystal-row.stats.qMelt>.25))throw Error('file')
     const s=row.snapshot
     if(!s)continue
     function check(a,n){

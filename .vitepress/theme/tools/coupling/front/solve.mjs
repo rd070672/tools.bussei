@@ -1,16 +1,21 @@
+import {referenceKey} from './references.mjs'
+import {calibrate} from './thermal.mjs'
 import {plan,issue} from './settings.mjs'
 import {initialField,lattice,statistics,evolve} from './phase.mjs'
 import {dynamics,order,velocity,observe} from './molecular.mjs'
 
 // Progress events are not states. Only converged snapshots are yielded.
 // Step zero is the thermally prepared checkpoint, prior to growth.
-export async function* simulate(p,{read,progress=()=>{}}={}) {
+export async function* simulate(p,{read,cache,progress=()=>{}}={}) {
   const error=issue(p,p.eam?0:undefined)
   if(error)throw Error(error)
+  const reused=p.autoHeat&&cache?.key===referenceKey(p)
+  const thermal=!p.autoHeat?null:reused?{...cache.values,refCalls:0,refReused:1}:{...await calibrate(p,read,progress),refReused:0}
+  if(thermal)p={...p,latent:thermal.thermalK}
   const {md,pf,box}=plan(p), g=lattice(p)
   let field=initialField(p),pfStats=statistics(p,field,g)
   const initialBalance=pfStats.balance
-  const {start,block}=await dynamics(p,read)
+  const {start,block,counts}=await dynamics(p,read)
   const hot=p.heatSteps?block(start,p.heatRatio*p.tm,p.heatSteps,start.hot,i=>progress('heat',i)):start
   let cell=block(hot,pfStats.interfaceT,p.relaxSteps,null,i=>progress('relax',i))
   const reference=cell.r
@@ -48,7 +53,7 @@ export async function* simulate(p,{read,progress=()=>{}}={}) {
       if(!accepted)throw Error('iteration')
     }
     const {stats:raw,...snapshot}=observe(p,cell,reference,local,include)
-    const stats={index,mdTime:index*md,pfTime:index*pf,...raw,...rate,...pfStats,
+    const stats={...thermal,...counts(),index,mdTime:index*md,pfTime:index*pf,...raw,...rate,...pfStats,
       transport:field.transport??0,relaxation:field.relaxation??0,
       drift:pfStats.balance-initialBalance,target,iterations:trials.length,
       residual:trials.at(-1)?.residual??0,sub:field.sub??0}

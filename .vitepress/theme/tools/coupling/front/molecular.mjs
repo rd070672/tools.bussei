@@ -1,3 +1,4 @@
+import {integrator,interval} from '../multirate.mjs'
 import {loadNEP} from '../../nep/nep.mjs'
 import {forces} from '../../md/forces.mjs'
 import {loadEam,eamTable} from '../../md/eam.mjs'
@@ -43,7 +44,7 @@ function thermostat(v,target,mass,mask) {
   for(let j=0;j<v.length;j++)if(!mask||mask[Math.floor(j/3)]) v[j]*=f
 }
 
-export async function dynamics(p,read) {
+export async function dynamics(p,read,reference=false) {
   const {box,N}=plan(p), input={material:p.metal,dim:3,potential:p.eam?'customEam':'eam',eamInput:p.eam}
   let compute
   if(p.nep){
@@ -51,31 +52,30 @@ export async function dynamics(p,read) {
     compute=(r,L)=>nep(r,L,p.metal)
   }else{
     await loadEam(input,read)
-    const invalid=issue(p,eamTable(input,[p.metal]).cut)
+    const cutoff=eamTable(input,[p.metal]).cut
+    const invalid=reference?(Math.min(...box)>2*cutoff?'':'box'):issue(p,cutoff)
     if(invalid)throw Error(invalid)
     compute=forces(input,new Uint8Array(N),true).compute
   }
   const start=crystal(p)
   const dt=p.dt,half=.5*dt*conversion/p.mass
+  const solver=await integrator(p.metal,N,box,compute,p.nep?p.outer:1,read,half,dt)
   function block(previous,target,steps,mask,report) {
     const r=previous.r.slice(),v=previous.v.slice()
-    let state=previous.force?previous:compute(r,box)
+    let state=previous.force?previous:solver.exact(r)
     // Start a trial from the same checkpoint; the requested temperature
     // must affect positions even when the interval equals one thermostat cycle.
     thermostat(v,target,p.mass,mask)
-    for(let s=1;s<=steps;s++){
-      for(let j=0;j<r.length;j++)if(!mask||mask[Math.floor(j/3)]){
-        v[j]+=half*state.force[j]
-        r[j]+=dt*v[j]
-      }
-      state=compute(r,box)
-      for(let j=0;j<r.length;j++)if(!mask||mask[Math.floor(j/3)])v[j]+=half*state.force[j]
+    for(let s=0;s<steps;){
+      const n=interval(p,s,steps)
+      state=solver.step(r,v,state,n,mask)
+      s+=n
       if(s%p.thermostat===0)thermostat(v,target,p.mass,mask)
-      if(report&&(s===steps||s%10===0))report(s)
+      if(report&&(s===steps||s%10<n))report(s)
     }
-    return {r,v,force:state.force,potential:state.potential,atomEnergy:state.atomEnergy,virial:state.virial}
+    return {r,v,force:state.force,short:state.short,potential:state.potential,atomEnergy:state.atomEnergy,virial:state.virial}
   }
-  return {start,block}
+  return {start,block,counts:solver.counts}
 }
 
 export function order(p,r) {

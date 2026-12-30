@@ -62,7 +62,7 @@ export function unpack(buf){
  // Recover exactly the same element fields as a live run, without redownloading
  // eight dependent stress and strain maps at every load increment.
  if(!d&&rows[0].fields.displacement){
-   const el=elements(g),response=beamResponse(p),fixed=new Map()
+   const el=elements(g),response=beamResponse(p.autoElastic?{...p,young:rows[0].stats.beamE,nu:rows[0].stats.beamNu}:p),fixed=new Map()
    for(const row of rows){
      const u=row.fields.displacement
      if(!(u instanceof Float64Array)||u.length!==2*g.nodes.length)throw Error('input')
@@ -73,6 +73,7 @@ export function unpack(buf){
    if(s.step!==i||!Object.values(s).every(Number.isFinite)||!Number.isInteger(s.tip)||s.tip<0||s.tip>=(d?g.cells.length:p.columns+1-Math.round(p.columns*p.crack/100)))throw Error('input')
    for(const k of ['u','sx','sy','tau','energy','vm','ex','ey','gamma',...d?['ez','b','d','s','rss','plane','pressure','hydro','ortho','shear','stiff']:[]])check(f[k],k==='u'?g.nodes.length*2:g.cells.length)
    if(!d){
+     if(p.autoElastic&&!(s.beamE>0&&s.beamNu>=0&&s.beamNu<.5&&s.elasticSpread<.15))throw Error('input')
      if(!Number.isInteger(s.calls)||s.calls>count||s.calls<2)throw Error('input')
      for(const k of ['opening','traction','damage','loss','maximum'])check(joint[k],p.columns+1-Math.round(p.columns*p.crack/100))
    }

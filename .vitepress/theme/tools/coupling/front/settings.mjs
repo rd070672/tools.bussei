@@ -1,3 +1,4 @@
+import {validRate} from '../multirate.mjs'
 import {tables} from '../../md/eam.mjs'
 import {materials} from '../../md/presets.mjs'
 
@@ -75,7 +76,7 @@ export function material(name) {
     tm:[1728,1358,933][i],latent:[510,440,390][i],bath:[1450,1080,650][i]}
 }
 export function defaults(name='Ni') {
-  return {...Object.fromEntries(all.map(([key,,,,,v])=>[key,v])),...material(name),shape:3,boundary:0}
+  return {...Object.fromEntries(all.map(([key,,,,,v])=>[key,v])),...material(name),shape:3,boundary:0,autoHeat:true}
 }
 export function plan(p) {
   const a=p.lattice*(1+p.dilation/100),box=[p.nx,p.ny,p.nz].map(v=>v*a)
@@ -83,9 +84,11 @@ export function plan(p) {
   const frames=1+Math.ceil(p.steps/p.stride)
   const archive=frames*(N*11.5+p.n**2*3+p.bins*5+p.rdfBins)*4
   const memory=Math.ceil((archive+N*9000+200*p.n**2)/1048576)
-  return {a,box,N,h,md,pf,memory,archive,frames,base:p.tm-p.under,cut:p.nep?6:tables[p.metal]?.[1]}
+  return {a,box,N,h,md,pf,memory,archive,frames,base:p.tm-p.under,cut:p.nep?Math.max(6,p.outer>1?tables[p.metal]?.[1]:0):tables[p.metal]?.[1]}
 }
 export function issue(p,customCut) {
+  if(!validRate(p)||p.outer>1&&!p.nep)return 'rate'
+  if(p.autoHeat&&(p.eam||p.autoHeat!==true))return 'thermalFit'
   if(!metals.includes(p.metal)||!Number.isInteger(p.shape)||!geometries[p.shape]||
     !Number.isInteger(p.boundary)||!boundaries[p.boundary])return 'bad'
   for(const [key,,unit,min,max] of all) {

@@ -1,3 +1,4 @@
+import {validRate} from '../multirate.mjs'
 export const crystals={Si:[5.431,3,.05],Ge:[5.658,3,.05],Al:[4.05,6,.16]}
 export const metals={Cu:[3.615,63.546,125,.34],Ni:[3.52,58.69,200,.31],Al:[4.05,26.98,70,.33]}
 export const shapes={circle:'円孔板',plain:'平板',pair:'円孔 2 個',slot:'長穴板',dumbbell:'ダンベル形',diamond:'ひし形孔',notch:'切欠き＋円孔',custom:'任意形状'}
@@ -62,9 +63,12 @@ export function material(kind,material){
  return {material,a,mass,young,nu}
 }
 export const defaults=kind=>({kind,...Object.fromEntries(entries(kind).map(([k,,,,,d])=>[k,d])),
- ...kind==='dft'?{method:'dft',material:'Si',load:1,shape:'circle',xc:'PBE',contours:''}:{method:'eam',material:'Cu',load:12,defect:'pore',cycle:false}})
+ ...kind==='dft'?{method:'dft',material:'Si',load:1,shape:'circle',xc:'PBE',contours:''}:{method:'eam',material:'Cu',load:12,defect:'pore',cycle:false,autoElastic:true}})
 export const signature=p=>JSON.stringify([p.material,p.method,p.xc,...setup.dft[1][1].map(([k])=>p[k])])
 export const errors={
+ elasticFit:'弾性定数が安定しません。基準格子定数またはポテンシャルを確認してください。',
+ rate:'補正間隔と時間刻みの積を 10 fs 以下にしてください。',
+ box:'原子セルを大きくしてください。',
  input:'入力範囲、形状、ファイルの種類を確認してください。',
  meshError:'分割数は 4 の倍数で指定し、孔を試験片内に収めてください。',
  dimensions:'長さは幅または片腕の厚さの 1.2 倍以上にしてください。',
@@ -91,6 +95,8 @@ export function issue(p){
    if(p.n%4||p.shape==='circle'&&(Math.min(p.ycHole,100-p.ycHole)<=p.holeSize/2||Math.min(p.xcHole,100-p.xcHole)*p.length<=p.holeSize*p.height/2))return 'meshError'
    if(p.n**2*4*(p.steps+1)*84>180e6)return 'memory'
  }else{
+   if(!validRate(p)||p.outer>1&&p.method!=='nep')return 'rate'
+   if(p.autoElastic!==undefined&&typeof p.autoElastic!=='boolean')return 'input'
    if(!Object.hasOwn(flaws,p.defect)||typeof p.cycle!=='boolean')return 'input'
    if(p.average>Math.min(p.hold,p.prepare))return 'duration'
    if(p.nz-p.layers<2)return 'grip'
@@ -101,6 +107,10 @@ export function issue(p){
 export function clean(p){
  if(!['dft','md'].includes(p.kind))throw Error('input')
  const q=Object.fromEntries(Object.keys(defaults(p.kind)).map(k=>[k,p[k]]))
+ if(p.kind==='md'){
+   q.autoElastic=p.autoElastic===true
+   if(p.outer!=null)q.outer=p.outer
+ }
  if(issue(q))throw Error('input')
  return q
 }

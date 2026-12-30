@@ -47,6 +47,7 @@ export function preset(i){
 }
 export const enabled=(p,kind)=>!kind||(kind==='wave'?[1,3].includes(p.shape):p.shape===2)
 export const errors={
+ gradientFit:'混合エネルギーの対称項が非正です。勾配係数を直接指定してください。',
  input:'設定値またはファイル形式を確認してください。',
  limits:'保存容量が大きすぎます。格子数、組成分割数またはステップ数を減らしてください。',
  bounds:'組成が 0 と 1 の間に収まるよう平均値と振幅を調整してください。',
@@ -73,6 +74,7 @@ export function issue(p){
 export function clean(p){
  p={renorm:false,displace:.08,ell:0,...p}
  const q=Object.fromEntries(Object.keys(defaults()).map(k=>[k,p[k]]))
+ if(p.autoGradient===true)q.autoGradient=true
  if(issue(q))throw Error('input')
  return q
 }

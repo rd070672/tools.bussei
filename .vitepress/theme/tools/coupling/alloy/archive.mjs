@@ -44,6 +44,7 @@ export function unpack(buf){
    }
  }
  rows.forEach(({c,model,stats},i)=>{
+   if(p.autoGradient&&!(stats.gradientK>0))throw Error('input')
    if(p.renorm&&(!Number.isFinite(model.thermal?.shift)||model.thermal.sites.length!==3||
      !model.thermal.sites.every(t=>[t.minus,t.plus,t.probability,t.F].every(Number.isFinite))))throw Error('input')
    if(stats.index!==i||!(c instanceof Float32Array)||c.length!==p.n**2||!c.every(x=>x>0&&x<1)||

@@ -1,3 +1,4 @@
+import {integrator,interval} from '../multirate.mjs'
 import {forces} from '../../md/forces.mjs'
 import {loadEam} from '../../md/eam.mjs'
 import {visitPairs} from '../../md/neighbors.mjs'
@@ -55,30 +56,25 @@ export async function opening(p,{nep,read,notify=()=>{}}={}){
    const connected=+label.some((s,i)=>s>0&&!free[i]&&bottom.has(root(i)))
    return {cn,bridges,connected}
  }
- let state=compute(r,box),time=0
+ const solver=await integrator(p.material,N,box,compute,nep?p.outer:1,read,half,p.dt)
+ let state=solver.exact(r),time=0
  function next(){
    const k=records.length,steps=k?p.ramp+p.hold:p.prepare,delta=k*p.bin
    if(delta>p.cap+1e-8)throw Error('range')
    notify({k,delta})
    let sum=0,sq=0,count=0,meanT=0
-   for(let m=1;m<=steps;m++){
-     const gap=k?delta-p.bin*Math.max(0,1-m/p.ramp):0
-     for(let j=0;j<r.length;j++){
-       const i=Math.floor(j/3)
-       if(!free[i]){
-         if(j%3===2)r[j]=ref[j]+label[i]*gap*.5
-         continue
-       }
-       v[j]+=half*state.force[j]
-       r[j]+=p.dt*v[j]
-     }
-     state=compute(r,box)
+   for(let m=0;m<steps;){
+     // Collect each traction sample with the full potential. Split only
+     // preparation, loading and the unobserved portion of the hold.
+     const end=k&&m<p.ramp?p.ramp:steps-p.average
+     const n=m>=end?1:interval(p,m,end)
+     state=solver.step(r,v,state,n,free,sub=>{
+       const gap=k?delta-p.bin*Math.max(0,1-(m+sub)/p.ramp):0
+       for(let i=0;i<N;i++)if(!free[i])r[3*i+2]=ref[3*i+2]+label[i]*gap*.5
+     })
+     m+=n
      let f=0
-     for(let j=0;j<v.length;j++){
-       const i=Math.floor(j/3)
-       if(free[i])v[j]+=half*state.force[j]
-       else if(j%3===2)f-=.5*label[i]*state.force[j]
-     }
+     if(m>steps-p.average)for(let i=0;i<N;i++)if(!free[i])f-=.5*label[i]*state.force[3*i+2]
      const T=thermal(m%p.thermostat===0)
      if(!Number.isFinite(T)||T>15000)throw Error('hot')
      if(m>steps-p.average){
@@ -102,5 +98,5 @@ export async function opening(p,{nep,read,notify=()=>{}}={}){
    records.push(sample)
    return sample
  }
- return {next,records}
+ return {next,records,counts:solver.counts}
 }

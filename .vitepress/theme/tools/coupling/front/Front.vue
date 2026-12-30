@@ -1,9 +1,11 @@
 <script setup>
+import AutoProperties from '../AutoProperties.vue'
 import Milestones from '../Milestones.vue'
 import {ref,computed,shallowRef,watch,onMounted,onUnmounted,toRaw} from 'vue'
 import {withBase} from 'vitepress'
 import {tables,parseEam} from '../../md/eam.mjs'
 import {groups,all,integers,defaults,material,enabled,metals,geometries,boundaries,issue,plan} from './settings.mjs'
+import {referenceData,referenceKey} from './references.mjs'
 import {nuclei,displacement} from './phase.mjs'
 import {fmt,measures,errors,measured} from './labels.mjs'
 import {clean} from './archive.mjs'
@@ -52,7 +54,9 @@ const groupsOfStats=[
  ['組織と熱',['pfShift','solid','area','equivalent','length','meanT','minT','maxT','exchange']],
  ['連成状態',['speed','raw','scatter','target','interfaceT','residual','iterations','sub','drift']]
 ]
-const stages={heat:'中央層を加熱中',relax:'全体を調温中',trial:'連成計算中'}
+const references=shallowRef(null),reuseRef=ref(true)
+const sameRef=computed(()=>p.value.autoHeat&&references.value?.key===referenceKey(p.value))
+const stages={calibrate:'固液参照セルを計算中',heat:'中央層を加熱中',relax:'全体を調温中',trial:'連成計算中'}
 let worker,timer,token=0
 function endPlay(){clearInterval(timer);playing.value=false}
 function stop(){
@@ -86,7 +90,7 @@ function changeShape(i){
 }
 function preset(kind) {
   const q=defaults(p.value.metal)
-  if(p.value.nep)q.nep=true
+  if(p.value.nep)Object.assign(q,{nep:true,outer:p.value.outer})
   if(kind==='large')Object.assign(q,{shape:0,nx:10,ny:10,nz:24,n:256,length:80,radius:14,steps:48,stride:2})
   if(kind==='wave')Object.assign(q,{shape:3,n:192,length:60,gradX:4,steps:36,wave:3})
   if(kind==='many')Object.assign(q,{shape:1,count:9,radius:3,n:192,length:60,steps:36})
@@ -124,6 +128,7 @@ function run(){
       if(current!==token)return
       if(data.failed)return fail(data.failed)
       if(data.row){
+        if(!data.row.stats.index&&p.value.autoHeat)references.value=referenceData(p.value,data.row.stats)
         rows.value=rows.value.concat(displacement(p.value,data.row,rows.value[0],rows.value.at(-1)))
         if(data.row.snapshot&&follow.value)show(snapshots.value.length-1)
       }
@@ -132,7 +137,7 @@ function run(){
       if(data.done){stop();origin.value='done'}
     }
     worker.onerror=()=>fail('numeric')
-    worker.postMessage(toRaw(p.value))
+    worker.postMessage({p:toRaw(p.value),cache:sameRef.value&&reuseRef.value?references.value:null})
   }catch{fail('numeric')}
 }
 function pause(){
@@ -152,6 +157,7 @@ async function restore(input) {
     const data=await loadArchive(input)
     if(current!==token)return
     p.value=data.p
+    if(!input.name)references.value=referenceData(data.p,data.rows[0].stats)
     data.rows.forEach((r,i)=>displacement(data.p,r,data.rows[0],data.rows[i-1]))
     rows.value=data.rows
     show(snapshots.value.length-1)
@@ -173,7 +179,7 @@ async function open(e){
     if(file.name.endsWith('.json')) p.value=clean(JSON.parse(text))
     else{
       if(!parseEam(file.name,text).symbols.includes(p.value.metal))throw Error()
-      p.value.eam={name:file.name,text}
+      p.value={...p.value,nep:false,outer:1,autoHeat:false,eam:{name:file.name,text}}
     }
   }catch{message.value=errors.file}
 }
@@ -207,11 +213,12 @@ onUnmounted(()=>{token++;stop()})
         </div>
         <fieldset :disabled="busy">
           <div class="row potential">
+            <button id="quick-front" type="button" @click="p={...defaults(),nx:4,ny:4,nz:12,n:96,steps:24}">Ni · EAM 短時間設定</button>
             <label for="engine">原子間ポテンシャル</label>
-            <select id="engine" :value="p.nep?'nep':'eam'" @change="p={...p,nep:$event.target.value==='nep',eam:undefined}">
+            <select id="engine" :value="p.nep?'nep':'eam'" @change="p={...p,nep:$event.target.value==='nep',outer:$event.target.value==='nep'?5:1,eam:undefined}">
               <option value="eam">EAM</option><option value="nep">NEP89 · ML</option>
             </select>
-            <small v-if="p.nep">NEP89 で毎ステップの力を計算します。EAM より時間がかかる場合があります。</small>
+
           </div>
           <div class="quick">
             <label>金属<select id="metal" :value="p.metal" @change="changeMetal($event.target.value)"><option v-for="m in metals" :key="m">{{m}}</option></select></label>
@@ -219,6 +226,8 @@ onUnmounted(()=>{token++;stop()})
             <label>過冷度 (K)<input id="under" type="number" v-model.number="p.under" step="any"></label>
             <label>連成ステップ数<input id="steps" type="number" min="1" max="5000" v-model.number="p.steps"></label>
           </div>
+          <AutoProperties kind="front" :p="p" :s="stats" :cached="sameRef&&reuseRef" @change="p=$event"/>
+          <label v-if="sameRef" class="row"><input id="reuse-ref" v-model="reuseRef" type="checkbox"><span>固液の参照値を再利用</span></label>
           <div class="row tabs">
             <button v-for="(name,i) in summaries" :key="i" :aria-expanded="config===i" @click="config=config===i?-1:i"><span>{{name}}</span> {{config===i?'−':'＋'}}</button>
           </div>
@@ -231,7 +240,7 @@ onUnmounted(()=>{token++;stop()})
             <div class="inputs">
               <label v-if="config===3">外周の境界条件<select v-model="p.boundary"><option v-for="(v,i) in boundaries" :key="i" :value="i">{{v}}</option></select></label>
               <template v-for="[key,title,unit,min,max,,kind] in groups[config][1]" :key="key">
-                <label v-if="key!=='steps'&&key!=='under'&&enabled(p,kind)">
+                <label v-if="key!=='steps'&&key!=='under'&&!(key==='latent'&&p.autoHeat)&&enabled(p,kind)">
                   <span>{{title}}</span> <small>{{unit}}</small>
                   <input :id="key" type="number" v-model.number="p[key]" :min="min" :max="max" :step="integers.has(key)?1:'any'" :aria-invalid="warning===key">
                 </label>

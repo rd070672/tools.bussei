@@ -1,5 +1,7 @@
 import {system} from '../../fem/mesh.mjs'
 import {geometry,arm,fields} from './plate.mjs'
+import {moduli} from './moduli.mjs'
+import {trajectoryKey,complete,replay} from './response.mjs'
 import {opening} from './opening.mjs'
 
 // Cohesive coordinates in nm, tractions in GPa, energy per area in J/m².
@@ -62,9 +64,12 @@ export function balance(p,{H,areas},load,start,peak,samples){
  }
  throw Error('balance')
 }
-export async function* delamination(p,env){
+export async function* delamination(p,env={}){
+ const fit=p.autoElastic?await moduli(p,env):null
+ if(fit)p={...p,young:fit.beamE,nu:fit.beamNu}
+ const reused=env.cache?.key===trajectoryKey(p)&&complete(p,env.cache.bank)
  const g=geometry(p),beam=arm(p,g),{areas,front,w}=beam
- const md=await opening(p,env),samples=md.records
+ const md=reused?replay(env.cache.bank):await opening(p,env),samples=md.records
  let y=new Float64Array(areas.length),peak=y.slice(),sent=0,last,work=0
  md.next();md.next()
  const h=p.bin/10
@@ -101,7 +106,7 @@ export async function* delamination(p,env){
    }
    if(last)work+=.5*(r.reaction+last.reaction)*(load-last.load)
    const crack=Math.min(p.length,(front+broken)*w)
-   const stats={step,load,reaction:r.reaction,crack,advance:crack-front*w,active,maxT,tip,first:opening[0],
+   const stats={...fit,...md.counts(),reused:reused?samples.length:0,step,load,reaction:r.reaction,crack,advance:crack-front*w,active,maxT,tip,first:opening[0],
     maxGap:Math.max(...maximum),stored,diss,bulk:2*r.energy,work,defect:work-2*r.energy-stored-diss,
     iter,res:Math.max(result.res,r.residual),forceError:Math.abs(total-r.reaction),calls:samples.length,
     strength:Math.max(...samples.map(s=>s.traction)),separation:samples.at(-1).work}

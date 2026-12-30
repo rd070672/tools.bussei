@@ -1,4 +1,5 @@
 <script setup>
+import AutoProperties from '../AutoProperties.vue'
 import Milestones from '../Milestones.vue'
 import {ref,computed,watch,shallowRef,onMounted,onUnmounted,toRaw} from 'vue'
 import {withBase} from 'vitepress'
@@ -6,6 +7,7 @@ import ToolFooter from '../../ToolFooter.vue'
 import {setup,entries,defaults,clean,material,crystals,metals,shapes,flaws,signature,issue,errors,integers,titles,descriptions} from './settings.mjs'
 import {outline} from '../../fem/specimens.mjs'
 import {geometry} from './plate.mjs'
+import {trajectoryKey,complete} from './response.mjs'
 import {slab} from './opening.mjs'
 const props=defineProps({kind:String})
 const kind=props.kind,d=kind==='dft',name=kind.toUpperCase()+'–FEM',fields=entries(kind),groups=setup[kind]
@@ -19,11 +21,12 @@ const p=ref(defaults(kind)),busy=ref(false),paused=ref(false),loading=ref(false)
 const rows=shallowRef([]),bank=shallowRef({}),index=ref(0),playing=ref(false),error=ref(''),origin=ref('')
 const elapsed=ref(0),progress=shallowRef(null)
 const cache=shallowRef(null),reuse=ref(true),used=ref(0)
-const compatible=computed(()=>d&&p.value.method==='dft'&&cache.value?.signature===signature(p.value))
+const compatible=computed(()=>d?p.value.method==='dft'&&cache.value?.signature===signature(p.value):cache.value?.key===trajectoryKey(p.value))
 const grid=computed(()=>{if(issue(p.value))return null;try{return geometry(p.value)}catch{return null}})
 const problem=computed(()=>issue(p.value)||(!grid.value?'meshError':''))
 const N=computed(()=>d||problem.value?0:slab(p.value).N)
 function visible(key,cond){
+ if(!d&&p.value.autoElastic&&['young','nu'].includes(key))return false
  const q=p.value
  if(!cond)return true
  if(cond==='cycle')return q.cycle
@@ -62,7 +65,7 @@ function play(){
 function run(){
  if(problem.value)return
  reset()
- const now=token,prior=reuse.value&&compatible.value?cache.value.bank:null
+ const now=token,prior=d&&reuse.value&&compatible.value?cache.value.bank:null
  if(prior)direct.value={...cache.value.direct}
  used.value=0
  started=performance.now();busy.value=true
@@ -91,11 +94,12 @@ function run(){
      }
      if(data.paused)paused.value=true
      if(data.done){
+       if(!d&&complete(p.value,bank.value))cache.value={key:trajectoryKey(p.value),bank:bank.value}
        if(p.value.method==='dft')cache.value={signature:signature(p.value),direct:direct.value,bank:{...(prior||{}),...bank.value}}
        stop();origin.value='done'
      }
    }
-   worker.postMessage({p:toRaw(p.value),cache:prior})
+   worker.postMessage({p:toRaw(p.value),cache:!d&&reuse.value&&compatible.value?cache.value:prior})
  }catch{fail('numeric')}
 }
 async function open(file){
@@ -114,6 +118,7 @@ async function open(file){
    if(now!==token)return
    if(data.p.kind!==kind)throw Error('input')
    p.value=data.p;direct.value=data.direct;bank.value=data.bank;rows.value=data.rows;index.value=data.rows.length-1
+   if(!file&&!d&&complete(data.p,data.bank))cache.value={key:trajectoryKey(data.p),bank:data.bank}
    if(!file&&d)cache.value={direct:data.direct,signature:signature(data.p),bank:data.bank}
    origin.value=file?'file':'sample'
  }catch{if(now===token)error.value=file?errors.input:errors.numeric}
@@ -143,7 +148,7 @@ onUnmounted(()=>{token++;stop()})
    <fieldset :disabled="busy">
     <div class="quick">
      <label>物質<select id="material" :value="p.material" @change="p={...p,...material(kind,$event.target.value)}"><option v-for="m in Object.keys(d?crystals:metals)" :key="m">{{m}}</option></select></label>
-     <label>微視計算<select id="method" v-model="p.method">
+     <label>微視計算<select id="method" :value="p.method" @change="p={...p,method:$event.target.value,...(d?{}:{outer:$event.target.value==='nep'?4:1})}">
        <option v-if="d" value="dft">DFT · SCF</option><option v-else value="eam">EAM</option><option value="nep">NEP89 · ML</option>
      </select></label>
      <label v-if="d">試験片形状<select id="shape" :value="p.shape" @change="shape($event.target.value)">
@@ -152,11 +157,12 @@ onUnmounted(()=>{token++;stop()})
      <label>{{d?'最終引張ひずみ (%)':'最大端部開口 (nm)'}}<input id="load" type="number" step="any" v-model.number="p.load"></label>
     </div>
     <label v-if="p.shape==='custom'">輪郭座標 (nm) ・1 行目が外周、以降は穴<textarea rows="3" v-model="p.contours"></textarea></label>
+    <AutoProperties v-if="!d" kind="beam" :p="p" :s="row?.stats" :cached="compatible&&reuse" @change="p=$event"/>
     <div class="row tabs">
      <button v-for="([title],i) in groups" :key="i" :aria-expanded="config===i" @click="config=config===i?-1:i">
       <span>{{title}}</span> {{config===i?'−':'＋'}}
      </button>
-     <label v-if="compatible" class="reuse"><input type="checkbox" id="reuse" v-model="reuse"><span>同じ電子計算条件の DFT 結果を再利用</span></label>
+     <label v-if="compatible" class="reuse"><input type="checkbox" id="reuse" v-model="reuse"><span v-if="d">同じ電子計算条件の DFT 結果を再利用</span><span v-else>開口履歴を再利用</span></label>
      <label v-if="!d" class="reuse"><input type="checkbox" id="cycle" v-model="p.cycle"><span>負荷後の除荷</span></label>
     </div>
     <div v-if="config>=0" class="config">

@@ -115,6 +115,11 @@ export function transfer(id,p,s,calc){
  const add=(description,...numbers)=>rows.push({description,numbers})
  switch(id){
  case 'dft-pf':
+   if(p.autoGradient){
+     add('混合エネルギーと勾配係数の推定値',value('L₀',s.L0,'eV'),value('L₁',s.L1,'eV'),value('κ',s.gradientK,'eV nm²'))
+     add('原子移動度',value('M',p.mobility,'nm²/(eV s)'))
+     break
+   }
    add('混合エネルギーの近似係数',value('L₀',s.L0,'eV'),value('L₁',s.L1,'eV'))
    add('勾配エネルギー係数と原子移動度',value('κ',p.kappa,'eV nm²'),value('M',p.mobility,'nm²/(eV s)'))
    break
@@ -123,10 +128,20 @@ export function transfer(id,p,s,calc){
    add('基準格子定数と結晶方位',value('a',p.a,'Å'),value('θ',p.angle,'°'))
    break
  case 'md-fem':
+   if(p.autoElastic){
+     add('梁の弾性と界面応答',value('E',s.beamE,'GPa'),value('ν',s.beamNu),value('Tmax',s.strength,'GPa'),value('∫T dδ',s.separation,'J/m²'))
+     add('開口セルの格子定数と温度',value('a',p.a,'Å'),value('T',p.temperature,'K'))
+     break
+   }
    add('取得済みの結合力曲線と開口仕事',value('Tmax',s.strength,'GPa'),value('∫T dδ',s.separation,'J/m²'))
    add('梁のヤング率とポアソン比',value('E',p.young,'GPa'),value('ν',p.nu))
    break
  case 'md-pf':
+   if(p.autoHeat){
+     add('界面速度と熱源係数の推定値',value('v',s.index?s.speed:null,'m/s'),value('ΔU / (3kᵦ)',s.thermalK,'K'))
+     add('熱拡散率と界面緩和係数',value('D',p.diffusivity,'nm²/ps'),value('Mφ',p.mobility,'nm²/ps'))
+     break
+   }
    add('結晶秩序から求めた界面速度',value('v',s.index?s.speed:null,'m/s'))
    add('熱拡散率・潜熱係数・界面緩和係数',value('D',p.diffusivity,'nm²/ps'),value('L/Cₚ',p.latent,'K'),value('Mφ',p.mobility,'nm²/ps'))
    break

@@ -145,7 +145,7 @@ export function derived(p,frame,key,g) {
     if(key==='slope')out[i]=Math.hypot(dx,dy)/(2*h)
     if(key==='velocity')out[i]=frame.stats.speed*(1+p.anisotropy*Math.cos(p.symmetry*(Math.atan2(dy,dx)-p.angle*Math.PI/180)))*4*x*(1-x)
     if(key==='delta')out[i]=frame.change[i]
-    if(key==='source')out[i]=frame.change[i]*p.latent
+    if(key==='source')out[i]=frame.change[i]*(frame.stats?.thermalK??p.latent)
   }
   return out
 }
