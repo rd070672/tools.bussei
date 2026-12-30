@@ -69,7 +69,7 @@ function diagonalize({L,es,w},axes){
   }
   return spectrum(re,im,n).map((e,i)=>({e,w,err:0,last:i===n-1}))
 }
-export function forceScan(wasm,p,path,soc,emit=()=>{}){
+export function frozenSOC(wasm,p,soc,emit=()=>{}){
   let blocks,ne,reference
   const {step,converged}=calculate(wasm,p,emit,null,Infinity,false,Infinity,data=>{
     ne=data.c.ne
@@ -78,12 +78,20 @@ export function forceScan(wasm,p,path,soc,emit=()=>{}){
   })
   if(!converged)throw Error('SCF 未収束です。カットオフ・k 点・スメアリングを調整してください。')
   if(Math.abs(step.moment)<.01)throw Error('磁気モーメントが消失しました。初期値や k 点を変更してください。')
-  const energies=path.map(({m},i)=>{
-    emit({stage:'soc',index:i+1})
+  function shift(m){
     const axes=frame(m)
     const o=occupations(blocks.flatMap(b=>diagonalize(b,axes)),ne,p.smear)
     if(o.tail>=1e-4)throw Error('空バンドが不足しています。スメアリングを下げてください。')
-    return step.energy+(o.sum-reference)
+    return o.sum-reference
+  }
+  return {energy:m=>step.energy+shift(m),shift,step}
+}
+
+export function forceScan(wasm,p,path,soc,emit=()=>{}){
+  const {energy,step}=frozenSOC(wasm,p,soc,emit)
+  const energies=path.map(({m},i)=>{
+    emit({stage:'soc',index:i+1})
+    return energy(m)
   })
   return {energies,step}
 }

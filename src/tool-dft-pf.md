@@ -2,8 +2,8 @@
 layout: page
 sidebar: false
 aside: false
-title: DFT–PF · 電子状態と相分離
-description: 組成に応じた電子密度の変化を化学ポテンシャルに戻し、二相分離を計算します。
+title: DFT–PF · Si–Ge の混合と組成発展
+description: 組成域に対応した格子定数で Si、Ge、SiGe の電子状態を計算し、化学ポテンシャルを更新します。
 toolPath: /tools/dft-pf
 ---
 <script setup>

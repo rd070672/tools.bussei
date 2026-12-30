@@ -2,7 +2,7 @@
 export const methods = {
   md: { code: 'MD', name: '分子動力学' },
   pf: { code: 'PF', name: 'フェーズフィールド' },
-  dft: { code: 'DFT', name: '格子密度汎関数模型' },
+  dft: { code: 'DFT', name: '平面波密度汎関数法' },
   fem: { code: 'FEM', name: '有限要素法' },
   llg: { code: 'LLG', name: 'マイクロ磁気' }
 }

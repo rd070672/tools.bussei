@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, shallowRef } from 'vue'
 import { withBase } from 'vitepress'
-import { experiments } from './experiments.mjs'
+import { studies as experiments } from './coupling/models.mjs'
 import { models, modelForHash, simulatorFor } from './multiscale.mjs'
 import ScaleIllustration from './ScaleIllustration.vue'
 import ToolFooter from './ToolFooter.vue'
@@ -76,14 +76,14 @@ onUnmounted(() => window.removeEventListener('hashchange', restore))
             </div>
           </div>
           <div v-if="experiment" class="steps">
-            <div><h3>縮約モデル</h3><p>{{ experiment.theory }}</p></div>
+            <div><h3>物理モデル</h3><p>{{ experiment.limit }}</p></div>
             <div><h3>検証方法</h3><p>{{ experiment.check }}</p></div>
           </div>
         </section>
       </div>
       <section class="basis">
         <h2>双方向連成の原理</h2>
-        <p>一つの計算の中で、全体の状態を仮に進め、局所の応答を求めて全体を解き直します。図は交換する物理量の模式図です。各ツールは無次元の縮約モデルです。発展モデルの構想と区別してご利用ください。</p>
+        <p>一つの計算の中で、全体の状態を仮に進め、局所の応答を求めて全体を解き直します。図は交換する物理量の模式図です。各ツールで物理モデルと軽量モデルを切り替えられます。</p>
         <ol>
           <li><h3>代表点の選択</h3><p>界面やき裂先端など、状態の変化が大きい場所を抽出します。局所計算には温度、方位、境界条件や履歴も渡します。</p></li>
           <li><h3>局所応答の反映</h3><p>各手法に適した時間刻みで計算します。原子の揺らぎは時間平均し、力やエネルギーは単位と基準体積をそろえて全体に戻します。</p></li>

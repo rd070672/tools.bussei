@@ -2,8 +2,8 @@
 layout: page
 sidebar: false
 aside: false
-title: DFT–MD · 電子状態と結合振動
-description: 結合長から電子基底状態を求め、そのエネルギー勾配で二原子の相対運動を解きます。
+title: DFT–MD · 第一原理結合振動
+description: 周期結晶の原子変位ごとに平面波 DFT の力を求め、光学振動の軌道を時間積分します。
 toolPath: /tools/dft-md
 ---
 <script setup>

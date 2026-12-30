@@ -2,8 +2,8 @@
 layout: page
 sidebar: false
 aside: false
-title: MD–PF · 凝固と結晶成長
-description: 界面温度で液体の分子動力学を解き、原子の移動度と潜熱が結晶成長に及ぼす影響を調べます。
+title: MD–PF · 固液界面の移動と凝固
+description: 3次元 EAM セルの結晶秩序から界面速度を推定し、潜熱による温度変化を原子計算に戻します。
 toolPath: /tools/md-pf
 ---
 <script setup>

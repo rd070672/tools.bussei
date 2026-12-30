@@ -2,8 +2,8 @@
 layout: page
 sidebar: false
 aside: false
-title: PF–LLG · 磁場中の相分離と磁区
-description: 組成に依存する異方性と磁化による化学ポテンシャルの変化を同時に計算します。
+title: PF–LLG · 組成変調と磁区形成
+description: 局所組成によって磁化・交換・異方性を変化させ、反磁場を含む磁気自由エネルギーの微分を組成発展に反映します。
 toolPath: /tools/pf-llg
 ---
 <script setup>

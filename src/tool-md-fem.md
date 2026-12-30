@@ -2,8 +2,8 @@
 layout: page
 sidebar: false
 aside: false
-title: MD–FEM · 原子間結合と界面剥離
-description: 棒の変形と界面原子の運動を同時に解き、開口に伴う荷重低下を追跡します。
+title: MD–FEM · 金属界面の開口と反力
+description: 切欠きのある原子セルと弾性棒を直列に接続し、荷重と開口変位を同時に決定します。
 toolPath: /tools/md-fem
 ---
 <script setup>

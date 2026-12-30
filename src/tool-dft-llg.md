@@ -2,8 +2,8 @@
 layout: page
 sidebar: false
 aside: false
-title: DFT–LLG · 電子状態と磁化回転
-description: 磁化方向による電子エネルギーの変化を有効磁場に変換し、磁化回転を追跡します。
+title: DFT–LLG · Fe の電子状態と磁化回転
+description: スピン分極 DFT の波動関数を使い、磁化方向ごとにスピン軌道相互作用を含む固有値問題を解き直します。
 toolPath: /tools/dft-llg
 ---
 <script setup>
