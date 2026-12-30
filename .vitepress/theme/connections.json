@@ -1,4 +1,9 @@
 {
+  "/tools/multiscale": [
+    ["Notes", "分子動力学法の原理と数値積分", "https://notes.bussei.jp/calc/md"],
+    ["Notes", "フェーズフィールド法の原理と数値解法", "https://notes.bussei.jp/calc/pf"],
+    ["Notes", "有限要素法（FEM）の原理と数値解法", "https://notes.bussei.jp/calc/fem"]
+  ],
   "/tools/fem": [
     ["Notes", "有限要素法（FEM）の原理", "https://notes.bussei.jp/calc/fem"],
     ["Notes", "弾塑性構成モデルの基本方程式", "https://notes.bussei.jp/calc/elasto-plasticity"],

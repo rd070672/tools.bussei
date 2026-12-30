@@ -65,6 +65,7 @@ export const groups = [
     items: [
       { text: '生成AIによる結晶構造予測・探索', link: '/tools/crystal-ai', keywords: 'Chemeleon2 カメレオン 拡散モデル 結晶構造予測 CSP 生成AI VAE LDM Chemeleon-DNG 逆設計 物性 バンドギャップ 化学式 空間群 お気に入り', summary: '空間群、化学式、目標物性から結晶構造を生成し、候補を保存して比較できます。' },
       { text: '第一原理計算（DFT）', link: '/tools/dft', keywords: 'DFT 密度汎関数理論 平面波 バンド構造 状態密度 電子密度 スピン 磁性 擬ポテンシャル GTH PBE LDA DOS SCF', summary: '結晶の電子状態を計算し、バンド構造、状態密度、磁気モーメントや格子定数を調べます。' },
+      { text: 'マルチスケール計算', link: '/tools/multiscale', keywords: '双方向連成 マルチフィジックス MD-PF DFT-PF DFT-MD DFT-FEM MD-FEM PF-FEM PF-LLG DFT-LLG LLG-FEM 凝固 析出 界面 破壊 磁歪', summary: '電子・原子・組織・構造体を結ぶ連成計算の構想を、対象現象と受け渡す物理量から選べます。' },
       { text: '分子動力学（MD）シミュレーション', link: '/tools/md', keywords: 'MD 分子動力学 Sutton–Chen EAM LAMMPS XYZ ポテンシャル 融解 凝固 拡散 アモルファス き裂進展 引張 圧縮 粒界 ナノ粒子 薄膜形成 摩擦 摩耗 NVE NVT NPT', summary: '原子間力から原子の運動を計算し、温度や圧力、構造の変化を調べます。' },
       { text: '粗視化・粒子シミュレーション', link: '/tools/particles', keywords: 'CGMD BD DEM 粗視化MD 高分子 Kremer–Grest FENE WCA 無機粒子 コロイド DLVO 磁性流体 粉末 圧粉 焼結 複合材料 電極 導電経路', summary: '高分子鎖、無機粒子の凝集、磁場配向、粉末の充填・焼結と導電経路を計算します。' },
       { text: 'モンテカルロシミュレーション', link: '/tools/monte-carlo', keywords: 'モンテカルロ Ising Potts スピン 規則化 結晶粒 拡散 KMC パーコレーション', summary: '磁気秩序、合金の原子配置、粒成長、拡散、粒子の連結性を確率モデルで比較します。' },

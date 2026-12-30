@@ -27,6 +27,7 @@ const refs = computed(() => frontmatter.value.toolReferences || [])
 const related=computed(()=>{
  const id=frontmatter.value.tool||frontmatter.value.toolPath?.split('/').filter(Boolean).at(-1)
  const paths=[
+  ...['md','phase-field','fem','dft','micromagnetics'].map(key=>[key,'multiscale']),
   ['particles','md','trajectory','micromagnetics'],
   ['fem','phase-field','film-stress','electromagnetics'],
   ['mae','dft','micromagnetics'],
