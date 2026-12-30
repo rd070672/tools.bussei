@@ -86,7 +86,8 @@ async function download(){
  </div>
  <div class="pairing">
    <div v-if="rows.length>=10">
-    <Plot :x="spectrum.x" :y="spectrum.y" :selected="spectrum.selected" title="全軌道の振幅スペクトル" axis="THz" unit="Å"/>
+    <Plot v-if="spectrum.x.length" :x="spectrum.x" :y="spectrum.y" :selected="spectrum.selected" title="光学モード Q の振幅スペクトル" axis="THz" unit="Å"/>
+    <p v-else>観測時間が短く、80 THz 以下に周波数点がありません。計算ステップ数を増やしてください。</p>
     <p>Δf = {{fmt(spectrum.df)}} THz · <span>上向きゼロ交差の周期列 (fs)</span></p>
     <p>{{spectrum.periods.map(v=>v.toFixed(2)).join(' · ')||'—'}}</p>
    </div>

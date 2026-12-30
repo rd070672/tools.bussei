@@ -9,6 +9,7 @@ import {evaluate} from './anis.mjs'
 import {inspect,axis as direction,conversion} from './solve.mjs'
 import {arrows} from '../domains/arrows.mjs'
 import {csv} from './archive.mjs'
+import {crossing} from '../domains/solve.mjs'
 import MagLoop from '../domains/MagLoop.vue'
 const props=defineProps({p:Object,bank:Object,row:Object,rows:Array,index:Number,busy:Boolean})
 const emit=defineEmits(['pick'])
@@ -24,6 +25,11 @@ const spectrum=computed(()=>dos(b,width.value))
 const unit=b.volume/.1602176634
 const az=direction(p)
 const lens=conversion(p,b)
+function downloadQ(){
+ const n=p.mesh
+ const lines=b.jq.map((v,i)=>[Math.floor(i/n/n)/n,Math.floor(i/n)%n/n,i%n/n,v,b.jq[0]-v].join(','))
+ save('Jq.csv',['q1_frac,q2_frac,q3_frac,Jq_meV_including_onsite,J0_minus_Jq_meV',...lines].join('\n'),'text/csv')
+}
 const scf=b.history.map((_,i)=>i+1)
 const values=computed(()=>b.check.map(t=>[t.value*unit,evaluate(props.row.k,...t.m)*unit]))
 const limits=computed(()=>[Math.min(...values.value.flat(),0)-.000001,Math.max(...values.value.flat(),0)+.000001])
@@ -54,6 +60,10 @@ const graphs={
  projection:['M∥ / Mₛ',''],field:['μ₀H','mT'],rmse:['SOC RMSE','μeV'],mx:spin.mx,my:spin.my,mz:spin.mz,
  torque:['max |m × B|','mT'],...Object.fromEntries(['exchange','anis','demag','zeeman','magnetic'].map(k=>[k,spin[k]]))
 }
+const branches=computed(()=>{
+ const rows=props.rows.map(r=>r.stats),turn=p.steps/2
+ return [crossing(rows.slice(0,turn+1)),crossing(rows.slice(turn))]
+})
 const metrics=ref(['projection','magnetic','torque'])
 const entries=computed(()=>[
  ['電子状態と交換長',[
@@ -105,7 +115,7 @@ function download(field){
  </div>
  <section class="analysis">
   <div class="bar"><h2>磁化の時間発展</h2>
-   <div class="row"><button @click="download(false)">履歴 CSV</button><button @click="download(true)">分布 CSV</button><slot/></div>
+   <div class="row"><button @click="downloadQ">DFT · J(q) CSV</button><button @click="download(false)">履歴 CSV</button><button @click="download(true)">分布 CSV</button><slot/></div>
   </div>
   <div class="pairing">
    <div v-for="(key,i) in metrics" :key="i">
@@ -115,7 +125,12 @@ function download(field){
    <Plot title="選択座標の磁化" :x="axis" :y="local" axis="t (ps)" unit="m∥" color="#0e938c" :selected="index" @pick="emit('pick',$event)"/>
   </div>
  </section>
- <MagLoop v-if="p.path==='loop'" :rows="rows.map(r=>r.stats)" :index="index" @pick="emit('pick',$event)"/>
+ <section class="analysis" v-if="p.path==='loop'">
+  <h2>磁化ゼロ交差磁場（往路・復路）</h2>
+  <p>{{branches.map(v=>v===null?'—':fmt(v)).join(' / ')}} mT</p>
+  <p>有限時間の動的応答です。磁化がゼロを横切らない枝は横線で示します。残留トルクと掃引速度への依存性を確認してください。</p>
+  <MagLoop :rows="rows.map(r=>r.stats)" :index="index" @pick="emit('pick',$event)"/>
+ </section>
  <section class="analysis">
   <div class="bar"><h2>電子状態と磁気異方性</h2>
    <label>σ (eV) {{width}} <input type="range" v-model.number="width" min=".05" max=".5" step=".01"></label>

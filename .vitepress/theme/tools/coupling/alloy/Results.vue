@@ -65,8 +65,9 @@ const groups=[
 ]
 const quantities=groups.flatMap(t=>t[1])
 const curves=ref([ml?'pressureHi':'rhoHi','std'])
+const metric=(s,k)=>k==='wave'&&(!s.wave||s.std<1e-14)?NaN:s[k]
 function history(k){
- const y=name=>props.rows.map(r=>r.stats[name])
+ const y=name=>props.rows.map(r=>metric(r.stats,name))
  const other={rhoHi:'rhoLo',pressureHi:'pressureLo',rich:'poor',aHi:'aLo',FHi:'FLo'}[k]
  return {x:props.rows.map(r=>r.stats.time),y:y(k),other:other?y(other):undefined,
    axis:'PF (s)',title:metrics[k][0],unit:metrics[k][1],selected:props.index}
@@ -197,7 +198,7 @@ function choose(k,j){
  </div>
  <div class="metrics">
    <section v-for="[title,items] in groups" :key="title"><h3>{{title}}</h3>
-    <dl><div v-for="k in items" :key="k"><dt>{{metrics[k][0]}}</dt><dd>{{fmt(s[k])}} <small>{{metrics[k][1]}}</small></dd></div></dl>
+    <dl><div v-for="k in items" :key="k"><dt>{{metrics[k][0]}}</dt><dd>{{fmt(metric(s,k))}} <small>{{metrics[k][1]}}</small></dd></div></dl>
    </section>
  </div>
  <details v-if="!ml" class="trace validation">

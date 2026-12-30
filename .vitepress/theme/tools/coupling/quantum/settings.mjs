@@ -1,7 +1,7 @@
 import {parseShells} from './exchange.mjs'
 export const presets={
  Fe:{a:2.866,moment:2.2,cut:80,mesh:4},
- Co:{a:3.544,moment:1.6,cut:80,mesh:4},
+ Co:{a:3.544,moment:1.6,cut:80,mesh:3},
  Ni:{a:3.524,moment:.6,cut:90,mesh:4}
 }
 export const spins={vortex:'渦状磁区',wall:'180° 磁壁',ripple:'磁化のゆらぎ',uniform:'一様磁化'}

@@ -35,14 +35,14 @@ export function oscillation(rows,dt){
  const df=1000/(n*dt)
  const x=[],y=[]
  // Windowed DFT of the trajectory, independent of snapshot stride.
- for(let k=1;k<=Math.min(Math.floor(n/2),Math.max(2,Math.floor(80/df)));k++){
+ for(let k=1;k<=Math.min(Math.floor(n/2),Math.floor(80/df));k++){
    let a=0,b=0
    for(let j=0;j<n;j++){
      const u=2*Math.PI*j/(n-1),f=2*Math.PI*k*j/n
      const z=(1-Math.cos(u))*(rows[j].stats.q-mean)
      a+=z*Math.cos(f);b+=z*Math.sin(f)
    }
-   x.push(k*df);y.push(2*Math.hypot(a,b)/(n-1))
+   x.push(k*df);y.push((2*k===n?1:2)*Math.hypot(a,b)/(n-1))
  }
- return {periods,x,y,df,selected:y.indexOf(Math.max(...y))}
+ return {periods,x,y,df,selected:Math.max(0,y.indexOf(Math.max(...y)))}
 }

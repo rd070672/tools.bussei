@@ -43,7 +43,8 @@ export function* simulate(p,b,report=()=>{}){
  let spinTime=0,refits=0
  for(let step=0;step<=p.steps;step++){
    const {x,y,h}=applied(step,f.k)
-   const count=step?p.inner+(step===1&&p.path==='loop'?p.hold:0):0
+   // Equilibrate at the starting field before the first sweep increment.
+   const count=step?p.inner:(p.path==='loop'?p.hold:0)
    let out=model.relax(c,m,x,y,count)
    let sample=null
    if(step&&(step%p.feedback===0||step===p.steps)){

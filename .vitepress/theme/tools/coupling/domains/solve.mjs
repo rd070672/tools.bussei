@@ -94,10 +94,16 @@ export function* hysteresis(p,row,options){
  }
 }
 export function crossing(rows){
- for(let i=1;i<rows.length;i++){
-   const a=rows[i-1],b=rows[i]
-   if(a.projection*b.projection<=0&&a.projection!==b.projection)
-     return a.field+(b.field-a.field)*a.projection/(a.projection-b.projection)
+ let a=null,zero=null
+ for(const b of rows){
+   if(Math.abs(b.projection)<=1e-12){
+     if(a&&zero===null)zero=b.field
+     continue
+   }
+   if(a&&a.projection*b.projection<0){
+     return zero??(a.field+(b.field-a.field)*a.projection/(a.projection-b.projection))
+   }
+   a=b;zero=null
  }
  return null
 }

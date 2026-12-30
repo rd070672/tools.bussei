@@ -10,10 +10,10 @@ export async function output(type,{p,bank,rows,row,direct,grid}){
  const add=a=>lines.push(a.join(','))
  if(type==='history'){
    const keys=Object.keys(row.stats)
-   add(keys);for(const r of rows)add(keys.map(k=>r.stats[k]))
+   add(keys);for(const r of rows)add(keys.map(k=>k==='concentration'&&!r.stats.nominal?'':r.stats[k]))
  }else if(type==='cells'){
    if(p.kind==='dft'){
-     add(['ex','ey','ez','t','F_eV','volume_A3','mu_eV','gap_eV','charge','iterations','residual','pressure_GPa'])
+     add(['ex','ey','ez','t',p.method==='nep'?'U_eV':'F_eV','volume_A3','mu_eV','gap_eV','charge','iterations','residual','pressure_GPa'])
      for(const c of [...Object.values(bank),...Object.values(direct)])add([...c.strain,c.energy,c.volume,c.mu,c.gap,c.charge,c.it,c.res,c.pressure])
    }else{
      const keys=['k','delta','time','raw','net','scatter','traction','work','surface','temperature','bridges','connected']

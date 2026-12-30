@@ -51,10 +51,10 @@ onUnmounted(() => window.removeEventListener('hashchange', restore))
           </div>
           <h2>{{ experiment?.title || current.title }}</h2>
           <p v-if="experiment" class="example">{{ experiment.description }}</p>
-          <details class="proposal" v-if="experiment"><summary>発展モデルの構想</summary><strong>{{ current.title }}</strong><p>{{ current.example }}</p>
+          <details class="proposal" v-if="experiment"><summary>計算対象と連成手順</summary><p>{{ current.example }}</p>
             <div class="steps">
               <div><h3>局所計算</h3><p>{{ current.sample }}</p></div>
-              <div><h3>反復と収束</h3><p>{{ current.update }}</p></div>
+              <div><h3>計算の更新</h3><p>{{ current.update }}</p></div>
               <div><h3>検証方法</h3><p>{{ current.check }}</p></div>
             </div>
           </details>
@@ -83,11 +83,11 @@ onUnmounted(() => window.removeEventListener('hashchange', restore))
       </div>
       <section class="basis">
         <h2>双方向連成の原理</h2>
-        <p>一つの計算の中で、全体の状態を仮に進め、局所の応答を求めて全体を解き直します。図は交換する物理量の模式図です。</p>
+        <p>各モデルで受け渡す物理量と、計算を更新するタイミングは異なります。図はスケール間の情報の流れを示します。</p>
         <ol>
-          <li><h3>代表点の選択</h3><p>界面やき裂先端など、状態の変化が大きい場所を抽出します。局所計算には温度、方位、境界条件や履歴も渡します。</p></li>
+          <li><h3>代表状態の選択</h3><p>組成の分位点、結晶のひずみ、集団振動の変位など、対象に合わせて局所計算の入力を決めます。</p></li>
           <li><h3>局所応答の反映</h3><p>各手法に適した時間刻みで計算します。原子の揺らぎは時間平均し、力やエネルギーは単位と基準体積をそろえて全体に戻します。</p></li>
-          <li><h3>状態の確定</h3><p>両方の計算が収束した場合に限り、時刻や荷重を進めます。未収束の場合は直前の確定状態を保持します。</p></li>
+          <li><h3>各モデルの判定基準</h3><p>温度残差や力のつり合いで反復を判定するモデルと、有限時間だけ緩和して次の増分に進むモデルがあります。計算の完了だけでは物性値の収束を保証できません。</p></li>
         </ol>
       </section>
       <details class="papers">

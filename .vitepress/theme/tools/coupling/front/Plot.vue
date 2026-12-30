@@ -23,7 +23,11 @@ const point=computed(()=>coordinates.value[index.value])
 function read(event){
   const box=event.currentTarget.getBoundingClientRect()
   const t=((event.clientX-box.left)/box.width*562-88)/452
-  hover.value=Math.max(0,Math.min(props.x.length-1,Math.round(t*(props.x.length-1))))
+  // A reversal or final checkpoint may break the regular sampling grid.
+  const target=props.x[0]+t*(props.x.at(-1)-props.x[0])
+  let best=0
+  for(let i=1;i<props.x.length;i++)if(Math.abs(props.x[i]-target)<Math.abs(props.x[best]-target))best=i
+  hover.value=best
 }
 </script>
 <template>

@@ -1,7 +1,7 @@
 import {issue} from './settings.mjs'
-import {stride,loading} from './transform.mjs'
+import {stride,loading,savedSteps} from './transform.mjs'
 export function pack(p,rows){
- const info=new TextEncoder().encode(JSON.stringify({format:'PF-FEM/1',p,stats:rows.map(r=>r.stats)}))
+ const info=new TextEncoder().encode(JSON.stringify({format:'PF-FEM/2',p,stats:rows.map(r=>r.stats)}))
  const data=new ArrayBuffer(4+Math.ceil(info.length/4)*4+rows.length*(4*p.n*p.n+3)*4)
  new DataView(data).setUint32(0,info.length,true)
  new Uint8Array(data,4,info.length).set(info)
@@ -14,7 +14,9 @@ export function pack(p,rows){
 export function unpack(buf){
  const len=new DataView(buf).getUint32(0,true)
  const {format,p,stats}=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,len)))
- if(issue(p)||format!=='PF-FEM/1'||!Array.isArray(stats)||!stats.length||stats.length>1+Math.ceil(p.steps/stride(p)))throw Error('input')
+ if(issue(p)||!['PF-FEM/1','PF-FEM/2'].includes(format)||!Array.isArray(stats)||!stats.length)throw Error('input')
+ const steps=format==='PF-FEM/2'?savedSteps(p):Array.from({length:1+Math.ceil(p.steps/stride(p))},(_,i)=>Math.min(i*stride(p),p.steps))
+ if(stats.length>steps.length)throw Error('input')
  const N=p.n*p.n
  let offset=4+Math.ceil(len/4)*4
  if(buf.byteLength!==offset+4*stats.length*(4*N+3))throw Error('input')
@@ -25,7 +27,7 @@ export function unpack(buf){
    return a
  }
  const rows=stats.map((s,i)=>{
-   if(s.step!==Math.min(i*stride(p),p.steps)||s.load!==loading(p,s.step).load||!Object.values(s).every(Number.isFinite)||
+   if(s.step!==steps[i]||s.time!==s.step*p.dt||s.temp!==loading(p,s.step).temp||s.load!==loading(p,s.step).load||!Object.values(s).every(Number.isFinite)||
       !['hot','fast'].every(k=>Number.isInteger(s[k])&&s[k]>=0&&s[k]<N)||
       !['time','temp','phaseA','phaseB','phase','sx','sy','tau','xx','yy','xy','total','elastic','chemical','gradient','peak','residual','iterations','loss','work','thermal','balance','sub','backs','change'].every(k=>Number.isFinite(s[k])))throw Error('input')
    const a=read(N),b=read(N),u=read(2*N+3)

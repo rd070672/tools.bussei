@@ -32,7 +32,8 @@ const groups=d?[
 ]
 const options=groups.flatMap(v=>v[1]),selected=ref(d?['nominal','peak']:['reaction','crack'])
 const axis=computed(()=>props.rows.map(r=>d?r.stats.load:r.stats.step))
-const data=k=>props.rows.map(r=>r.stats[k])
+const metric=(s,k)=>k==='concentration'&&!s.nominal?NaN:s[k]
+const data=k=>props.rows.map(r=>metric(r.stats,k))
 const files={history:'全ステップ履歴 CSV',field:'要素場 CSV',cells:'微視計算 CSV',...d?{}:{joint:'界面履歴分布 CSV'},archive:'再生用データ一式'}
 const kind=ref('history'),saving=ref(false),error=ref(false)
 async function download(){
@@ -93,13 +94,13 @@ const slip=computed(()=>{const v=f.value.rss;return v.indexOf(Math.max(...v))})
   <Plot :x="table.map(r=>r.delta)" :y="table.map(r=>r.bridges)" :selected="Math.min(table.length-1,Math.round(local.maximum[probe]/p.bin))" axis="δ (Å)" :title="'上下由来の近接対数'" unit="pairs" color="#0f9996"/>
  </div>
  <div class="metrics"><section v-for="[title,items] in groups" :key="title"><h3>{{title}}</h3>
-  <dl><div v-for="k in items" :key="k"><dt>{{metrics[k][0]}}</dt><dd>{{fmt(s[k])}} <small>{{metrics[k][1]}}</small></dd></div></dl>
+  <dl><div v-for="k in items" :key="k"><dt>{{metrics[k][0]}}</dt><dd>{{fmt(metric(s,k))}} <small>{{metrics[k][1]}}</small></dd></div></dl>
  </section></div>
  <p v-if="!d">収支差は外部仕事から梁・界面の蓄積と界面散逸を引いた値です。不安定なき裂進展で解放されたエネルギーや離散化誤差を含みます。</p>
  <details class="trace"><summary>微視計算の標本と収束</summary>
-  <div style="overflow:auto"><table v-if="d"><thead><tr><th>ε</th><th>F (eV)</th><th>V (Å³)</th><th>{{ml?'N':'SCF'}}</th><th>{{ml?'P (GPa)':'Δρ'}}</th></tr></thead>
-   <tbody><tr v-for="a in table" :key="a.key"><td>{{a.key}}</td><td>{{a.energy.toFixed(7)}}</td><td>{{fmt(a.volume)}}</td><td>{{a.it??a.atoms}}</td><td>{{fmt(a.res??a.pressure)}}</td></tr></tbody></table>
-   <table v-else><thead><tr><th>δ (Å)</th><th>MD (GPa)</th><th>σ (GPa)</th><th>FEM (GPa)</th><th>W (J/m²)</th><th>ΔU/A (J/m²)</th><th>接続</th></tr></thead>
+  <div style="overflow:auto"><table v-if="d"><thead><tr><th>変形経路</th><th>ε (%)</th><th>{{ml?'U':'F'}} (eV)</th><th>V (Å³)</th><th>{{ml?'N':'SCF'}}</th><th>{{ml?'P (GPa)':'Δρ'}}</th></tr></thead>
+   <tbody><tr v-for="a in table" :key="a.key"><td>{{a.key[0]}}</td><td>{{fmt(Number(a.key.slice(1))*p.h*100)}}</td><td>{{a.energy.toFixed(7)}}</td><td>{{fmt(a.volume)}}</td><td>{{a.it??a.atoms}}</td><td>{{fmt(a.res??a.pressure)}}</td></tr></tbody></table>
+   <table v-else><thead><tr><th>δ (Å)</th><th>MD (GPa)</th><th>SD (GPa)</th><th>FEM (GPa)</th><th>W (J/m²)</th><th>ΔU/A (J/m²)</th><th>接続</th></tr></thead>
     <tbody><tr v-for="a in table" :key="a.k"><td v-for="k in ['delta','net','scatter','traction','work','surface','connected']" :key="k">{{fmt(a[k])}}</td></tr></tbody></table>
   </div>
  </details>

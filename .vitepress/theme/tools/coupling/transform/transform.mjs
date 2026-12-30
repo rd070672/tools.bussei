@@ -28,9 +28,9 @@ export function seeds(p){
  }
  return {a,b}
 }
+const turnStep=p=>Math.max(1,Math.min(p.steps-1,Math.round(p.steps*p.turn/100)))
 export function loading(p,step){
- const t=step/p.steps,turn=Math.round(p.steps*p.turn/100)
- const k=Math.max(1,Math.min(p.steps-1,turn))
+ const t=step/p.steps,k=turnStep(p)
  const v=p.path==='hold'?1:p.path==='ramp'?t:step<=k?step/k:1-(p.path==='reverse'?2:1)*(step-k)/(p.steps-k)
  return {load:p.bc==='relaxed'?0:p.load*v,temp:p.temperature+p.delta*t}
 }
@@ -87,11 +87,18 @@ export function increment(p,a,b,field,dt){
  return {x,y,max,gain:gain/a.length}
 }
 export const stride=p=>Math.max(1,Math.ceil(p.steps/Math.floor(2000000/(p.n*p.n))))
+// Never drop the load reversal when spatial output is subsampled.
+export function savedSteps(p){
+ const every=stride(p),turn=['unload','reverse'].includes(p.path)?turnStep(p):-1
+ const steps=[]
+ for(let i=0;i<=p.steps;i++)if(i%every===0||i===turn||i===p.steps)steps.push(i)
+ return steps
+}
 export function* simulation(p){
  if(issue(p))throw Error('input')
  const fem=mechanics(p)
  let {a,b}=seeds(p),mech,pf,prev,work=0,thermal=0,loss=0,origin=0,previousLoad=NaN
- const skip=stride(p),limit=.42/(p.mobility*(p.barrier+4*p.kappa*(p.n/p.length)**2))
+ const save=new Set(savedSteps(p)),limit=.42/(p.mobility*(p.barrier+4*p.kappa*(p.n/p.length)**2))
  for(let step=0;step<=p.steps;step++){
    const {load,temp}=loading(p,step)
    let iterations=0,sub=0,backs=0,change=0
@@ -133,7 +140,7 @@ export function* simulation(p){
    const stats={step,time:step*p.dt,load,temp,...mech.stats,...pf.stats,iterations,sub,backs,change,work,thermal,loss,
       balance:pf.stats.total-origin-work-thermal+loss}
    prev=stats
-   if(step%skip===0||step===p.steps)yield {stats,a:Float32Array.from(a),b:Float32Array.from(b),u:Float32Array.from(mech.u)}
+   if(save.has(step))yield {stats,a:Float32Array.from(a),b:Float32Array.from(b),u:Float32Array.from(mech.u)}
  }
 }
 export function localHistory(p){

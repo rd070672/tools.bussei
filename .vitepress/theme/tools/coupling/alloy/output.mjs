@@ -16,7 +16,7 @@ export async function output(kind,p,bank,rows,row,fields,cell,spectrum){
  if(kind==='history'){
    const keys=Object.keys(rows[0].stats)
    add(...keys)
-   for(const r of rows)add(...keys.map(k=>r.stats[k]))
+   for(const r of rows)add(...keys.map(k=>k==='wave'&&(!r.stats.wave||r.stats.std<1e-14)?'':r.stats[k]))
  }else if(kind==='pf'){
    const a=Object.values(fields),h=p.length/p.n
    add('x_nm','y_nm','Ge','mu_eV','interface_eV','filtered_Ge','displacement_mu_eV','displacement_F_eV_atom','local_mu_eV','mix_eV_atom','curvature_eV','grad_nm-1','flux_nm_s','rate_s-1','Ge_change')

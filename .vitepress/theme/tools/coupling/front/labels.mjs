@@ -71,4 +71,9 @@ export const errors={
  load:'計算例を読み込めませんでした。現在の条件で計算を実行できます。',
  eam:'EAM 表を読み込めません。元素と係数ファイルを確認してください。'
 }
+export function measured(s,k,window){
+  if(k==='scatter'&&Math.min(s.index,window)<2)return null
+  if((k==='speed'||k==='raw')&&!s.index)return null
+  return s[k]
+}
 export const fmt=v=>!Number.isFinite(v)?'—':v!==0&&(Math.abs(v)<.001||Math.abs(v)>1e5)?v.toExponential(2):Number(v.toPrecision(5)).toString()

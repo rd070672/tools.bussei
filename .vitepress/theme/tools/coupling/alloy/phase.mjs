@@ -102,8 +102,10 @@ export function domain(p){
      if(k<y.length){y[k]+=(r[i]**2+b[i]**2)/(m*m);counts[k]++}
    }
    for(let i=0;i<y.length;i++)y[i]/=counts[i]||1
-   const peak=y.indexOf(Math.max(...y))+1
-   return {x:Array.from(y,(_,i)=>(i+1)/length),y,wavelength:length/peak}
+   const power=Math.max(...y)
+   // 0 is the archive sentinel when the DC component is the only signal.
+   const peak=power>1e-28?y.indexOf(power)+1:0
+   return {x:Array.from(y,(_,i)=>(i+1)/length),y,selected:Math.max(0,peak-1),wavelength:peak?length/peak:0}
  }
  // Semi-implicit finite-difference CH in a periodic FFT basis. Test each
  // candidate against the same free-energy functional, never clip composition.

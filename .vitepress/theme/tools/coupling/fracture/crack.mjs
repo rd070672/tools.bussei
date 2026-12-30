@@ -12,8 +12,14 @@ export function envelope(samples,x){
  return {T,K,W:a.work+.5*(T+a.traction)*u}
 }
 export function law(samples,x,peak){
- if(x>=peak||x<0||peak===0)return envelope(samples,x)
+ if(x>=peak||peak===0)return envelope(samples,x)
  const {T,W}=envelope(samples,peak),K=T/peak
+ if(x<0){
+   // The contact spring carries compression, but closing a damaged joint
+   // must not erase the dissipation in the potential used by line search.
+   const contact=envelope(samples,x)
+   return {...contact,W:contact.W+W-.5*T*peak}
+ }
  return {K,T:x*K,W:W+.5*K*(x*x-peak*peak)}
 }
 export function balance(p,{H,areas},load,start,peak,samples){

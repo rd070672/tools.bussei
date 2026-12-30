@@ -12,6 +12,7 @@ import Guide from './Guide.vue'
 import ToolFooter from '../../ToolFooter.vue'
 
 import {computed,ref,shallowRef} from 'vue'
+import Exchange from './Exchange.vue'
 import {shellCSV} from './exchange.mjs'
 async function readTable(e){
  const file=e.target.files[0];e.target.value=''
@@ -20,7 +21,6 @@ async function readTable(e){
  const target=p.value
  target.csv=await file.text()
 }
-import Exchange from './Exchange.vue'
 const cache=shallowRef(null),reuse=ref(true),progress=ref({})
 const bank=computed(()=>cache.value?.key===signature(p.value)?cache.value:null)
 const calc=computed(()=>problem.value?null:conversion(p.value,bank.value))
@@ -66,7 +66,7 @@ function visible(k){
    </div>
    <fieldset :disabled="busy">
     <div class="quick">
-     <label>材料モデル<select id="material" :value="p.material" @change="e=>p={...p,material:e.target.value,...presets[e.target.value]}"><option v-for="(_,key) in presets" :key="key">{{key==='Fe'?'BCC':'FCC'}} {{key}}</option></select></label>
+     <label>材料モデル<select id="material" :value="p.material" @change="e=>p={...p,material:e.target.value,...presets[e.target.value]}"><option v-for="(_,key) in presets" :key="key" :value="key">{{key==='Fe'?'BCC':'FCC'}} {{key}}</option></select></label>
      <label>磁場履歴<select id="path" v-model="p.path"><option v-for="(v,k) in paths" :key="k" :value="k">{{v}}</option></select></label>
      <label>初期磁区<select id="spin" v-model="p.spin"><option v-for="(v,k) in spins" :key="k" :value="k">{{v}}</option></select></label>
      <label>面内格子<select id="grid" v-model="p.n"><option v-for="v in grids" :key="v" :value="v">{{v}} × {{v}}</option></select></label>
@@ -100,6 +100,7 @@ function visible(k){
     </div>
    </fieldset>
    <p class="caption">電子状態を新たに解く場合は数分かかることがあります。既定の粗い k 点では交換・異方性の値は未収束です。</p>
+   <p v-if="p.material==='Co'" class="caption">FCC Co の試算では 3³ 点で磁化が残り、4³ 点では消失しました。磁気状態の収束には特に注意してください。</p>
    <Exchange v-if="calc" :result="calc" :p="p"/>
    <p v-if="problem" class="problem" role="alert"><template v-if="bad">{{bad[1]}} · {{bad[3]}} – {{bad[4]}} {{bad[2]}}</template><template v-else>{{errors[problem]}}</template></p>
    <div class="runline">
@@ -134,7 +135,9 @@ function visible(k){
 <style scoped>
 .opts,.import{font-size:14px;margin:14px 0}
 .import textarea{width:100%;border:1px solid var(--vp-c-divider);padding:8px;border-radius:7px;font:14px/1.5 monospace}
-.opts input,.import input[type=checkbox]{appearance:auto;margin-right:6px}
+.setup .opts label,.setup .import label:not(.btn){display:inline-flex;align-items:center;gap:6px;margin:0 12px 0 0;font-weight:500}
+.setup .opts input[type=checkbox],.setup .import input[type=checkbox]{appearance:auto;width:17px;height:17px;min-height:0;padding:0;flex-shrink:0;margin:0}
+@media(min-width:1020px){.quick{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .caption{margin:10px 0}
 .quick select{appearance:auto}
 .quick label>span{font:inherit;color:inherit}

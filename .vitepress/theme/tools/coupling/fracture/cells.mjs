@@ -7,7 +7,9 @@ export function tensor(mode,x){
 export function config(p,[ex,ey,ez,t]){
  const transform=([x,y,z])=>[x*(1+ex)+t*y,y*(1+ey)+t*x,z*(1+ez)]
  const A=[[0,.5,.5],[.5,0,.5],[.5,.5,0]].map(transform)
- const sites=p.material==='Al'?[['Al',[0,0,0]]]:[.125,-.125].map(v=>[p.material,transform([v,v,v])])
+ // The SCF kernel expects fractional coordinates. A already includes
+ // the deformation gradient, so clamped-ion sites must stay fixed.
+ const sites=p.material==='Al'?[['Al',[0,0,0]]]:[.125,-.125].map(v=>[p.material,[v,v,v]])
  const q={...defaults(p.material),material:'Custom',structure:{A,sites}}
  for(const k of ['a','xc','cut','mesh','bands','mix','smear','tolerance','iterations'])q[k]=p[k]
  return q

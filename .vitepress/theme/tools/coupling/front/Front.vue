@@ -4,7 +4,7 @@ import {withBase} from 'vitepress'
 import {tables,parseEam} from '../../md/eam.mjs'
 import {groups,all,integers,defaults,material,enabled,metals,geometries,boundaries,issue,plan} from './settings.mjs'
 import {nuclei,displacement} from './phase.mjs'
-import {fmt,measures,errors} from './labels.mjs'
+import {fmt,measures,errors,measured} from './labels.mjs'
 import {clean} from './archive.mjs'
 import {exportData,save,loadArchive} from './io.mjs'
 import Kinetics from './Kinetics.vue'
@@ -25,7 +25,8 @@ const frame=computed(()=>snapshots.value[index.value])
 const stats=computed(()=>frame.value?.stats)
 const mdTime=computed(()=>rows.value.map(r=>r.stats.mdTime))
 const pfTime=computed(()=>rows.value.map(r=>r.stats.pfTime))
-const history=k=>rows.value.map(r=>r.stats[k])
+const metric=(s,k)=>measured(s,k,p.value.window)??NaN
+const history=k=>rows.value.map(r=>metric(r.stats,k))
 const driving=computed(()=>rows.value.at(-1)?.stats.index??0)
 const potential=computed(()=>p.value.eam?parseEam(p.value.eam.name,p.value.eam.text):null)
 const warning=computed(()=>{
@@ -315,7 +316,7 @@ onUnmounted(()=>{token++;stop()})
           <p class="caption">グラフをクリックすると最寄りの保存時点を表示します。分布と断面の出力は表示中の時点に対応します。</p>
           <div class="metrics">
             <section v-for="[label,keys] in groupsOfStats" :key="label"><h3>{{label}}</h3>
-              <dl><div v-for="key in keys" :key="key"><dt>{{measures[key][0]}}</dt><dd>{{fmt(stats[key])}} <small>{{measures[key][1]}}</small></dd></div></dl>
+              <dl><div v-for="key in keys" :key="key"><dt>{{measures[key][0]}}</dt><dd>{{fmt(metric(stats,key))}} <small>{{measures[key][1]}}</small></dd></div></dl>
             </section>
           </div>
           <details v-if="frame.trials.length" class="trace">

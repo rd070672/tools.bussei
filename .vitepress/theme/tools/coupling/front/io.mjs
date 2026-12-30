@@ -1,4 +1,5 @@
 import {pack,unpack} from './archive.mjs'
+import {measured} from './labels.mjs'
 import {plan} from './settings.mjs'
 import {lattice,derived} from './phase.mjs'
 
@@ -34,7 +35,7 @@ export async function exportData(kind,p,rows,row) {
   if(kind==='history'){
     const keys=Object.keys(rows[0].stats)
     add(...keys)
-    for(const r of rows)add(...keys.map(k=>r.stats[k]))
+    for(const r of rows)add(...keys.map(k=>measured(r.stats,k,p.window)))
   }
   if(kind==='trials'){
     add('step','iteration','MD_target_K','PF_midpoint_K','residual_K','velocity_m_s')
