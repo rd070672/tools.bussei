@@ -90,12 +90,12 @@ const models={
  'pf-llg':{
   defaultSteps:96,defaultLevel:2,grids:[16,24,32],
   title:'組成変調と磁区形成',
-  description:'局所組成によって磁化・交換・異方性を変化させ、反磁場を含む磁気自由エネルギーの微分を組成発展に反映します。',
+  description:'時効中の相分離と磁区形成を連成し、選択した組織の磁場掃引から磁化反転を解析します。',
   preset:'平均 Ni 原子分率',options:['0.36','0.50','0.64'],shapes:seeds,control:field,range:[-200,200,40,5],unit:time,
   exchange:['局所磁気定数','磁気化学ポテンシャル'],
   metrics:[c,ms,'磁気寄与の平均 (μeV)'],maps:['Ni 原子分率',spin],
   columns:['composition_range','mean_mx','magnetic_mu_ueV'],audit:[mean,'拡散時間 (s)',moment],meta:['mean_Ni','diffusion_s','norm_error'],
-  limit:'Fe・Ni の端成分を補間したモデル合金です。拡散と磁化には異なる時間尺度を設定しています。',
+  limit:'仮想二元合金の薄膜モデルです。拡散と磁化緩和には独立した時間刻みを使います。',
   theory:'交換・立方異方性・静磁気・ゼーマンエネルギーの組成微分を求めます。正則溶体の Ω は 0.16 eV、温度は 650 K と仮定します。',
   feedback:'0.4 ps の LLG に対して拡散を 0.05 s 進める設定です。共通の中点状態で両式を反復し、格子間の物質流束を対ごとに保存します。',
   check:'平均 Ni 分率と磁化長の保存を確認し、磁場による組成幅の変化を比較します。'
@@ -112,20 +112,8 @@ const models={
   theory:'スピン分極 SCF から飽和磁化を求め、d 軌道に射影した SOC 行列を構築します。平均磁化に垂直な二方向で ±0.015 rad 回転し、占有バンド和の中心差分を取ります。',
   feedback:'[100] を基準とします。電荷密度を固定したまま磁化の中点方向で再対角化し、一様な異方性磁場の反復差が 2 μT 以下になるまで LLG 区間を解き直します。',
   check:'k 点と SOC 倍率を変え、方位エネルギー差の符号と数値感度を確認します。局所磁化ごとの完全相対論的 SCF は含みません。'
- },
- 'llg-fem':{
-  defaultSteps:16,defaultLevel:1,grids:[16,24],
-  title:'磁歪と応力誘起磁化回転',
-  description:'磁歪による固有ひずみを面内の力学平衡に反映し、局所応力から磁気弾性場を求めます。',
-  preset:mat,options:['Ni','Fe','Py · B₁ = B₂ = 0'],shapes:plate,control:strain,range:[-.3,.3,.15,.01],unit:time,
-  exchange:['磁歪ひずみ','応力テンソル'],
-  metrics:[peak,ms,torque],maps:[spin,vm],columns:['peak_MPa','mean_mx','transverse_mT'],
-  audit:[f,react,moment],meta:['force_residual_GPa','nominal_MPa','norm_error'],
-  limit:'薄膜の面内変形を扱います。Py は磁歪をゼロにした対照条件です。',
-  theory:'立方晶の弾性定数と B₁、B₂ から法線・せん断の固有ひずみを計算し、面内応力と固有ひずみの磁化微分から磁気弾性場を求めます。',
-  feedback:'外部磁場 25 mT で磁化を更新し、各中点試行で力学平衡を解き直します。弾性定数と磁気定数は単独のマイクロ磁気ツールと共通です。',
-  check:'同じ形状で引張と圧縮を切り替え、Ni・Fe の磁化応答と Py の対照条件を比較します。'
  }
+
 }
 export const studies=Object.fromEntries(Object.entries(models).map(([id,p])=>[id,{
   defaultSteps:8,defaultLevel:0,...p,shape:p.shape??initial,defaultMaterial:['dft-pf','dft-llg','pf-fem','pf-llg'].includes(id)?1:0,

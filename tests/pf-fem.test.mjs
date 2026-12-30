@@ -10,8 +10,8 @@ import {mechanics} from '../.vitepress/theme/tools/coupling/transform/elastic.mj
 import {pack,unpack} from '../.vitepress/theme/tools/coupling/transform/archive.mjs'
 const close=(x,y,d=1e-6)=>assert.ok(Math.abs(x-y)<d,x+' vs '+y)
 const p={...defaults(),n:32,length:64,radius:6,steps:12,tol:1e-7}
-test('Nine coupled tools are separate from simulations and fields',()=>{
- assert.deepEqual(multiscale.items.slice(0,9).map(t=>t.link),models.map(m=>'/tools/'+m.id))
+test('Eight coupled tools are separate from simulations and fields',()=>{
+ assert.deepEqual(multiscale.items.slice(0,-1).map(t=>t.link),models.map(m=>'/tools/'+m.id))
  for(const t of multiscale.items)assert.ok(![simulations,...fields].some(g=>g.items.some(i=>i.link===t.link)))
 })
 test('Homogeneous periodic FE patch tests, macro constraints and stress-free eigenstrain',()=>{

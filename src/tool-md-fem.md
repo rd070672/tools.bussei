@@ -2,7 +2,7 @@
 layout: page
 sidebar: false
 aside: false
-title: MD–FEM · 原子間結合と界面剥離
+title: MD×FEM · 原子間結合と界面剥離
 description: 原子層の開口から得た界面反力を二重片持ち梁に戻し、き裂進展と荷重低下を追跡します。
 toolPath: /tools/md-fem
 ---

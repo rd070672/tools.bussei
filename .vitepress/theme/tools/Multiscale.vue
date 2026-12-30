@@ -36,16 +36,16 @@ onUnmounted(() => window.removeEventListener('hashchange', restore))
           <div class="choices" role="group" aria-labelledby="phenomena">
             <button v-for="m in models" :key="m.id" type="button" :aria-pressed="m.id === current.id"
               aria-controls="coupling" @click="select(m.id)">
-              <span>{{ m.topic }}</span><b>{{ m.pair }}</b><span aria-hidden="true">›</span>
+              <span>{{ m.name }}</span><b>{{ m.topic }}</b><span aria-hidden="true">›</span>
             </button>
           </div>
           <select aria-labelledby="phenomena" :value="current.id" @change="select($event.target.value)">
-            <option v-for="m in models" :key="m.id" :value="m.id">{{ m.topic }} · {{ m.pair }}</option>
+            <option v-for="m in models" :key="m.id" :value="m.id">{{ m.name }}</option>
           </select>
         </section>
         <section id="coupling" class="answers" aria-live="polite" aria-atomic="true">
           <div class="headline">
-            <strong>{{ current.pair }}</strong>
+            <strong>{{ current.name }}</strong>
             <a v-if="simulator" :href="withBase(simulator)">連成計算を開く →</a>
             <span v-else>構想段階</span>
           </div>
@@ -109,16 +109,16 @@ onUnmounted(() => window.removeEventListener('hashchange', restore))
 <style scoped src="./tools.css"></style>
 <style scoped>
 .proposal {margin:14px 0;font-size:14px} .proposal summary {cursor:pointer;font-weight:600;color:var(--accent);margin-bottom:8px}
-.workbench { grid-template-columns: minmax(315px, 32%) minmax(0,1fr); }
+.workbench { grid-template-columns: minmax(350px, 36%) minmax(0,1fr); }
 .index { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); }
 .choices { display: grid; gap: 4px; }
 .choices button {
-  display: grid; grid-template-columns: 1fr auto 10px; align-items: center; gap: 12px;
+  display: grid; grid-template-columns: 1fr 10px; align-items: center; column-gap: 8px;
   text-align: left; padding: 12px 13px; border: 1px solid transparent; border-radius: 9px;
   font-size: 15px; line-height: 1.45; font-weight: 600;
 }
 .choices b { color: var(--muted); font: 600 13px/1.4 var(--vp-font-family-mono); }
-.choices button span:last-child { color: var(--muted); font-size: 20px; line-height: 1; }
+.choices button span:last-child { grid-column:2;grid-row:1/3;color: var(--muted); font-size: 20px; line-height: 1; }
 .choices button:hover { background: var(--vp-c-bg-soft); }
 .choices button[aria-pressed="true"] {
   background: var(--vp-c-brand-soft); border-color: color-mix(in srgb, var(--accent) 40%, transparent); color: var(--accent);

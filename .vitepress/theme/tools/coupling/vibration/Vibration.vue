@@ -106,7 +106,7 @@ onUnmounted(()=>{token++;stop()})
 <div class="physics-tool">
  <header class="tool-hero"><div class="tool-wrap">
    <a class="tool-label" :href="withBase('/tools/multiscale#dft-md')">← <span>マルチスケール計算</span></a>
-   <h1>DFT–MD · 電子励起と結合振動</h1>
+   <h1>第一原理MD · 電子励起と結合振動</h1>
    <p class="tool-desc">電子占有の変化が結合の復元力をどう変え、熱振動する結晶の光学モードにどう現れるかを追跡します。</p>
  </div></header>
  <main class="tool-wrap tool-body">

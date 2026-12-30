@@ -1,7 +1,7 @@
 import {materials,tensor,mu0} from '../magnetics.mjs'
 import {demagFFT} from '../field-fft.mjs'
 import {kb} from '../md/presets.mjs'
-import {grid,mean,maxAbs,range,fill,dot,advance,diffuse,mechanical} from './continuum.mjs'
+import {grid,mean,maxAbs,range,fill,dot,advance,diffuse} from './continuum.mjs'
 
 // m is interleaved. Fields are B = μ0 H in tesla, energies in J/m³.
 const cross=([a,b,c],[x,y,z])=>[b*z-c*y,c*x-a*z,a*y-b*x]
@@ -19,20 +19,18 @@ export function magnetostriction(mat) {
 
 export function magnetic(o,scf) {
   const {n,id,shape,material,drive}=o, count=n*n
-  const pf=id==='pf-llg',elastic=id==='llg-fem', g=grid(n,shape,elastic)
+  const pf=id==='pf-llg', g=grid(n,shape,false)
   const h=64e-9/n, hz=3e-9, alpha=.25
   const kernel=(x,y)=>tensor(h*1e9,h*1e9,hz*1e9,x,y).map(v=>-mu0*v)
   const field=demagFFT(n,n,g.xy.map((_,i)=>({i:i%n,j:Math.floor(i/n)})),kernel)
-  const fem=elastic?mechanical(g):null
-  const mat=materials[elastic?['Ni','Fe','Py'][material]:'Fe']
-  const law=magnetostriction(mat), C=fill(count,law.C)
+  const mat=materials.Fe
   const first=materials.Fe,last=materials.Ni
   const dMs=(last.ms-first.ms)*1e3, dK=(last.K-first.K)*1e3,dA=(last.A-first.A)*1e-12
-  const applied=elastic?.025:drive*.001
+  const applied=drive*.001
   const concentration=pf?g.seed.map(v=>[.36,.5,.64][material]+.28*(v-mean(g.seed))):[]
   const m0=g.xy.flatMap(([x,y],i)=>{
     if(!g.active[i]) return [0,0,0]
-    const theta=(pf?.25+2.7*g.seed[i]:elastic?.76:[.17,.68,1.22][shape])+.13*Math.sin(7*x)*Math.cos(7*y)
+    const theta=(pf?.25+2.7*g.seed[i]:[.17,.68,1.22][shape])+.13*Math.sin(7*x)*Math.cos(7*y)
     return [Math.cos(theta),Math.sin(theta),0]
   })
   const dt=.05e-12, steps=8, tau=.05, kT=kb*650
@@ -45,12 +43,10 @@ export function magnetic(o,scf) {
     const K=coeff(mat.K,1000,dK,c), A=coeff(mat.A,1e-12,dA,c)
     const demag=field(m.map((v,i)=>v*ms[Math.floor(i/3)]))
     const mag=g.ids.map(i=>direction(m,i))
-    const mech=fem?.(C,mag.map(law.eigen),drive*.01)
     const mu=[], state=old.slice(0,3*count), fieldX=[], torques=[]
     let magneticMu=0
     for(const i of g.ids) if(g.active[i]){
       const a=mag[i], b=direction(demag,i)
-      const me=mech?law.field(a,mech.sigma[i],ms[i]):[0,0,0]
       let dE=dK*cubic(a)-dMs*(dot(a,b)+applied*a[0])
       const B=a.map((v,k)=>{
         let ex=0
@@ -60,7 +56,7 @@ export function magnetic(o,scf) {
           dE+=.5*dA*diff*diff/(h*h)
         }
         const anis=soc?soc.B[k]:-2*K[i]*v*(a[(k+1)%3]**2+a[(k+2)%3]**2)/ms[i]
-        return b[k]+me[k]+ex/ms[i]+anis+(k===0?applied:0)
+        return b[k]+ex/ms[i]+anis+(k===0?applied:0)
       })
       fieldX[i]=B[0]
       const t=cross(a,B), u=cross(a,t)
@@ -79,7 +75,7 @@ export function magnetic(o,scf) {
       if(next.some(x=>!(x>0&&x<1)))return null
       state.push(...next)
     }
-    return {state,mech,fieldX,magneticMu,soc,torque:maxAbs(torques)}
+    return {state,fieldX,magneticMu,soc,torque:maxAbs(torques)}
   }
   function integrate(old,index) {
     let state=old, error=0,iterations=0,cuts=0, r
@@ -91,13 +87,13 @@ export function magnetic(o,scf) {
       error=Math.max(error,r.error)
     }
     const mx=g.ids.map(i=>state[3*i]), avg=mean(g.visible(mx))
-    const c=state.slice(3*count), vm=r.mech?.vm.map(x=>x*1000)
-    const fields=pf?[c,mx]:[g.mask(mx),g.mask(vm??r.fieldX.map(x=>x*1000))]
+    const c=state.slice(3*count)
+    const fields=pf?[c,mx]:[g.mask(mx),g.mask(r.fieldX.map(x=>x*1000))]
     const values=pf?[range(c),avg,r.magneticMu*1e6]:
-      [elastic?maxAbs(vm):r.soc.e,avg,r.torque*1000]
+      [r.soc.e,avg,r.torque*1000]
     const normErr=maxAbs(g.visible(g.ids.map(i=>Math.hypot(...direction(state,i))-1)))
     return {state,fields,values,error,iterations,cuts,audit:pf?[mean(c),index*tau,normErr]:
-      elastic?[r.mech.residual,1000*r.mech.reaction,normErr]:[scf.ms,Math.hypot(...r.soc.B)*1000,normErr]}
+      [scf.ms,Math.hypot(...r.soc.B)*1000,normErr]}
   }
   return {n,dt:dt*steps*1e12,initial,samples:scf?.samples,step(old,index) {
     if(!scf) return integrate(old,index)

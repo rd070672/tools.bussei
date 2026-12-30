@@ -127,7 +127,7 @@ onUnmounted(()=>{token++;stop()})
 <div class="physics-tool">
  <header class="tool-hero"><div class="tool-wrap">
    <a class="tool-label" :href="withBase('/tools/multiscale#dft-pf')">← <span>マルチスケール計算</span></a>
-   <h1>DFT–PF · Si–Ge の組成と相分離</h1>
+   <h1>第一原理フェーズフィールド · Si–Ge の組成と相分離</h1>
    <p class="tool-desc">組成分布から代表セルを選び、混合エネルギーを更新して相分離と均一化を追跡します。</p>
  </div></header>
  <main class="tool-wrap tool-body">

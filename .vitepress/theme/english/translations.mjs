@@ -9318,7 +9318,6 @@ export default {
  "PF–FEM · 相変態と弾性緩和": "PF–FEM · Phase transformation and elastic relaxation",
  "PF–LLG · 磁場中の相分離と磁区": "PF–LLG · Phase separation and magnetic domains",
  "DFT–LLG · 電子状態と磁化回転": "DFT–LLG · Electronic structure and magnetic rotation",
- "LLG–FEM · 磁歪と応力誘起磁化回転": "LLG–FEM · Magnetostriction and stress-induced rotation",
  "· 電子状態と原子運動の同時計算。": "· Joint electronic and atomic dynamics.",
  "本モデルでは電子の仮想質量を使いません。": "This model uses no fictitious electronic mass.",
  "格子密度汎関数模型": "Lattice density functional model",
@@ -10250,7 +10249,6 @@ export default {
  "PF–FEM · 組織・変形": "PF–FEM · Microstructure and strain",
  "PF–LLG · 組織・磁区": "PF–LLG · Magnetic domains",
  "DFT–LLG · 磁気異方性": "DFT–LLG · Magnetic anisotropy",
- "LLG–FEM · 磁歪・逆磁歪": "LLG–FEM · Magnetostriction",
  "選択点のミーゼス応力": "Von Mises stress at probe",
  "選択点の変態仕事差 A − B": "Transformation work difference A − B at probe"
 }

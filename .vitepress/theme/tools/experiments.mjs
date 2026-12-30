@@ -101,18 +101,6 @@ export const experiments={
     feedback:'各格子点で磁化が変わるたびに電子密度を解き直します。方位依存性は現象論的に与え、スピン軌道相互作用の第一原理計算は行いません。',
     check:'初期角度を変え、トルクの減衰と磁化方向の変化を追跡します。',
     papers:[['Phys. Rev. B 47, 14932 (1993)','https://doi.org/10.1103/PhysRevB.47.14932','表面磁気異方性の電子論']]
-  },
-  'llg-fem':{
-    columns:['peak_abs_stress', 'mean_mx', 'peak_torque'],
-    exchange:['固有せん断ひずみ','せん断応力'],
-    title:'磁歪と応力誘起磁化回転',
-    description:'磁化方向から固有せん断ひずみを求め、応力による磁化回転を計算します。',
-    preset:'磁歪係数 b',options:['−0.28','0.18','0.38'],shapes:plate,control:shear,
-    metrics:[peak,spin,torque],maps:['磁化 mₓ',stress],
-    theory:'磁歪による固有ひずみを b mₓm_z とし、剛性 G = 2 でせん断応力 τ を計算します。磁気弾性場は bτ(m_z, 0, mₓ) です。',
-    feedback:'外部磁場 0.12 と z 軸の異方性磁場 0.24m_z に磁気弾性場を加え、LLG と力学平衡を反復します。',
-    check:'磁歪係数の符号を変え、孔縁の応力と平均磁化を比較します。',
-    papers:[['UC eScholarship','https://escholarship.org/uc/item/6dk6p6wv','力学とマイクロ磁気の双方向連成']]
   }
 }
 
@@ -156,10 +144,5 @@ export const ranges={
   -1,
   1,
   -0.4
- ],
- "llg-fem": [
-  -0.5,
-  0.5,
-  0.24
  ]
 }

@@ -15,8 +15,8 @@ const defaults=(id,overrides={})=>({id,n:16,level:0,material:studies[id].default
 const wasm=new WebAssembly.Module(readFileSync('.vitepress/theme/tools/dft/pw.wasm'))
 const read=name=>readFileSync('src/public/tools/eam/'+name,'utf8')
 
-test('All nine physical models have units and traceable diagnostics',()=>{
-  assert.equal(Object.keys(studies).length,9)
+test('All eight physical models have units and traceable diagnostics',()=>{
+  assert.equal(Object.keys(studies).length,8)
   for(const {id} of models) {
     const s=studies[id]
     assert.ok(s.feedback&&s.check&&s.limit&&s.papers.length&&s.unit)
@@ -62,7 +62,7 @@ test('Midpoint subdivision retries from the last accepted state',()=>{
   assert.equal(start[0],1)
 })
 test('Field coupling conserves composition and spin norm and lowers free energy',async()=>{
-  for(const id of ['pf-fem','pf-llg','llg-fem']){
+  for(const id of ['pf-fem','pf-llg']){
     const {frames}=await study(defaults(id,{shape:1}))
     for(const [i,f] of frames.entries()) {
       assert.ok(f.error<2e-7)
@@ -91,24 +91,10 @@ test('Si optical force agrees with the slope of plane-wave free energy',()=>{
   close(projected,(a.step.free-b.step.free)/(2*h),.005)
 })
 
-test('Strain reversal affects Ni and Fe oppositely but leaves uncoupled Py unchanged',async()=>{
-  const results=[]
-  for(const material of [0,1,2]) {
-    const values=[]
-    for(const drive of [-.2,.2]) {
-      const {frames}=await study(defaults('llg-fem',{material,shape:1,drive}))
-      values.push(frames.at(-1).values[1])
-    }
-    results.push(values[1]-values[0])
-  }
-  assert.ok(results[0]<-1e-4&&results[1]>1e-4)
-  close(results[2],0,1e-12)
-})
-
-test('Physical defaults increase only the six shorter runs and preserve SCF settings',()=>{
+test('Physical defaults preserve SCF settings',()=>{
   const defaults={
     'md-pf':[12,0], 'md-fem':[12,0], 'dft-fem':[16,2,24],
-    'pf-fem':[56,2,32], 'pf-llg':[96,2,32], 'llg-fem':[16,1,24],
+    'pf-fem':[56,2,32], 'pf-llg':[96,2,32],
     'dft-md':[8,0], 'dft-pf':[8,0], 'dft-llg':[8,0]
   }
   for(const [id,[steps,level,n]] of Object.entries(defaults)){

@@ -31,10 +31,6 @@
     ["Notes", "密度汎関数理論（DFT）と固有値問題", "https://notes.bussei.jp/calc/dft"],
     ["Notes", "LLG方程式と磁性薄膜の磁化反転", "https://notes.bussei.jp/calc/llg"]
   ],
-  "/tools/llg-fem": [
-    ["Notes", "LLG方程式と磁性薄膜の磁化反転", "https://notes.bussei.jp/calc/llg"],
-    ["Notes", "有限要素法（FEM）の原理と数値解法", "https://notes.bussei.jp/calc/fem"]
-  ],
   "/tools/multiscale": [
     ["Notes", "分子動力学法の原理と数値積分", "https://notes.bussei.jp/calc/md"],
     ["Notes", "フェーズフィールド法の原理と数値解法", "https://notes.bussei.jp/calc/pf"],

@@ -8,7 +8,7 @@ import labels from '../.vitepress/theme/english/labels.json' with { type: 'json'
 
 test('連成計算の入口と各組合せの共有 URL', () => {
   assert.equal(tools.filter(t => t.link === '/tools/multiscale').length, 1)
-  assert.equal(models.length, 9)
+  assert.deepEqual(models.map(m=>m.name),['第一原理MD', '第一原理フェーズフィールド', '第一原理FEM', '第一原理LLG', 'MD×フェーズフィールド', 'MD×FEM', 'フェーズフィールドFEM', 'フェーズフィールドLLG'])
   assert.equal(new Set(models.map(m => m.pair)).size, models.length)
   for (const m of models) {
     assert.equal(modelForHash('#' + m.id), m)
@@ -23,7 +23,7 @@ test('連成計算の入口と各組合せの共有 URL', () => {
     assert.notEqual(m.outgoing, m.incoming)
   }
   assert.equal(modelForHash(''), models[0])
-  assert.equal(modelForHash('#unknown').id, 'md-pf')
+  assert.equal(modelForHash('#unknown').id, 'dft-md')
 })
 
 test('単独の計算ページは連成計算の実行先にならない', () => {

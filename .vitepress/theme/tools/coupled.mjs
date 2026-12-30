@@ -127,13 +127,13 @@ function spin(m,field,lap,active) {
 
 function microstructure({id,material,shape,drive}) {
   const n=16, size=n*n
-  const {lap,seed,noise,coords,active,neighbours}=grid(n,shape)
+  const {lap,seed,noise,coords,neighbours}=grid(n,shape)
   const zero=fill(size,0), all=fill(size,true)
   const composition=shape===2 ? noise.map(x=>.5+.18*x) : seed.map(x=>.32+.36*x)
   const strength=[.65,1,1.35][material]
   const magnetic=id.includes('llg'), conserved=id==='dft-pf'||id==='pf-llg'
   const initial=conserved ? composition : id==='pf-fem' ? seed : []
-  const angle=coords.map(([x,y],i)=>id==='llg-fem' ? .62 : id==='pf-llg' ?
+  const angle=coords.map(([x,y],i)=>id==='pf-llg' ?
     .4+Math.PI*seed[i] :
     [.25,.78,1.35][shape]+.13*Math.cos(6*x)*Math.cos(6*y))
   const state=magnetic ? initial.concat(angle.map(Math.cos),zero,angle.map(Math.sin)) : initial
@@ -141,7 +141,7 @@ function microstructure({id,material,shape,drive}) {
   function planes(s) {
     return [0,1,2].map(k=>s.slice(offset+k*size,offset+(k+1)*size))
   }
-  return {n,state,dt:conserved ? .12 : .19, active:id==='llg-fem' ? active : all,
+  return {n,state,dt:conserved ? .12 : .19, active:all,
     fields(s,aux) {
       if(id==='pf-llg') return [s.slice(0,size),planes(s)[0]]
       return [offset ? s.slice(0,size) : planes(s)[0],aux]
@@ -177,25 +177,15 @@ function microstructure({id,material,shape,drive}) {
           aux=x.map(v=>dimer(1,.8+b*v*v).q)
           H[0]=x.map((v,i)=>drive-2*b*v*aux[i])
           exchange=H[0].map(v=>v-drive)
-        } else {
-          const b=[-.28,.18,.38][material]
-          const {stress}=shear(n,active,fill(size,2),x.map((v,i)=>b*v*z[i]),drive)
-          aux=stress
-          H[0]=stress.map((s,i)=>.12+b*s*z[i])
-          H[2]=stress.map((s,i)=>.24*z[i]+b*s*x[i])
-          exchange=stress
         }
-        const localLap=(a,i)=>id==='llg-fem' ?
-          (active[i] ? neighbours[i].reduce((s,j)=>active[j]?s+a[j]-a[i]:s,0) : 0) : lap(a,i)
-        const torque=spin(m,H,localLap,id==='llg-fem' ? active : all)
+        const torque=spin(m,H,lap,all)
         const next=combine(old.slice(offset),H.flat(),(v,f)=>v+dt*f)
         for(let i=0;i<size;i++) {
           const len=Math.hypot(next[i],next[i+size],next[i+2*size])
           for(let j=i;j<next.length;j+=size) next[j]/=len
         }
-        const visible=a=>id==='llg-fem' ? a.filter((_,i)=>active[i]) : a
         values=id==='pf-llg' ? [peak(c)-Math.min(...c),mean(exchange),mean(x)] :
-          [peak(exchange),mean(visible(x)),torque]
+          [peak(exchange),mean(x),torque]
         rate=next
       }
       if(conserved) {

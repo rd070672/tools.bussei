@@ -125,7 +125,7 @@ onUnmounted(()=>{token++;stop()})
 <div class="physics-tool">
  <header class="tool-hero"><div class="tool-wrap">
    <a class="tool-label" :href="withBase('/tools/multiscale#'+kind+'-fem')">← <span>マルチスケール計算</span></a>
-   <h1>{{name}} · {{titles[kind]}}</h1>
+   <h1><span>{{d?'第一原理FEM':'MD×FEM'}}</span> · {{titles[kind]}}</h1>
    <p class="tool-desc">{{descriptions[kind]}}</p>
  </div></header>
  <main class="tool-wrap tool-body">

@@ -4,7 +4,7 @@ import {colors,draw} from './view.mjs'
 import {fmt} from '../front/labels.mjs'
 import Plot from '../front/Plot.vue'
 const props=defineProps({values:{required:true},channel:String,caption:String,scale:Number,unit:String,title:String,
-  method:String,heading:String,range:Number,probe:Number,electronic:Boolean,step:Number,autoScale:Boolean,prefix:String})
+  method:String,heading:String,range:Number,overlay:Function,probe:Number,electronic:Boolean,step:Number,autoScale:Boolean,prefix:String})
 const emit=defineEmits(['pick','expand'])
 const canvas=ref(),vertical=ref(false),fixed=ref(!props.autoScale)
 const n=computed(()=>Math.sqrt(props.values.length))
@@ -30,8 +30,9 @@ function paint(){
  if(!canvas.value)return
  draw(canvas.value,props.values,color.value,props.probe,vertical.value,props.caption,
    props.title+'   '+fmt(color.value.limits[0])+' … '+fmt(color.value.limits[1])+' '+props.unit+'     ·     Step '+props.step)
+ props.overlay?.(canvas.value.getContext('2d'))
 }
-watch([color,vertical,()=>props.probe,()=>props.caption,()=>props.step],paint,{flush:'post'})
+watch([color,vertical,()=>props.overlay,()=>props.probe,()=>props.caption,()=>props.step],paint,{flush:'post'})
 onMounted(paint)
 function png(){
  const a=document.createElement('a')

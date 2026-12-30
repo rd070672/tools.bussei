@@ -151,7 +151,7 @@ function download(mode='history') {
   <div class="physics-tool">
     <header class="tool-hero"><div class="tool-wrap">
       <a class="tool-label" :href="withBase('/tools/multiscale#'+id)">← <span>マルチスケール計算</span></a>
-      <h1>{{model.pair}} · {{exp.title}}</h1>
+      <h1><span>{{model.name}}</span> · {{exp.title}}</h1>
       <p class="tool-desc">{{exp.description}}</p>
     </div></header>
     <main class="tool-wrap tool-body">

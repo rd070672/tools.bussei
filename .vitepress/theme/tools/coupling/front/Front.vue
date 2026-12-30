@@ -189,7 +189,7 @@ onUnmounted(()=>{token++;stop()})
   <div class="physics-tool">
     <header class="tool-hero"><div class="tool-wrap">
       <a class="tool-label" :href="withBase('/tools/multiscale#md-pf')">← <span>マルチスケール計算</span></a>
-      <h1>MD–PF · 固液界面の移動と凝固</h1>
+      <h1>MD×フェーズフィールド · 固液界面の移動と凝固</h1>
       <p class="tool-desc">界面温度を原子セルに渡し、結晶秩序から求めた移動速度を凝固組織に戻します。</p>
     </div></header>
     <main class="tool-wrap tool-body">

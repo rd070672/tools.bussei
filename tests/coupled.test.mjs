@@ -14,11 +14,11 @@ const mean=a=>a.reduce((s,v)=>s+v,0)/a.length
 const close=(a,b,eps=1e-10)=>assert.ok(Math.abs(a-b)<eps,a+' vs '+b)
 
 test('All coupled routes have an experiment, documentation and a working iteration',()=>{
-  assert.deepEqual(Object.keys(experiments),models.map(m=>m.id))
+  assert.deepEqual(Object.keys(experiments).sort(),models.map(m=>m.id).sort())
   for(const {id} of models){
     const exp=experiments[id], source=readFileSync('src/tool-'+id+'.md','utf8')
     assert.ok(source.includes('toolPath: /tools/'+id))
-    assert.ok(id==="pf-fem" ? source.includes("<Transform />") : id.endsWith("-fem") && ["dft-fem","md-fem"].includes(id) ? source.includes('<Workbench kind="'+id.split('-')[0]+'" />') : id==="md-pf" ? source.includes("<Front />") : id==="dft-md" ? source.includes("<Vibration />") : id==="dft-pf" ? source.includes("<Alloy />") : source.includes('<Coupled id="'+id+'"'))
+    assert.ok(id==="pf-llg" ? source.includes("<Domains />") : id==="pf-fem" ? source.includes("<Transform />") : id.endsWith("-fem") && ["dft-fem","md-fem"].includes(id) ? source.includes('<Workbench kind="'+id.split('-')[0]+'" />') : id==="md-pf" ? source.includes("<Front />") : id==="dft-md" ? source.includes("<Vibration />") : id==="dft-pf" ? source.includes("<Alloy />") : source.includes('<Coupled id="'+id+'"'))
     assert.ok(exp.theory && exp.feedback && exp.check && exp.papers[0][1].startsWith('https://'))
     const frames=run(id,{steps:4,shape:1})
     assert.equal(frames.length,4)
