@@ -12,6 +12,18 @@ export function inputZip(job){
  job.sites.forEach((s,i)=>{for(const mode of ['exafs','xanes'])files['site'+i+'/'+mode+'/feff.inp']=strToU8(s[mode])})
  return zipSync(files)
 }
+function matchesInput(actual,expected){
+ if(actual===expected)return true
+ // Math.hypot can order equidistant neighbours differently across JS engines.
+ // Keep all cards and the absorber fixed. Compare complete scatterer rows, including duplicates.
+ if(actual.length!==expected.length)return false
+ const a=actual.split('\n'),b=expected.split('\n')
+ const first=b.indexOf('ATOMS')+2,end=b.lastIndexOf('END')
+ if(a.length!==b.length||first<2||end<=first)return false
+ if(!b.every((row,i)=>(i>=first&&i<end)||a[i]===row))return false
+ const rows=b.slice(first,end).sort()
+ return a.slice(first,end).sort().every((row,i)=>row===rows[i])
+}
 export function readZip(bytes){
  let size=0
  const files=unzipSync(bytes,{filter:f=>{
@@ -30,7 +42,7 @@ export function readZip(bytes){
   const logs=[]
   for(const mode of ['exafs','xanes']){
    const path=dir+mode+'/'
-   if(read(path+'feff.inp').replaceAll('\r','')!==verified.sites[i][mode])throw Error('構造・条件と FEFF 入力が一致しません。')
+   if(!matchesInput(read(path+'feff.inp').replaceAll('\r',''),verified.sites[i][mode]))throw Error('構造・条件と FEFF 入力が一致しません。')
    const log=read(path+'feff10.log'),match=log.match(/Convergence reached in\s+(\d+) iterations?/)
    if(!match)throw Error('SCF の収束を確認できません。')
    logs.push(mode.toUpperCase()+' SCF '+match[1]+' 回 · '+[...new Set(log.match(/IEEE_\w+/g)||[])].join(' '))

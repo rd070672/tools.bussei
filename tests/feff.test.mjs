@@ -141,6 +141,23 @@ test('Finite XYZ respects boundaries, declared property order and extracted MD c
  assert.equal(list[0].s,'Te')
  assert.equal(list[1].r,3)
 })
+test('FEFF input accepts a different order of equivalent neighbours but checks every atom and card',()=>{
+ const files=unzipSync(archive('fe'))
+ const key='site0/exafs/feff.inp'
+ const rows=strFromU8(files[key]).replaceAll('\r','').split('\n')
+ const center=rows.indexOf('ATOMS')+1
+ const [absorber,a,b]=rows.slice(center,center+3)
+ const load=lines=>readZip(zipSync({...files,[key]:strToU8(lines.join('\r\n'))}))
+ const swapped=rows.slice()
+ swapped.splice(center+1,2,b,a)
+ assert.equal(load(swapped).sites[0].paths.length,32)
+ for(const atoms of [[a,absorber,b],[absorber,a,a],[absorber,b,a.replace(/^-?\d+\.\d+/,'1.2345678')]]){
+  const wrong=rows.slice()
+  wrong.splice(center,3,...atoms)
+  assert.throws(()=>load(wrong),/FEFF 入力/)
+ }
+ assert.throws(()=>load(swapped.map(line=>line==='EDGE K'?'EDGE L3':line)),/FEFF 入力/)
+})
 test('Reject mismatched FEFF files before plotting',()=>{
  const files=unzipSync(archive('fe'))
  const key='site0/xanes/xmu.dat'

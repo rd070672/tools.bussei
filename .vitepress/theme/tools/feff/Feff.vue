@@ -62,6 +62,7 @@ const selectedSites=computed(()=>{
  return data.value.sites.filter(s=>sampling.value==='mean'||s.index===index.value)
 })
 const sites=computed(()=>same.value?selectedSites.value:[])
+const awaitingExample=computed(()=>preset.value&&!data.value&&!busy.value)
 const paths=computed(()=>sites.value.flatMap(s=>s.paths))
 const chosen=computed(()=>paths.value.find(t=>t.key===focus.value))
 const graph=computed(()=>sites.value.length?attempt(()=>calculate(sites.value,settings.value,excluded.value,focus.value)):null)
@@ -358,9 +359,9 @@ function reset(){if(!busy.value){compare.value=null;raw.value=false;components.v
     <template v-else>
      <Scene :atoms="scene" :path="busy?null:chosen" :params="config"/>
      <div class="metrics"><div>半径 {{config.cluster}} Å<strong>{{scene.length}} 原子</strong></div><div>最近接殻<strong>{{firstShell}}</strong></div>
-      <div>散乱経路<strong>{{busy?'計算中':sites.length?paths.length+' 本':'未計算'}}</strong></div></div>
+      <div>散乱経路<strong>{{busy?'計算中':awaitingExample?(status||'—'):sites.length?paths.length+' 本':'未計算'}}</strong></div></div>
      <div v-if="chosen&&!busy" class="pathline">{{chosen.vertices.map(t=>t.s).join(' → ')}} → {{element}} · R<sub>eff</sub> = {{chosen.r.toFixed(4)}} Å <button class="action" @click="focus=''">解除</button></div>
-     <p v-if="!sites.length&&!busy" class="info">この条件のスペクトルは未計算です。入力 ZIP を保存するか、この PC の FEFF10 で計算してください。</p>
+     <p v-if="!sites.length&&!busy&&!awaitingExample" class="info">この条件のスペクトルは未計算です。入力 ZIP を保存するか、この PC の FEFF10 で計算してください。</p>
      <details v-if="sites.length&&!busy"><summary>計算ログと収束状況</summary>
       <p v-for="s in sites" :key="s.index">#{{s.index+1}} · {{s.log}}</p>
       <p>IEEE フラグは実行中の浮動小数点演算の警告です。出力値の有限性と SCF 収束を確認しています。半径・ポテンシャルに対する収束は別途確認してください。</p>
