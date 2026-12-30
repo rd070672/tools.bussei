@@ -134,7 +134,8 @@ export const models = [
   }
 ].map(model => {
   const [left, right] = model.id.split('-').map(key => methods[key])
-  return { ...model, left, right, pair: left.code + '–' + right.code }
+  const pair = left.code + ' x ' + right.code
+  return { ...model, left, right, pair, label: pair + ' | ' + model.title }
 })
 
 // Keep bookmarks valid when a proposal acquires its own simulator.

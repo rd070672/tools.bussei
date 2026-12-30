@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { tools } from '../.vitepress/theme/tools/menu.mjs'
 import { models, methods, modelForHash, simulatorFor } from '../.vitepress/theme/tools/multiscale.mjs'
 import translations from '../.vitepress/theme/english/translations.mjs'
@@ -13,6 +13,10 @@ test('連成計算の入口と各組合せの共有 URL', () => {
   for (const m of models) {
     assert.equal(modelForHash('#' + m.id), m)
     const [a, b] = m.id.split('-')
+    const prefix = a.toUpperCase() + ' x ' + b.toUpperCase() + ' | '
+    assert.equal(m.label, prefix + m.title)
+    assert.equal(translations[m.label], prefix + (labels[m.title] ?? translations[m.title]))
+    assert.equal(readFileSync('src/tool-' + m.id + '.md','utf8').match(/^title: (.*)$/m)[1],m.label)
     assert.equal(m.left, methods[a])
     assert.equal(m.right, methods[b])
     assert.notEqual(m.left, m.right)

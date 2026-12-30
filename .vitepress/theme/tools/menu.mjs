@@ -83,9 +83,9 @@ export const groups = [
   {
     text: 'マルチスケール計算',
     items: [
-      ...models.map(({id,name,topic}) => ({
-        text: name, link: '/tools/' + id,
-        keywords: id.toUpperCase() + ' ' + topic + ' ' + studies[id].title, summary: studies[id].description
+      ...models.map(({id,name,topic,label}) => ({
+        text: label, link: '/tools/' + id,
+        keywords: id.toUpperCase() + ' ' + name + ' ' + topic, summary: studies[id].description
       })),
       { text: '連成計算の概要', link: '/tools/multiscale', keywords: '双方向連成 マルチフィジックス MD-PF DFT-PF DFT-MD DFT-FEM MD-FEM PF-FEM PF-LLG DFT-LLG MD-MC 凝固 析出 界面 破壊 磁歪', summary: '電子・原子・組織・構造体を結ぶ十一の連成計算を、対象現象から選んで実行できます。' },
     ]

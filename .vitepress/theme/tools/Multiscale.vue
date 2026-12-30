@@ -36,20 +36,19 @@ onUnmounted(() => window.removeEventListener('hashchange', restore))
           <div class="choices" role="group" aria-labelledby="phenomena">
             <button v-for="m in models" :key="m.id" type="button" :aria-pressed="m.id === current.id"
               aria-controls="coupling" @click="select(m.id)">
-              <span>{{ m.name }}</span><b>{{ m.topic }}</b><span aria-hidden="true">›</span>
+              <span>{{ m.label }}</span><span aria-hidden="true">›</span>
             </button>
           </div>
           <select aria-labelledby="phenomena" :value="current.id" @change="select($event.target.value)">
-            <option v-for="m in models" :key="m.id" :value="m.id">{{ m.name }}</option>
+            <option v-for="m in models" :key="m.id" :value="m.id">{{ m.label }}</option>
           </select>
         </section>
         <section id="coupling" class="answers" aria-live="polite" aria-atomic="true">
           <div class="headline">
-            <strong>{{ current.name }}</strong>
+            <h2>{{ current.label }}</h2>
             <a v-if="simulator" :href="withBase(simulator)">連成計算を開く →</a>
             <span v-else>構想段階</span>
           </div>
-          <h2>{{ experiment?.title || current.title }}</h2>
           <p v-if="experiment" class="example">{{ experiment.description }}</p>
           <details class="proposal" v-if="experiment"><summary>計算対象と連成手順</summary><p>{{ current.example }}</p>
             <div class="steps">
@@ -117,8 +116,7 @@ onUnmounted(() => window.removeEventListener('hashchange', restore))
   text-align: left; padding: 12px 13px; border: 1px solid transparent; border-radius: 9px;
   font-size: 15px; line-height: 1.45; font-weight: 600;
 }
-.choices b { color: var(--muted); font: 600 13px/1.4 var(--vp-font-family-mono); }
-.choices button span:last-child { grid-column:2;grid-row:1/3;color: var(--muted); font-size: 20px; line-height: 1; }
+.choices button span:last-child { grid-column:2;color: var(--muted); font-size: 20px; line-height: 1; }
 .choices button:hover { background: var(--vp-c-bg-soft); }
 .choices button[aria-pressed="true"] {
   background: var(--vp-c-brand-soft); border-color: color-mix(in srgb, var(--accent) 40%, transparent); color: var(--accent);
@@ -126,8 +124,8 @@ onUnmounted(() => window.removeEventListener('hashchange', restore))
 .choices button[aria-pressed="true"] > * { color: inherit; }
 button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .editor select { display: none; }
-.headline { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.headline strong { color: var(--accent); letter-spacing: .045em; font: 650 16px/1.5 var(--vp-font-family-mono); }
+.headline { display: flex; flex-wrap: wrap; margin-bottom: 12px; justify-content: space-between; align-items: center; gap: 12px; }
+.headline h2 { text-wrap: balance; }
 .headline span { font-size: 12px; border: 1px solid var(--line); background: var(--vp-c-bg); padding: 2px 10px; color: var(--muted); border-radius: 20px; }
 .headline a, .papers a { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .answers h2, .basis h2 { font-weight: 700; font-size: clamp(20px, 2vw, 24px); line-height: 1.45; margin: 10px 0 5px; }

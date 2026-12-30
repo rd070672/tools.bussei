@@ -251,9 +251,11 @@
 @media (min-width: 768px) {
   .VPNavBarMenu .VPMenu:has(a[href$="/tools/pf-fem"]) {
     width: max-content;
-    max-width: min(90vw, 360px);
+    max-width: min(90vw, 520px);
+    overflow-y: auto;
     max-height: calc(100dvh - var(--vp-layout-top-height) - var(--vp-nav-height));
   }
+  .VPNavBarMenu .VPMenu:has(a[href$="/tools/pf-fem"]) .link { white-space: normal; }
   .VPNavBarMenu .VPMenu a[href$="/tools/multiscale"] {
     margin-top: 6px;
     border-top: 1px solid var(--vp-c-divider);

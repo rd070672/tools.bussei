@@ -12,7 +12,7 @@ import {multiscale} from '../.vitepress/theme/tools/menu.mjs'
 const close=(x,y,tol=1e-8)=>assert.ok(Math.abs(x-y)<tol,x+' vs '+y)
 const p={...defaults(),n:32,steps:6,inner:3,axis:26,tilt:14}
 test('Header and overview use the same eleven routes and names',()=>{
- assert.deepEqual(multiscale.items.slice(0,-1).map(i=>i.text),models.map(m=>m.name))
+ assert.deepEqual(multiscale.items.slice(0,-1).map(i=>i.text),models.map(m=>m.label))
  assert.equal(models[7].id,'pf-llg')
  assert.equal(existsSync('src/tool-llg-fem.md'),false)
 })
