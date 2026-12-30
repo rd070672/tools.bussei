@@ -2,7 +2,7 @@
 import Reading from '../Reading.vue'
 import Milestones from '../Milestones.vue'
 import {useFieldRun} from '../useFieldRun.mjs'
-import {withBase} from 'vitepress'
+import {withBase,useData} from 'vitepress'
 import {studies} from '../models.mjs'
 import {defaults,inputs,groups,grids,issue,errors,integers,presets,signature,paths,sources,spins} from './settings.mjs'
 import {conversion} from './solve.mjs'
@@ -47,12 +47,13 @@ function visible(k){
  if(['eta','shells'].includes(k))return p.value.source!=='input'
  return true
 }
+const {frontmatter}=useData()
 </script>
 <template>
 <div class="physics-tool">
  <header class="tool-hero"><div class="tool-wrap">
   <a class="tool-label" :href="withBase('/tools/multiscale#dft-llg')">← <span>マルチスケール計算</span></a>
-  <h1><span>第一原理LLG</span> · <span>{{studies['dft-llg'].title}}</span></h1>
+  <h1>{{frontmatter.title}}</h1>
   <p class="tool-desc">{{studies['dft-llg'].description}}</p>
  </div></header>
  <main class="tool-wrap tool-body">

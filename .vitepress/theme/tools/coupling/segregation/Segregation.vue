@@ -1,7 +1,7 @@
 <script setup>
 import Reading from '../Reading.vue'
 import {ref,shallowRef,computed,onMounted,onUnmounted} from 'vue'
-import {withBase} from 'vitepress'
+import {withBase,useData} from 'vitepress'
 import {defaults,fields,shapes,initial,plan} from './config.mjs'
 import {profile,summary,csv,xyz} from './analysis.mjs'
 import ToolFooter from '../../ToolFooter.vue'
@@ -101,12 +101,13 @@ function save(ext){
   a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
+const {frontmatter}=useData()
 </script>
 <template>
 <div class="physics-tool">
   <header class="tool-hero"><div class="tool-wrap">
     <a class="tool-label" :href="withBase('/tools/multiscale#md-mc')">← <span>マルチスケール計算</span></a>
-    <h1>MD×MC · Cu–Niナノ粒子の表面偏析</h1>
+    <h1>{{frontmatter.title}}</h1>
     <p class="tool-desc">自由なナノ粒子の熱振動と原子種交換を交互に計算し、表面と内部の Cu 濃度を追跡します。</p>
   </div></header>
   <main class="tool-wrap tool-body">

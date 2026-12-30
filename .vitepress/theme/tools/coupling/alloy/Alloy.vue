@@ -3,7 +3,7 @@ import Reading from '../Reading.vue'
 import AutoProperties from '../AutoProperties.vue'
 import Milestones from '../Milestones.vue'
 import {ref,computed,watch,shallowRef,onMounted,onUnmounted,toRaw} from 'vue'
-import {withBase} from 'vitepress'
+import {withBase,useData} from 'vitepress'
 import ToolFooter from '../../ToolFooter.vue'
 import {fields,groups,shapes,sizes,integers,defaults,preset,enabled,issue,errors,clean} from './settings.mjs'
 import {restore} from './archive.mjs'
@@ -125,12 +125,13 @@ async function open(file){
 }
 onMounted(()=>open())
 onUnmounted(()=>{token++;stop()})
+const {frontmatter}=useData()
 </script>
 <template>
 <div class="physics-tool">
  <header class="tool-hero"><div class="tool-wrap">
    <a class="tool-label" :href="withBase('/tools/multiscale#dft-pf')">← <span>マルチスケール計算</span></a>
-   <h1>第一原理フェーズフィールド · Si–Ge の組成と相分離</h1>
+   <h1>{{frontmatter.title}}</h1>
    <p class="tool-desc">組成分布から代表セルを選び、混合エネルギーを更新して相分離と均一化を追跡します。</p>
  </div></header>
  <main class="tool-wrap tool-body">

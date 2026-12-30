@@ -3,9 +3,9 @@ import Reading from '../Reading.vue'
 import AutoProperties from '../AutoProperties.vue'
 import Milestones from '../Milestones.vue'
 import {ref,computed,watch,shallowRef,onMounted,onUnmounted,toRaw} from 'vue'
-import {withBase} from 'vitepress'
+import {withBase,useData} from 'vitepress'
 import ToolFooter from '../../ToolFooter.vue'
-import {setup,entries,defaults,clean,material,crystals,metals,shapes,flaws,signature,issue,errors,integers,titles,descriptions} from './settings.mjs'
+import {setup,entries,defaults,clean,material,crystals,metals,shapes,flaws,signature,issue,errors,integers,descriptions} from './settings.mjs'
 import {outline} from '../../fem/specimens.mjs'
 import {geometry} from './plate.mjs'
 import {trajectoryKey,complete} from './response.mjs'
@@ -127,12 +127,13 @@ async function open(file){
 }
 onMounted(()=>open())
 onUnmounted(()=>{token++;stop()})
+const {frontmatter}=useData()
 </script>
 <template>
 <div class="physics-tool">
  <header class="tool-hero"><div class="tool-wrap">
    <a class="tool-label" :href="withBase('/tools/multiscale#'+kind+'-fem')">← <span>マルチスケール計算</span></a>
-   <h1><span>{{d?'第一原理FEM':'MD×FEM'}}</span> · {{titles[kind]}}</h1>
+   <h1>{{frontmatter.title}}</h1>
    <p class="tool-desc">{{descriptions[kind]}}</p>
  </div></header>
  <main class="tool-wrap tool-body">

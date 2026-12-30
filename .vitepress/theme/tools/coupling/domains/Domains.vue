@@ -2,7 +2,7 @@
 import Reading from '../Reading.vue'
 import Milestones from '../Milestones.vue'
 import {useFieldRun} from '../useFieldRun.mjs'
-import {withBase} from 'vitepress'
+import {withBase,useData} from 'vitepress'
 import {studies} from '../models.mjs'
 import {defaults,inputs,groups,grids,issue,errors,integers,presets,controls,shapes,spins} from './settings.mjs'
 import {stride} from './solve.mjs'
@@ -23,12 +23,13 @@ function visible(k){
  if(k==='seed')return ['noise','multi'].includes(p.value.shape)||p.value.spin==='ripple'
  return true
 }
+const {frontmatter}=useData()
 </script>
 <template>
 <div class="physics-tool">
  <header class="tool-hero"><div class="tool-wrap">
   <a class="tool-label" :href="withBase('/tools/multiscale#pf-llg')">← <span>マルチスケール計算</span></a>
-  <h1><span>フェーズフィールドLLG</span> · <span>組成変調と磁区形成</span></h1>
+  <h1>{{frontmatter.title}}</h1>
   <p class="tool-desc">{{studies['pf-llg'].description}}</p>
  </div></header>
  <main class="tool-wrap tool-body">

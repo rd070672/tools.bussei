@@ -3,7 +3,7 @@ import Reading from '../Reading.vue'
 import AutoProperties from '../AutoProperties.vue'
 import Milestones from '../Milestones.vue'
 import {ref,computed,shallowRef,watch,onMounted,onUnmounted,toRaw} from 'vue'
-import {withBase} from 'vitepress'
+import {withBase,useData} from 'vitepress'
 import {tables,parseEam} from '../../md/eam.mjs'
 import {groups,all,integers,defaults,material,enabled,metals,geometries,boundaries,issue,plan} from './settings.mjs'
 import {referenceData,referenceKey} from './references.mjs'
@@ -192,13 +192,14 @@ async function exportFile(){
 }
 onMounted(()=>restore())
 onUnmounted(()=>{token++;stop()})
+const {frontmatter}=useData()
 </script>
 
 <template>
   <div class="physics-tool">
     <header class="tool-hero"><div class="tool-wrap">
       <a class="tool-label" :href="withBase('/tools/multiscale#md-pf')">← <span>マルチスケール計算</span></a>
-      <h1>MD×フェーズフィールド · 固液界面の移動と凝固</h1>
+      <h1>{{frontmatter.title}}</h1>
       <p class="tool-desc">界面温度を原子セルに渡し、結晶秩序から求めた移動速度を凝固組織に戻します。</p>
     </div></header>
     <main class="tool-wrap tool-body">

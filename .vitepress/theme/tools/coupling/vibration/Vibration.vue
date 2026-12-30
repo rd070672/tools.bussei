@@ -2,7 +2,7 @@
 import Reading from '../Reading.vue'
 import Milestones from '../Milestones.vue'
 import {ref,computed,watch,shallowRef,onMounted,onUnmounted,toRaw} from 'vue'
-import {withBase} from 'vitepress'
+import {withBase,useData} from 'vitepress'
 import ToolFooter from '../../ToolFooter.vue'
 import {entries as fields,groups,materials,ints as integers,defaults,preset,presets,material,issue,errors,clean,signature} from './settings.mjs'
 import {restore} from './archive.mjs'
@@ -112,12 +112,13 @@ async function open(file){
 }
 onMounted(()=>{hop.value=location.hash==='#vacancy';if(!hop.value)open()})
 onUnmounted(()=>{token++;stop()})
+const {frontmatter}=useData()
 </script>
 <template>
 <div class="physics-tool">
  <header class="tool-hero"><div class="tool-wrap">
    <a class="tool-label" :href="withBase('/tools/multiscale#dft-md')">← <span>マルチスケール計算</span></a>
-   <h1>第一原理MD · 結合振動と空孔移動</h1>
+   <h1>{{frontmatter.title}}</h1>
    <p class="tool-desc">電子励起に伴う光学振動と、Al の空孔移動を選べます。どちらも特定の変位に沿った DFT の力で多原子 MD を補正します。</p>
  </div></header>
  <main class="tool-wrap tool-body">

@@ -2,7 +2,7 @@
 layout: page
 sidebar: false
 aside: false
-title: 第一原理FEM · 結晶異方性と応力集中
+title: DFT×FEM | 結晶異方性と応力集中
 description: 結晶の変形エネルギーから異方性を求め、孔縁の応力集中とすべり系のせん断応力を解析します。
 toolPath: /tools/dft-fem
 ---

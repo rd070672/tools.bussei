@@ -1,6 +1,6 @@
 <script setup>
 import {computed,ref,shallowRef,onMounted,onUnmounted} from 'vue'
-import {withBase} from 'vitepress'
+import {withBase,useData} from 'vitepress'
 import {configs,grids,limits,valid} from './settings.mjs'
 import {unpack} from './archive.mjs'
 import {catalog} from '../models.mjs'
@@ -114,12 +114,13 @@ function download(which){
  }
  save(base+'-'+which+'-'+index.value+'.csv',lines.map(r=>r.join(',')).join('\n'),'text/csv')
 }
+const {frontmatter}=useData()
 </script>
 <template>
 <div class="physics-tool">
  <header class="tool-hero"><div class="tool-wrap">
   <a class="tool-label" :href="withBase('/tools/multiscale#'+id)">← <span>マルチスケール計算</span></a>
-  <h1>MC×{{kind.toUpperCase()}} · <span>{{meta.title}}</span></h1>
+  <h1>{{frontmatter.title}}</h1>
   <p class="tool-desc">{{meta.description}}</p>
  </div></header>
  <main class="tool-wrap tool-body">

@@ -2,7 +2,7 @@
 import Reading from '../Reading.vue'
 import Milestones from '../Milestones.vue'
 import {useFieldRun} from '../useFieldRun.mjs'
-import {withBase} from 'vitepress'
+import {withBase,useData} from 'vitepress'
 import {studies} from '../models.mjs'
 import {defaults,inputs,groups,grids,issue,errors,integers,presets,boundaries,shapes,paths} from './settings.mjs'
 import {stride} from './transform.mjs'
@@ -22,12 +22,13 @@ function visible(k){
  if(k==='turn')return p.value.bc!=='relaxed'&&['reverse','unload'].includes(p.value.path)
  return true
 }
+const {frontmatter}=useData()
 </script>
 <template>
 <div class="physics-tool">
  <header class="tool-hero"><div class="tool-wrap">
   <a class="tool-label" :href="withBase('/tools/multiscale#pf-fem')">← <span>マルチスケール計算</span></a>
-  <h1>PF–FEM · <span>変態ひずみと組織発展</span></h1>
+  <h1>{{frontmatter.title}}</h1>
   <p class="tool-desc">{{studies['pf-fem'].description}}</p>
  </div></header>
  <main class="tool-wrap tool-body">
