@@ -1,0 +1,12 @@
+NEP89 (20250409) · Liang, T., Xu, K., Lindgren, E. et al.
+NEP89: universal neuroevolution potential for inorganic and organic materials across 89 elements.
+https://doi.org/10.1038/s43588-026-01009-6
+Model archive https://doi.org/10.5281/zenodo.19440424
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+
+The file nep89-5.bin is a reduced, losslessly reindexed collection of
+the Al, Si, Ni, Cu and Ge parameters in the published model. The other
+84 elements and their cross coefficients are omitted. No retraining.
+Source in GPUMD format version 1
+https://raw.githubusercontent.com/brucefan1983/GPUMD/ac4f1b4ffe287bdb349eebd69120ae519fb721e2/potentials/nep/nep89_20250409/nep89_20250409.txt
+SHA-256 518c70656302ea9d1e95ad8da66bd2e73b31bb03f4134e2f9fd7b3b589d82b85

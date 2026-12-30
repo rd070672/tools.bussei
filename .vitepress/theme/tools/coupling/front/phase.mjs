@@ -89,6 +89,7 @@ export function evolve(p,old,v,step,g) {
   const {h,pf}=plan(p), {left,right,up,down}=g
   const sub=subdivisions(p,v), d=pf/sub,inv=1/(h*h),angle=p.angle*Math.PI/180
   if(sub>8192)throw Error('subdivision')
+  let transport=0,relaxation=0
   let a=old.phi.slice(),T=old.T.slice(),b=new Float64Array(a.length),W=b.slice(),exchange=old.exchange
   const hi=x=>x>0?x*x:0,lo=x=>x<0?x*x:0
   for(let s=0;s<sub;s++){
@@ -104,7 +105,10 @@ export function evolve(p,old,v,step,g) {
         const theta=Math.atan2(dy+Y,dx+X)
         adv=.001*v*(1+p.anisotropy*Math.cos(p.symmetry*(theta-angle)))*Math.sqrt(grad)/h
       }
-      b[i]=clamp(x+d*(adv+p.mobility*(lap+4*x*(1-x)*(2*x-1)/(p.width*p.width))))
+      const relax=p.mobility*(lap+4*x*(1-x)*(2*x-1)/(p.width*p.width))
+      b[i]=clamp(x+d*(adv+relax))
+      transport+=adv
+      relaxation+=relax
       W[i]=T[i]+d*p.diffusivity*(T[l]+T[r]+T[u]+T[z]-4*T[i])*inv+p.latent*(b[i]-x)
       if(p.boundary===2&&(i===l||i===r||i===u||i===z)){
         exchange+=(wall-W[i])/a.length
@@ -114,7 +118,7 @@ export function evolve(p,old,v,step,g) {
     ;[a,b]=[b,a]
     ;[T,W]=[W,T]
   }
-  return {phi:a,T,exchange,sub}
+  return {phi:a,T,exchange,sub,transport:transport*d*h*h,relaxation:relaxation*d*h*h}
 }
 
 // Compare displacements on their own clocks. Treat dA / front length as

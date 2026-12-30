@@ -11,7 +11,7 @@
     </details>
     <details>
       <summary>分子動力学・結晶秩序・界面速度</summary>
-      <p>三次元の周期 FCC セルに EAM の多体力を適用し、速度 Verlet 法で時間積分します。中央層の加熱中は外層を固定します。全体の調温後を時刻ゼロとし、変位は周期境界をまたいで追跡します。</p>
+      <p>三次元の周期 FCC セルに EAM または NEP89 の原子間力を適用し、速度 Verlet 法で積分します。中央層の加熱中は外層を固定します。全体の調温後を時刻ゼロとし、変位は周期境界をまたいで追跡します。</p>
       <code>qᵢ = ⟨ Σₐ cos(4π Δrₐ / a) / 3 ⟩ⱼ　 Qᵢ = clip((qᵢ − qₗ)/(qₛ − qₗ), 0, 1)</code>
       <p>近接結合の X・Y・Z 成分を用いる FCC 方位依存の秩序指標です。液相・固相基準は操作的なしきい値です。全原子平均 Q を体積率の近似として使います。</p>
       <code>v = (Lz / 2) dQ/dt</code>
@@ -33,6 +33,8 @@
       <p><a href="https://doi.org/10.1088/0965-0393/18/7/074002">Mendelev et al. (2010)</a> · <span>FCC 金属の固液界面移動と速度係数</span></p>
       <p><a href="https://arxiv.org/abs/cond-mat/0112163">Bragard et al. (2002)</a> · <span>界面異方性と樹枝状成長</span></p>
       <p><a href="https://doi.org/10.1103/PhysRevB.67.092101">E, Engquist &amp; Huang (2003)</a> · <span>局所計算によるマクロモデルの補完</span></p>
+      <p><a href="https://doi.org/10.1038/s43588-026-01009-6">Liang et al. (2026) · NEP89</a> · <a href="/tools/nep89-NOTICE.txt">CC BY 4.0</a></p>
+      <p>NEP89 は半径 6 Å の動径記述子と 5 Å の角度記述子から原子エネルギーを推定し、全エネルギーの負勾配で力を求めます。モデルを変更したら融点と過冷度を再評価してください。固液界面速度の精度は未校正です。</p>
       <p><a href="/tools/eam/README.txt">LAMMPS · CuNi.eam.alloy / Al_jnp.eam</a></p>
       <p>文献は原子計算と凝固組織の関係を参考にしています。係数・小規模セル・時間比は探索用の設定です。定量予測には各ポテンシャルの平衡融点、方位別速度、サイズ・格子幅・時間刻みの収束検証が必要です。</p>
     </details>

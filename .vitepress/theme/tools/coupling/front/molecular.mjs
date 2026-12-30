@@ -1,3 +1,4 @@
+import {loadNEP} from '../../nep/nep.mjs'
 import {forces} from '../../md/forces.mjs'
 import {loadEam,eamTable} from '../../md/eam.mjs'
 import {visitPairs} from '../../md/neighbors.mjs'
@@ -44,11 +45,16 @@ function thermostat(v,target,mass,mask) {
 
 export async function dynamics(p,read) {
   const {box,N}=plan(p), input={material:p.metal,dim:3,potential:p.eam?'customEam':'eam',eamInput:p.eam}
-  await loadEam(input,read)
-  const {cut}=eamTable(input,[p.metal])
-  const invalid=issue(p,cut)
-  if(invalid)throw Error(invalid)
-  const {compute}=forces(input,new Uint8Array(N),true)
+  let compute
+  if(p.nep){
+    const nep=read?await read('nep89'):await loadNEP()
+    compute=(r,L)=>nep(r,L,p.metal)
+  }else{
+    await loadEam(input,read)
+    const invalid=issue(p,eamTable(input,[p.metal]).cut)
+    if(invalid)throw Error(invalid)
+    compute=forces(input,new Uint8Array(N),true).compute
+  }
   const start=crystal(p)
   const dt=p.dt,half=.5*dt*conversion/p.mass
   function block(previous,target,steps,mask,report) {

@@ -2,12 +2,12 @@
 layout: page
 sidebar: false
 aside: false
-title: DFT–FEM · 体積弾性と応力集中
-description: 結晶の自由エネルギー曲線から体積弾性率を求め、試験片の局所ひずみに合わせて剛性を更新します。
+title: DFT–FEM · 結晶異方性と応力集中
+description: 結晶の変形エネルギーから異方性を求め、孔縁の応力集中とすべり系のせん断応力を解析します。
 toolPath: /tools/dft-fem
 ---
 <script setup>
-import Coupled from '../.vitepress/theme/tools/Coupled.vue'
+import Workbench from '../.vitepress/theme/tools/coupling/fracture/Workbench.vue'
 </script>
 
-<Coupled id="dft-fem" />
+<Workbench kind="dft" />

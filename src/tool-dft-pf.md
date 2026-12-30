@@ -2,12 +2,12 @@
 layout: page
 sidebar: false
 aside: false
-title: DFT–PF · Si–Ge の混合と組成発展
-description: 組成域に対応した格子定数で Si、Ge、SiGe の電子状態を計算し、化学ポテンシャルを更新します。
+title: DFT–PF · Si–Ge の組成と相分離
+description: DFT または NEP89 で Si–Ge の混合エネルギーを計算し、組成の変化をセル計算に戻します。
 toolPath: /tools/dft-pf
 ---
 <script setup>
-import Coupled from '../.vitepress/theme/tools/Coupled.vue'
+import Alloy from '../.vitepress/theme/tools/coupling/alloy/Alloy.vue'
 </script>
 
-<Coupled id="dft-pf" />
+<Alloy />

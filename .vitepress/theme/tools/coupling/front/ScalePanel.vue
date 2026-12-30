@@ -6,7 +6,7 @@ import {palette,bounds,drawAtoms,drawField} from './draw.mjs'
 import {atomFields,pfFields,layers,fmt} from './labels.mjs'
 import Plot from './Plot.vue'
 
-const props=defineProps({md:Boolean,p:Object,row:Object,initial:Float32Array,expanded:Boolean})
+const props=defineProps({tracked:Object,md:Boolean,p:Object,row:Object,initial:Float32Array,expanded:Boolean})
 defineEmits(['expand'])
 const md=props.md
 const fields=md?atomFields:pfFields,channel=ref(md?'q':'phi')
@@ -21,6 +21,7 @@ function reset(){
   probe.value=Math.floor(props.p.n/2)*props.p.n+Math.floor(props.p.n/2)
 }
 watch(()=>props.p,reset,{immediate:true})
+watch(()=>props.tracked,v=>{focus.value=v?.id??-1})
 const grid=computed(()=>md?null:lattice(props.p))
 const values=computed(()=>md?data.value.atoms[channel.value]:derived(props.p,{...data.value,initial:props.initial,stats:props.row.stats},channel.value,grid.value))
 const colors=computed(()=>palette(channel.value))

@@ -83,7 +83,7 @@ export function plan(p) {
   const frames=1+Math.ceil(p.steps/p.stride)
   const archive=frames*(N*11.5+p.n**2*3+p.bins*5+p.rdfBins)*4
   const memory=Math.ceil((archive+N*9000+200*p.n**2)/1048576)
-  return {a,box,N,h,md,pf,memory,archive,frames,base:p.tm-p.under,cut:tables[p.metal]?.[1]}
+  return {a,box,N,h,md,pf,memory,archive,frames,base:p.tm-p.under,cut:p.nep?6:tables[p.metal]?.[1]}
 }
 export function issue(p,customCut) {
   if(!metals.includes(p.metal)||!Number.isInteger(p.shape)||!geometries[p.shape]||

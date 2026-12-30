@@ -53,12 +53,13 @@ function dotSprites(colors) {
     return a
   }
 }
-export function drawAtoms(canvas,p,atoms,values,limits,colors,view,focus) {
-  const {N,box,a}=plan(p),ctx=canvas.getContext('2d')
+export function drawAtoms(canvas,p,atoms,values,limits,colors,view,focus,geometry) {
+  const {N,box,a}=geometry??plan(p),ctx=canvas.getContext('2d')
   const {yaw,pitch,zoom,slice,cut,radius}=view
   const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch)
   // Project the long axis along the screen, retaining depth for occlusion.
-  const rotate=(x,y,z)=>[z*cy-y*sy,x*cp-(z*sy+y*cy)*sp,x*sp+(z*sy+y*cy)*cp]
+  const project=(x,y,z)=>[z*cy-y*sy,x*cp-(z*sy+y*cy)*sp,x*sp+(z*sy+y*cy)*cp]
+  const rotate=geometry?.upright?((x,y,z)=>project(-z,y,x)):project
   const corners=Array.from({length:8},(_,i)=>rotate(...box.map((b,k)=>i&(1<<k)?b/2:-b/2)))
   const scale=zoom*Math.min(465/Math.max(...corners.map(v=>Math.abs(v[0]))),332/Math.max(...corners.map(v=>Math.abs(v[1]))))
   const toScreen=([x,y,z])=>[500+x*scale,374+y*scale,z]
@@ -77,6 +78,17 @@ export function drawAtoms(canvas,p,atoms,values,limits,colors,view,focus) {
     if(Math.abs(xyz[1]/box[1]+.5-cut/100)>.005*slice)continue
     const [x,y,z]=toScreen(rotate(...xyz))
     points.push({x,y,z,i,size})
+  }
+  if(geometry?.pairs){
+    const byId=new Map(points.map(o=>[o.i,o]))
+    ctx.strokeStyle='#a8bedb';ctx.lineWidth=Math.max(1,size*.21);ctx.beginPath()
+    for(const pt of points)if(!(pt.i%2)){
+      const q=byId.get(pt.i+1)
+      if(q&&Math.hypot(q.x-pt.x,q.y-pt.y,q.z-pt.z)<scale*a*.76){
+        ctx.moveTo(pt.x,pt.y);ctx.lineTo(q.x,q.y)
+      }
+    }
+    ctx.stroke()
   }
   const sprite=dotSprites(colors)
   points.sort((u,v)=>u.z-v.z)

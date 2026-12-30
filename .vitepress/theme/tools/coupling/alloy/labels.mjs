@@ -1,0 +1,51 @@
+export const maps={
+ c:['Ge 原子分率',''],
+ delta:['初期組成からの変化',''],
+ mu:['拡散ポテンシャル μ','eV'],
+ local:['均一相の化学ポテンシャル','eV'],
+ f:['混合自由エネルギー','eV/atom'],
+ curve:['自由エネルギーの曲率','eV'],
+ gradient:['組成勾配の大きさ','nm⁻¹'],
+ flux:['拡散流束の大きさ','nm/s'],
+ rate:['組成変化速度','s⁻¹']
+}
+export const densityMaps={
+ contrast:'密度差（高濃度側 − 低濃度側）',
+ rich:'高濃度側の電子密度',
+ poor:'低濃度側の電子密度',
+ change:'高濃度側の初期からの差',
+ local:'PF 選択点に最も近い計算組成',
+ raw:'個別の SCF 電子密度'
+}
+export const metrics={
+ pressureHi:['高濃度側の圧力','GPa'],
+ pressureLo:['低濃度側の圧力','GPa'],
+ rhoHi:['高濃度側の結合中心密度','e/Å³'],
+ rhoLo:['低濃度側の結合中心密度','e/Å³'],
+ aHi:['高濃度側の格子定数','Å'],
+ aLo:['低濃度側の格子定数','Å'],
+ FHi:['高濃度側の原子あたりエネルギー','eV/atom'],
+ FLo:['低濃度側の原子あたりエネルギー','eV/atom'],
+ calls:['累積セル評価数',''],
+ poor:['低濃度側 Ge 分率',''],
+ rich:['高濃度側 Ge 分率',''],
+ std:['組成の標準偏差',''],
+ min:['最低 Ge 分率',''],
+ max:['最高 Ge 分率',''],
+ mean:['平均 Ge 原子分率',''],
+ drift:['平均組成のずれ',''],
+ unstable:['負曲率領域の面積率',''],
+ wave:['構造因子のピーク波長','nm'],
+ total:['全自由エネルギー','eV/atom'],
+ bulk:['均一相の平均寄与','eV/atom'],
+ gradient:['勾配エネルギー','eV/atom'],
+ drop:['区間内のエネルギー減少','eV/atom'],
+ curvature:['平均組成での曲率','eV'],
+ muRange:['拡散ポテンシャル幅','eV'],
+ L0:['L₀','eV'],L1:['L₁','eV'],
+ rms:['混合エネルギーの近似誤差 RMS','eV/atom'],
+ maxS:['区間の最大安定化係数','eV'],
+ trials:['区間の計算回数',''],
+ sub:['PF 積分回数',''],
+ halves:['時間刻みの半減回数','']
+}

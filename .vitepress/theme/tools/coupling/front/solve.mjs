@@ -49,6 +49,7 @@ export async function* simulate(p,{read,progress=()=>{}}={}) {
     }
     const {stats:raw,...snapshot}=observe(p,cell,reference,local,include)
     const stats={index,mdTime:index*md,pfTime:index*pf,...raw,...rate,...pfStats,
+      transport:field.transport??0,relaxation:field.relaxation??0,
       drift:pfStats.balance-initialBalance,target,iterations:trials.length,
       residual:trials.at(-1)?.residual??0,sub:field.sub??0}
     if(!Object.values(stats).every(Number.isFinite))throw Error('numeric')

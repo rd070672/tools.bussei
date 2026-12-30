@@ -4,7 +4,8 @@ import {all,plan,issue} from './settings.mjs'
 const keys=['metal','boundary','shape',...all.map(a=>a[0])]
 export function clean(source){
   const p=Object.fromEntries(keys.map(k=>[k,source[k]]))
-  if(source.eam) {
+  if(source.nep===true)p.nep=true
+  if(source.eam&&!p.nep) {
     if(typeof source.eam.text!=='string'||typeof source.eam.name!=='string')throw Error('file')
     p.eam={name:source.eam.name,text:source.eam.text}
   }

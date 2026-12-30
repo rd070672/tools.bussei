@@ -288,7 +288,15 @@ export function calculate(wasm,p,emit=()=>{},fixed=null,retainBelow=Infinity,wit
   }
   if(withForces){
     if(converged)electronicForces(forces,c,n,xyz,jobs,nb,spin,w,view,input,output,init)
-    return {step,converged,forces:converged?forces:null}
+    const result={step,converged,forces:converged?forces:null}
+    if(converged&&p.retainForceDensity){
+      result.grid=dimensions(n)
+      result.rho=Float32Array.from(view(output,m),x=>x/bohr**3)
+      result.volume=c.volume*bohr**3
+      result.history=history.map(t=>[t.free,t.residual])
+      result.levels=levels.map(t=>[t.e-step.mu,t.occ,t.w,t.band,...t.k])
+    }
+    return result
   }
   if(onStates){
     if(converged)onStates({c,n,nb,jobs,levels,states:b=>view(b.states,parts*b.size*nb)})

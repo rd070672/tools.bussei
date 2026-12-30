@@ -7,6 +7,8 @@ import {nuclei,displacement} from './phase.mjs'
 import {fmt,measures,errors} from './labels.mjs'
 import {clean} from './archive.mjs'
 import {exportData,save,loadArchive} from './io.mjs'
+import Kinetics from './Kinetics.vue'
+const kinetics=ref(false),tracked=ref(null)
 import ScalePanel from './ScalePanel.vue'
 import Plot from './Plot.vue'
 import Guide from './Guide.vue'
@@ -63,6 +65,7 @@ function invalidate(){
   token++
   stop()
   loading.value=false
+  tracked.value=null
   rows.value=[]
   index.value=0
   follow.value=true
@@ -81,6 +84,7 @@ function changeShape(i){
 }
 function preset(kind) {
   const q=defaults(p.value.metal)
+  if(p.value.nep)q.nep=true
   if(kind==='large')Object.assign(q,{nx:10,ny:10,nz:24,n:256,length:80,radius:14,steps:48,stride:2})
   if(kind==='wave')Object.assign(q,{shape:3,n:192,length:60,gradX:4,steps:36,wave:3})
   if(kind==='many')Object.assign(q,{shape:1,count:9,radius:3,n:192,length:60,steps:36})
@@ -200,6 +204,13 @@ onUnmounted(()=>{token++;stop()})
           </div>
         </div>
         <fieldset :disabled="busy">
+          <div class="row potential">
+            <label for="engine">原子間ポテンシャル</label>
+            <select id="engine" :value="p.nep?'nep':'eam'" @change="p={...p,nep:$event.target.value==='nep',eam:undefined}">
+              <option value="eam">EAM</option><option value="nep">NEP89 · ML</option>
+            </select>
+            <small v-if="p.nep">NEP89 で毎ステップの力を計算します。EAM より時間がかかる場合があります。</small>
+          </div>
           <div class="quick">
             <label>金属<select id="metal" :value="p.metal" @change="changeMetal($event.target.value)"><option v-for="m in metals" :key="m">{{m}}</option></select></label>
             <label>初期構造<select id="shape" :value="p.shape" @change="changeShape(+$event.target.value)"><option v-for="(m,i) in geometries" :key="m" :value="i">{{m}}</option></select></label>
@@ -210,7 +221,7 @@ onUnmounted(()=>{token++;stop()})
             <button v-for="(name,i) in summaries" :key="i" :aria-expanded="config===i" @click="config=config===i?-1:i"><span>{{name}}</span> {{config===i?'−':'＋'}}</button>
           </div>
           <div v-if="config>=0" class="config">
-            <div v-if="config===0" class="row">
+            <div v-if="config===0&&!p.nep" class="row">
               <strong>EAM</strong><small>{{p.eam?.name||tables[p.metal][0]}}</small>
               <label class="btn">EAM 表読込<input type="file" accept=".eam,.alloy,.fs" @change="open"></label>
               <button v-if="p.eam" @click="delete p.eam">標準表に戻す</button>
@@ -264,8 +275,12 @@ onUnmounted(()=>{token++;stop()})
         <small>Step {{stats.index}} / {{driving}}</small>
         <span class="clock">MD {{fmt(stats.mdTime)}} ps　PF {{fmt(stats.pfTime)}} ps</span>
       </section>
+      <div class="row tabs" v-if="frame">
+       <button :aria-expanded="!kinetics" @click="kinetics=false">連成履歴と物性</button>
+       <button id="kinetics" :aria-expanded="kinetics" @click="kinetics=true">原子の取り込みと凝固熱</button>
+      </div>
       <div v-if="frame" class="pairing">
-        <ScalePanel v-show="expanded!==2" md :p="p" :row="frame" :expanded="expanded===1" @expand="expanded=expanded===1?'':1"/>
+        <ScalePanel :tracked="tracked" v-show="expanded!==2" md :p="p" :row="frame" :expanded="expanded===1" @expand="expanded=expanded===1?'':1"/>
         <ScalePanel :initial="rows[0].snapshot.phi" v-show="expanded!==1" :p="p" :row="frame" :expanded="expanded===2" @expand="expanded=expanded===2?'':2"/>
       </div>
       <template v-else-if="!warning">
@@ -274,6 +289,7 @@ onUnmounted(()=>{token++;stop()})
         <Preview :p="preview"/>
       </template>
       <template v-if="frame">
+        <Kinetics v-if="kinetics" :rows="rows" :frames="snapshots" :p="p" :index="index" @pick="show($event);endPlay()" @atom="tracked={id:$event};expanded=''"/>
         <section class="analysis">
           <div class="bar">
             <h2>連成履歴</h2>
@@ -318,72 +334,7 @@ onUnmounted(()=>{token++;stop()})
 </template>
 
 <style scoped src="../../tools.css"></style>
+<style scoped src="../workbench.css"></style>
 <style scoped>
-.tool-wrap{width:min(94%,1380px)}
-.tool-hero{padding:30px 0 68px}
-h1{font-size:clamp(24px,3vw,34px);margin:6px 0}
-.setup,.analysis{border-radius:15px;border:1px solid var(--line);background:var(--vp-c-bg);padding:18px 24px;box-shadow:var(--vp-shadow-1)}
-fieldset{border:none;padding:0;min-width:0;margin:0}
-.quick,.inputs,.metrics,.pairing{display:grid;gap:14px 20px;grid-template-columns:repeat(4,minmax(0,1fr))}
-.quick label,.inputs label{font-size:14px;color:var(--vp-c-text-1);min-width:0;margin:0;display:flex;flex-direction:column;justify-content:end}
-.quick input,.inputs input,select{height:38px;margin-top:5px;font-size:15px}
-.inputs small{line-height:1}
-.inputs label{display:block;align-self:end}
-.inputs label>span{font-size:14px;font-weight:550;color:inherit}
-.row,.runline,.plan,.timeline,.progress{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.row button,.btn,.timeline button{color:var(--accent);font-weight:550;padding:6px 10px;border-radius:7px;background:var(--vp-c-bg-soft);font-size:13px;min-height:32px;line-height:1.5}
-button:enabled:hover,.btn:hover,.tabs button[aria-expanded=true]{background:var(--vp-c-brand-soft)}
-.btn{cursor:pointer;margin:0;position:relative}
-.btn input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
-.btn:focus-within{outline:2px solid var(--accent)}
-.tabs{margin:16px 0 12px}
-.tabs button{padding:8px 13px}
-.config{border-top:1px solid var(--line);padding:12px 0}
-.config .inputs{margin:10px 0}
-.preset{padding-top:6px}
-.plan{gap:18px}
-.plan b{color:var(--accent)}
-.runline{justify-content:space-between;border-top:1px solid var(--line);padding-top:13px}
-.progress{margin-top:12px}
-progress,.timeline input{flex:1;min-width:120px}
-input[type=range]{padding:0;height:28px;background:none;border:none}
-.row .launch,.row .save{background:var(--vp-c-brand-3);color:white;font-size:15px;padding:10px 18px}
-.row .launch:enabled:hover,.row .save:enabled:hover{background:var(--vp-c-brand-2)}
-.timeline,.plan,.progress{font-variant-numeric:tabular-nums;font-size:14px}
-.timeline{gap:11px;margin:14px 0;padding:4px 0}
-.timeline strong{font-size:14px;font-weight:600}
-.clock,small,.caption{color:var(--muted);font-size:13px}
-.pairing{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.analysis{margin-top:20px}
-.analysis select{margin:0 0 12px;appearance:auto}
-.analysis .row select{margin:0;width:auto;max-width:100%}
-.metrics{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:18px}
-.metrics section{padding:14px;background:var(--vp-c-bg-soft);border-radius:12px;min-width:0}
-.metrics h3{font-weight:650;margin-bottom:8px}
-dl>div{padding:7px 0}
-dt,dd{font-size:13px}
-dd small{font-size:11px}
-.trace{padding-top:15px;overflow:auto}
-.trace summary{font-weight:600;cursor:pointer}
-table{margin:12px 0;min-width:470px;width:100%;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
-td,th{padding:6px 9px;border-bottom:1px solid var(--line)}
-input[aria-invalid=true]{border-color:var(--vp-c-danger-1)}
-@media(max-width:900px){
-  .inputs,.quick,.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .setup,.analysis{padding:14px}
-}
-@media(max-width:740px){
-  .pairing,.metrics{grid-template-columns:1fr}
-  .tool-hero{padding:22px 0 54px}
-  .tool-desc{font-size:14px}
-  .row,.tabs{gap:6px}
-  .tabs button,.row button,.btn{font-size:12px;padding:7px}
-  .plan{gap:4px 14px}
-  .timeline input{min-width:36%}
-  .clock{width:100%;text-align:right}
-  .bar{margin-bottom:12px}
-  .row .launch{padding:10px 15px;font-size:14px}
-  .analysis .row{width:100%}
-  .analysis .row select{flex:1}
-}
+.potential{margin-bottom:13px}.potential label{margin:0}.potential select{width:auto;margin:0}
 </style>
