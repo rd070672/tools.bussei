@@ -8,13 +8,13 @@ export const groups=[
   ['nx','MD 単位胞数 X','',4,24,7],
   ['ny','MD 単位胞数 Y','',4,24,6],
   ['nz','MD 単位胞数 Z','',6,64,16],
-  ['n','PF 一辺の格子数','',32,512,160],
+  ['n','PF 一辺の格子数','',32,512,128],
   ['length','PF 一辺の長さ','nm',5,1000,48],
   ['mass','原子質量','u',1,300,58.6934],
   ['lattice','基準格子定数','Å',2,7,3.52],
   ['dilation','格子膨張率','%',-5,15,2.4],
   ['tm','基準融点','K',300,4000,1728],
-  ['under','過冷度','K',-500,2000,150],
+  ['under','過冷度','K',-500,2000,480],
   ['latent','潜熱係数 L/Cₚ','K',0,2000,510],
   ['seed','乱数シード','',1,2147483647,17]
  ]],
@@ -39,7 +39,7 @@ export const groups=[
   ['aspect','短径 / 長径','',.1,1,1,'round'],
   ['count','核の数','',2,100,7,'many'],
   ['wave','界面振幅','nm',0,200,2,'wave'],
-  ['cycles','界面の波数','',1,32,4,'wave'],
+  ['cycles','界面の波数','',1,32,3,'wave'],
   ['width','界面幅パラメータ W','nm',.05,50,1.2],
   ['angle','結晶方位','°',-180,180,15],
   ['symmetry','回転対称数','',1,12,4],
@@ -48,15 +48,15 @@ export const groups=[
  ]],
  ['温度と境界',[
   ['diffusivity','熱拡散率','nm²/ps',0,200,2],
-  ['gradX','初期温度勾配 X','K/nm',-100,100,1.5],
+  ['gradX','初期温度勾配 X','K/nm',-100,100,0],
   ['gradY','初期温度勾配 Y','K/nm',-100,100,0],
   ['bath','外周の温度','K',50,4500,1450,'bath'],
   ['cooling','外周の冷却速度','K/ps',-50,100,0,'bath']
  ]],
  ['連成と精度',[
-  ['steps','連成ステップ数','',1,5000,24],
+  ['steps','連成ステップ数','',1,5000,40],
   ['block','各区間の MD ステップ','',2,2000,40],
-  ['ratio','PF 時間 / MD 時間','',.1,100,6],
+  ['ratio','PF 時間 / MD 時間','',.1,100,12],
   ['window','速度回帰の区間数','',1,100,6],
   ['sub','PF 最小分割数','',1,4096,12],
   ['safety','安定限界に対する比率','',.1,.95,.8],
@@ -75,7 +75,7 @@ export function material(name) {
     tm:[1728,1358,933][i],latent:[510,440,390][i],bath:[1450,1080,650][i]}
 }
 export function defaults(name='Ni') {
-  return {...Object.fromEntries(all.map(([key,,,,,v])=>[key,v])),...material(name),shape:0,boundary:0}
+  return {...Object.fromEntries(all.map(([key,,,,,v])=>[key,v])),...material(name),shape:3,boundary:0}
 }
 export function plan(p) {
   const a=p.lattice*(1+p.dilation/100),box=[p.nx,p.ny,p.nz].map(v=>v*a)

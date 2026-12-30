@@ -50,6 +50,12 @@ export function fields(u,results,extra={}){
  for(const [k,fn] of Object.entries(f))out[k]=Float32Array.from(results,fn)
  return out
 }
+export function beamResponse(p){
+ const E=p.young/(1-p.nu**2),b=E*p.nu
+ const C=[E,b,0,b,E,0,0,0,E*(1-p.nu)/2]
+ return e=>{const s=apply(C,e);return {s,C,energy:.5*prod(e,s)}}
+}
+
 // Exact static condensation of one symmetric DCB arm. Unit displacements
 // on intact interface DOFs only; reflection doubles the local opening.
 export function arm(p,g){
@@ -59,9 +65,7 @@ export function arm(p,g){
  const fixed=new Map(joints.map(i=>[i,0]))
  fixed.set(0,0)
  for(let j=0;j<g.step;j++)fixed.set(2*j+1,0)
- const E=p.young/(1-p.nu**2),b=E*p.nu
- const C=[E,b,0,b,E,0,0,0,E*(1-p.nu)/2]
- const response=e=>{const s=apply(C,e);return {s,C,energy:.5*prod(e,s)}}
+ const response=beamResponse(p)
  const evaluate=(u,t=false)=>assemble(g,el,fixed,u,response,t)
  const zero=new Float64Array(n),solve=evaluate(zero,true).K.factor()
  const H=[]

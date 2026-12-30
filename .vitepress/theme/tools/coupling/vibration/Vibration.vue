@@ -1,4 +1,5 @@
 <script setup>
+import Milestones from '../Milestones.vue'
 import {ref,computed,watch,shallowRef,onMounted,onUnmounted,toRaw} from 'vue'
 import {withBase} from 'vitepress'
 import ToolFooter from '../../ToolFooter.vue'
@@ -191,6 +192,7 @@ onUnmounted(()=>{token++;stop()})
     <input type="range" min="0" :max="frames.length-1" :value="index" @input="pick(+$event.target.value)" aria-label="Step">
     <span>Step {{row.stats.step}} / {{p.steps}} · {{fmt(row.stats.time)}} fs</span>
    </section>
+   <Milestones id="dft-md" :rows="frames" :index="index" :p="p" @pick="pick"/>
    <Results :p="p" :bank="bank" :rows="rows" :row="row" @pick="nearest"/>
   </template>
   <p class="note" v-else>{{loading?'計算例の読込中':busy?'未計算の変位では 2 つの電子温度で SCF を解きます。':'初回の SCF 計算には時間がかかります。パルスや MD 条件を変えた場合、同じ変位の電子状態を再利用できます。'}}</p>

@@ -1,4 +1,5 @@
 <script setup>
+import Milestones from '../Milestones.vue'
 import {useFieldRun} from '../useFieldRun.mjs'
 import {withBase} from 'vitepress'
 import {studies} from '../models.mjs'
@@ -86,6 +87,7 @@ function visible(k){
     <input type="range" min="0" :max="rows.length-1" :value="index" @input="pick(+$event.target.value)" aria-label="Step">
     <span>Step {{row.stats.step}} / {{p.steps}} · PF {{fmt(row.stats.time)}} s · LLG {{fmt(row.stats.spinTime)}} ps</span>
    </section>
+   <Milestones id="pf-llg" :rows="rows" :index="index" :p="p" @pick="pick"/>
    <Results :busy="busy" :key="instance" :p="p" :rows="rows" :row="row" :index="index" @pick="pick"><button @click="download">結果保存</button></Results>
   </template>
   <p v-else class="caption">{{loading?'計算例の読込中':busy?'PF ⇄ LLG':'条件変更後は実行ボタンで再計算してください。'}}</p>

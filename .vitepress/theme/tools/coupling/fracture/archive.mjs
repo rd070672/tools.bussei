@@ -1,9 +1,13 @@
-import {geometry} from './plate.mjs'
+import {geometry,beamResponse,elements,fields,assemble} from './plate.mjs'
 import {slab} from './opening.mjs'
 import {clean} from './settings.mjs'
 export function pack(p,bank,rows,direct={}){
  const arrays=[]
  const meta=new TextEncoder().encode(JSON.stringify({format:'Mechanical-1',p,bank,rows,direct},(_,v)=>{
+   if(v instanceof Float64Array){
+     arrays.push(new Float32Array(v.buffer,v.byteOffset,2*v.length))
+     return {doubles:v.length}
+   }
    if(!(v instanceof Float32Array))return v
    arrays.push(v)
    return {floatCount:v.length}
@@ -20,6 +24,14 @@ export function unpack(buf){
  const length=new DataView(buf).getUint32(0,true)
  let offset=4+4*Math.ceil(length/4)
  const {format,p:raw,bank,rows,direct}=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,length)),(_,v)=>{
+   if(v?.doubles){
+     const n=v.doubles
+     if(!Number.isSafeInteger(n)||n<1||offset+8*n>buf.byteLength)throw Error('input')
+     const a=new Float64Array(buf.slice(offset,offset+8*n))
+     offset+=8*n
+     if(!a.every(Number.isFinite))throw Error('input')
+     return a
+   }
    if(!v?.floatCount)return v
    const a=new Float32Array(buf,offset,v.floatCount)
    offset+=a.byteLength
@@ -45,6 +57,17 @@ export function unpack(buf){
    const t=bank[j]
    if(t.k!==j||t.delta!==j*p.bin||![t.traction,t.work,t.raw,t.net,t.temperature,t.bridges].every(Number.isFinite))throw Error('input')
    check(t.r,3*N);for(const k of ['U','cn','disp'])check(t[k],N)
+ }
+ // A packaged DCB example may carry only the full precision displacement.
+ // Recover exactly the same element fields as a live run, without redownloading
+ // eight dependent stress and strain maps at every load increment.
+ if(!d&&rows[0].fields.displacement){
+   const el=elements(g),response=beamResponse(p),fixed=new Map()
+   for(const row of rows){
+     const u=row.fields.displacement
+     if(!(u instanceof Float64Array)||u.length!==2*g.nodes.length)throw Error('input')
+     row.fields=fields(u,assemble(g,el,fixed,u,response,false).results)
+   }
  }
  rows.forEach(({fields:f,stats:s,joint},i)=>{
    if(s.step!==i||!Object.values(s).every(Number.isFinite)||!Number.isInteger(s.tip)||s.tip<0||s.tip>=(d?g.cells.length:p.columns+1-Math.round(p.columns*p.crack/100)))throw Error('input')

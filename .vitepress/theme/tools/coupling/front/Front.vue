@@ -1,4 +1,5 @@
 <script setup>
+import Milestones from '../Milestones.vue'
 import {ref,computed,shallowRef,watch,onMounted,onUnmounted,toRaw} from 'vue'
 import {withBase} from 'vitepress'
 import {tables,parseEam} from '../../md/eam.mjs'
@@ -86,7 +87,7 @@ function changeShape(i){
 function preset(kind) {
   const q=defaults(p.value.metal)
   if(p.value.nep)q.nep=true
-  if(kind==='large')Object.assign(q,{nx:10,ny:10,nz:24,n:256,length:80,radius:14,steps:48,stride:2})
+  if(kind==='large')Object.assign(q,{shape:0,nx:10,ny:10,nz:24,n:256,length:80,radius:14,steps:48,stride:2})
   if(kind==='wave')Object.assign(q,{shape:3,n:192,length:60,gradX:4,steps:36,wave:3})
   if(kind==='many')Object.assign(q,{shape:1,count:9,radius:3,n:192,length:60,steps:36})
   p.value=q
@@ -276,6 +277,7 @@ onUnmounted(()=>{token++;stop()})
         <small>Step {{stats.index}} / {{driving}}</small>
         <span class="clock">MD {{fmt(stats.mdTime)}} ps　PF {{fmt(stats.pfTime)}} ps</span>
       </section>
+      <Milestones v-if="frame" id="md-pf" :rows="snapshots" :index="index" :p="p" @pick="show($event);endPlay()"/>
       <div class="row tabs" v-if="frame">
        <button :aria-expanded="!kinetics" @click="kinetics=false">連成履歴と物性</button>
        <button id="kinetics" :aria-expanded="kinetics" @click="kinetics=true">原子の取り込みと凝固熱</button>

@@ -107,7 +107,7 @@ export async function* delamination(p,env){
     strength:Math.max(...samples.map(s=>s.traction)),separation:samples.at(-1).work}
    if(!Object.values(stats).every(Number.isFinite))throw Error('numeric')
    last=stats
-   const row={stats,fields:fields(r.u,r.results),joint:{opening,traction,damage,maximum,loss}}
+   const row={stats,fields:env?.compact?{displacement:r.u}:fields(r.u,r.results),joint:{opening,traction,damage,maximum,loss}}
    const added=samples.slice(sent);sent=samples.length
    yield {row,samples:added}
  }

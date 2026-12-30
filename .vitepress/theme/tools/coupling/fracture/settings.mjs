@@ -30,7 +30,7 @@ export const setup={
  md:[
  ['二重片持ち梁',[
  ['length','梁の長さ','nm',10,2000,100],['height','片腕の厚さ','nm',2,500,24],
- ['columns','長さ方向の分割数','',16,160,80],['layersFE','片腕の厚さ方向の分割数','',3,24,12],
+ ['columns','長さ方向の分割数','',16,320,240],['layersFE','片腕の厚さ方向の分割数','',3,24,12],
  ['crack','初期き裂長さの比','%',5,85,22.5],
  ['young','梁のヤング率','GPa',10,500,125],['nu','ポアソン比','',0,.48,.34],
  ['turn','最大開口に達する時点 (%)','',10,90,70,'cycle'],
@@ -50,7 +50,7 @@ export const setup={
  ['dt','MD 時間刻み','fs',.2,3,2],['prepare','予備緩和ステップ','',5,2000,80],
  ['ramp','変位付与ステップ','',1,1000,22],['hold','保持ステップ','',2,1000,38],
  ['average','反力平均ステップ','',1,500,20],['thermostat','速度再調整間隔','step',1,500,8]
- ]],end(56)]}
+ ]],end(128)]}
 export const integers=new Set('steps limit n bins cut mesh bands iterations columns layersFE nx nz layers seed prepare ramp hold average thermostat'.split(' '))
 export const entries=kind=>setup[kind].flatMap(g=>g[1])
 export function material(kind,material){

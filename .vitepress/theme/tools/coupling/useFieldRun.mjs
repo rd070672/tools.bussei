@@ -29,7 +29,7 @@ function clear(){
 }
 watch(p,clear,{deep:true,flush:'sync'})
 onUnmounted(clear)
-async function open(file){
+async function open(file,source=example){
  const key=++version
  loading.value=true;error.value=''
  try{
@@ -40,7 +40,7 @@ async function open(file){
      if(key===version)p.value=data
      return
    }
-   const stream=file?file.stream():(await fetch(withBase(example))).body
+   const stream=file?file.stream():(await fetch(withBase(source))).body
    const reader=stream.pipeThrough(new DecompressionStream('gzip')).getReader()
    const chunks=[]
    let n=0

@@ -1,4 +1,5 @@
 <script setup>
+import Milestones from '../Milestones.vue'
 import {ref,computed,watch,shallowRef,onMounted,onUnmounted,toRaw} from 'vue'
 import {withBase} from 'vitepress'
 import ToolFooter from '../../ToolFooter.vue'
@@ -198,6 +199,7 @@ onUnmounted(()=>{token++;stop()})
     <input type="range" min="0" :max="rows.length-1" :value="index" @input="pick(+$event.target.value)" aria-label="Step">
     <span>Step {{row.stats.step}} / {{p.steps}} · {{fmt(row.stats.load)}} {{d?'%':'nm'}}</span>
    </section>
+   <Milestones :id="kind+'-fem'" :rows="rows" :index="index" :p="p" @pick="pick"/>
    <Results :key="instance" :p="p" :bank="bank" :rows="rows" :row="row" :grid="grid" :direct="direct" :busy="busy" @pick="pick" @sample="a=>{direct={...direct,[a.key]:a}}"/>
   </template>
   <p v-else class="note">{{loading?'計算例の読込中':busy?'計算中です。新しい DFT 変形経路は数分かかる場合があります。':'条件変更後は実行ボタンで再計算してください。'}}</p>

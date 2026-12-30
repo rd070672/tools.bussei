@@ -1,4 +1,5 @@
 <script setup>
+import Milestones from '../Milestones.vue'
 import {ref,computed,watch,shallowRef,onMounted,onUnmounted,toRaw} from 'vue'
 import {withBase} from 'vitepress'
 import ToolFooter from '../../ToolFooter.vue'
@@ -209,6 +210,7 @@ onUnmounted(()=>{token++;stop()})
     <input type="range" min="0" :max="rows.length-1" :value="index" @input="pick(+$event.target.value)" aria-label="Step">
     <span>Step {{index}} / {{p.steps}} · PF {{fmt(row.stats.time)}} s</span>
    </section>
+   <Milestones id="dft-pf" :rows="rows" :index="index" :p="p" @pick="pick"/>
    <Results :p="p" :bank="bank" :rows="rows" :index="index" @pick="pick"/>
   </template>
   <div v-else-if="!problem" class="before">

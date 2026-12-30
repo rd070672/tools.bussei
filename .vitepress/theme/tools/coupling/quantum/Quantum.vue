@@ -1,4 +1,5 @@
 <script setup>
+import Milestones from '../Milestones.vue'
 import {useFieldRun} from '../useFieldRun.mjs'
 import {withBase} from 'vitepress'
 import {studies} from '../models.mjs'
@@ -58,7 +59,8 @@ function visible(k){
    <div class="bar">
     <h2>計算条件</h2>
     <div class="row">
-     <button @click="open()" :disabled="busy||loading">BCC Fe 計算例</button>
+     <button @click="open()" :disabled="busy||loading">BCC Fe · 磁化緩和</button>
+     <button id="fe-loop" @click="open(null,'/tools/dft-llg-loop.bin')" :disabled="busy||loading">BCC Fe · 往復掃引</button>
      <button @click="p=defaults()" :disabled="busy">初期設定</button>
      <button :disabled="!!problem" @click="save('DFT-LLG.json',JSON.stringify(p,null,2),'application/json')">条件保存</button>
      <label v-if="!busy" class="btn">条件・結果読込<input type="file" accept=".json,.qll" @change="e=>{if(e.target.files[0])open(e.target.files[0]);e.target.value=''}"></label>
@@ -123,6 +125,7 @@ function visible(k){
     <input type="range" min="0" :max="rows.length-1" :value="index" @input="pick(+$event.target.value)" aria-label="Step">
     <span>Step {{row.stats.step}} / {{p.steps}} · LLG {{fmt(row.stats.spinTime)}} ps</span>
    </section>
+   <Milestones id="dft-llg" :calc="calc" :rows="rows" :index="index" :p="p" @pick="pick"/>
    <Results :bank="bank" :busy="busy" :key="instance" :p="p" :rows="rows" :row="row" :index="index" @pick="pick"><button @click="download">結果保存</button></Results>
   </template>
   <p v-else class="caption">{{loading?'計算例の読込中':busy?'DFT → Jᵢⱼ → A · SOC ⇄ LLG':'条件変更後は実行ボタンで再計算してください。'}}</p>

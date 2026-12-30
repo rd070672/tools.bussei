@@ -1,4 +1,5 @@
 <script setup>
+import Milestones from '../Milestones.vue'
 import {ref,computed,shallowRef,watch,onMounted,onUnmounted,toRaw} from 'vue'
 import {initial,valid,compatible,options,crystal,response} from './hop.mjs'
 import {fmt} from '../front/labels.mjs'
@@ -130,6 +131,7 @@ function csv(pathOnly){
    <input type="range" min="0" :max="frames.length-1" :value="index" @input="pick($event.target.value)" aria-label="MD">
    <b>{{fmt(s.time)}} fs</b><span class="status">{{site}}</span>
   </section>
+  <Milestones id="vacancy" :rows="frames" :index="index" :p="p" @pick="pick"/>
   <div class="pairing visual">
    <section class="analysis">
     <h3>原子と空孔の位置</h3>
