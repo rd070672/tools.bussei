@@ -18,7 +18,7 @@ test('All coupled routes have an experiment, documentation and a working iterati
   for(const {id} of models){
     const exp=experiments[id], source=readFileSync('src/tool-'+id+'.md','utf8')
     assert.ok(source.includes('toolPath: /tools/'+id))
-    assert.ok(source.includes('<Coupled id="'+id+'"'))
+    assert.ok(id==="md-pf" ? source.includes("<Front />") : source.includes('<Coupled id="'+id+'"'))
     assert.ok(exp.theory && exp.feedback && exp.check && exp.papers[0][1].startsWith('https://'))
     const frames=run(id,{steps:4,shape:1})
     assert.equal(frames.length,4)

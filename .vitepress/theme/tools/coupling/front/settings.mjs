@@ -81,8 +81,9 @@ export function plan(p) {
   const a=p.lattice*(1+p.dilation/100),box=[p.nx,p.ny,p.nz].map(v=>v*a)
   const N=4*p.nx*p.ny*p.nz,h=p.length/p.n,md=p.dt*p.block/1000,pf=md*p.ratio
   const frames=1+Math.ceil(p.steps/p.stride)
-  const memory=Math.ceil((frames*(N*11+p.n**2*2+p.bins*5+p.rdfBins)*4+N*9000+200*p.n**2)/1048576)
-  return {a,box,N,h,md,pf,memory,frames,base:p.tm-p.under,cut:tables[p.metal]?.[1]}
+  const archive=frames*(N*11.5+p.n**2*3+p.bins*5+p.rdfBins)*4
+  const memory=Math.ceil((archive+N*9000+200*p.n**2)/1048576)
+  return {a,box,N,h,md,pf,memory,archive,frames,base:p.tm-p.under,cut:tables[p.metal]?.[1]}
 }
 export function issue(p,customCut) {
   if(!metals.includes(p.metal)||!Number.isInteger(p.shape)||!geometries[p.shape]||
@@ -91,9 +92,9 @@ export function issue(p,customCut) {
     const v=p[key]
     if(!Number.isFinite(v)||v<min||v>max||(integers.has(key)&&!Number.isInteger(v)))return key
   }
-  const {a,box,N,h,base,pf,memory,cut}=plan(p)
+  const {a,box,N,h,base,pf,memory,archive,cut}=plan(p)
   if(Math.min(...box)<=2*Math.max(customCut??cut,p.rdfMax,p.neighbor*a))return 'box'
-  if(N>65536||memory>400)return 'memory'
+  if(N>65536||memory>768||archive>350*1048576)return 'memory'
   if(p.qLow>=p.qHigh)return 'order'
   if(p.stride>p.steps||p.thermostat>p.block)return 'sampling'
   if(base-(Math.abs(p.gradX)+Math.abs(p.gradY))*p.length/2<50||
