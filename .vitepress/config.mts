@@ -116,7 +116,13 @@ export default defineConfig(withEnglish({
       { text: views[0].text, items: [{ text: 'すべての分野', link: '/#catalog' }, ...navGroups(fields)] },
       { text: views[1].text, items: [{ text: '計算手法の一覧', link: '/#simulations' }, ...navGroups(methods)] },
       { text: multiscale.text, items: [overview, ...coupled].map(navLink) },
-      { text: 'その他', items: [{ text: 'LLM のよくある質問', link: 'https://llm.bussei.jp/faq/' },{text:'このサイトについて',link:'/about'},{text:'プライバシーポリシー',link:'/privacy'},{text:'お問い合わせ',link:'https://bussei.jp/contact'}] }
+      { text: 'その他', items: [
+        { text: 'このサイトについて', link: '/about' },
+        { text: '用語集', link: 'https://bussei.jp/glossary' },
+        { text: 'プライバシーポリシー', link: '/privacy' },
+        { text: 'お問い合わせ', link: 'https://bussei.jp/contact' },
+        { text: 'LLM のよくある質問', link: 'https://llm.bussei.jp/faq/' }
+      ] }
     ],
     busseiLinks: [
       { icon: 'x', link: 'https://x.com/antimeron' },
