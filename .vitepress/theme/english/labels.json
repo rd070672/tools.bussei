@@ -3680,5 +3680,10 @@
   "フィボナッチエニオン": "Fibonacci anyon",
   "モジュラーS行列": "Modular S matrix",
   "基底状態の縮退": "Ground-state degeneracy",
-  "最小もつれ状態": "Minimally entangled state"
+  "最小もつれ状態": "Minimally entangled state",
+  "パレート前線": "Pareto front",
+  "リチウム析出": "Lithium plating",
+  "充電率": "State of charge (SOC)",
+  "超体積": "Hypervolume indicator",
+  "電気的に孤立したリチウム": "Electrically isolated lithium"
 }
