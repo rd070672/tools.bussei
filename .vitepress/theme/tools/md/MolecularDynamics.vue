@@ -362,7 +362,7 @@ const files=computed(()=>{
  <div class="physics-tool md">
   <header class="tool-hero"><div class="tool-wrap">
    <p class="tool-label">Tools</p>
-   <h1>分子動力学（MD）シミュレーション</h1>
+   <h1>分子動力学シミュレーション</h1>
    <p class="tool-desc">原子間力から運動を計算し、構造・温度・圧力の変化を追います。古典ポテンシャルはブラウザ内で、汎用MLの推論は同じPCのPythonで実行します。</p>
   </div></header>
   <main class="tool-wrap tool-body">

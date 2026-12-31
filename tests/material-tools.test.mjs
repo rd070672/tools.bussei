@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {tools,groups} from '../.vitepress/theme/tools/menu.mjs'
+import {tools,fields,catalog,methods,overview,multiscale} from '../.vitepress/theme/tools/menu.mjs'
 import {resonance,damping} from '../.vitepress/theme/tools/fmr.mjs'
 import {convert,crystals,magnetostriction} from '../.vitepress/theme/tools/magnetostriction.mjs'
 import {mixing,binary,elements} from '../.vitepress/theme/tools/mixing.mjs'
@@ -15,20 +15,43 @@ import {pairs,qGrid,modelProfile,transform,experimental,parseProfile,maxima} fro
 const close=(x,y,tol=1e-8)=>assert.ok(Math.abs(x-y)<=tol,String(x)+' vs '+y)
 
 test('Tools の順序と分野',()=>{
-  assert.equal(tools[1].link,'/tools/fmr')
-  assert.deepEqual(groups.flatMap(g=>g.items),tools)
-  assert.deepEqual(groups.map(g=>g.text),['磁性・電磁気','X線分光・光電子分光','結晶構造・回折','構造モデリング・データ解析','薄膜・界面','元素・組成・熱力学','材料シミュレーション','マルチスケール計算'])
-  assert.deepEqual(groups.map(g=>g.items.map(t=>t.link.slice(7))),[
-    ['magnetic-units','fmr','mae','magnetostriction','demag','domain-wall','skin-depth'],
-    ['xray','xafs-thickness','feff','xps','clebsch-gordan'],
-    ['crystal','brillouin','pole-figure','xrd','tem'],
-    ['local-structure','alloy-order','rietveld','trajectory','reaction-path'],
-    ['interface','film-stress','mean-free-path'],
-    ['elements','composition','mixing','kinetics','ellingham'],
-    ['crystal-ai','dft','md','particles','monte-carlo','nucleation-growth','micromagnetics','phase-field','fem','fdtd','plasma','electromagnetics'],
-    ['dft-md','dft-pf','dft-fem','dft-llg','md-pf','md-fem','pf-fem','pf-llg','md-mc','mc-pf','mc-fem','multiscale']
+  assert.deepEqual(fields.flatMap(g=>g.items),catalog)
+  assert.deepEqual(tools,[...catalog,overview])
+  assert.equal(overview.category,multiscale.text)
+  for(const item of tools)assert.ok(item.category?.trim(),item.link)
+  assert.deepEqual(fields.map(g=>g.text),['元素・組成・熱力学','結晶構造・回折','電子状態・分光','原子・粒子の運動','相変態・組織形成','薄膜・界面・成膜','磁性・スピン','材料力学・破壊','電磁場・光学'])
+  assert.deepEqual(fields.map(g=>g.items.map(t=>t.link.slice(7))),[
+    ['elements', 'composition', 'mixing', 'ellingham'],
+    ['crystal', 'crystal-ai', 'brillouin', 'pole-figure', 'alloy-order', 'xrd', 'rietveld', 'tem'],
+    ['dft', 'xray', 'xafs-thickness', 'feff', 'xps', 'clebsch-gordan'],
+    ['md', 'monte-carlo', 'particles', 'trajectory', 'reaction-path', 'dft-md', 'md-mc'],
+    ['kinetics', 'local-structure', 'nucleation-growth', 'phase-field', 'dft-pf', 'md-pf', 'mc-pf'],
+    ['interface', 'film-stress', 'mean-free-path', 'plasma'],
+    ['magnetic-units', 'fmr', 'mae', 'magnetostriction', 'demag', 'domain-wall', 'micromagnetics', 'dft-llg', 'pf-llg'],
+    ['fem', 'dft-fem', 'md-fem', 'pf-fem', 'mc-fem'],
+    ['skin-depth', 'fdtd', 'electromagnetics']
   ])
+  for(const field of fields){
+    for(const item of field.items)assert.equal(item.category,field.text)
+    for(const item of field.related)assert.ok(catalog.includes(item)&&!field.items.includes(item))
+  }
+  assert.equal(methods.length,6)
+  for(const method of ['quantum','atomistic','mesoscale','continuum']){
+    const group=methods.find(g=>g.id===method)
+    assert.ok(group.related.length>0)
+    assert.ok(group.related.every(item=>catalog.includes(item)))
+  }
+  for(const group of methods)for(const item of group.items)assert.ok(catalog.includes(item))
   assert.equal(new Set(tools.map(t=>t.link)).size,54)
+})
+
+test('一覧では例示材料に限定せず、条件と観察できる量を示す',()=>{
+  const item=id=>catalog.find(t=>t.link==='/tools/'+id)
+  assert.equal(item('md').text,'分子動力学シミュレーション')
+  assert.equal(item('dft-pf').text,'DFT x PF | 混合エネルギーと相分離')
+  assert.match(item('dft-pf').summary,/平均組成.*温度.*組成マップ/)
+  assert.equal(item('md-mc').text,'MD x MC | ナノ粒子の表面偏析')
+  assert.match(item('md-mc').summary,/形状.*温度.*濃度分布/)
 })
 
 test('磁場掃引の FWHM、微分幅、半幅、Oe で同じ α',()=>{

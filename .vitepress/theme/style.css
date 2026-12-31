@@ -208,7 +208,7 @@
   }
 }
 
-/* 分野別ツールの各グループを分割せず、上から下へ2列に並べる。 */
+/* 分野別・計算手法別のリンクを見出しごとにまとめる。 */
 @media (min-width: 768px) {
   .VPNavBarMenu .VPMenu:has(> .items > .VPMenuGroup) {
     width: min(558px, 67vw);
@@ -247,21 +247,44 @@
   }
 }
 
-/* 英語版でも手法と現象名を一行で表示する。 */
+/* 分野メニューはナビゲーションの右端に揃え、広い画面では3列にする。 */
 @media (min-width: 768px) {
-  .VPNavBarMenu .VPMenu:has(a[href$="/tools/pf-fem"]) {
+  .VPNavBarMenu { position: relative; }
+  .VPNavBarMenu .VPFlyout:has(a[href$="/#catalog"]) { position: static; }
+  .VPNavBarMenu .VPFlyout .VPMenu:has(a[href$="/#catalog"]) {
+    width: min(1070px, 100vw - 2 * var(--series-gutter));
+    overscroll-behavior: contain;
+  }
+  .VPNavBarMenu .items:has(a[href$="/#catalog"]) > .VPMenuLink:first-child {
+    column-span: all;
+    margin-bottom: 6px;
+  }
+  .VPNavBarMenu .VPMenu:has(a[href$="/#catalog"]) .VPMenuGroup :is(.link, .title) {
+    line-height: 1.45;
+    padding-block: clamp(3px, (100dvh - 700px) / 46, 6px);
+  }
+  .VPNavBarMenu .VPMenu:has(a[href$="/tools/multiscale"]) {
     width: max-content;
     max-width: min(90vw, 520px);
-    overflow-y: auto;
     max-height: calc(100dvh - var(--vp-layout-top-height) - var(--vp-nav-height));
   }
-  .VPNavBarMenu .VPMenu:has(a[href$="/tools/pf-fem"]) .link { white-space: normal; }
-  .VPNavBarMenu .VPMenu a[href$="/tools/multiscale"] {
-    margin-top: 6px;
-    border-top: 1px solid var(--vp-c-divider);
-    border-radius: 0;
-    padding-top: 6px;
+  .VPNavBarMenu .VPMenu:has(a[href$="/tools/multiscale"]) .link {
+    white-space: normal;
   }
+  .VPNavBarMenu .items:has(a[href$="/tools/multiscale"]) > .VPMenuLink:not(:first-child) {
+    margin-inline-start: 1em;
+  }
+}
+@media (min-width: 1024px) {
+  .VPNavBarMenu .items:has(a[href$="/#catalog"]) { column-count: 3; }
+}
+.VPNav .VPNavScreenMenuGroupSection .title,
+.VPNav :is(.VPMenu, .VPNavScreenMenuGroup) a[href$="/tools/multiscale"] {
+  color: var(--vp-c-brand-1);
+  font-weight: 650;
+}
+.VPNavScreenMenuGroup .items:has(a[href$="/tools/multiscale"]) > .item:not(:first-child) {
+  margin-inline-start: 1em;
 }
 
 /* PCでは末尾の「その他」を三点で示し、読み上げとモバイルには項目名を残す。 */

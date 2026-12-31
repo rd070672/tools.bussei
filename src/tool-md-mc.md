@@ -2,8 +2,8 @@
 layout: page
 sidebar: false
 aside: false
-title: MD x MC | Cu–Niナノ粒子の表面偏析
-description: 自由なナノ粒子の熱振動と原子種交換を交互に計算し、表面と内部の Cu 濃度を追跡します。
+title: MD x MC | ナノ粒子の表面偏析
+description: 粒子の形状や温度を変え、表面と内部の組成差や、粒子の中心から表面までの濃度分布を調べます。
 toolPath: /tools/md-mc
 ---
 <script setup>

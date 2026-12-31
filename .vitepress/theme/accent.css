@@ -29,8 +29,29 @@
   .series-entrance .VPHome .VPHero.VPHomeHero .tagline { font-size:clamp(14px,4.4vw,18px) }
 }
 
-@media(max-width:767px){
+@media(width < 768px){
+  /* スマホではスクロール開始後もヘッダーが表紙の画像に重なる。 */
+  .series-entrance .VPNavBar.home:not(.screen-open) {
+    --vp-c-text-1:#fff;
+    --vp-c-text-2:#fff;
+  }
+  .series-entrance .VPNavBar.home:not(.screen-open) .VPNavBarTitle > .title::before {
+    background:var(--bussei-action-bg);
+  }
   .series-entrance .VPHome .VPHero.VPHomeHero {
     --cover:url("/images/home-diffraction-mobile.webp");
   }
+}
+
+/* Leave room for the catalog controls above the fold. */
+.series-entrance:not(.faq-page) .VPHome:has(.catalog) .VPHero.VPHomeHero {
+  min-height:clamp(240px,32svh,340px);
+  padding-block:40px;
+}
+@media(max-width:767px) {
+  .series-entrance:not(.faq-page) .VPHome:has(.catalog) .VPHero.VPHomeHero {
+    min-height:0;
+    padding-block:calc(var(--vp-nav-height) + var(--vp-layout-top-height) + 26px) 34px;
+  }
+  .series-entrance:not(.faq-page) .VPHome:has(.catalog) .VPHero .heading .text { margin-top:0; }
 }

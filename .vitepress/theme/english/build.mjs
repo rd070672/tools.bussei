@@ -258,7 +258,9 @@ export function withEnglish(config){
      const wrapper='export {default} from '+json(original)+';import {__pageData as p} from '+json(original)+';const m='+json(pageOverrides)+';export const __pageData={...p,description:m.description,relativePath:"en/"+p.relativePath,frontmatter:{...p.frontmatter,...m}};\n'
      const v=hash(wrapper)
      write(path.join(output,'assets/en_'+name+'.'+v+'.lean.js'),wrapper)
-     if(origin==='https://ai.bussei.jp'&&['/ml','/descriptors'].includes(url)){
+     // Back/Forward between catalog hashes uses VitePress's full page module.
+     const toolCatalog=origin==='https://tools.bussei.jp'&&['/','/tools/'].includes(url)
+     if(toolCatalog||(origin==='https://ai.bussei.jp'&&['/ml','/descriptors'].includes(url))){
        write(path.join(output,'assets/en_'+name+'.'+v+'.js'),wrapper.replaceAll('.lean.js','.js'))
        handoff['en_'+name.toLowerCase()]=v
        for(const k of Object.keys(pageEntries))ui.add(k)

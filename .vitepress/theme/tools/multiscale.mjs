@@ -23,7 +23,7 @@ export const models = [
   {
     id: 'dft-pf', name: '第一原理フェーズフィールド',
     topic: '組成・相分離',
-    title: 'Si–Ge の組成と相分離',
+    title: '混合エネルギーと相分離',
     example: 'Si–Ge ／ 組成ゆらぎ・濃化領域',
     outgoing: '混合エネルギーの近似式',
     incoming: '代表組成の範囲',
@@ -100,7 +100,7 @@ export const models = [
   {
     id: 'md-mc', name: 'MD×MC',
     topic: '表面偏析',
-    title: 'Cu–Niナノ粒子の表面偏析',
+    title: 'ナノ粒子の表面偏析',
     example: 'Cu–Ni ／ 立方八面体・正八面体・球状粒子',
     outgoing: '緩和後の原子座標',
     incoming: '交換後の元素配置',

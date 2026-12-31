@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {fields,multiscale,simulations} from '../.vitepress/theme/tools/menu.mjs'
+import {catalog,multiscale,overview} from '../.vitepress/theme/tools/menu.mjs'
 import {models} from '../.vitepress/theme/tools/multiscale.mjs'
 import {defaults,presets,issue} from '../.vitepress/theme/tools/coupling/transform/settings.mjs'
 import {simulation,evaluate,inspect,seeds,localHistory} from '../.vitepress/theme/tools/coupling/transform/transform.mjs'
@@ -10,9 +10,10 @@ import {mechanics} from '../.vitepress/theme/tools/coupling/transform/elastic.mj
 import {pack,unpack} from '../.vitepress/theme/tools/coupling/transform/archive.mjs'
 const close=(x,y,d=1e-6)=>assert.ok(Math.abs(x-y)<d,x+' vs '+y)
 const p={...defaults(),n:32,length:64,radius:6,steps:12,tol:1e-7}
-test('Eleven coupled tools are separate from simulations and fields',()=>{
+test('Eleven coupled tools also belong to a primary field',()=>{
  assert.deepEqual(multiscale.items.slice(0,-1).map(t=>t.link),models.map(m=>'/tools/'+m.id))
- for(const t of multiscale.items)assert.ok(![simulations,...fields].some(g=>g.items.some(i=>i.link===t.link)))
+ for(const t of multiscale.items.slice(0,-1))assert.equal(catalog.filter(item=>item===t).length,1)
+ assert.ok(!catalog.includes(overview))
 })
 test('Homogeneous periodic FE patch tests, macro constraints and stress-free eigenstrain',()=>{
  const a=new Float64Array(p.n**2),b=a.slice()

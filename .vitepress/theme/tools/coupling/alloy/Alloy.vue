@@ -132,7 +132,7 @@ const {frontmatter}=useData()
  <header class="tool-hero"><div class="tool-wrap">
    <a class="tool-label" :href="withBase('/tools/multiscale#dft-pf')">← <span>マルチスケール計算</span></a>
    <h1>{{frontmatter.title}}</h1>
-   <p class="tool-desc">組成分布から代表セルを選び、混合エネルギーを更新して相分離と均一化を追跡します。</p>
+   <p class="tool-desc">{{frontmatter.description}}</p>
  </div></header>
  <main class="tool-wrap tool-body">
   <Reading id="dft-pf"/>

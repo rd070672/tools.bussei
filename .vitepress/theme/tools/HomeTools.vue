@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { withBase } from 'vitepress'
-import { groups, tools } from './menu.mjs'
+import { fields as groups, tools } from './menu.mjs'
 import ToolCards from './ToolCards.vue'
 
 const selected = ref('')

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted } from 'vue'
 import { useData, withBase } from 'vitepress'
-import { groups } from './menu.mjs'
+import { fields as groups, tools } from './menu.mjs'
 
 const { frontmatter } = useData()
 // VitePress のページ内遷移では、スクロール前に参照先の解説を開く。
@@ -38,7 +38,6 @@ const related=computed(()=>{
   ['interface','film-stress','crystal','dft'],['elements','composition','mixing','ellingham'],
   ['kinetics','nucleation-growth','phase-field','monte-carlo'],['md','trajectory','alloy-order','monte-carlo'],['local-structure','trajectory','md','alloy-order'],['plasma','electromagnetics','mean-free-path']
  ]
- const tools=groups.flatMap(g=>g.items)
  return [...new Set(paths.filter(p=>p.includes(id)).flat())].filter(k=>k!==id).slice(0,5)
    .map(k=>tools.find(t=>t.link.split('/').filter(Boolean).at(-1)===k)).filter(Boolean)
 })

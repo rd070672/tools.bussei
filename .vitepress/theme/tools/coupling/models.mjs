@@ -37,8 +37,8 @@ const models={
   check:'結合力の積分と界面散逸、端部反力と界面合力、原子層の接続とき裂進展を確認します。'
  },
  'dft-pf':{
-  title:'Si–Ge の組成と相分離',
-  description:'DFT または NEP89 で Si–Ge の混合エネルギーを計算し、組成の変化をセル計算に戻します。',
+  title:'混合エネルギーと相分離',
+  description:'DFT または NEP89 で混合エネルギーを求め、平均組成や温度を変えて相分離・均一化の過程を組成マップで追跡します。',
   preset:'平均 Ge 原子分率',options:['0.30','0.50','0.70'],shapes:seeds,control:'温度 (K)',range:[300,1200,750,10],unit:'s',
   exchange:['混合エネルギーの近似式','代表組成の範囲'],
   metrics:[mean,c,'化学ポテンシャル幅 (meV)'],maps:['Ge 原子分率','化学ポテンシャル (eV)'],
@@ -122,8 +122,8 @@ export const studies=Object.fromEntries(Object.entries(models).map(([id,p])=>[id
 
 // The atomistic MD–MC worker has its own parameters and trajectory format.
 export const catalog={...studies,'md-mc':{
-  title:'Cu–Niナノ粒子の表面偏析',
-  description:'自由なナノ粒子の熱振動と原子種交換を交互に計算し、表面と内部の Cu 濃度を追跡します。',
+  title:'ナノ粒子の表面偏析',
+  description:'粒子の形状や温度を変え、表面と内部の組成差や、粒子の中心から表面までの濃度分布を調べます。',
   exchange:['緩和後の原子座標','交換後の元素配置'],
   limit:'清浄な孤立粒子の古典 EAM 計算です。交換回数から実時間の拡散速度は求まりません。',
   check:'元素数の保存と交換エネルギーの収支を確認し、表面組成の初期配置依存性を調べます。'

@@ -6,7 +6,11 @@ import { defineConfig } from 'vitepress'
 import { mathRendering } from './math-cache.mjs'
 import { phaseEquations } from './phase-equations.mjs'
 import { toolCitations } from './tool-citations.mjs'
-import { fields as toolGroups, simulations, multiscale } from './theme/tools/menu.mjs'
+import { fields, methods, multiscale, views, overview, coupled } from './theme/tools/menu.mjs'
+
+const navLink = ({ text, link }: { text: string, link: string }) => ({ text, link })
+const navGroups = (groups: typeof fields | typeof methods) =>
+  groups.map(({ text, items }) => ({ text, items: items.map(navLink) }))
 
 const siteName = 'Tools | Bussei.jp'
 const siteOrigin = 'https://tools.bussei.jp'
@@ -49,11 +53,13 @@ export default defineConfig(withEnglish({
   } },
   transformPageData({relativePath, frontmatter}) {
     const path = '/' + relativePath.replace(/^tool-/, 'tools/').replace(/\.md$/, '')
-    const group = [...toolGroups, simulations, multiscale].find(g => g.items.some(item => item.link === path))
-    if (!group) return
-    const anchor = group === simulations ? 'simulations' : group === multiscale ? 'multiscale' : 'catalog'
-    const text = anchor === 'catalog' ? '分野別ツール' : group.text
-    frontmatter.parents = [{ text, link: '/#' + anchor }]
+    const field = fields.find(g => g.items.some(item => item.link === path))
+    const parents = []
+    if (field) parents.push({ text: field.text, link: '/#' + field.id })
+    if (multiscale.items.some(item => item.link === path)) {
+      parents.push({ text: multiscale.text, link: '/#multiscale' })
+    }
+    if (parents.length) frontmatter.parents = parents
   },
   transformHead({ page, pageData }) {
     if (page === '404.md') return []
@@ -101,15 +107,15 @@ export default defineConfig(withEnglish({
       }
     },
     returnToTopLabel: 'ページ上部へ',
-    sidebarMenuLabel: '分野別ツール',
+    sidebarMenuLabel: views[0].text,
     outline: { label: 'このページの目次' },
     docFooter: { prev: '前のツール', next: '次のツール' },
 
     nav: [
       { text: 'ホーム', link: '/' },
-      { text: '分野別ツール', items: toolGroups.map(({text, items}) => ({text, items: items.map(({text,link}) => ({text,link}))})) },
-      { text: 'シミュレーション', items: simulations.items.map(({text,link}) => ({text,link})) },
-      { text: multiscale.text, items: multiscale.items.map(({text,link}) => ({text,link})) },
+      { text: views[0].text, items: [{ text: 'すべての分野', link: '/#catalog' }, ...navGroups(fields)] },
+      { text: views[1].text, items: [{ text: '計算手法の一覧', link: '/#simulations' }, ...navGroups(methods)] },
+      { text: multiscale.text, items: [overview, ...coupled].map(navLink) },
       { text: 'その他', items: [{ text: 'LLM のよくある質問', link: 'https://llm.bussei.jp/faq/' },{text:'このサイトについて',link:'/about'},{text:'プライバシーポリシー',link:'/privacy'},{text:'お問い合わせ',link:'https://bussei.jp/contact'}] }
     ],
     busseiLinks: [

@@ -109,7 +109,7 @@ const {frontmatter}=useData()
   <header class="tool-hero"><div class="tool-wrap">
     <a class="tool-label" :href="withBase('/tools/multiscale#md-mc')">← <span>マルチスケール計算</span></a>
     <h1>{{frontmatter.title}}</h1>
-    <p class="tool-desc">自由なナノ粒子の熱振動と原子種交換を交互に計算し、表面と内部の Cu 濃度を追跡します。</p>
+    <p class="tool-desc">{{frontmatter.description}}</p>
   </div></header>
   <main class="tool-wrap tool-body">
   <Reading id="md-mc"/>

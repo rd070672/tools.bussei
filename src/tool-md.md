@@ -2,7 +2,7 @@
 layout: page
 sidebar: false
 aside: false
-title: 分子動力学（MD）シミュレーション
+title: 分子動力学シミュレーション
 description: 材料・原子数・ポテンシャルを選び、原子の運動、き裂進展、薄膜形成など7種類のMD計算ができます。
 toolPath: /tools/md
 ---
