@@ -129,7 +129,9 @@ async function togglePreview(event) {
   }
   .toggle[aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); }
   .cards a { padding: 16px 18px; }
+  .cards a:lang(ja) { padding-inline: 13px; }
   .cards a::after { top: 15px; right: 16px; }
+  .cards a:lang(ja)::after { right: 12px; }
   .cards .card-title { margin-bottom: 6px; }
   .category { margin-bottom: 4px; }
 }
@@ -146,4 +148,5 @@ async function togglePreview(event) {
   .cards:not(.home) .card-title {font-size:16px;height:auto}
   .cards:not(.home) p {height:2lh;-webkit-line-clamp:2;font-size:14px}
 }
+.cards .card-title:lang(ja) { word-break: keep-all; overflow-wrap: anywhere; text-wrap: wrap; }
 </style>

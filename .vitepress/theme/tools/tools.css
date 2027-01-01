@@ -30,6 +30,7 @@ h1 {
   letter-spacing: -.02em;
   text-wrap: balance;
 }
+.tool-hero h1:lang(ja) { word-break: keep-all; overflow-wrap: anywhere; text-wrap: wrap; }
 .tool-desc { font-size: 16px; line-height: 1.8; text-wrap: pretty; }
 .tool-body { margin-top: -44px; }
 /* First input and display panels only. Result grids keep their own layouts. */
@@ -152,6 +153,7 @@ nav a span { color: var(--accent); }
 @media (max-width: 767px) {
 
   .tool-hero { padding: 28px 0 60px; }
+  .tool-hero h1:lang(ja) { letter-spacing: -.04em; }
   .tool-body { margin-top: -34px; }
   .tool-desc { font-size: 14px; }
   .workbench, nav { grid-template-columns: 1fr; }
