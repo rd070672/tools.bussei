@@ -1,5 +1,21 @@
 :root { --accent:#7C3AED; }
 
+/* Tools only: keep the chat icon above both scroll buttons on phones. */
+@media (width < 768px) {
+  body { --bussei-scroll-size:44px }
+  :root .page-scroll.with-widget { bottom:var(--bussei-scroll-bottom) }
+  :root .page-scroll.with-widget > button[type="button"] { display:grid }
+  #bussei-chat:not([data-inline])::part(ask-site) {
+    bottom:calc(var(--bussei-scroll-bottom) + 2 * (var(--bussei-scroll-size) + var(--bussei-scroll-gap)));
+    width:var(--bussei-scroll-size);
+    height:var(--bussei-scroll-size);
+    justify-content:center;
+    gap:0;
+    padding:0;
+    font-size:0;
+  }
+}
+
 .series-entrance .VPHome .VPHero.VPHomeHero .actions {justify-content:flex-start}
 .series-entrance .VPHome .VPHero.VPHomeHero .tagline {
   margin-bottom:0;

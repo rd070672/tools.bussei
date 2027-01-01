@@ -3685,5 +3685,12 @@
   "リチウム析出": "Lithium plating",
   "充電率": "State of charge (SOC)",
   "超体積": "Hypervolume indicator",
-  "電気的に孤立したリチウム": "Electrically isolated lithium"
+  "電気的に孤立したリチウム": "Electrically isolated lithium",
+  "幾何学的位相": "Geometric phase",
+  "全編み込み": "Full braid",
+  "断熱近似": "Adiabatic approximation",
+  "動力学的位相": "Dynamical phase",
+  "編み込み": "Braiding",
+  "融合チャネル": "Fusion channel",
+  "量子ドット": "Quantum dot"
 }
